@@ -184,7 +184,7 @@
     }
   },
   {
-    "description": "Draw the text of a horsegirl file as SVG, through the lens of its first show line, or through flow when it has none. A file with an error gives no picture: svg is null, and the diagnostics say what to fix.",
+    "description": "Draw the text of a horsegirl file as SVG, with one picture for each show line in pictures, or one flow picture when it has none. svg is the first picture. A file with an error gives no picture: svg is null, pictures is empty, and the diagnostics say what to fix.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -250,6 +250,23 @@
             "message",
             "span",
             "fix"
+          ],
+          "type": "object"
+        },
+        "DrawnPicture": {
+          "description": "The picture of one `show` line.",
+          "properties": {
+            "label": {
+              "description": "The lens name, and `-2`, `-3` after it for a repeated lens. The command\nline names its file `<stem>-<label>.svg`.",
+              "type": "string"
+            },
+            "svg": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "label",
+            "svg"
           ],
           "type": "object"
         },
@@ -353,6 +370,13 @@
           "minimum": 0,
           "type": "integer"
         },
+        "pictures": {
+          "description": "One picture for each `show` line, in the order of the lines. Empty when\nthe file has an error.",
+          "items": {
+            "$ref": "#/$defs/DrawnPicture"
+          },
+          "type": "array"
+        },
         "svg": {
           "anyOf": [
             {
@@ -362,7 +386,7 @@
               "type": "null"
             }
           ],
-          "description": "The picture as SVG, or `null` when the file has an error."
+          "description": "The picture of the first `show` line, as before `pictures` existed."
         },
         "warnings": {
           "minimum": 0,
@@ -371,6 +395,7 @@
       },
       "required": [
         "svg",
+        "pictures",
         "diagnostics",
         "errors",
         "warnings",

@@ -484,6 +484,58 @@ mod draw {
         );
     }
 
+    const TWO_SHOWS: &str = "A -> B\nshow flow\nshow flow of A\n";
+
+    #[test]
+    fn a_file_with_two_show_lines_writes_a_picture_for_each() {
+        let dir = scratch("draw_two");
+        let path = dir.join("shop.horse");
+        std::fs::write(&path, TWO_SHOWS).unwrap();
+        let out = run(&[path.to_str().unwrap()], "");
+        assert_eq!(out.status.code(), Some(0));
+        let first = dir.join("shop-flow.svg");
+        let second = dir.join("shop-flow-2.svg");
+        assert_eq!(
+            text(&out.stderr),
+            format!(
+                "horsegirl draw: wrote {}\nhorsegirl draw: wrote {}\n",
+                first.display(),
+                second.display()
+            )
+        );
+        is_svg(&std::fs::read_to_string(first).unwrap());
+        is_svg(&std::fs::read_to_string(second).unwrap());
+        assert!(!dir.join("shop.svg").exists());
+    }
+
+    #[test]
+    fn o_names_a_directory_for_several_pictures() {
+        let dir = scratch("draw_two_o");
+        let target = dir.join("pictures");
+        let out = run(&["-o", target.to_str().unwrap()], TWO_SHOWS);
+        assert_eq!(out.status.code(), Some(0));
+        is_svg(&std::fs::read_to_string(target.join("diagram-flow.svg")).unwrap());
+        is_svg(&std::fs::read_to_string(target.join("diagram-flow-2.svg")).unwrap());
+    }
+
+    #[test]
+    fn several_pictures_do_not_go_to_standard_output() {
+        for args in [&[][..], &["-o", "-"]] {
+            let out = run(args, TWO_SHOWS);
+            assert_eq!(out.status.code(), Some(2), "{args:?}");
+            assert_eq!(text(&out.stdout), "");
+            assert!(text(&out.stderr).contains("has 2 `show` lines"));
+        }
+    }
+
+    #[test]
+    fn a_second_show_line_of_a_lens_not_drawn_gives_e0302_and_no_picture() {
+        let out = run(&[], "A -> B\nshow flow\nshow matrix\n");
+        assert_eq!(out.status.code(), Some(1));
+        assert_eq!(text(&out.stdout), "");
+        assert!(text(&out.stderr).contains(" --> <stdin>:3:6"));
+    }
+
     #[test]
     fn a_file_with_no_show_line_is_drawn_through_flow() {
         let out = run(&[], "A -> B\n");

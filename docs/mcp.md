@@ -98,15 +98,19 @@ decide.
   "diagnostics": [ diagnostic, ... ],
   "errors": 0,
   "notes": 0,
+  "pictures": [ { "label": "flow", "svg": "<svg ..." }, ... ],
   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" ...",
   "warnings": 0
 }
 ```
 
-`draw` draws through the lens of the first `show` line, or through flow when
-the file has none. `svg` is the same text that `horsegirl draw` prints for
-standard input. A file with an error gives no picture: `svg` is `null`, and
-the diagnostics say what to fix.
+`draw` draws one picture for each `show` line, or one flow picture when the
+file has none. `pictures` holds them in the order of the lines. `label` is the
+lens name, with `-2`, `-3` after it for a repeated lens. It is the part of the
+file name that `horsegirl draw` writes after the stem. `svg` is the first
+picture. For a file with one picture it is the same text that `horsegirl draw`
+prints for standard input. A file with an error gives no picture: `svg` is
+`null`, `pictures` is empty, and the diagnostics say what to fix.
 
 ## When a tool cannot run
 
@@ -117,7 +121,7 @@ ran, also when the file has errors.
 `structuredContent`, when the tool cannot run:
 
 - An argument is missing, such as `source`.
-- `draw` is given a clean file whose `show` line names a lens that this
+- `draw` is given a clean file in which a `show` line names a lens that this
   version does not draw. The text names the lenses it draws.
 
 A call to a tool that does not exist is a JSON-RPC error with the code

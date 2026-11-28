@@ -70,9 +70,11 @@ has none either: fmt names it and exits 1.";
 const DRAW_USAGE: &str = "\
 Usage: horsegirl draw [--to svg] [-o OUT] [--json] [FILE]
 
-Draws FILE through the lens of its first `show` line, or through flow when
-it has none. Writes the picture beside FILE with the extension .svg, or to
-OUT. `-o -`, or standard input with no -o, prints the picture.
+Draws FILE through the lens of each `show` line, or through flow when it has
+none. Writes the picture beside FILE with the extension .svg, or to OUT.
+`-o -`, or standard input with no -o, prints the picture. A file with several
+`show` lines gives one picture each, named <stem>-<lens>.svg, and OUT is then
+a directory.
 A file with an error gives no picture: draw names each error and exits 1.
 
   --to svg  The format of the picture. svg is the only one.
@@ -360,35 +362,60 @@ fn fmt(options: &Options) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// The SVG of `source`, a file with no error, drawn through the lens of its
-/// first `show` line, or through flow when it has none.
+/// One picture of a file: the SVG of one `show` line.
+struct Picture {
+    /// The lens name, and `-2`, `-3` after it when an earlier `show` line has
+    /// the same lens. It is the part of the file name after the file stem.
+    label: String,
+    svg: String,
+}
+
+/// The pictures of `source`, a file with no error: one for each `show` line,
+/// in the order of the lines, or one flow picture when it has none.
 ///
-/// The error is E0302: the lens is one this version does not draw. Its message
-/// says what to write instead.
-fn picture(source: &str, title: &str) -> Result<String, Diagnostic> {
+/// The error is E0302: a `show` line names a lens that this version does not
+/// draw. Its message says what to write instead.
+fn pictures(source: &str, title: &str) -> Result<Vec<Picture>, Diagnostic> {
     let model = lower(&parse(source).tree);
-    let name = model
-        .shows
-        .first()
-        .map_or("flow", |show| show.lens.as_str());
-    // The checks accept every lens of the language card; this version draws
-    // fewer, so a file can be clean and still name a lens with no solver.
-    let Some(lens) = lens::find(name) else {
-        // The span is the lens name on the first `show` line, which is the
-        // only line that `name` can come from here.
-        let span = model.shows.first().map_or(0..0, |show| show.span.clone());
-        let drawn: Vec<&str> = lens::DRAWN.iter().map(|lens| lens.name).collect();
-        return Err(Diagnostic {
-            code: "E0302",
-            span,
-            message: format!(
-                "`show {name}` names a lens that this version does not draw. It draws: {}. Change the first `show` line to one of those.",
-                drawn.join(", ")
-            ),
-            fix: None,
-        });
+    let names: Vec<(&str, std::ops::Range<usize>)> = if model.shows.is_empty() {
+        vec![("flow", 0..0)]
+    } else {
+        model
+            .shows
+            .iter()
+            .map(|show| (show.lens.as_str(), show.span.clone()))
+            .collect()
     };
-    Ok(svg::draw(&lens::draw(&model, lens, STYLE), title))
+    let mut pictures: Vec<Picture> = Vec::new();
+    for (name, span) in names {
+        // The checks accept every lens of the language card; this version
+        // draws fewer, so a file can be clean and still name a lens with no
+        // solver.
+        let Some(lens) = lens::find(name) else {
+            let drawn: Vec<&str> = lens::DRAWN.iter().map(|lens| lens.name).collect();
+            return Err(Diagnostic {
+                code: "E0302",
+                span,
+                message: format!(
+                    "`show {name}` names a lens that this version does not draw. It draws: {}. Change that `show` line to one of those.",
+                    drawn.join(", ")
+                ),
+                fix: None,
+            });
+        };
+        let same = pictures
+            .iter()
+            .filter(|picture| picture.label.split('-').next() == Some(name))
+            .count();
+        let label = if same == 0 {
+            name.to_owned()
+        } else {
+            format!("{name}-{}", same + 1)
+        };
+        let svg = svg::draw(&lens::draw(&model, lens, STYLE), title);
+        pictures.push(Picture { label, svg });
+    }
+    Ok(pictures)
 }
 
 fn draw(options: &Options) -> ExitCode {
@@ -412,8 +439,8 @@ fn draw(options: &Options) -> ExitCode {
         || "diagram".to_owned(),
         |stem| stem.to_string_lossy().into_owned(),
     );
-    let picture = match picture(&input.source, &title) {
-        Ok(picture) => picture,
+    let pictures = match pictures(&input.source, &title) {
+        Ok(pictures) => pictures,
         Err(diagnostic) => {
             eprint!("{}", report(input, &[diagnostic], options.json));
             return ExitCode::FAILURE;
@@ -424,22 +451,61 @@ fn draw(options: &Options) -> ExitCode {
         (Some(out), _) => Some(PathBuf::from(out)),
         (None, Some(path)) => Some(path.with_extension("svg")),
     };
-    let Some(out) = out else {
-        print!("{picture}");
-        return ExitCode::SUCCESS;
+    if let [picture] = pictures.as_slice() {
+        let Some(out) = out else {
+            print!("{}", picture.svg);
+            return ExitCode::SUCCESS;
+        };
+        return write_picture(input, &out, &picture.svg, options.json);
+    }
+    // Several `show` lines: -o names a directory, and each file in it is named
+    // after the file and the lens.
+    let directory = match (options.value("-o"), &input.path) {
+        (Some("-"), _) | (None, None) => {
+            eprintln!(
+                "horsegirl draw: {} has {} `show` lines, so it has {} pictures and standard output cannot hold them. Name a directory with -o.",
+                input.label,
+                pictures.len(),
+                pictures.len()
+            );
+            return ExitCode::from(2);
+        }
+        (Some(out), _) => PathBuf::from(out),
+        (None, Some(path)) => path.parent().map_or_default(Path::to_path_buf),
     };
-    if input.path.as_ref() == Some(&out) {
+    if !directory.as_os_str().is_empty()
+        && let Err(error) = std::fs::create_dir_all(&directory)
+    {
+        eprintln!(
+            "horsegirl draw: cannot make {}: {error}",
+            directory.display()
+        );
+        return ExitCode::from(2);
+    }
+    for picture in &pictures {
+        let out = directory.join(format!("{title}-{}.svg", picture.label));
+        let code = write_picture(input, &out, &picture.svg, options.json);
+        if code != ExitCode::SUCCESS {
+            return code;
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+/// Writes one picture to `out`, and says so unless `--json` holds the stream.
+fn write_picture(input: &Input, out: &Path, picture: &str, json: bool) -> ExitCode {
+    if input.path.as_deref() == Some(out) {
         eprintln!(
             "horsegirl draw: the picture would overwrite {}; name another path with -o",
             input.label
         );
         return ExitCode::from(2);
     }
-    if let Err(error) = std::fs::write(&out, picture) {
+    if let Err(error) = std::fs::write(out, picture) {
         eprintln!("horsegirl draw: cannot write {}: {error}", out.display());
         return ExitCode::from(2);
     }
-    if !options.json {
+    if !json {
         eprintln!("horsegirl draw: wrote {}", out.display());
     }
     ExitCode::SUCCESS

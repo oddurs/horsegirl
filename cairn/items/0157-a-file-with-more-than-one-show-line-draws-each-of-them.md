@@ -3,8 +3,10 @@ id: 157
 uid: 6affc4b2-1721-479c-bb64-cd63aa333456
 title: A file with more than one show line draws each of them
 type: feature
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-28
 created: 2026-11-25
 updated: 2026-11-28
 priority: p0
