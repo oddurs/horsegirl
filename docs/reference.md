@@ -230,10 +230,12 @@ typo.horse: 1 safe fix applied; left: 0 errors, 0 warnings, 0 notes
 
 ### fmt
 
-`horsegirl fmt [--check] [FILE]` prints the file in its one canonical form: one
+`horsegirl fmt [--check | --write] [FILE]` prints the file in its one canonical form: one
 statement on each line, one space around an arrow, and quotes only on a name
 that needs them. Comments stay. With `--check` it prints nothing and exits 1
-when the file would change.
+when the file would change. With `--write` it replaces FILE with the canonical
+form, only when the text changes, and prints nothing. `--write` needs a FILE
+and cannot join `--check`.
 
 A file with an error has no canonical form. `fmt` names each error and exits 1.
 A bare name that needs quotes and holds a `"` has none either.

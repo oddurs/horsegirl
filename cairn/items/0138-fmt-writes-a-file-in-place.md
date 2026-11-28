@@ -3,8 +3,10 @@ id: 138
 uid: 91b31eb1-cca9-4296-9062-59541794218d
 title: fmt writes a file in place
 type: feature
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-28
 created: 2026-11-25
 updated: 2026-11-28
 priority: p1

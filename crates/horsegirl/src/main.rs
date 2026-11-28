@@ -60,10 +60,12 @@ is left for you to decide. Exits 1 when an error is left.
   --json  Print each diagnostic that is left as one JSON object on one line.";
 
 const FMT_USAGE: &str = "\
-Usage: horsegirl fmt [--check] [FILE]
+Usage: horsegirl fmt [--check | --write] [FILE]
 
 Prints FILE in its canonical form. With --check, prints nothing and exits 1
-when the file would change. A file with an error has no canonical form: fmt
+when the file would change. With --write, replaces FILE with its canonical
+form, only when the text changes, and prints nothing. --write needs a FILE and
+cannot join --check. A file with an error has no canonical form: fmt
 names each error and exits 1. A bare name that needs quotes and holds a `\"`
 has none either: fmt names it and exits 1.";
 
@@ -94,7 +96,7 @@ fn main() -> ExitCode {
             check_command(&options)
         }),
         Some("fix") => run("fix", FIX_USAGE, &[], rest, |options| fix(&options)),
-        Some("fmt") => run("fmt", FMT_USAGE, &["--check"], rest, |options| {
+        Some("fmt") => run("fmt", FMT_USAGE, &["--check", "--write"], rest, |options| {
             fmt(&options)
         }),
         Some("draw") => run("draw", DRAW_USAGE, &["--to", "-o"], rest, |options| {
@@ -142,6 +144,8 @@ struct Options {
     json: bool,
     /// `--check`, the one switch of `fmt`.
     check: bool,
+    /// `--write`, the other switch of `fmt`.
+    write: bool,
     /// The value of each option that takes one, such as `-o`.
     values: Vec<(&'static str, String)>,
     input: Input,
@@ -165,7 +169,7 @@ struct Input {
 /// Reads the command line of `name` and its input, then runs `command`.
 ///
 /// Every command but `fmt` takes `--json`. `extra` names the other options of
-/// the command: `--check` is a switch, and every other one takes a value.
+/// the command: `--check` and `--write` are switches, and every other one takes a value.
 fn run(
     name: &str,
     usage: &str,
@@ -179,6 +183,7 @@ fn run(
     };
     let mut json = false;
     let mut check = false;
+    let mut write = false;
     let mut values = Vec::new();
     let mut file: Option<String> = None;
     let mut args = args.into_iter();
@@ -190,6 +195,7 @@ fn run(
             }
             "--json" if name != "fmt" => json = true,
             "--check" if extra.contains(&"--check") => check = true,
+            "--write" if extra.contains(&"--write") => write = true,
             option if extra.contains(&option) => {
                 let key = extra.iter().find(|known| **known == option).copied();
                 let (Some(key), Some(value)) = (key, args.next()) else {
@@ -215,6 +221,12 @@ fn run(
         }
     }
     let path = file.filter(|file| file != "-").map(PathBuf::from);
+    if write && check {
+        return usage_error("`--write` and `--check` cannot be used together".to_owned());
+    }
+    if write && path.is_none() {
+        return usage_error("`--write` needs a FILE, not standard input".to_owned());
+    }
     let label = path
         .as_ref()
         .map_or_else(|| "<stdin>".to_owned(), |path| path.display().to_string());
@@ -234,6 +246,7 @@ fn run(
     command(Options {
         json,
         check,
+        write,
         values,
         input: Input {
             path,
@@ -353,7 +366,16 @@ fn fmt(options: &Options) -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
-    if !options.check {
+    if options.write {
+        // The path exists: run() refuses --write without a file.
+        if let Some(path) = &input.path
+            && text != input.source
+            && let Err(error) = std::fs::write(path, &text)
+        {
+            eprintln!("horsegirl fmt: cannot write {label}: {error}");
+            return ExitCode::from(2);
+        }
+    } else if !options.check {
         print!("{text}");
     } else if text != input.source {
         eprintln!("horsegirl fmt: {label} would change");

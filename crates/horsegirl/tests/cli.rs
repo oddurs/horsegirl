@@ -158,6 +158,71 @@ mod fmt {
         assert!(text(&out.stderr).contains("`#a\"b`"));
     }
 
+    fn write(test: &str, content: &str) -> (std::path::PathBuf, Output) {
+        let path = super::scratch(test).join("a.horse");
+        std::fs::write(&path, content).expect("the file is written");
+        let out = horsegirl()
+            .args(["fmt", "--write"])
+            .arg(&path)
+            .output()
+            .expect("the binary runs");
+        (path, out)
+    }
+
+    #[test]
+    fn write_leaves_a_formatted_file_untouched() {
+        let path = super::scratch("fmt_write_same").join("a.horse");
+        std::fs::write(&path, "A -> B\n").expect("the file is written");
+        let before = std::fs::metadata(&path).and_then(|m| m.modified());
+        // A write, even of equal bytes, would move the time of change.
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let out = horsegirl()
+            .args(["fmt", "--write"])
+            .arg(&path)
+            .output()
+            .expect("the binary runs");
+        assert_eq!(out.status.code(), Some(0));
+        assert_eq!(text(&out.stdout), "");
+        assert_eq!(std::fs::read_to_string(&path).expect("read"), "A -> B\n");
+        let after = std::fs::metadata(&path).and_then(|m| m.modified());
+        assert_eq!(after.ok(), before.ok());
+    }
+
+    #[test]
+    fn write_replaces_an_unformatted_file_with_the_fmt_output() {
+        let (path, out) = write("fmt_write_change", "A->B:  pay\n");
+        assert_eq!(out.status.code(), Some(0));
+        assert_eq!(text(&out.stdout), "");
+        let printed = run(&[], "A->B:  pay\n");
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("read"),
+            text(&printed.stdout)
+        );
+    }
+
+    #[test]
+    fn write_leaves_a_file_with_an_error_as_it_was_and_exits_1() {
+        let source = "A -> B\nA -> -> B\n";
+        let (path, out) = write("fmt_write_error", source);
+        assert_eq!(out.status.code(), Some(1));
+        assert!(text(&out.stderr).starts_with("error[E0006]"));
+        assert_eq!(std::fs::read_to_string(&path).expect("read"), source);
+    }
+
+    #[test]
+    fn write_needs_a_file_and_refuses_check() {
+        assert_eq!(run(&["--write"], "A->B\n").status.code(), Some(2));
+        let path = super::scratch("fmt_write_usage").join("a.horse");
+        std::fs::write(&path, "A->B\n").expect("the file is written");
+        let out = horsegirl()
+            .args(["fmt", "--write", "--check"])
+            .arg(&path)
+            .output()
+            .expect("the binary runs");
+        assert_eq!(out.status.code(), Some(2));
+        assert_eq!(std::fs::read_to_string(&path).expect("read"), "A->B\n");
+    }
+
     #[test]
     fn a_usage_mistake_exits_2() {
         assert_eq!(run(&["--bogus"], "").status.code(), Some(2));
