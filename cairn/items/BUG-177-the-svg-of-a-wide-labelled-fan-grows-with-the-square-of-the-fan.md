@@ -3,10 +3,12 @@ id: 177
 uid: 72e6d327-6f19-480f-a070-38d44b498f39
 title: The SVG of a wide labelled fan grows with the square of the fan
 type: bug
-status: backlog
+status: planned
 milestone: v0.2
+depends_on:
+- 180
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-11-28
 priority: p2
 risk: low
 surface: svg
@@ -28,6 +30,8 @@ Draw a part that two links share once, or cut a link only at the labels on the p
 
 - [ ] The SVG of a fan of 400 labelled links out of one thing and 400 into another is at most twice the size of the same fan with no label on a shared line.
 - [ ] No link line is drawn across the text of a link label, by the test of tests/svg.rs.
+
+- [ ] The labelled fan of 400 in and 400 out is at most 400,000 bytes. A test in `crates/horsegirl-core/tests/svg.rs` holds that number. On 2026-11-28 it was 2,165,504 bytes, and 168,556 with no labels.
 
 ## 2026-11-26
 

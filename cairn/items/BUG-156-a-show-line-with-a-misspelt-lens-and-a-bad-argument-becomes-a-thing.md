@@ -3,10 +3,10 @@ id: 156
 uid: b3ead60b-c485-4824-85aa-dbf5a06741ad
 title: A show line with a misspelt lens and a bad argument becomes a thing
 type: bug
-status: backlog
+status: planned
 milestone: v0.2
 created: 2026-11-25
-updated: 2026-11-26
+updated: 2026-11-28
 priority: p2
 risk: low
 surface: none
@@ -27,3 +27,7 @@ The lens list stays strict on purpose: with any word, a link such as `show room 
 - [ ] `show flwo from Sensors: wind` is read as a `show` line with a mistake, and gives a diagnostic that names the lens `flow`.
 - [ ] `show room of Mirrors -> Hall` still parses as a link with no diagnostic.
 - [ ] The fuzz test passes with both inputs in `FORMS`.
+
+## 2026-11-28
+
+The FORMS list of criterion 3 is crates/horsegirl-core/tests/fuzz-seed.horse. Checked 2026-11-28: show sequnce of S, T gives W0107 twice, so that form is not silent.

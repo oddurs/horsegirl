@@ -3,10 +3,10 @@ id: 160
 uid: 78a6dc66-bb5e-42c3-be6b-902d80120a6c
 title: The SPIKE-21 prototype leaves the tree now that the server exists
 type: chore
-status: backlog
+status: planned
 milestone: v0.2
 created: 2026-11-25
-updated: 2026-11-26
+updated: 2026-11-28
 priority: p2
 surface: none
 area: mcp
@@ -27,7 +27,7 @@ Delete `spikes/mcp/`. Change the Evidence section of SPIKE-21 to say that the pr
 ## Acceptance criteria
 
 - [ ] `spikes/mcp/` is not in the tree.
-- [ ] No document or item points at `spikes/mcp/` as a path that exists.
+- [ ] `git grep -n 'spikes/mcp'` prints only lines in dated sections of items, or in this item.
 - [ ] `scripts/task check` passes.
 
 ## Proposed risk:  -> low (Oddur Sigurdsson, 2026-11-25)

@@ -3,14 +3,14 @@ id: 74
 uid: 0c6d796b-0371-4e09-ac3f-43ab8e738855
 title: A reference page for every lens
 type: docs
-status: backlog
+status: planned
 milestone: v0.2
 depends_on:
 - 47
 - 57
 - 58
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-11-28
 priority: p1
 risk: low
 surface: none
@@ -30,5 +30,6 @@ Write one reference page for each lens with its dials, the facts it needs and a 
 
 ## Acceptance criteria
 
-- [ ] A reader can complete the described task with the current program.
-- [ ] Each page's example is drawn by the build.
+- [ ] `docs/lenses.md` has one section each for `flow`, `sequence` and `lanes`, and a table that maps each question to a lens.
+- [ ] Each section has an example block that the site build draws with the binary of the same commit.
+- [ ] A broken example fails `scripts/task build`.

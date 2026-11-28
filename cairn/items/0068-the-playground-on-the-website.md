@@ -3,15 +3,17 @@ id: 68
 uid: 98495692-f8fd-4ae6-a9cb-243279065c6b
 title: The playground on the website
 type: feature
-status: backlog
+status: planned
 milestone: v0.2
 depends_on:
 - 45
 - 57
 - 58
+- 59
+- 66
 - 67
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-11-28
 priority: p0
 risk: medium
 surface: none
@@ -31,6 +33,8 @@ Build the playground page: an editor with highlighting and inline diagnostics, t
 
 ## Acceptance criteria
 
-- [ ] Every keystroke redraws in under 50 milliseconds for the reference file on a mid-range laptop.
-- [ ] A link to a playground state reopens that state.
-- [ ] The page works with a keyboard alone.
+- [ ] A headless Chrome test in CI types 50 keystrokes into `corpus/horse/0208.horse` and reads `performance.measure` from input to the new SVG. The median is under 16 ms and the maximum under 50 ms.
+- [ ] The playground runs the WebAssembly build of 0067. A test asserts that the parser of the concept page is not in the bundle.
+- [ ] A test opens `#<encoded source>`, and the editor holds the same source byte for byte.
+- [ ] axe reports 0 violations, and a scripted Tab sequence reaches the editor, each lens tab, the theme menu and both panels.
+- [ ] Escape and then Tab leave the editor, so the editor is no keyboard trap.

@@ -3,10 +3,10 @@ id: 168
 uid: 8fef6d5c-d55c-4ca8-ba13-4d87d17772f5
 title: Fewer crossings between ranks never give more crossings in the drawing
 type: bug
-status: backlog
+status: planned
 milestone: v0.2
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-11-28
 priority: p2
 risk: low
 surface: none

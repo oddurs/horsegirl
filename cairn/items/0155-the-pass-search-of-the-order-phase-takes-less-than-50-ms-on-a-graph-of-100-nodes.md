@@ -3,10 +3,10 @@ id: 155
 uid: 58847d0c-5e48-4d0f-a4b8-6e4829e89751
 title: The pass search of the order phase takes less than 50 ms on a graph of 100 nodes
 type: chore
-status: backlog
+status: planned
 milestone: v0.2
 created: 2026-11-25
-updated: 2026-11-26
+updated: 2026-11-28
 priority: p1
 risk: low
 surface: none
@@ -16,6 +16,8 @@ related:
 - 146
 - 150
 - 98
+- 166
+- 168
 ---
 
 ## Problem
@@ -52,6 +54,8 @@ Make a move that fails cost less. `recount` runs a second time to undo a move: k
 - [ ] The slowest `layout` call on the 200 graphs of scale 8 takes less than 1 s in a release build.
 - [ ] `tests/layout.positions` does not change.
 - [ ] The passes on the 3000 graphs of seed 1 at scale 1 do not rise above 640.
+
+- [ ] An ignored test `pass_search_timings` prints the timing and pass tables for a given scale, and the pull request shows its output. A pass is a `Kind::LinkThroughGroup` collision, and the positions file is `crates/horsegirl-core/tests/layout.positions`.
 
 ## 2026-11-25
 

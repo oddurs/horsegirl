@@ -3,10 +3,10 @@ id: 167
 uid: c3c7aff8-46d1-4c83-afe2-15c7e875810a
 title: An arrow after a group says that a link cannot hold a group
 type: bug
-status: backlog
+status: planned
 milestone: v0.2
 created: 2026-11-25
-updated: 2026-11-26
+updated: 2026-11-28
 priority: p2
 risk: low
 surface: diagnostics
@@ -22,3 +22,7 @@ effort: s
 
 - [ ] An arrow after a group gives a message that says a link cannot hold a group, and to write the group on its own line.
 - [ ] A test holds `Services { Orders } -> Postgres` and `G{ A, B } -> C` to that message.
+
+## 2026-11-28
+
+Checked 2026-11-28: the summary of E0001 already says an arrow after a block. The work is a new message on E0001, not a new code.
