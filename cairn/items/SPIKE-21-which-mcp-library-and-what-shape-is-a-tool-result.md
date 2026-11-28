@@ -125,18 +125,18 @@ without reading the array.
 
 ### Evidence
 
-The prototype is in `spikes/mcp/`. It is a separate Cargo project with an
-empty `[workspace]`, so it is not part of the crate or of `scripts/task`. Its
-`check` is a stand-in: it reports each `-->` and offers `->` as a safe fix,
-because the parser does not exist yet.
+The prototype was a separate Cargo project with an empty `[workspace]`, so it
+was not part of the crate or of `scripts/task`. It was removed in 0160. Its
+`check` was a stand-in: it reported each `-->` and offered `->` as a safe fix,
+because the parser did not exist yet. The server that replaced it is `horsegirl
+mcp` (0038). Its scripted client test is `crates/horsegirl/tests/mcp.rs`.
 
 1. A real client answered. `npx @modelcontextprotocol/inspector@2.16.0 --cli
    ./target/debug/horsegirl-mcp-spike --method tools/call --tool-name check
    --tool-arg 'source=Café --> Payments'` exited 0 and printed the result
    above as `structuredContent`, one text block with the same JSON, and
-   `"isError": false`. `spikes/mcp/check.golden.json` is that
-   `structuredContent`, and `cargo test` in `spikes/mcp` compares the
-   prototype with it.
+   `"isError": false`. The prototype's golden file held that
+   `structuredContent`. The golden file was removed in 0160.
 2. The wire, captured with `tee`, shows the reference client speaks the
    legacy era: `initialize` with `"protocolVersion":"2025-11-25"`, then
    `notifications/initialized`, `tools/list` and `tools/call`.
