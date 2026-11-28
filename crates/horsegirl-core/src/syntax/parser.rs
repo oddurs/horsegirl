@@ -7,7 +7,7 @@ use std::ops::Range;
 
 use super::lexer::lex;
 use super::{Confidence, Diagnostic, Edit, Element, Fix, Node, NodeKind, Parse, Token, TokenKind};
-use crate::check::LENSES;
+use crate::check::{LENSES, near_lens};
 
 /// Braces nest this deep and no deeper. The parser calls itself once for each
 /// level, so a file of ten thousand `{` must not reach the end of the stack.
@@ -1181,7 +1181,9 @@ impl<'s> Parser<'s> {
     /// A line that starts with `show` is a `show` line unless it holds an
     /// arrow, a comma, a colon or a brace. Then `show` is a word of a name.
     /// `show`, a lens and `of`, `from` or `by` always start a `show` line, so
-    /// a reserved character after them is a mistake in the argument.
+    /// a reserved character after them is a mistake in the argument. A lens
+    /// one edit from a known lens counts as a lens here. Any other word does
+    /// not, or `show room of Mirrors -> Hall` would stop being a link.
     fn is_show_line(&self) -> bool {
         if self.show_argument(self.pos).is_some() {
             return true;
@@ -1207,8 +1209,9 @@ impl<'s> Parser<'s> {
     fn show_argument(&self, at: usize) -> Option<usize> {
         let lens = at + 2;
         let spaced = |index: usize| self.kind_at(index) == Some(TokenKind::Space);
-        let is_lens =
-            self.kind_at(lens) == Some(TokenKind::Word) && LENSES.contains(&self.tokens[lens].text);
+        let is_lens = self.kind_at(lens) == Some(TokenKind::Word)
+            && (LENSES.contains(&self.tokens[lens].text)
+                || near_lens(self.tokens[lens].text).is_some());
         if !spaced(at + 1) || !is_lens || !spaced(lens + 1) {
             return None;
         }
@@ -1227,16 +1230,49 @@ impl<'s> Parser<'s> {
         if self.show_parts(into) {
             return Ok(NodeKind::Show);
         }
-        if let Some(first) = argument
-            && let Some(error) = self.bad_argument(first)
-        {
-            return Err(error);
+        if let Some(first) = argument {
+            // The lens comes first: the fix of the argument cannot be applied
+            // with confidence to a line that names no lens.
+            if let Some(error) = self.misspelt_lens(start) {
+                return Err(error);
+            }
+            if let Some(error) = self.bad_argument(first) {
+                return Err(error);
+            }
         }
         Err(diagnostic(
             "E0008",
             self.span_at(start).start..self.span_at(self.extent(start, Text::Label) - 1).end,
             "A `show` line is `show` and a lens, as in `show flow`, or with `of`, `from` or `by` and a name, as in `show sequence of checkout`. A thing with the name `show` is written `\"show\"`.",
         ))
+    }
+
+    /// E0300 for a `show` line whose lens is one edit from a known lens, when
+    /// the line is also wrong elsewhere. `check` gives the same code for a
+    /// line that parses, but a line that does not parse never reaches it.
+    fn misspelt_lens(&self, start: usize) -> Option<Diagnostic> {
+        let lens = start + 2;
+        let word = self.tokens[lens].text;
+        let near = near_lens(word)?;
+        let span = self.tokens[lens].span();
+        Some(Diagnostic {
+            fix: Some(Fix {
+                confidence: Confidence::Safe,
+                description: format!("Replace `{word}` with `{near}`."),
+                edits: vec![Edit {
+                    span: span.clone(),
+                    text: near.to_owned(),
+                }],
+            }),
+            ..diagnostic(
+                "E0300",
+                span,
+                format!(
+                    "`{word}` is not a lens. Write one of: {}.",
+                    LENSES.join(", ")
+                ),
+            )
+        })
     }
 
     /// The error for an argument of a `show` line that holds a comma, or a

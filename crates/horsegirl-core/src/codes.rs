@@ -58,7 +58,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "E0300",
-        summary: "A `show` line names a lens that does not exist. The message lists the lenses, and a lens one edit from a known lens gets a safe fix.",
+        summary: "A `show` line names a lens that does not exist. The message lists the lenses, and a lens one edit from a known lens gets a safe fix. A line with such a lens and `of`, `from` or `by` is a `show` line, so the lens is named first even when the argument is also wrong.",
     },
     Code {
         code: "E0301",

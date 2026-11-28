@@ -591,6 +591,15 @@ fn guesses(model: &Model) -> Vec<Diagnostic> {
         .collect()
 }
 
+/// The lens that is one edit from `word`. No two lenses are within two edits
+/// of each other, so there is at most one.
+pub(crate) fn near_lens(word: &str) -> Option<&'static str> {
+    LENSES
+        .iter()
+        .copied()
+        .find(|lens| distance(word, lens) == 1)
+}
+
 /// E0300: a `show` line that names no lens. A lens one edit from a known lens
 /// gets a safe fix, because no two lenses are within two edits of each other.
 fn lenses(model: &Model) -> Vec<Diagnostic> {
@@ -599,7 +608,7 @@ fn lenses(model: &Model) -> Vec<Diagnostic> {
         .iter()
         .filter(|show| !LENSES.contains(&show.lens.as_str()))
         .map(|show| {
-            let near = LENSES.iter().find(|lens| distance(&show.lens, lens) == 1);
+            let near = near_lens(&show.lens);
             Diagnostic {
                 code: "E0300",
                 span: show.span.clone(),
@@ -613,7 +622,7 @@ fn lenses(model: &Model) -> Vec<Diagnostic> {
                     description: format!("Replace `{}` with `{lens}`.", show.lens),
                     edits: vec![Edit {
                         span: show.span.clone(),
-                        text: (*lens).to_owned(),
+                        text: lens.to_owned(),
                     }],
                 }),
             }

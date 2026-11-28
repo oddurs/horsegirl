@@ -626,6 +626,20 @@ fn a_show_line_with_a_mistake_in_its_argument_is_still_a_show_line() {
         assert_eq!(error.fix, None, "{source}");
         assert_eq!(kinds(&parse(source).tree), [NodeKind::Error], "{source}");
     }
+    // A lens one edit from a known lens starts a `show` line, and the lens is
+    // the first error. Any other word leaves a link a link.
+    let error = only("show flwo from Sensors: wind");
+    assert_eq!(error.code, "E0300");
+    assert!(error.message.contains("flow"), "{}", error.message);
+    assert_eq!(
+        fixed("show flwo from Sensors: wind"),
+        "show flow from Sensors: wind"
+    );
+    assert_eq!(read("show room of Mirrors -> Hall\n").1, [""; 0]);
+    assert_eq!(
+        kinds(&parse("show room of Mirrors -> Hall").tree),
+        [NodeKind::Link]
+    );
     // A link or a group after the lens is an error in the show line too.
     for (source, code) in [
         ("show flow of A -> B", "E0004"),
