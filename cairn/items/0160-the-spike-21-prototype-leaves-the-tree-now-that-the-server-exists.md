@@ -3,12 +3,12 @@ id: 160
 uid: 78a6dc66-bb5e-42c3-be6b-902d80120a6c
 title: The SPIKE-21 prototype leaves the tree now that the server exists
 type: chore
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-28
 created: 2026-11-25
 updated: 2026-11-28
+closed_at: 2026-11-28
 priority: p2
 surface: none
 area: mcp
