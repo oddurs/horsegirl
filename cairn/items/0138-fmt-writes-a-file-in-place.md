@@ -3,10 +3,10 @@ id: 138
 uid: 91b31eb1-cca9-4296-9062-59541794218d
 title: fmt writes a file in place
 type: feature
-status: backlog
+status: planned
 milestone: v0.2
 created: 2026-11-25
-updated: 2026-11-26
+updated: 2026-11-28
 priority: p1
 risk: low
 surface: cli

@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 25 done
+`··········` 0% · 0 of 26 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -41,10 +41,11 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`BUG-176`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-176-a-label-has-a-place-that-no-line-crosses-when-two-lines-run-beside-its-path.md) A label has a place that no line crosses when two lines run beside its path <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-178`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-178-three-or-more-loops-of-one-node-draw-no-line-through-the-label-of-another-loop.md) Three or more loops of one node draw no line through the label of another loop <sup>bug · p3 · layout</sup>
 - [ ] [`0181`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0181-a-host-sets-the-margin-of-a-drawing.md) A host sets the margin of a drawing <sup>feature · p2 · cli</sup>
+- [ ] [`ADR-192`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-192-whether-a-file-can-define-a-theme-and-in-what-syntax.md) Whether a file can define a theme, and in what syntax <sup>decision · p2 · language</sup>
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 35 done · due 2027-03-31
+`··········` 0% · 0 of 43 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -57,14 +58,14 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0061`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0061-query-ask-the-facts-about-paths-and-owners.md) query: ask the facts about paths and owners <sup>feature · p1 · describe</sup>
 - [ ] [`0062`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0062-add-append-a-fact-without-rewriting-the-file.md) add: append a fact without rewriting the file <sup>feature · p1 · cli</sup>
 - [ ] [`0063`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0063-a-text-backend-for-terminals.md) A text backend for terminals <sup>feature · p1 · render</sup>
-- [ ] [`0064`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0064-read-mermaid-flowcharts-and-sequence-diagrams.md) Read Mermaid flowcharts and sequence diagrams <sup>feature · p0 · interop</sup>
-- [ ] [`0065`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0065-write-mermaid-for-hosts-that-do-not-know-horsegirl.md) Write Mermaid for hosts that do not know horsegirl <sup>feature · p1 · interop</sup>
-- [ ] [`0066`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0066-themes-pick-one-change-tokens-check-contrast.md) Themes: pick one, change tokens, check contrast <sup>feature · p1 · render</sup>
+- [ ] [`0064`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0064-read-mermaid-flowcharts.md) Read Mermaid flowcharts <sup>feature · p0 · interop</sup>
+- [ ] [`0065`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0065-write-mermaid-for-hosts-that-do-not-know-horsegirl.md) Write Mermaid for hosts that do not know horsegirl <sup>feature · p0 · interop</sup>
+- [ ] [`0066`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0066-themes-pick-one-with-theme-and-check-its-contrast.md) Themes: pick one with --theme and check its contrast <sup>feature · p1 · render</sup>
 - [ ] [`0067`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0067-a-webassembly-build-and-an-npm-package.md) A WebAssembly build and an npm package <sup>feature · p0 · wasm</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 - [ ] [`0069`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0069-mcp-tools-for-describe-suggest-query-and-add.md) MCP tools for describe, suggest, query and add <sup>feature · p0 · mcp</sup>
-- [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-model-families.md) Benchmark the read-back, across three model families <sup>feature · p1 · bench</sup>
-- [ ] [`0071`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0071-a-github-action-that-checks-and-draws-every-file.md) A GitHub Action that checks and draws every file <sup>feature · p1 · workflow</sup>
+- [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>
+- [ ] [`0071`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0071-a-github-action-that-checks-and-draws-every-file.md) A GitHub Action that checks and draws every file <sup>feature · p0 · workflow</sup>
 - [ ] [`0072`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0072-a-picture-budget-that-folds-groups.md) A picture budget that folds groups <sup>feature · p1 · lens</sup>
 - [ ] [`0073`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0073-select-what-a-lens-shows-with-where.md) Select what a lens shows with where <sup>feature · p2 · lens</sup>
 - [ ] [`0074`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0074-a-reference-page-for-every-lens.md) A reference page for every lens <sup>docs · p1 · site</sup>
@@ -75,7 +76,7 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0150`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0150-the-route-phase-orders-the-upright-lines-of-a-corridor-in-less-than-cubic-time.md) The route phase orders the upright lines of a corridor in less than cubic time <sup>chore · p2 · layout</sup>
 - [ ] [`0155`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0155-the-pass-search-of-the-order-phase-takes-less-than-50-ms-on-a-graph-of-100-nodes.md) The pass search of the order phase takes less than 50 ms on a graph of 100 nodes <sup>chore · p1 · layout</sup>
 - [ ] [`BUG-156`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-156-a-show-line-with-a-misspelt-lens-and-a-bad-argument-becomes-a-thing.md) A show line with a misspelt lens and a bad argument becomes a thing <sup>bug · p2 · language</sup>
-- [ ] [`0157`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0157-a-file-with-more-than-one-show-line-draws-each-of-them.md) A file with more than one show line draws each of them <sup>feature · p1 · cli</sup>
+- [ ] [`0157`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0157-a-file-with-more-than-one-show-line-draws-each-of-them.md) A file with more than one show line draws each of them <sup>feature · p0 · cli</sup>
 - [ ] [`0160`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0160-the-spike-21-prototype-leaves-the-tree-now-that-the-server-exists.md) The SPIKE-21 prototype leaves the tree now that the server exists <sup>chore · p2 · mcp</sup>
 - [ ] [`BUG-167`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-167-an-arrow-after-a-group-says-that-a-link-cannot-hold-a-group.md) An arrow after a group says that a link cannot hold a group <sup>bug · p2 · language</sup>
 - [ ] [`BUG-168`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-168-fewer-crossings-between-ranks-never-give-more-crossings-in-the-drawing.md) Fewer crossings between ranks never give more crossings in the drawing <sup>bug · p2 · layout</sup>
@@ -83,6 +84,14 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`BUG-177`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-177-the-svg-of-a-wide-labelled-fan-grows-with-the-square-of-the-fan.md) The SVG of a wide labelled fan grows with the square of the fan <sup>bug · p2 · render</sup>
 - [ ] [`BUG-180`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-180-each-label-sits-on-a-part-of-the-line-that-only-its-own-link-uses.md) Each label sits on a part of the line that only its own link uses <sup>bug · p1 · layout</sup>
 - [ ] [`0182`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0182-a-mermaid-header-line-such-as-graph-td-gets-a-note-with-a-fix-that-removes-it.md) A Mermaid header line such as graph TD gets a note with a fix that removes it <sup>feature · p2 · check</sup>
+- [ ] [`0183`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0183-a-push-survives-a-pre-push-check-that-outlasts-the-idle-ssh-connection.md) A push survives a pre-push check that outlasts the idle SSH connection <sup>chore · p1 · workflow</sup>
+- [ ] [`0185`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0185-show-of-names-a-story-that-exists-and-a-story-keeps-the-right-fix-for-a-colon.md) show of names a story that exists, and a story keeps the right fix for a colon <sup>feature · p0 · model</sup>
+- [ ] [`SPIKE-186`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-186-what-does-the-scene-hold-for-steps-lifelines-and-lanes-and-is-it-one-solver-or-two.md) What does the scene hold for steps, lifelines and lanes, and is it one solver or two? <sup>spike · p0 · layout</sup>
+- [ ] [`SPIKE-187`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-187-can-a-terminal-picture-of-the-reference-file-fit-in-100-columns-and-how.md) Can a terminal picture of the reference file fit in 100 columns, and how? <sup>spike · p1 · render</sup>
+- [ ] [`SPIKE-188`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-188-how-does-the-benchmark-state-an-intent-and-score-a-read-back-against-it-with-no-judge.md) How does the benchmark state an intent and score a read-back against it with no judge? <sup>spike · p1 · bench</sup>
+- [ ] [`BUG-193`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-193-the-safe-fix-for-a-mermaid-label-in-pipes-makes-a-thing-named-after-the-label.md) The safe fix for a Mermaid label in pipes makes a thing named after the label <sup>bug · p0 · check</sup>
+- [ ] [`SPIKE-194`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-194-how-do-the-parts-of-a-mermaid-sequence-diagram-map-to-a-story.md) How do the parts of a Mermaid sequence diagram map to a story? <sup>spike · p1 · interop</sup>
+- [ ] [`0195`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0195-read-mermaid-sequence-diagrams-into-a-story.md) Read Mermaid sequence diagrams into a story <sup>feature · p1 · interop</sup>
 
 ## v0.3 — Canter
 

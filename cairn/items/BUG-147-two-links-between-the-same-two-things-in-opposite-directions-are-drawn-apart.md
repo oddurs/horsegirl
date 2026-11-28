@@ -3,10 +3,10 @@ id: 147
 uid: 61cd95bd-0d87-417c-9478-789f15a1a3d3
 title: Two links between the same two things in opposite directions are drawn apart
 type: bug
-status: backlog
+status: planned
 milestone: v0.2
 created: 2026-11-25
-updated: 2026-11-26
+updated: 2026-11-28
 priority: p1
 risk: low
 surface: none

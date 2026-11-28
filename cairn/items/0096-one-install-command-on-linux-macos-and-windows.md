@@ -9,7 +9,7 @@ depends_on:
 - 42
 - 67
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-11-28
 priority: p0
 risk: medium
 surface: none
@@ -31,3 +31,7 @@ Publish to Homebrew, npm and crates.io, add Windows binaries, and verify each in
 
 - [ ] CI installs from each channel on Linux, macOS and Windows and runs `horsegirl spec`.
 - [ ] The README lists one command for each platform.
+
+## 2026-11-28
+
+ADR-189 decided: this item adds a bin to the existing npm package horsegirl, which runs the wasm32-wasip1 build of the command under Node. Check first that Node's WASI support is no longer experimental, and record the Node version.

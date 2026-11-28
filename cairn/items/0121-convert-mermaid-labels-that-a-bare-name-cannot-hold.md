@@ -3,13 +3,13 @@ id: 121
 uid: 2a3ad3e6-a4b6-4ca6-9b69-35abc3224785
 title: Convert Mermaid labels that a bare name cannot hold
 type: feature
-status: backlog
+status: planned
 milestone: v0.2
 depends_on:
 - 64
 - 119
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-11-28
 priority: p2
 risk: low
 surface: cli
@@ -32,5 +32,4 @@ SPIKE-17 found three kinds of Mermaid label that do not map to a bare horsegirl 
 
 - [ ] `api["api<br/><sub>django :8000</sub>"]` converts to the thing `api` with one `note` fact whose value is `django :8000`, written in the form ADR-119 decides, and the output parses back to that one fact.
 - [ ] `wally["wally<br/>install, list"]` converts to the thing `wally` with one `note` fact whose value is `install, list`, and the output parses back to that one fact.
-- [ ] Two nodes labelled `true` in one flowchart convert to two things, and `convert` prints one warning that names both source lines.
-- [ ] Every flowchart in `corpus/flowcharts` converts, and no two Mermaid nodes of one flowchart become one thing.
+- [ ] The number of `note` facts in the converted corpus equals the 169 names with a line break that SPIKE-17 counted.

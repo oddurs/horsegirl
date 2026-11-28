@@ -3,13 +3,15 @@ id: 57
 uid: a490f22b-3f49-42cd-947c-40b86f8f7d28
 title: sequence
 type: lens
-status: backlog
+status: planned
 milestone: v0.2
 depends_on:
 - 55
 - 56
+- 59
+- 186
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-11-28
 priority: p0
 risk: medium
 surface: language
@@ -47,3 +49,6 @@ show sequence of checkout
 - [ ] `describe` reads the picture back as text.
 - [ ] Missing facts produce a diagnostic that names them.
 - [ ] The lens is in the language reference with its dials.
+
+- [ ] `show sequence` in a file with no story gives E0301, and the message says to write `story <name> { ... }`.
+- [ ] A step `B -> A` that follows an open step `A -> B` is drawn as a reply. A test holds this.

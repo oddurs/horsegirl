@@ -3,10 +3,10 @@ id: 150
 uid: 9395b669-8c09-4249-ab28-b92a0c70c8a0
 title: The route phase orders the upright lines of a corridor in less than cubic time
 type: chore
-status: backlog
+status: planned
 milestone: v0.2
 created: 2026-11-25
-updated: 2026-11-26
+updated: 2026-11-28
 priority: p2
 risk: low
 surface: none
@@ -32,3 +32,7 @@ From item 0122: tracks in route.rs now has a second loop after the row is built.
 ## 2026-11-26
 
 Triage: v0.2 at p2, with 0155: the playground needs the layout fast on large files.
+
+## 2026-11-28
+
+Measured 2026-11-28 with links Ai -> Bi and Ai -> B(i+1 mod n): draw took 0.17 s at n=400 and 8.8 s at n=1600. Commit the generator as an example or a test, and time layout() alone.
