@@ -12,7 +12,7 @@ depends_on:
 - 188
 created: 2026-11-25
 updated: 2026-11-28
-priority: p1
+priority: p0
 risk: medium
 surface: none
 effort: l
@@ -41,3 +41,7 @@ SPIKE-188 decides the intent format and the scoring rule. A run is labelled `m1`
 ## Proposed priority: p1 -> p0 (Oddur Sigurdsson, 2026-11-28)
 
 Milestone 0008 has a criterion that this item delivers. Criterion 2 is the 9 in 10 seeded catch rate, and only this item measures it.
+
+## Accepted priority: p0 (Oddur Sigurdsson, 2026-11-28)
+
+Proposed by Oddur Sigurdsson on 2026-11-28.

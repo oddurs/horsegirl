@@ -33,6 +33,8 @@ A crate `crates/horsegirl-wasm` builds for `wasm32-unknown-unknown`, with a smal
 
 A scratch build measured 162,995 B after gzip at `opt-level=s`, and 141,437 B at `opt-level=z` (2026-11-28). The budget below leaves about 95 KB for the new lenses, `describe` and the importer.
 
+ADR-189 decided: this item publishes the library as the package `horsegirl`. The command joins the same package in 0096.
+
 ## Acceptance criteria
 
 - [ ] The `.wasm` file plus its JavaScript is at most 262,144 B after `gzip -9`. CI prints the size and fails above it.

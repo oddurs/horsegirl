@@ -9,7 +9,7 @@ depends_on:
 - 64
 created: 2026-11-25
 updated: 2026-11-28
-priority: p1
+priority: p0
 risk: medium
 surface: cli
 effort: m
@@ -37,3 +37,7 @@ Ids are `n1` to `nN`, and each name is the label. A group becomes a `subgraph`, 
 ## Proposed priority: p1 -> p0 (Oddur Sigurdsson, 2026-11-28)
 
 Milestone 0008 has a criterion that this item delivers. The Ships line says Mermaid goes out, and criterion 4 now states it.
+
+## Accepted priority: p0 (Oddur Sigurdsson, 2026-11-28)
+
+Proposed by Oddur Sigurdsson on 2026-11-28.

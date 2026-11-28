@@ -34,3 +34,5 @@ Give each lens a budget of things. Over the budget, fold groups into single boxe
 - [ ] A file of 61 things in four groups draws at most 60 boxes, and N0300 names the four groups.
 - [ ] `show flow at depth 1` draws each top-level group as one box.
 - [ ] The budget constant and the depth clause are in `docs/reference.md`.
+
+- [ ] `crates/horsegirl-core/src/spec.txt` holds the show line that ADR-190 gives, unless 0073 added it first.

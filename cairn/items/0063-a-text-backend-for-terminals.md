@@ -12,7 +12,7 @@ depends_on:
 created: 2026-11-25
 updated: 2026-11-28
 priority: p1
-risk: medium
+risk: high
 surface: cli
 effort: l
 area: render
@@ -39,3 +39,7 @@ The scene is in pixels, and the box widths of the reference file alone come to a
 ## Proposed risk: medium -> high (Oddur Sigurdsson, 2026-11-28)
 
 A terminal grid may need its own layout, which breaks the rule that a backend reads only the scene (SPIKE-187).
+
+## Accepted risk: high (Oddur Sigurdsson, 2026-11-28)
+
+Proposed by Oddur Sigurdsson on 2026-11-28.

@@ -38,3 +38,5 @@ ADR-190 decides the grammar. A field or value that matches nothing is E0304, whi
 - [ ] An unknown field is an error that lists the fields the file uses.
 
 - [ ] `show flow where owner is Nobody` gives E0304, and the message lists the owners the file has.
+
+- [ ] `crates/horsegirl-core/src/spec.txt` holds the show line that ADR-190 gives, unless 0072 added it first.
