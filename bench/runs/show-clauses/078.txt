@@ -1,0 +1,3 @@
+```
+Editor -> "Renderer @pixi/react": calls
+```

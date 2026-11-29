@@ -1,0 +1,4 @@
+```
+Search -> Index
+Search -> Spellcheck: suggest ?
+```

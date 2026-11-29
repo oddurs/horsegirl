@@ -6,6 +6,7 @@ horsegirl in one page
 4 A story is links in order.               story S { ... }
 5 show picks a lens.                       show flow | sequence of S | lanes of S
                                            matrix | rings from T | seams by owner
+  show L of S at depth N where F is V: any clause, any order.
 
 -x forbids a link.  A final ? marks a guess.
 Quote a name or a value that holds  , : { } @ ->  as in  "Sensors: wind" -> Hub

@@ -1,0 +1,7 @@
+```
+Web app -> Orders
+Orders -> Payments
+Web app { owner: Apps }
+Orders { owner: Commerce }
+Payments { owner: Commerce }
+```

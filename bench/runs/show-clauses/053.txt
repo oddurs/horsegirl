@@ -1,0 +1,7 @@
+```
+Web app, Mobile app -> Gateway
+Web app, Mobile app -x Postgres: never directly
+Gateway -> Postgres
+```
+
+I did not run `check`. The card gives no example of a `-x` line, so I wrote it as `->` with `-x` in its place, and that form is a guess.

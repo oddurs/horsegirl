@@ -1,0 +1,8 @@
+```
+story upload {
+  Client -> Upload API: file
+  Upload API -> Bucket: store
+}
+
+-x Client -> Bucket
+```

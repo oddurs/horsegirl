@@ -40,6 +40,7 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(guesses(model));
     diagnostics.extend(lenses(model));
     diagnostics.extend(needs(model));
+    diagnostics.extend(budgets(model));
     sort(&mut diagnostics);
     diagnostics
 }
@@ -653,6 +654,72 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
                 fix: None,
             });
         }
+    }
+    found
+}
+
+/// The most groups that N0300 names as open. A file with more lists the rest
+/// as a count, so the note stays short.
+const OPEN_NAMED: usize = 10;
+
+/// N0300: a picture with more boxes than the budget of its lens, so it folds
+/// groups. A file with no `show` line draws as flow, and its note points at
+/// the start of the file.
+fn budgets(model: &Model) -> Vec<Diagnostic> {
+    let pictures: Vec<(&str, Option<usize>, std::ops::Range<usize>)> = if model.shows.is_empty() {
+        vec![("flow", None, 0..0)]
+    } else {
+        model
+            .shows
+            .iter()
+            .map(|show| (show.lens.as_str(), show.depth, show.span.clone()))
+            .collect()
+    };
+    let name = |&(group, inside): &(ThingId, usize)| {
+        format!("`{}` ({inside} things)", model.things[group].name)
+    };
+    let mut found = Vec::new();
+    for (lens, depth, span) in pictures {
+        let Some(lens) = crate::lens::find(lens) else {
+            continue;
+        };
+        let folds = crate::lens::folds(model, lens, depth);
+        if folds.budget.is_empty() {
+            continue;
+        }
+        let folded: Vec<String> = folds.budget.iter().map(name).collect();
+        let mut open: Vec<String> = folds.open.iter().take(OPEN_NAMED).map(name).collect();
+        if folds.open.len() > OPEN_NAMED {
+            open.push(format!("{} more", folds.open.len() - OPEN_NAMED));
+        }
+        let open = if open.is_empty() {
+            String::new()
+        } else {
+            format!(" It keeps open: {}.", open.join(", "))
+        };
+        // With one top-level thing, `at depth 1` draws one box, so the note
+        // does not offer it.
+        let top = model.things.iter().filter(|t| t.parent.is_none()).count();
+        let depth_hint = if top > 1 {
+            format!(
+                " `show {} at depth 1` folds every top-level group.",
+                lens.name
+            )
+        } else {
+            String::new()
+        };
+        found.push(Diagnostic {
+            code: "N0300",
+            span,
+            message: format!(
+                "The `{}` picture would draw {} boxes, and it draws at most {}. It folds the largest groups, inner groups first, into one box each: {}.{open} To see inside a folded group, draw it from a file that holds that group and its links.{depth_hint}",
+                lens.name,
+                folds.boxes,
+                lens.budget,
+                folded.join(", "),
+            ),
+            fix: None,
+        });
     }
     found
 }

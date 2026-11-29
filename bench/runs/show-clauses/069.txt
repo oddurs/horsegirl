@@ -1,0 +1,12 @@
+```
+SRE
+Product
+Pager { owner: SRE }
+Status page { owner: SRE }
+Support desk { owner: Product }
+story incident {
+  Pager -> Status page: alert
+  Status page -> Support desk: inform
+}
+show lanes of incident
+```

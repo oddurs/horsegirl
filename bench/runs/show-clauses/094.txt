@@ -1,0 +1,13 @@
+```
+Services { Orders, Payments, Notify }
+Orders { owner: Commerce }
+Payments { owner: Commerce }
+Notify { owner: Growth }
+Web app, Mobile app -> API gateway
+API gateway -> Orders
+Orders -> Payments
+Payments -> Notify
+Web app, Mobile app -x Postgres: never directly
+Orders -> Postgres: save
+show flow
+```

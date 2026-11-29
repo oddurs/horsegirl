@@ -21,7 +21,7 @@ const FORMS: &str = include_str!("fuzz-seed.horse");
 
 /// The pieces that random input is made from. The marks of the language come
 /// more often than they do in real text, so the parser meets odd orders.
-const PIECES: [&str; 40] = [
+const PIECES: [&str; 44] = [
     "->",
     "-x",
     "-",
@@ -49,6 +49,10 @@ const PIECES: [&str; 40] = [
     "of",
     "from",
     "by",
+    "at depth",
+    "where",
+    "is",
+    "1",
     "flow",
     "A",
     "B",

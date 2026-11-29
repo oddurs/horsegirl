@@ -1,0 +1,5 @@
+```
+New API -> New billing
+Old API -> Old billing?
+New API -x Old billing: retired
+```

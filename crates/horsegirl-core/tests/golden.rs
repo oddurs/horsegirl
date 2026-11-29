@@ -53,7 +53,7 @@ fn outputs(source: &str, title: &str) -> Vec<(&'static str, String)> {
         (OUTPUTS[1], diagnostics_json(source, &parse.diagnostics)),
     ];
     if !parse.diagnostics.iter().any(|d| d.code.starts_with('E')) {
-        let scene = lens::draw(&lower(&parse.tree), &FLOW, STYLE);
+        let scene = lens::draw(&lower(&parse.tree), &FLOW, None, STYLE);
         found.push((OUTPUTS[2], svg::draw(&scene, title)));
     }
     found
@@ -349,7 +349,7 @@ fn the_desc_of_each_golden_picture_is_the_read_back_of_its_source() {
         let start = svg.find("<desc>").expect("the picture has a desc") + 6;
         let end = svg.find("</desc>").expect("the desc ends");
         let source = fs::read_to_string(path.with_extension("horse")).unwrap();
-        let scene = lens::draw(&lower(&parse(&source).tree), &FLOW, STYLE);
+        let scene = lens::draw(&lower(&parse(&source).tree), &FLOW, None, STYLE);
         let name = path.display();
         assert_eq!(
             unescape(&svg[start..end]),
@@ -393,7 +393,7 @@ fn every_golden_picture_keeps_the_margin_clear_inside_its_view_box() {
         if parse.diagnostics.iter().any(|d| d.code.starts_with('E')) {
             continue;
         }
-        let scene = lens::draw(&lower(&parse.tree), &FLOW, STYLE);
+        let scene = lens::draw(&lower(&parse.tree), &FLOW, None, STYLE);
         let [x, y, w, h] = view_box(&svg::draw(&scene, "case"));
         for shape in &scene.shapes {
             // A head is as wide as it is long, so the end of a link claims

@@ -37,7 +37,8 @@ pub enum TokenKind {
     Close,
     /// `@`
     At,
-    /// `show`, `story`, `of`, `from` or `by` where the grammar reads it.
+    /// `show`, `story`, `of`, `from`, `by`, `at`, `depth`, `where` or `is`
+    /// where the grammar reads it.
     Keyword,
     /// A final `?`.
     Guess,
@@ -60,7 +61,7 @@ pub enum NodeKind {
     Things,
     /// One or more `Fact`, inside a block.
     Facts,
-    /// `show Lens`, or `show Lens of Arg`.
+    /// `show Lens`, and in any order `of Arg`, `Depth` and `Where`.
     Show,
     /// `story Name Block`
     Story,
@@ -77,6 +78,10 @@ pub enum NodeKind {
     Lens,
     /// The name after `of`, `from` or `by` on a `show` line.
     Arg,
+    /// `at depth` and a whole number, on a `show` line.
+    Depth,
+    /// `where Key is Value`, on a `show` line.
+    Where,
     /// `@` and the path after it.
     Cite,
     /// A line that the parser cannot read. It holds tokens and blocks only.

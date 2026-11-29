@@ -1,0 +1,5 @@
+```
+Office { Router, Printer, File server }
+Router -> Internet
+Laptops -> Router, Printer, File server
+```

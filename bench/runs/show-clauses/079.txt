@@ -1,0 +1,3 @@
+```horsegirl
+Mailer -> "Hello {name}": render
+```

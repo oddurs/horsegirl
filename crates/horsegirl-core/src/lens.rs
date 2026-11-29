@@ -9,7 +9,7 @@
 use std::fmt;
 
 use crate::layout::{self, End, Graph, Group, Layout, Node};
-use crate::model::{Model, ThingId};
+use crate::model::{Link, Model, Rule, Thing, ThingId};
 use crate::scene::{self, Placement, Scene};
 use crate::text::{self, Style};
 
@@ -66,7 +66,15 @@ pub struct Lens {
     pub dials: &'static [Dial],
     pub needs: &'static [Need],
     pub solver: Solver,
+    /// The most boxes that a picture of this lens draws. Past it, the
+    /// picture folds groups into one box each. See [`folds`].
+    pub budget: usize,
 }
+
+/// The budget of every lens: the most boxes that one picture draws, where a
+/// thing and a group are one box each. A picture with more is too dense to
+/// read. The largest file of the layout corpus draws 43 boxes, and stays whole.
+pub const BUDGET: usize = 60;
 
 /// The flow lens: what depends on what.
 pub const FLOW: Lens = Lens {
@@ -88,6 +96,7 @@ pub const FLOW: Lens = Lens {
     ],
     needs: &[Need::Links],
     solver: Solver::Layered,
+    budget: BUDGET,
 };
 
 /// Every lens that this version draws.
@@ -252,10 +261,207 @@ pub fn place(model: &Model, bound: &Bound, picture: &Layout) -> Placement {
     placement
 }
 
-/// The picture of `model` through `lens`: bind, solve, place, and mark the
-/// fact that picks the colour of each thing.
+/// The groups that a picture folds into one box each.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Folds {
+    /// The groups at the last level that `at depth` draws, in the order of
+    /// first mention.
+    pub depth: Vec<ThingId>,
+    /// The groups that keep the picture within the budget of its lens, in
+    /// the order of folding: innermost, then largest, first. Each has the number of things
+    /// inside it that the picture would draw without the fold.
+    pub budget: Vec<(ThingId, usize)>,
+    /// The groups that stay open, in the order of first mention, each with
+    /// the number of things inside it that the picture draws.
+    pub open: Vec<(ThingId, usize)>,
+    /// The boxes that the picture would draw with the depth folds alone.
+    pub boxes: usize,
+}
+
+impl Folds {
+    /// Every folded group: the depth folds, then the budget folds.
+    #[must_use]
+    pub fn all(&self) -> Vec<ThingId> {
+        let budget = self.budget.iter().map(|&(group, _)| group);
+        self.depth.iter().copied().chain(budget).collect()
+    }
+}
+
+/// The groups that a picture of `model` through `lens` folds.
+///
+/// `at depth n` draws `n` levels of things: a top-level thing is at level 1,
+/// and a group at level `n` is one box. Then, while the picture has more boxes
+/// than the budget of the lens, the open group with the most things inside
+/// folds, the first mentioned of equal groups first. Only a group that holds
+/// no open group can fold, so a group folds after the groups inside it. A lens
+/// that draws no group folds nothing.
 #[must_use]
-pub fn draw(model: &Model, lens: &Lens, style: Style) -> Scene {
+pub fn folds(model: &Model, lens: &Lens, depth: Option<usize>) -> Folds {
+    let count = model.things.len();
+    if lens.field(Channel::Inside) != Some(Field::Group) {
+        return Folds {
+            boxes: count,
+            ..Folds::default()
+        };
+    }
+    let ancestors: Vec<Vec<ThingId>> = (0..count)
+        .map(|thing| {
+            std::iter::successors(model.things[thing].parent, |&p| model.things[p].parent).collect()
+        })
+        .collect();
+    let groups = model.groups();
+    // `check` refuses `at depth 0`, which would draw nothing.
+    let folds_at = depth.map(|n| n.max(1));
+    let mut folded: Vec<ThingId> = groups
+        .iter()
+        .copied()
+        .filter(|&group| Some(ancestors[group].len() + 1) == folds_at)
+        .collect();
+    let depth = folded.clone();
+    // The things that the picture draws, and the things inside each group
+    // that it draws.
+    let drawn = |folded: &[ThingId]| -> (usize, Vec<usize>) {
+        let mut inside = vec![0; count];
+        let mut boxes = 0;
+        for chain in &ancestors {
+            if chain.iter().any(|a| folded.contains(a)) {
+                continue;
+            }
+            boxes += 1;
+            for &a in chain {
+                inside[a] += 1;
+            }
+        }
+        (boxes, inside)
+    };
+    let (boxes, _) = drawn(&folded);
+    let mut budget = Vec::new();
+    loop {
+        let (now, inside) = drawn(&folded);
+        if now <= lens.budget {
+            break;
+        }
+        let open: Vec<ThingId> = groups
+            .iter()
+            .copied()
+            .filter(|&group| {
+                !folded.contains(&group) && !ancestors[group].iter().any(|a| folded.contains(a))
+            })
+            .collect();
+        // A group counts the things of every group inside it, so an outer
+        // group would always win and fold the picture into one box. Only the
+        // innermost open groups can fold.
+        let innermost = open
+            .iter()
+            .copied()
+            .filter(|&group| !open.iter().any(|&inner| ancestors[inner].contains(&group)));
+        // The first of equal groups wins, so the reverse of the id breaks a tie.
+        let Some(largest) =
+            innermost.max_by_key(|&group| (inside[group], std::cmp::Reverse(group)))
+        else {
+            break;
+        };
+        folded.push(largest);
+        budget.push((largest, inside[largest]));
+    }
+    let (_, inside) = drawn(&folded);
+    let open = groups
+        .iter()
+        .copied()
+        .filter(|&group| {
+            !folded.contains(&group) && !ancestors[group].iter().any(|a| folded.contains(a))
+        })
+        .map(|group| (group, inside[group]))
+        .collect();
+    Folds {
+        depth,
+        budget,
+        open,
+        boxes,
+    }
+}
+
+/// `model` with each group of `folded` as one box: the things inside it are
+/// gone, and a link or a rule that ends inside it ends at the group. Two
+/// links that become one are one link with the labels of both, and a link
+/// that the fold puts inside one box is gone. With nothing folded, the model
+/// is the same.
+#[must_use]
+pub fn fold(model: &Model, folded: &[ThingId]) -> Model {
+    // The outermost folded group that holds a thing stands for it.
+    let stand_in = |thing: ThingId| {
+        std::iter::successors(Some(thing), |&p| model.things[p].parent)
+            .filter(|at| folded.contains(at))
+            .last()
+            .unwrap_or(thing)
+    };
+    let kept: Vec<ThingId> = (0..model.things.len())
+        .filter(|&thing| stand_in(thing) == thing)
+        .collect();
+    let mut index = vec![0; model.things.len()];
+    for (new, &old) in kept.iter().enumerate() {
+        index[old] = new;
+    }
+    let id = |thing: ThingId| index[stand_in(thing)];
+    let things = kept
+        .iter()
+        .map(|&thing| Thing {
+            parent: model.things[thing].parent.map(id),
+            ..model.things[thing].clone()
+        })
+        .collect();
+    let mut links: Vec<Link> = Vec::new();
+    for link in &model.links {
+        let (from, to) = (id(link.from), id(link.to));
+        // A link that a fold puts inside one box is gone. A link that the
+        // file states from a thing to itself stays.
+        if from == to && link.from != link.to {
+            continue;
+        }
+        match links.iter_mut().find(|l| (l.from, l.to) == (from, to)) {
+            Some(same) => {
+                for label in &link.labels {
+                    if !same.labels.contains(label) {
+                        same.labels.push(label.clone());
+                    }
+                }
+                same.guess &= link.guess;
+            }
+            None => links.push(Link {
+                from,
+                to,
+                ..link.clone()
+            }),
+        }
+    }
+    let mut rules: Vec<Rule> = Vec::new();
+    for rule in &model.rules {
+        let (from, to) = (id(rule.from), id(rule.to));
+        let inside = from == to && rule.from != rule.to;
+        if !inside && !rules.iter().any(|r| (r.from, r.to) == (from, to)) {
+            rules.push(Rule {
+                from,
+                to,
+                ..rule.clone()
+            });
+        }
+    }
+    Model {
+        things,
+        links,
+        rules,
+        shows: model.shows.clone(),
+        // The checks read misplaced names, and a picture does not.
+        misplaced: Vec::new(),
+    }
+}
+
+/// The picture of `model` through `lens`: fold, bind, solve, place, and mark
+/// the fact that picks the colour of each thing. `depth` is the number after
+/// `at depth` on the `show` line.
+#[must_use]
+pub fn draw(model: &Model, lens: &Lens, depth: Option<usize>, style: Style) -> Scene {
+    let model = &fold(model, &folds(model, lens, depth).all());
     let bound = bind(model, lens, style);
     let picture = match lens.solver {
         Solver::Layered => layout::layout(&bound.graph, None),

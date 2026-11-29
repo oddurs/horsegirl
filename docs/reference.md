@@ -178,6 +178,45 @@ names `sequence`, `lanes`, `matrix`, `rings` and `seams` for later versions.
 Each `show` line gives one picture. A file with no `show` line draws as
 flow. [Lenses](lenses.md) states what the flow lens does.
 
+After the lens, a `show` line takes three clauses, in any order and each at
+most once:
+
+```text
+show <lens> [of <name>] [at depth <n>] [where <field> is <value>]
+```
+
+- `of <name>` names a story. `from` and `by` take a name in the same place, as
+  in `show rings from API gateway`.
+- `at depth <n>` draws `n` levels of things. A top-level thing is at level 1,
+  and a group at level `n` is one box, with no part inside it. A link to a part
+  of that group ends at the box. `show flow at depth 1` draws each top-level
+  group as one box. `n` is a whole number from 1, and `at depth 0` gives
+  `E0305`.
+- `where <field> is <value>` names a field, written as a fact key, and a value,
+  written as a fact value. This version reads the clause and does not yet
+  select by it, so the picture draws every thing and `check` gives `W0300`.
+
+A bare name, field or value on a `show` line ends before a word that starts a
+clause the line does not have yet: `of`, `from`, `by`, `where`, or `at depth`.
+The field of a `where` clause also ends before `is`. Write a text that holds
+such a word in double quotes, as in `show sequence of "Sign up by email"`.
+`fmt` writes the clauses in the order above, and adds those quotes.
+
+A clause written twice, a word that starts no clause and a clause with a
+missing part each give `E0008`.
+
+### The budget
+
+A picture draws at most 60 boxes. This number is `lens::BUDGET`, and every
+lens has it. A thing is one box, and a group is one box around its parts.
+A picture with more boxes folds groups until it fits. It folds the open group
+with the most things inside first, and of two equal groups the one that the
+file mentions first. Only a group that holds no open group folds, so a group
+folds after the groups inside it. A folded group is one box, as with `at depth`, and the
+note `N0300` names each folded group and each open group, with the number of
+things inside each one. The folds of `at depth` come first, and the budget
+counts what they leave.
+
 ## The commands
 
 Every command reads standard input when the file is `-` or absent. Every
@@ -372,24 +411,27 @@ from it.
 | `E0005` | Close the double quote on the same line. |
 | `E0006` | Write the name that is missing. |
 | `E0007` | Nest the braces less than 64 deep. |
-| `E0008` | Write `show` and a lens, and `of`, `from` or `by` and a name when the lens needs one. |
+| `E0008` | Write `show` and a lens, then each clause at most once: `of <name>`, `at depth <n>`, `where <field> is <value>`. Write a name that holds a clause word in double quotes. |
 | `E0009` | Put a fact inside braces, and keep names and facts on separate lines. |
 | `E0010` | Write each link on its own line. The fix does it. |
 | `E0011` | Write the Mermaid label after the colon of the link, as in `A -> B: label`, with one target and one label. There is no fix. |
 | `E0300` | Write a lens that exists. The fix replaces a name that is one edit away. |
 | `E0301` | Add a link, or remove the `show` line. |
 | `E0302` | Change that `show` line to a lens that this version draws. The message names them. |
+| `E0305` | Write `at depth 1` or more. The suggested fix writes 1. |
 | `E0412` | Write the name that you meant. The fix does it when only one name is near. |
 | `E0420` | Keep the thing in one group, and write a part in the braces after one name. The suggested fix removes the later name; apply it only when the two mentions mean one thing. |
 | `E0500` | Remove the link, or remove the rule if it no longer holds. |
 | `N0101` | Write the canonical form. The fix does it. |
 | `N0200` | Confirm the guess against the system, then remove the final `?`. |
+| `N0300` | Nothing, or draw less: move a folded group and its links into a file of its own, or write `at depth`. |
 | `W0010` | Nothing. This version does not order a story. |
 | `W0107` | Link the thing, or remove it. |
 | `W0108` | Write the whole name in double quotes, as in `"GET /users/{id}"`. |
 | `W0109` | Write the second link on its own line, or write the label in double quotes. The suggested fix writes the two lines. |
 | `W0110` | Link a thing outside the group to the group, or link two things inside it. The picture leaves the link out. |
 | `W0111` | Write a space before the `?` to mark a guess, or write the name in double quotes to keep the `?` in it. The fix adds the space. |
+| `W0300` | Remove the `where` clause, or keep it and expect every thing in the picture. |
 
 These files each show one mistake:
 

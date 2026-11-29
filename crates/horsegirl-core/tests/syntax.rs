@@ -595,6 +595,125 @@ fn a_show_line_names_a_lens_and_an_argument() {
     assert_eq!(read("show room -> Hall\n").1, [""; 0]);
 }
 
+// ADR-190: `show <lens> [of <story>] [at depth <n>] [where <field> is <value>]`,
+// with the clauses in any order.
+#[test]
+fn a_show_line_reads_its_clauses_in_any_order() {
+    for source in [
+        "show flow at depth 1\n",
+        "show flow where owner is Commerce\n",
+        "show sequence of checkout at depth 2 where owner is Commerce\n",
+        "show sequence where owner is Commerce of checkout at depth 2\n",
+        "show flow at depth 10 of Sign up by email\n",
+    ] {
+        let (tree, codes) = read(source);
+        // Nothing selects by `where` yet, so the line warns.
+        let expected: &[&str] = if source.contains("where") {
+            &["W0300"]
+        } else {
+            &[]
+        };
+        assert_eq!(codes, expected, "{source:?}");
+        assert_eq!(kinds(&parse(source).tree), [NodeKind::Show], "{tree}");
+    }
+    // A bare name ends before a clause that the line has not had.
+    let tree = read("show sequence of Sign up at depth 2\n").0;
+    assert!(tree.contains("Arg \"Sign up\""), "{tree}");
+    assert!(tree.contains("Depth \"at depth 2\""), "{tree}");
+    let tree = read("show flow where team lead is Ann of Arc\n").0;
+    assert!(tree.contains("Key \"team lead\""), "{tree}");
+    assert!(tree.contains("Value \"Ann\""), "{tree}");
+    assert!(tree.contains("Arg \"Arc\""), "{tree}");
+}
+
+// Before W0300, `show flow where owner is Nobody` passed `check` and drew
+// every thing, with nothing to say that the clause selected nothing.
+#[test]
+fn a_where_clause_warns_that_it_selects_nothing() {
+    let source = "show flow at depth 2 where owner is Nobody\n";
+    let warning = only(source);
+    assert_eq!(warning.code, "W0300");
+    assert_eq!(&source[warning.span.clone()], "where owner is Nobody");
+    assert!(
+        warning.message.contains("draws every thing"),
+        "{}",
+        warning.message
+    );
+    // A line that fails to read states no clause, so it has no warning.
+    assert_eq!(
+        read("show flow where owner is A at depth 1 at depth 2\n").1,
+        ["E0008"]
+    );
+}
+
+#[test]
+fn a_clause_written_twice_names_both() {
+    let error = only("show flow at depth 1 at depth 2\n");
+    assert_eq!(error.code, "E0008");
+    assert_eq!(error.span, 21..31);
+    assert!(
+        error.message.contains("`at depth 1` and `at depth 2`"),
+        "{}",
+        error.message
+    );
+    let error = only("show flow where a is b at depth 1 where c is d\n");
+    assert!(
+        error.message.contains("`where a is b` and `where c is d`"),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn a_word_that_starts_no_clause_lists_the_clauses() {
+    for source in ["show flow at level 1\n", "show flow at depth 1 for me\n"] {
+        let error = only(source);
+        assert_eq!(error.code, "E0008", "{source:?}");
+        for clause in [
+            "`of <name>`",
+            "`at depth <n>`",
+            "`where <field> is <value>`",
+        ] {
+            assert!(error.message.contains(clause), "{}", error.message);
+        }
+    }
+}
+
+#[test]
+fn a_misspelt_lens_comes_before_a_word_that_starts_no_clause() {
+    let error = only("show flwo at level 1\n");
+    assert_eq!(error.code, "E0300");
+    assert_eq!(fixed("show flwo at level 1\n"), "show flow at level 1\n");
+    assert_eq!(only("show me the money\n").code, "E0008");
+}
+
+#[test]
+fn a_clause_with_a_part_missing_is_an_error() {
+    for source in [
+        "show flow at depth\n",
+        "show flow at depth one\n",
+        "show flow at depth -1\n",
+        "show flow at depth 99999999999999999999999\n",
+        "show flow where owner\n",
+        "show flow where owner is\n",
+        "show flow where is Commerce\n",
+    ] {
+        assert_eq!(only(source).code, "E0008", "{source:?}");
+    }
+}
+
+#[test]
+fn at_depth_0_is_an_error_whose_fix_writes_1() {
+    let error = only("show flow at depth 0\n");
+    assert_eq!(error.code, "E0305");
+    let fix = error.fix.expect("a fix");
+    assert_eq!(fix.confidence, Confidence::Suggested);
+    assert_eq!(
+        fix.apply("show flow at depth 0\n"),
+        "show flow at depth 1\n"
+    );
+}
+
 #[test]
 fn a_show_line_with_a_mistake_in_its_argument_is_still_a_show_line() {
     for (source, quoted) in [

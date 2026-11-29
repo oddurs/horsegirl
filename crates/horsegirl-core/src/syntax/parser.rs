@@ -34,9 +34,10 @@ pub(super) fn parse(source: &str) -> Parse<'_> {
         pos: 0,
         last: None,
         habits: Vec::new(),
-        story: None,
+        pending: None,
         glued: Vec::new(),
         diagnostics: Vec::new(),
+        show: None,
     };
     let mut children = Vec::new();
     loop {
@@ -253,12 +254,34 @@ struct Parser<'s> {
     /// The edits that turn the Mermaid habits of the current fact into the
     /// canonical form. See `note_habits`.
     habits: Vec<Edit>,
-    /// The W0010 note of the story line that is being read.
-    story: Option<Diagnostic>,
+    /// The warning of the line that is being read: W0010 for a story, W0300
+    /// for a `where` clause. A line that fails to read states neither.
+    pending: Option<Diagnostic>,
     /// The W0111 warnings of the current fact. A line that fails to read
     /// states nothing, so they are kept only when it reads.
     glued: Vec<Diagnostic>,
     diagnostics: Vec<Diagnostic>,
+    /// The state of the `show` line that is being read. See `ends_show_text`.
+    show: Option<ShowText>,
+}
+
+/// A clause of a `show` line.
+#[derive(Clone, Copy, PartialEq)]
+enum Clause {
+    /// `of`, `from` or `by` and a name.
+    Arg,
+    /// `at depth` and a number.
+    Depth,
+    /// `where`, a field, `is` and a value.
+    Where,
+}
+
+/// What ends a bare text on a `show` line.
+struct ShowText {
+    /// The clauses of the line so far, and the clause that is being read.
+    seen: Vec<Clause>,
+    /// The text is the field of a `where` clause, so `is` ends it.
+    field: bool,
 }
 
 impl<'s> Parser<'s> {
@@ -400,11 +423,11 @@ impl<'s> Parser<'s> {
         let mut habits = None;
         let fact = self.fact(depth, &mut children);
         // Taken before the recovery below reads lines of its own.
-        let story = self.story.take();
+        let pending = self.pending.take();
         let kind = match fact {
             Ok(kind) => {
                 // A story line that fails after its block states no story.
-                self.diagnostics.extend(story);
+                self.diagnostics.extend(pending);
                 habits = Some(kind);
                 kind
             }
@@ -805,7 +828,10 @@ impl<'s> Parser<'s> {
                 // A bare name has spaces, so it runs on while words follow.
                 loop {
                     let word = self.skip(self.pos);
-                    if self.kind_at(word) != Some(TokenKind::Word) || self.is_guess(word) {
+                    if self.kind_at(word) != Some(TokenKind::Word)
+                        || self.is_guess(word)
+                        || self.ends_show_text(word)
+                    {
                         break;
                     }
                     self.spaces(into);
@@ -820,6 +846,19 @@ impl<'s> Parser<'s> {
         self.last = Some((start, text));
         wrap(into, from, kind);
         true
+    }
+
+    /// Whether a bare text of a `show` line ends before the word at `index`:
+    /// the word starts a clause that the line has not had, or it is the `is`
+    /// after the field of a `where` clause. A clause that the line has had
+    /// cannot start again, so its word is a word of the text.
+    fn ends_show_text(&self, index: usize) -> bool {
+        self.show.as_ref().is_some_and(|show| {
+            (show.field && self.is_word(index, "is"))
+                || self
+                    .clause_at(index)
+                    .is_some_and(|clause| !show.seen.contains(&clause))
+        })
     }
 
     /// W0111: a bare name that ends a link or a rule and ends in `?`, as in
@@ -1478,8 +1517,10 @@ impl<'s> Parser<'s> {
     fn show(&mut self, depth: usize, into: &mut Children<'s>) -> Result<NodeKind, Diagnostic> {
         let start = self.pos;
         let argument = self.show_argument(self.pos, depth);
-        if self.show_parts(into) {
-            return Ok(NodeKind::Show);
+        match self.show_parts(into) {
+            Ok(()) => return Ok(NodeKind::Show),
+            Err(Some(error)) => return Err(error),
+            Err(None) => {}
         }
         if let Some(first) = argument {
             // The lens comes first: the fix of the argument cannot be applied
@@ -1574,28 +1615,212 @@ impl<'s> Parser<'s> {
         (reserved && !quoted).then(|| self.needs_quotes(span, Text::Name))
     }
 
-    fn show_parts(&mut self, into: &mut Children<'s>) -> bool {
+    /// Reads `show`, a lens and its clauses. `Err(None)` leaves the error to
+    /// [`Parser::show`], which knows the mistakes of a line that is not one.
+    fn show_parts(&mut self, into: &mut Children<'s>) -> Result<(), Option<Diagnostic>> {
+        let start = self.pos;
         self.bump_as(Some(TokenKind::Keyword), into);
         self.spaces(into);
         if self.kind() != Some(TokenKind::Word) {
-            return false;
+            return Err(None);
         }
+        let lens = self.tokens[self.pos].text;
         let from = into.len();
         self.bump(into);
         wrap(into, from, NodeKind::Lens);
-        if self.at_line_end() {
-            return true;
+        let mut seen: Vec<(Clause, Range<usize>)> = Vec::new();
+        while !self.at_line_end() {
+            self.spaces(into);
+            let Some(clause) = self.clause_at(self.pos) else {
+                if self.kind() != Some(TokenKind::Word) {
+                    return Err(None);
+                }
+                // The lens comes first, as in `show`. After a word that is no
+                // lens, the line keeps the message of a line with no lens.
+                if !LENSES.contains(&lens) {
+                    return Err(self.misspelt_lens(start));
+                }
+                return Err(Some(self.unknown_clause()));
+            };
+            let begin = self.here();
+            self.show = Some(ShowText {
+                seen: seen
+                    .iter()
+                    .map(|(clause, _)| *clause)
+                    .chain([clause])
+                    .collect(),
+                field: false,
+            });
+            let read = self.clause(clause, into);
+            self.show = None;
+            read?;
+            let span = begin..self.span_at(self.pos - 1).end;
+            if let Some((_, first)) = seen.iter().find(|(earlier, _)| *earlier == clause) {
+                return Err(Some(diagnostic(
+                    "E0008",
+                    span.clone(),
+                    format!(
+                        "A `show` line has each clause once, and this line has `{}` and `{}`. Keep one of them.",
+                        quote(&self.source[first.clone()]),
+                        quote(&self.source[span])
+                    ),
+                )));
+            }
+            seen.push((clause, span));
         }
-        self.spaces(into);
-        if !["of", "from", "by"]
-            .iter()
-            .any(|word| self.is_word(self.pos, word))
+        if let Some((_, span)) = seen.iter().find(|(clause, _)| *clause == Clause::Where) {
+            // The card states the clause, so the line parses, but nothing
+            // selects by it yet: the writer must learn that the picture
+            // holds every thing.
+            self.pending = Some(diagnostic(
+                "W0300",
+                span.clone(),
+                format!(
+                    "This version parses `{}` and does not select by it, so the picture draws every thing. Remove the clause to silence this warning.",
+                    quote(&self.source[span.clone()])
+                ),
+            ));
+        }
+        Ok(())
+    }
+
+    /// The clause that the token at `index` starts on a `show` line.
+    fn clause_at(&self, index: usize) -> Option<Clause> {
+        let word = |text| self.is_word(index, text);
+        if word("of") || word("from") || word("by") {
+            Some(Clause::Arg)
+        } else if word("where") {
+            Some(Clause::Where)
+        } else if word("at")
+            && self.kind_at(index + 1) == Some(TokenKind::Space)
+            && self.is_word(self.skip(index + 1), "depth")
         {
-            return false;
+            Some(Clause::Depth)
+        } else {
+            None
         }
+    }
+
+    /// Reads one clause of a `show` line, from its first word.
+    fn clause(
+        &mut self,
+        clause: Clause,
+        into: &mut Children<'s>,
+    ) -> Result<(), Option<Diagnostic>> {
+        let from = into.len();
         self.bump_as(Some(TokenKind::Keyword), into);
         self.spaces(into);
-        self.name(NodeKind::Arg, into) && self.at_line_end()
+        match clause {
+            Clause::Arg => {
+                if !self.name(NodeKind::Arg, into) {
+                    return Err(None);
+                }
+                // The argument stays a bare child of the line, as it was
+                // before the other clauses.
+                return Ok(());
+            }
+            Clause::Depth => {
+                self.bump_as(Some(TokenKind::Keyword), into);
+                self.spaces(into);
+                self.depth_number()?;
+                self.bump(into);
+                wrap(into, from, NodeKind::Depth);
+            }
+            Clause::Where => {
+                if let Some(ShowText { field, .. }) = &mut self.show {
+                    *field = true;
+                }
+                let key = self.name(NodeKind::Key, into);
+                if let Some(ShowText { field, .. }) = &mut self.show {
+                    *field = false;
+                }
+                if !key {
+                    return Err(Some(self.where_form()));
+                }
+                self.spaces(into);
+                if !self.is_word(self.pos, "is") {
+                    return Err(Some(self.where_form()));
+                }
+                self.bump_as(Some(TokenKind::Keyword), into);
+                self.spaces(into);
+                if !self.name(NodeKind::Value, into) {
+                    return Err(Some(self.where_form()));
+                }
+                wrap(into, from, NodeKind::Where);
+            }
+        }
+        Ok(())
+    }
+
+    /// The error for a number after `at depth` that is no whole number, or
+    /// that is 0.
+    fn depth_number(&self) -> Result<(), Option<Diagnostic>> {
+        let span = self.span_at(self.pos);
+        let number = (self.kind() == Some(TokenKind::Word))
+            .then(|| self.tokens[self.pos].text)
+            .filter(|text| text.bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|text| text.parse::<usize>().ok());
+        match number {
+            Some(0) => Err(Some(Diagnostic {
+                fix: Some(Fix {
+                    confidence: Confidence::Suggested,
+                    description: "Replace `0` with `1`.".to_owned(),
+                    edits: vec![Edit {
+                        span: span.clone(),
+                        text: "1".to_owned(),
+                    }],
+                }),
+                ..diagnostic(
+                    "E0305",
+                    span,
+                    "`at depth 0` draws no level, so the picture would be empty. The depth counts the levels that the picture draws: `at depth 1` draws the top-level things, with each group as one box. Write 1 or more.",
+                )
+            })),
+            Some(_) => Ok(()),
+            None => {
+                let place = if self.at_line_end() {
+                    "at the end of the line".to_owned()
+                } else {
+                    format!("before `{}`", quote(&self.source[span.clone()]))
+                };
+                Err(Some(diagnostic(
+                    "E0008",
+                    if self.at_line_end() {
+                        span.start..span.start
+                    } else {
+                        span
+                    },
+                    format!(
+                        "`at depth` takes a whole number, and none is {place}. Write the number of levels to draw, as in `at depth 1`."
+                    ),
+                )))
+            }
+        }
+    }
+
+    /// The error for a `where` clause that is not `where <field> is <value>`.
+    fn where_form(&self) -> Diagnostic {
+        let mut span = self.span_at(self.skip(self.pos));
+        if self.at_line_end() {
+            span.end = span.start;
+        }
+        diagnostic(
+            "E0008",
+            span,
+            "A `where` clause is `where`, a field, `is` and a value, as in `where owner is Commerce`. A field or a value that holds `is` is written in double quotes.",
+        )
+    }
+
+    /// E0008 for a word that starts no clause of a `show` line.
+    fn unknown_clause(&self) -> Diagnostic {
+        let word = quote(self.tokens[self.pos].text);
+        diagnostic(
+            "E0008",
+            self.span_at(self.pos),
+            format!(
+                "`{word}` starts no clause of a `show` line. After the lens, write any of `of <name>`, `at depth <n>` and `where <field> is <value>`, in any order, as in `show flow at depth 1`. `from` and `by` take a name as `of` does. A thing whose name starts with `show` is written in double quotes."
+            ),
+        )
     }
 
     /// `story`, a name and `{` start a story. Without the brace, `story` is a
@@ -1633,7 +1858,7 @@ impl<'s> Parser<'s> {
         self.spaces(into);
         self.open(depth, into)?;
         // `statement` reports the note when the whole line reads.
-        self.story = Some(diagnostic(
+        self.pending = Some(diagnostic(
             "W0010",
             start..end,
             format!(

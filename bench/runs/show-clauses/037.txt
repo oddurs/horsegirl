@@ -1,0 +1,5 @@
+```
+Services { Users, Orders, Stock, Billing }
+Gateway -> Users, Orders
+Orders -> Stock, Billing
+```

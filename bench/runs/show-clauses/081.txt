@@ -1,0 +1,4 @@
+```horsegirl
+Report job -> Archive: write
+Report job { runs: "daily at 02:00" }
+```
