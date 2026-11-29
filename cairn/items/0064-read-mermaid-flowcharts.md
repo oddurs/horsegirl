@@ -74,3 +74,7 @@ Round 2: a lone \r is space to the reader (ID_STOP, skip_space), so 'graph TD\r\
 ## 2026-11-29
 
 Round 3: scripts/task check exited 0 (nextest 540 tests passed). convert of graph TD with A["p ---|q"] --> B, B[";"], B["b;"] and -->|x ;| now writes quoted names, and check on each gives 0 errors, 0 warnings. convert ow.mmd -o ./ow.mmd and draw ow.mmd -o ./ow.mmd exit 2 and leave ow.mmd unchanged. A W0600 line now adds no node or link: A --> B junk junk [ writes nothing.
+
+## 2026-11-29
+
+Round 4: rebased on main 5d6b84e (kept the mermaid and query modules and commands). Fixed decode() for HTML numeric references (&#38;, &#x26;, &#91; now give &, &, [) and bare() refusing U+FEFF; both new tests fail without the fix. corpus/horse/0167.horse regenerated (Dataset[T]). scripts/task check exit 0: 561 passed, 1 skipped. Corpus example: 229 of 239 (baseline 229). Open minors filed as BUG-220 (reader inputs) and BUG-221 (hard link past -o).
