@@ -3,10 +3,12 @@ id: 183
 uid: a77acb78-bafa-40e2-9dd4-d7f0701fe543
 title: A push survives a pre-push check that outlasts the idle SSH connection
 type: chore
-status: planned
+status: done
 milestone: v0.2
+assignee: Oddur Sigurdsson
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: low
 surface: none
@@ -24,6 +26,10 @@ In `scripts/agent`, set the keepalive options for the two pushes (lines near `pu
 
 ## Acceptance criteria
 
-- [ ] With `GIT_SSH_COMMAND` unset, `scripts/agent pr` pushes with `ServerAliveInterval=15`, shown by a test that replaces `ssh` with a stub that records its arguments.
-- [ ] A value of `GIT_SSH_COMMAND` that the caller sets is kept unchanged, shown by the same test.
-- [ ] When the remote head differs from the local head after a push, `scripts/agent` exits non-zero and the message names both commits, shown by a test with a bare origin.
+- [x] With `GIT_SSH_COMMAND` unset, `scripts/agent pr` pushes with `ServerAliveInterval=15`, shown by a test that replaces `ssh` with a stub that records its arguments.
+- [x] A value of `GIT_SSH_COMMAND` that the caller sets is kept unchanged, shown by the same test.
+- [x] When the remote head differs from the local head after a push, `scripts/agent` exits non-zero and the message names both commits, shown by a test with a bare origin.
+
+## 2026-11-28
+
+Ran sh tests/agent.sh: prints ok. With the old scripts/agent the same test fails with 'the push set no keepalive'. scripts/task check passed.
