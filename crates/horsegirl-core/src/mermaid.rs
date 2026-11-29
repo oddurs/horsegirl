@@ -28,6 +28,9 @@ pub struct Converted {
 ///
 /// `E0600` when the first line of `source` is not `flowchart` or `graph`.
 pub fn convert(source: &str) -> Result<Converted, Diagnostic> {
+    // A `\r` before a line end is space to Mermaid. A space of the same
+    // length keeps each span on the bytes of `source`.
+    let source = &source.replace("\r\n", " \n");
     let header = header(source)?;
     let mut chart = Chart::new(blank(source, &header));
     chart.parse();
@@ -963,8 +966,9 @@ fn quoted(text: &str) -> String {
 /// Mermaid keeps two nodes apart by id, and horsegirl by name, so two nodes
 /// that share a label get two names: the second has its id after it. A
 /// subgraph is named first, so a node that shares the name of its subgraph
-/// gets its id too.
-fn names<'c>(chart: &'c Chart, with_id: &BTreeSet<&str>) -> BTreeMap<&'c str, String> {
+/// gets its id too. `levels` holds the ids whose names must differ more, as
+/// `distinct` finds them.
+fn names<'c>(chart: &'c Chart, levels: &BTreeMap<&str, usize>) -> BTreeMap<&'c str, String> {
     let mut names = BTreeMap::new();
     let mut taken = BTreeSet::new();
     let subgraphs = chart
@@ -979,21 +983,16 @@ fn names<'c>(chart: &'c Chart, with_id: &BTreeSet<&str>) -> BTreeMap<&'c str, St
         if names.contains_key(id) {
             continue;
         }
+        // The file writes a `"` as `'` (ADR-119), so two names are kept
+        // apart in that form, or two nodes could be written as one.
         let name = raw.map_or_else(String::new, |raw| plain(raw, true));
         let name = if name.is_empty() { id.to_owned() } else { name };
-        let mut unique = if with_id.contains(id) && name != id {
-            format!("{name} {id}")
-        } else {
-            name.clone()
-        };
-        let mut n = 1;
+        let name = name.replace('"', "'");
+        let mut level = levels.get(id).copied().unwrap_or(0);
+        let mut unique = suffixed(&name, id, level);
         while taken.contains(&unique) {
-            unique = if n == 1 {
-                format!("{name} {id}")
-            } else {
-                format!("{name} {id} {n}")
-            };
-            n += 1;
+            level += 1;
+            unique = suffixed(&name, id, level);
         }
         taken.insert(unique.clone());
         names.insert(id, unique);
@@ -1001,41 +1000,51 @@ fn names<'c>(chart: &'c Chart, with_id: &BTreeSet<&str>) -> BTreeMap<&'c str, St
     names
 }
 
-/// The ids whose name must carry the id, so that `check` reads no name as
-/// a typo of another.
+/// The name of `id` at `level`: the name alone, then the name with the id
+/// after it, then with a number after that. A name that is the id itself
+/// also gets the id, so that the name changes at each level.
+fn suffixed(name: &str, id: &str, level: usize) -> String {
+    match level {
+        0 => name.to_owned(),
+        1 => format!("{name} {id}"),
+        _ => format!("{name} {id} {level}"),
+    }
+}
+
+/// How far the name of each id must differ, so that `check` reads no name
+/// as a typo of another.
 ///
-/// E0412 reads a name written once that is one edit from another name as a
-/// typo. Mermaid keeps two nodes apart by id, so two such names are two
-/// things, and the id after the rarer one makes the names differ by more.
-fn distinct(chart: &Chart) -> BTreeSet<&str> {
-    let mut with_id = BTreeSet::new();
-    // Each round gives one more id at least, so the loop ends.
+/// E0412 reads a name written once that is one edit from a name written more
+/// often as a typo. Mermaid keeps two nodes apart by id, so two such names
+/// are two things, and a longer name for the rarer one makes them differ by
+/// more. Only a name written once is raised, and each round makes one longer,
+/// so it soon differs from every name written more often and the loop ends.
+fn distinct(chart: &Chart) -> BTreeMap<&str, usize> {
+    let mut levels = BTreeMap::new();
     loop {
-        let text = write(chart, &with_id);
-        let names = names(chart, &with_id);
-        let before = with_id.len();
+        let text = write(chart, &levels);
+        let names = names(chart, &levels);
+        let mut raised = false;
         for diagnostic in crate::check::check(&text) {
             if diagnostic.code != "E0412" {
                 continue;
             }
-            // The file writes a `"` of a name as `'`, so compare in that form.
             let name = unquote(&text[diagnostic.span]);
-            let id = names
-                .iter()
-                .find(|(_, known)| known.replace('"', "'") == name)
-                .map(|(id, _)| *id);
-            with_id.extend(id);
+            if let Some((id, _)) = names.iter().find(|(_, known)| known.as_str() == name) {
+                *levels.entry(*id).or_insert(0) += 1;
+                raised = true;
+            }
         }
-        if with_id.len() == before {
-            return with_id;
+        if !raised {
+            return levels;
         }
     }
 }
 
 /// The horsegirl file: the links, then each thing with no link and no group,
 /// then the groups.
-fn write(chart: &Chart, with_id: &BTreeSet<&str>) -> String {
-    let names = names(chart, with_id);
+fn write(chart: &Chart, levels: &BTreeMap<&str, usize>) -> String {
+    let names = names(chart, levels);
     let name = |id: &str| quoted(&names[id]);
     let mut lines = Vec::new();
     let mut linked = BTreeSet::new();
@@ -1147,6 +1156,29 @@ mod tests {
             .into_iter()
             .filter(|d| d.code.starts_with('E'));
         assert_eq!(errors.count(), 0);
+    }
+
+    #[test]
+    fn a_name_that_is_its_id_and_one_edit_from_another_carries_its_id() {
+        let source = "graph TD\nab --> x\nab --> y\nabc --> x\n";
+        let converted = text(source);
+        assert_eq!(converted, "ab -> x\nab -> y\nabc abc -> x\n");
+        assert!(check(&converted).is_empty(), "{:?}", check(&converted));
+    }
+
+    #[test]
+    fn two_labels_that_differ_only_in_a_double_quote_are_two_things() {
+        let converted = text("graph TD\nA[\"a#quot;b\"] --> B[\"a'b\"]\n");
+        assert_eq!(converted, "a'b -> a'b B\n");
+        assert_eq!(lower(&parse(&converted).tree).things.len(), 2);
+    }
+
+    #[test]
+    fn a_crlf_file_converts_as_an_lf_file() {
+        let lf = "graph TD\nA --> B\nB[Bee] --> C\nsubgraph S [Shop]\nC\nend\n";
+        let crlf = lf.replace('\n', "\r\n");
+        assert_eq!(text(&crlf), text(lf));
+        assert_eq!(text(lf), "A -> Bee\nBee -> C\n\nShop { C }\n");
     }
 
     #[test]

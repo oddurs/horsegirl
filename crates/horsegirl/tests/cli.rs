@@ -1201,9 +1201,12 @@ mod convert {
         assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
         let picture = std::fs::read_to_string(dir.join("shop.svg")).unwrap();
         assert!(picture.contains(">Web app<"), "{picture}");
-        // A horsegirl file named .horse is never read as Mermaid.
-        let out = super::run(&["draw", "-o", "-"], "graph TD\n");
+        // draw reads standard input as horsegirl, even when the text is
+        // Mermaid: read as Mermaid, `A -> B` would give W0600.
+        let out = super::run(&["draw", "-o", "-"], "graph TD\nA -> B\n");
         assert_eq!(out.status.code(), Some(0));
-        assert!(!text(&out.stderr).contains("E0600"));
+        let error = text(&out.stderr);
+        assert!(error.contains("N0101"), "{error}");
+        assert!(!error.contains("W0600"), "{error}");
     }
 }
