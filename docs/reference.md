@@ -374,10 +374,12 @@ $ horsegirl draw --to mermaid shop.horse
 horsegirl draw: wrote shop.mmd
 ```
 
-`draw` reads a Mermaid flowchart when the file ends in `.mmd`, or with
-`--from mermaid`. It converts the file as `convert` does, prints the warnings
-of `convert`, and draws the result. The diagnostics of `check` then name the
-lines of the converted text.
+`draw` reads a Mermaid flowchart or sequence diagram when the file ends in
+`.mmd`, or with `--from mermaid`. It converts the file as `convert` does, prints
+the warnings of `convert`, and draws the result. The diagnostics of `check` then
+name the lines of the converted text. A converted sequence diagram ends with
+`show sequence of` its story. This version draws the `sequence` lens only with
+`--to mermaid`. As SVG, the `show` line gives `E0302` and `draw` exits 1.
 
 ### convert
 

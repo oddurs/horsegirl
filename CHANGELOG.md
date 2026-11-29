@@ -12,7 +12,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   story. A participant is a thing, a note is a `note` fact, a `box` is a group
   and `title` names the story. A block such as `alt` or `loop` keeps its steps
   and gives the new warning `W0603`. A lost message (`-x`) becomes a step with
-  `->` and gives `W0601`. Before, a sequence diagram gave `E0600`.
+  `->` and gives `W0601`. Before, a sequence diagram gave `E0600`. `draw`
+  draws a converted sequence diagram only with `--to mermaid`. As SVG it gives
+  `E0302`, because this version draws no `sequence` lens as SVG.
 - `horsegirl convert` writes the lines of a Mermaid label after the first as a
   `note` fact on the thing, as in `api { note: "django :8000" }`. Before, it
   dropped them.

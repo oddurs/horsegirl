@@ -1260,6 +1260,29 @@ mod convert {
         assert!(text(&out.stdout).ends_with("show sequence of Sequence\n"));
     }
 
+    // The help of draw says this; the pin fails when the sequence lens draws as
+    // SVG, so the help and the reference change with it.
+    #[test]
+    fn draw_gives_e0302_for_a_sequence_diagram_as_svg_and_draws_it_as_mermaid() {
+        let path = root().join("corpus/sequence/0001.mmd");
+        let path = path.to_str().unwrap();
+        let out = super::run(&["draw", path, "-o", "-"], "");
+        assert_eq!(out.status.code(), Some(1));
+        assert_eq!(text(&out.stdout), "");
+        let stderr = text(&out.stderr);
+        assert!(
+            stderr.contains("error[E0302]") && stderr.contains("`show sequence`"),
+            "{stderr}"
+        );
+        let out = super::run(&["draw", "--to", "mermaid", path, "-o", "-"], "");
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        let picture = text(&out.stdout);
+        assert!(
+            picture.starts_with("sequenceDiagram\n") && picture.contains("n1->>n2: service URL"),
+            "{picture}"
+        );
+    }
+
     #[test]
     fn a_warning_names_the_line_and_exits_0() {
         let out = run(&["--from", "mermaid"], "graph TD\nA --> B\nA --x C\n");

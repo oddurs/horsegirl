@@ -92,9 +92,9 @@ Usage: horsegirl draw [--to svg|mermaid] [-o OUT] [--theme THEME]
                       [--from mermaid] [--json] [FILE]
 
 Draws FILE through the lens of each `show` line, or through flow when it has
-none. A FILE that ends in .mmd, or any FILE with --from mermaid, is a Mermaid
-flowchart or sequence diagram: draw converts it as convert does, then draws
-the result.
+none. A FILE that ends in .mmd, or any FILE with --from mermaid, is Mermaid:
+draw converts it as convert does, then draws the result. A converted sequence
+diagram draws only with --to mermaid. As svg it gives E0302.
 Writes the picture beside FILE with the extension .svg, or to OUT.
 `-o -`, or standard input with no -o, prints the picture. A file with several
 `show` lines gives one picture each, named <stem>-<lens>.svg, and OUT is then
