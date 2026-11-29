@@ -5,7 +5,7 @@ mod support;
 
 use horsegirl_core::svg::draw;
 use horsegirl_core::theme::{
-    NAMES, SLOT_DISTANCE, TEXT_CONTRAST, TOKENS, Theme, Token, check, contrast,
+    FONT, NAMES, SLOT_DISTANCE, TEXT_CONTRAST, TOKENS, Theme, Token, check, contrast,
 };
 use support::scene;
 
@@ -29,6 +29,15 @@ fn every_shipped_theme_passes_its_own_check() {
         for c in check(&theme) {
             assert!(c.passes(), "{name}: {} is {}. {}", c.what, c.shown, c.hint);
         }
+    }
+}
+
+// Every label is held to its width in FONT by `textLength`, so a shipped
+// theme in another face would draw each label squeezed or spread.
+#[test]
+fn every_shipped_theme_draws_in_the_face_the_core_measures() {
+    for name in NAMES {
+        assert_eq!(Theme::named(name).unwrap().font(), FONT, "{name}");
     }
 }
 

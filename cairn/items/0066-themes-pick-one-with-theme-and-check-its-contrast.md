@@ -51,3 +51,7 @@ Criterion 3: the threshold is CIEDE2000 10 (theme::SLOT_DISTANCE): two owner slo
 ## 2026-11-29
 
 Theme values: rosette has no s2/s3 on the concept page; with plain's green s2 it measured 6.34 under deuteranopia (dark), so s2 is #1971C2/#74C0FC and s3 #8A5A00/#E3A75C. Blueprint's light accent #D9480F gave white text 4.30:1, so it is #C2410C. Looked at each theme drawn from examples/checkout.horse in light and dark with webshot. Found that two pictures inline on one page share the marker id hg-head; filed BUG-200. Filed 0201 for a theme on the MCP draw tool.
+
+## 2026-11-29
+
+Fix round 1: blueprint and ink now use theme::FONT, because svg.rs holds each label to its Arial width with textLength and a monospace face was drawn compressed. New test every_shipped_theme_draws_in_the_face_the_core_measures failed on the previous commit (blueprint: JetBrains Mono) and passes now. webshot of checkout in blueprint shows labels at natural width. scripts/task check exited 0. Follow-up 0205 measures labels in the theme face.

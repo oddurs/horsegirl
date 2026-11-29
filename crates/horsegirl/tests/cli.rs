@@ -646,7 +646,7 @@ mod draw {
         let rosette = text(&run(&["--theme", "rosette"], SOURCE).stdout);
         assert!(rosette.contains("--hg-accent,light-dark(#D4246F,#FF5C9E)"));
         let ink = text(&run(&["--theme", "ink"], SOURCE).stdout);
-        assert!(ink.contains("font-family:var(--hg-font,Georgia,"));
+        assert!(ink.contains("--hg-accent,light-dark(#000000,#FFFFFF)"));
     }
 
     #[test]

@@ -183,15 +183,17 @@ impl Theme {
     }
 
     /// The theme that ships with `name`, one of [`NAMES`].
+    ///
+    /// Every shipped theme draws in [`FONT`]. Each label is held to its
+    /// measured width in that face, so another face would be drawn squeezed
+    /// or spread.
     #[must_use]
     pub fn named(name: &str) -> Option<Theme> {
-        let mono = "\"JetBrains Mono\",\"SF Mono\",Menlo,Consolas,monospace";
-        let serif = "Georgia,\"Iowan Old Style\",serif";
         match name {
             "plain" => Some(Theme::plain()),
             "rosette" => Some(Theme::from_values(FONT, &ROSETTE)),
-            "blueprint" => Some(Theme::from_values(mono, &BLUEPRINT)),
-            "ink" => Some(Theme::from_values(serif, &INK)),
+            "blueprint" => Some(Theme::from_values(FONT, &BLUEPRINT)),
+            "ink" => Some(Theme::from_values(FONT, &INK)),
             _ => None,
         }
     }

@@ -33,11 +33,14 @@ A page sets `--hg-scheme` to `light` or `dark` to force one.
 | `--hg-s3` | `#A8621B` | `#E3A75C` | The stroke of the third owner |
 
 The font is `--hg-font`. Its value is `Arial, "Liberation Sans", Helvetica,
-sans-serif`, the face the core measures in. A theme can name another face.
-Positions stay the same. Each label carries `textLength`, its measured width,
-so a wider or narrower face is squeezed or spread to fit its box. A label with
-a character outside the metrics table carries neither attribute and keeps its
-natural width.
+sans-serif`. The core measures every label in Arial widths, under every theme.
+Each label carries `textLength`, its measured width, and
+`lengthAdjust="spacingAndGlyphs"`. A theme file can name another face, and
+positions stay the same, but the label is held to its Arial width. A face that
+is wider than Arial, such as a monospace face or Georgia, is drawn narrower
+than its natural width. A narrower face is drawn wider. Every shipped theme
+uses the plain font for this reason. A label with a character outside the
+metrics table carries neither attribute and keeps its natural width.
 
 A label keeps its white space. The rule `.horsegirl .label` sets
 `white-space: pre`, so a leading, trailing or repeated space is drawn, and the
@@ -73,11 +76,10 @@ Each cell holds the light value, then the dark value.
 
 - `rosette` has the colours of the website: a pink accent on a warm white. Its
   font is the plain font.
-- `blueprint` is navy ink on a pale blue paper, with an orange accent. Its font
-  is `"JetBrains Mono", "SF Mono", Menlo, Consolas, monospace`.
+- `blueprint` is navy ink on a pale blue paper, with an orange accent. Its
+  font is the plain font.
 - `ink` is black on white, for print. Every owner keeps the paper fill, and
-  the owners differ by the grey of their stroke. Its font is `Georgia,
-  "Iowan Old Style", serif`.
+  the owners differ by the grey of their stroke. Its font is the plain font.
 
 ## A theme file
 
