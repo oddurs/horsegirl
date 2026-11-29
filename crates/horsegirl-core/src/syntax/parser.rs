@@ -574,15 +574,9 @@ impl<'s> Parser<'s> {
                         return Err(self.refused_pipe(first));
                     }
                     self.habits.truncate(dashed_edit);
-                } else if (colon && dashed.is_some())
-                    || (mermaid
-                        && dashed.is_none()
-                        && entries
-                            .first()
-                            .is_some_and(|e| self.dashes_between(e.start, at)))
+                } else if let Some(error) = self.refused_dash(&entries, at, colon, dashed.is_some())
                 {
-                    let name = entries.first().map_or(first, |e| e.start);
-                    return Err(self.refused_dash(name, at));
+                    return Err(error);
                 }
                 if let Some((remove, _)) = &piped {
                     // `-->|yes|B` has no space to keep between the arrow and `B`.
@@ -680,28 +674,34 @@ impl<'s> Parser<'s> {
         )
     }
 
-    /// Whether a bare `--` stands among the tokens from `start` to `arrow`, as
-    /// in the names `A -- yes, no` before `--> B`.
-    fn dashes_between(&self, start: usize, arrow: usize) -> bool {
-        (start..arrow).any(|index| {
+    /// The error for `A -- yes --> B: no` and `A -- yes, no --> B`: a bare
+    /// `--` stands in the names before the Mermaid arrow at `arrow`, and the
+    /// line cannot move the label, so an arrow fix alone would leave a thing
+    /// named after it. `found` is whether `dashed_label` found the label.
+    fn refused_dash(
+        &self,
+        entries: &[Entry],
+        arrow: usize,
+        colon: bool,
+        found: bool,
+    ) -> Option<Diagnostic> {
+        let name = entries.first()?.start;
+        let dashes = (name..arrow).any(|index| {
             self.kind_at(index) == Some(TokenKind::Word) && self.tokens[index].text == "--"
-        })
-    }
-
-    /// The error for `A -- yes --> B: no` and `A -- yes, no --> B`: the line
-    /// cannot move the label, and an arrow fix alone would leave a thing
-    /// named after it.
-    fn refused_dash(&self, name: usize, arrow: usize) -> Diagnostic {
+        });
+        if self.tokens[arrow].text == "->" || !dashes || (found && !colon) {
+            return None;
+        }
         let start = self.span_at(name).start;
         let end = self.span_at(arrow).end;
-        diagnostic(
+        Some(diagnostic(
             "E0011",
             start..end,
             format!(
                 "`{}` reads as a thing named after a Mermaid label, and the line cannot move the label: it has a second label or a comma. horsegirl writes a label after the target, as in `A -> B: label`. Write the line again with one label, after the colon of the link.",
                 quote(&self.source[start..end])
             ),
-        )
+        ))
     }
 
     /// For the names `|yes| B` after a Mermaid arrow: the span to remove, from

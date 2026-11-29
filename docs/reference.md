@@ -297,6 +297,7 @@ from it.
 | `E0008` | Write `show` and a lens, and `of`, `from` or `by` and a name when the lens needs one. |
 | `E0009` | Put a fact inside braces, and keep names and facts on separate lines. |
 | `E0010` | Write each link on its own line. The fix does it. |
+| `E0011` | Write the Mermaid label after the colon of the link, as in `A -> B: label`, with one target and one label. There is no fix. |
 | `E0300` | Write a lens that exists. The fix replaces a name that is one edit away. |
 | `E0301` | Add a link, or remove the `show` line. |
 | `E0302` | Change that `show` line to a lens that this version draws. The message names them. |

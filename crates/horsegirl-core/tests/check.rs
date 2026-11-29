@@ -754,6 +754,7 @@ fn a_mermaid_label_that_cannot_be_written_is_left_alone() {
         "A --> |a| B, C\n",
         "A --> |a| B: no\n",
         "A -- yes, no --> B\n",
+        "A -- yes, no --> B: x\n",
         "F(vanilla-drylus) -- CSS, JS --> E\n",
         "Client -->|HTTP / SSE| SSE[\"SSE Transport<br/>(Express :5100)\"]\n",
         "SI -->|\"keyword: graduate\"| GW\n",
