@@ -17,11 +17,14 @@ const text: string = fix("A\\n").text;
 const theme: ThemeName = "ink";
 const svg: string = draw("A -> B\\n", { title: "x", theme }).pictures[0].svg;
 const things: number = describe("A -> B\\n").pictures[0].description.things;
+const art: string = draw("A -> B\\n", { format: "text", chars: "boxes", width: 80 }).pictures[0].text;
+// @ts-expect-error A text picture has no svg.
+draw("A -> B\\n", { format: "text" }).pictures[0].svg;
 // @ts-expect-error A theme is one of the four names.
 draw("A\\n", { theme: "neon" });
 // @ts-expect-error check takes the source, not a path.
 check(new URL("file:///a.horse"));
-console.log(diagnostics, text, svg, things);
+console.log(diagnostics, text, svg, things, art);
 `;
 
 const config = {

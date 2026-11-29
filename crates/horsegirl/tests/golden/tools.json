@@ -821,13 +821,71 @@
     }
   },
   {
-    "description": "Draw the text of a horsegirl file as SVG, with one picture for each show line in pictures, or one flow picture when it has none. svg is the first picture. A file with an error gives no picture: svg is null, pictures is empty, and the diagnostics say what to fix.",
+    "description": "Draw the text of a horsegirl file as SVG, or with format text as text, with one picture for each show line in pictures, or one flow picture when it has none. svg, or text, is the first picture. A file with an error gives no picture: svg and text are null, pictures is empty, and the diagnostics say what to fix. A text picture wider than width gives E0306 in the diagnostics and no picture.",
     "inputSchema": {
+      "$defs": {
+        "DrawChars": {
+          "oneOf": [
+            {
+              "const": "ascii",
+              "description": "`+`, `-` and `|`.",
+              "type": "string"
+            },
+            {
+              "const": "boxes",
+              "description": "Box-drawing glyphs.",
+              "type": "string"
+            }
+          ]
+        },
+        "DrawFormat": {
+          "oneOf": [
+            {
+              "const": "svg",
+              "description": "SVG in `svg` of each picture.",
+              "type": "string"
+            },
+            {
+              "const": "text",
+              "description": "Text in `text` of each picture.",
+              "type": "string"
+            }
+          ]
+        }
+      },
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
+        "chars": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DrawChars"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Text only: `ascii` (the default), or `boxes` for box-drawing glyphs."
+        },
+        "format": {
+          "$ref": "#/$defs/DrawFormat",
+          "description": "`svg` (the default) or `text`: the flow drawn on character cells, as\n`horsegirl draw --to text` draws it."
+        },
         "source": {
           "description": "The whole text of one horsegirl file.",
           "type": "string"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Text only: the most columns, a whole number above 0. The default is\n100. A wider picture gives E0306 and no picture."
         }
       },
       "required": [
@@ -894,16 +952,36 @@
           "description": "The picture of one `show` line.",
           "properties": {
             "label": {
-              "description": "The lens name, and `-2`, `-3` after it for a repeated lens. The command\nline names its file `<stem>-<label>.svg`.",
+              "description": "The lens name, and `-2`, `-3` after it for a repeated lens. The command\nline names its file `<stem>-<label>.svg`, or `.txt` for text.",
               "type": "string"
             },
             "svg": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The SVG, or `null` when `format` is `text`."
+            },
+            "text": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The text picture, or `null` when `format` is `svg`."
             }
           },
           "required": [
             "label",
-            "svg"
+            "svg",
+            "text"
           ],
           "type": "object"
         },
@@ -1023,7 +1101,18 @@
               "type": "null"
             }
           ],
-          "description": "The picture of the first `show` line, as before `pictures` existed."
+          "description": "The SVG of the first `show` line, as before `pictures` existed. `null`\nwhen `format` is `text`."
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The text of the first `show` line when `format` is `text`, else `null`."
         },
         "warnings": {
           "minimum": 0,
@@ -1032,6 +1121,7 @@
       },
       "required": [
         "svg",
+        "text",
         "pictures",
         "diagnostics",
         "errors",

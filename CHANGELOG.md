@@ -19,9 +19,16 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `show lanes` in a file with no story gives `E0301`, a `show lanes` line
   with no `of` gives `E0303`, and `draw --to text` gives `E0302`. A link
   between a group and its part gives no `W0110` when every `show` line picks
-  `sequence` or `lanes`. `suggest` lists `lanes` as drawn. In the library,
-  `lens::LANES`, `lens::no_value` and `Lens::pins_steps` are new.
-
+  `sequence` or `lanes`. `suggest` lists `lanes` as drawn. A step keeps its
+  number in the story when a `where` clause drops an earlier step, in lanes
+  and in a sequence. In the library, `lens::LANES`, `lens::no_value`,
+  `Lens::pins_steps` and `model::Step::number` are new.
+- The MCP `draw` tool takes `format` `text`, with `chars` and `width`, and
+  returns the same text as `horsegirl draw --to text`. Each picture and the
+  result have a `text` field, and `svg` is `null` when `format` is `text`.
+  The npm package draws text too: `draw(source, { format: "text", chars,
+  width })` gives `{ label, text }` for each picture. A picture wider than
+  `width` gives `E0306` as a diagnostic and no picture.
 - `show sequence of S` draws the story `S` as a sequence. Each thing that a
   step names has a column, a box at the top and a lifeline, in the order of
   the file. Each step is an arrow on its own row. A step `B -> A` after an
