@@ -251,8 +251,9 @@ struct Chart {
     /// finds it.
     parent: BTreeMap<String, String>,
     /// Each id that a subgraph names in its own lines, not in a subgraph
-    /// inside it, with that subgraph, in source order.
-    listed: Vec<(String, String)>,
+    /// inside it, with that subgraph and the bytes of the line, in source
+    /// order.
+    listed: Vec<(String, String, Range<usize>)>,
     /// Each subgraph id, in the order of its first `end`.
     closed: Vec<String>,
     /// Each subgraph id, in the order of opening, with its raw title.
@@ -266,9 +267,6 @@ struct Chart {
     diagnostics: Vec<Diagnostic>,
     /// The nodes of `order` whose label the current line set.
     labelled: Vec<usize>,
-    /// Each id that a list has put something in. Only one of them can be
-    /// put inside a thing it holds.
-    holders: BTreeSet<String>,
     /// See [`text_link_at`].
     no_closer: Range<usize>,
 }
@@ -291,7 +289,6 @@ impl Chart {
             pending: None,
             diagnostics: Vec::new(),
             labelled: Vec::new(),
-            holders: BTreeSet::new(),
             no_closer: 0..0,
         }
     }
@@ -618,51 +615,23 @@ impl Chart {
         self.diagnostics.truncate(mark.diagnostics);
     }
 
-    /// Lists `id` in `group`, unless `group` is `id` or is inside it, which
-    /// would put a group inside itself and fail `check` with E0420.
+    /// Lists `id` in `group`, unless `group` is `id`, which would put a
+    /// group inside itself and fail `check` with E0420. A longer loop shows
+    /// only when each id has its one parent, so [`Chart::settle`] finds it.
     fn place(&mut self, id: &str, group: &str, span: Range<usize>) {
-        if id == group || (self.holders.contains(id) && self.inside(group, id)) {
-            let message = if id == group {
-                let text = self.text[span.clone()].trim();
-                format!(
-                    "`{text}` opens `{id}` inside itself, and a group cannot hold itself. convert read the lines of the inner `{id}` as lines of the outer one. Write the groups in horsegirl by hand."
-                )
-            } else {
-                format!(
-                    "This line puts `{id}` inside `{group}`, but `{id}` holds `{group}` already, and a group cannot hold itself. convert left `{id}` out of `{group}`. Write the groups in horsegirl by hand."
-                )
-            };
+        if id == group {
+            let text = self.text[span.clone()].trim();
             self.diagnostics.push(Diagnostic {
                 code: "W0600",
                 span,
-                message,
+                message: format!(
+                    "`{text}` opens `{id}` inside itself, and a group cannot hold itself. convert read the lines of the inner `{id}` as lines of the outer one. Write the groups in horsegirl by hand."
+                ),
                 fix: None,
             });
             return;
         }
-        self.holders.insert(group.to_owned());
-        self.listed.push((id.to_owned(), group.to_owned()));
-    }
-
-    /// Whether some list puts `id` inside `group`, at any depth.
-    fn inside(&self, id: &str, group: &str) -> bool {
-        let mut up: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-        for (child, holder) in &self.listed {
-            up.entry(child).or_default().push(holder);
-        }
-        let mut seen = BTreeSet::new();
-        let mut todo = vec![id];
-        while let Some(at) = todo.pop() {
-            for &holder in up.get(at).into_iter().flatten() {
-                if holder == group {
-                    return true;
-                }
-                if seen.insert(holder) {
-                    todo.push(holder);
-                }
-            }
-        }
-        false
+        self.listed.push((id.to_owned(), group.to_owned(), span));
     }
 
     fn mark(&self) -> Mark {
@@ -687,20 +656,60 @@ impl Chart {
     /// when it reads its `end`, and gives a node to the first subgraph added
     /// that names it. So of the subgraphs that name an id, the one that
     /// closes first holds it, which is the innermost when they nest.
+    ///
+    /// A group inside itself fails `check` with E0420. So of the places that
+    /// decide a parent, in source order, a place that closes a loop is left
+    /// out with W0600. A place that decides no parent cannot close a loop.
     fn settle(&mut self) {
         while !self.stack.is_empty() {
             self.close();
         }
         let rank = |group: &String| self.closed.iter().position(|known| known == group);
-        for (id, group) in &self.listed {
-            let better = self
-                .parent
-                .get(id)
-                .is_none_or(|held| rank(group) < rank(held));
+        let mut winner: BTreeMap<&str, usize> = BTreeMap::new();
+        for (index, (id, group, _)) in self.listed.iter().enumerate() {
+            let better = winner
+                .get(id.as_str())
+                .is_none_or(|&held| rank(group) < rank(&self.listed[held].1));
             if better {
+                winner.insert(id, index);
+            }
+        }
+        let mut chosen: Vec<usize> = winner.into_values().collect();
+        chosen.sort_unstable();
+        let mut dropped = Vec::new();
+        for index in chosen {
+            let (id, group, span) = &self.listed[index];
+            if self.holds(id, group) {
+                dropped.push(Diagnostic {
+                    code: "W0600",
+                    span: span.clone(),
+                    message: format!(
+                        "This line puts `{id}` inside `{group}`, but `{id}` holds `{group}` already, and a group cannot hold itself. convert left `{id}` out of `{group}`. Write the groups in horsegirl by hand."
+                    ),
+                    fix: None,
+                });
+            } else {
                 self.parent.insert(id.clone(), group.clone());
             }
         }
+        if !dropped.is_empty() {
+            self.diagnostics.extend(dropped);
+            self.diagnostics.sort_by_key(|d| d.span.start);
+        }
+    }
+
+    /// Whether `parent` puts `group` inside `id`, at any depth.
+    fn holds(&self, id: &str, group: &str) -> bool {
+        let mut at = group;
+        // Each step goes up one level, and `parent` has no loop, so the walk
+        // ends within one step for each entry.
+        while let Some(up) = self.parent.get(at) {
+            if up == id {
+                return true;
+            }
+            at = up;
+        }
+        false
     }
 
     fn parse(&mut self) {
@@ -1598,6 +1607,12 @@ mod tests {
                 "subgraph X\nsubgraph Y\nsubgraph X\nA\nend\nend\nend",
                 vec![("W0600", 4)],
             ),
+            // Two subgraphs name `Y`, and `P` closes first, so `Y` is in `P`
+            // and not in `X`. Then `X` inside `Y` closes no loop.
+            (
+                "subgraph P\nY\nend\nsubgraph X\nY\nend\nsubgraph Y\nX\nend",
+                vec![],
+            ),
         ] {
             let source = format!("graph TD\n{source}\n");
             assert_eq!(warnings(&source), warned, "{source:?}");
@@ -1608,6 +1623,8 @@ mod tests {
                 .collect();
             assert!(errors.is_empty(), "{source:?}\n{converted}\n{errors:?}");
         }
+        let source = "graph TD\nsubgraph P\nY\nend\nsubgraph X\nY\nend\nsubgraph Y\nX\nend\n";
+        assert_eq!(text(source), "\nP { Y }\nX\nY { X }\n");
     }
 
     #[test]
