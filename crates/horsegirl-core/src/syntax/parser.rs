@@ -1029,8 +1029,9 @@ impl<'s> Parser<'s> {
     /// W0111: a bare name that ends a link or a rule and ends in `?`, as in
     /// `A -> Archive?`. The card says a final `?` marks a guess, but only a `?`
     /// on its own is the mark, so the line states a firm link to `Archive?`.
-    /// The writer almost always means the guess, so the safe fix adds the
-    /// space. A name that must end in `?` is written in double quotes.
+    /// The writer often means the guess, but the line as written states a
+    /// firm link, and a safe fix must never change what a line means. The fix
+    /// is only suggested, so an agent chooses the guess or the quoted name.
     fn glued_guess(&mut self, start: usize) {
         let last = self.pos - 1;
         let word = self.tokens[last];
@@ -1046,7 +1047,7 @@ impl<'s> Parser<'s> {
         let at = word.span().end - 1;
         self.glued.push(Diagnostic {
             fix: Some(Fix {
-                confidence: Confidence::Safe,
+                confidence: Confidence::Suggested,
                 description: format!("Write `{} ?` to mark a guess.", quote(bare)),
                 edits: vec![Edit {
                     span: at..at,
@@ -2476,7 +2477,7 @@ fn bare_is_safe(text: &str) -> bool {
             && foreign(crate::format::arrow_part(word)).is_none()
     });
     // A bare name that ends in `?` at the end of a line gives W0111, whose fix
-    // makes the `?` a guess mark. The quotes keep the `?` in the name.
+    // would make the `?` a guess mark. The quotes keep the `?` in the name.
     plain
         && !text.ends_with('?')
         && !text.starts_with('#')

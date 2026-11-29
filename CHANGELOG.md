@@ -136,6 +136,10 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The fix for `W0111` is suggested and no longer safe. `horsegirl fix` used to
+  turn `A -> Archive?`, a firm link to a thing named `Archive?`, into a guess
+  to `Archive`. That changed what the line means. Now `fix` leaves the line as
+  it is, and `check` still gives `W0111` with the fix for an agent to choose.
 - `horsegirl convert` puts a node that two subgraphs name in the one whose `end`
   comes first, as Mermaid does. Before, the first subgraph to open held it, so
   an inner subgraph could lose its nodes to the one around it. It also writes

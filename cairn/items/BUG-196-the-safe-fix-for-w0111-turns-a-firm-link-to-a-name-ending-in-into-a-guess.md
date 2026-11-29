@@ -3,8 +3,10 @@ id: 196
 uid: ec75f682-4c14-40aa-af6f-d0060bb0aadf
 title: The safe fix for W0111 turns a firm link to a name ending in ? into a guess
 type: bug
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 created: 2026-11-28
 updated: 2026-11-29
 priority: p1
