@@ -42,3 +42,7 @@ Triage: v0.2 at p2: the playground redraws the SVG on every key press.
 ## 2026-11-29
 
 Measured on the branch (BUG-180 merged): fan of 400 out of hub and 400 into sink, release build: labelled 363,408 bytes, no labels 247,686 (ratio 1.47). No backend change needed. Added test the_svg_of_a_wide_labelled_fan_stays_small in tests/svg.rs (passes; svg tests 20 passed). no_link_line_is_drawn_across_the_text_of_a_link_label passes. scripts/task check exit 0.
+
+## 2026-11-29
+
+Round 1 review: the test now holds the item's fan (hub -> t<i>, t<i> -> sink) at picture::STYLE (14 px); it passes. At 12 px the backend still cuts every link at every label; filed as BUG-218.
