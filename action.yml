@@ -26,6 +26,9 @@ outputs:
   pictures:
     description: The number of SVG pictures in the artifact.
     value: ${{ steps.draw.outputs.pictures }}
+  artifact-id:
+    description: The id of the artifact, for the REST API of GitHub Actions.
+    value: ${{ steps.upload.outputs.artifact-id }}
 
 runs:
   using: composite
@@ -60,6 +63,7 @@ runs:
     # The pictures of the files that drew are kept when another file fails,
     # so a reader sees both.
     - name: Upload the pictures
+      id: upload
       if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       uses: actions/upload-artifact@v7
       with:

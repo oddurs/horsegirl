@@ -46,7 +46,8 @@ the line of the converted text, as `horsegirl convert FILE.mmd` prints it.
 | `horsegirl` | none | The path to a binary that an earlier step built. When it is set, the action installs no release. |
 | `artifact` | `horsegirl-pictures` | The name of the artifact. |
 
-The output `pictures` is the number of SVG pictures in the artifact.
+The output `pictures` is the number of SVG pictures in the artifact, and
+`artifact-id` is the id of the artifact for the REST API.
 
 horsegirl 0.1.0 has no `convert`. With that version and a `.mmd` file, the
 action fails and names the version that the file needs.

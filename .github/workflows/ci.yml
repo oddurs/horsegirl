@@ -106,6 +106,10 @@ jobs:
   # this checkout: the latest release may predate what the action needs.
   action:
     runs-on: ubuntu-latest
+    # actions: read lets the job download its own artifact by id.
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
@@ -124,16 +128,17 @@ jobs:
         with:
           path: tests/action
           horsegirl: target/debug/horsegirl
-      - uses: actions/download-artifact@v8
-        with:
-          name: horsegirl-pictures
-          path: pictures
+      # By id, not by name: a lookup by name lists the artifacts of the run,
+      # and that list can lag behind an upload of the same job.
       - name: The artifact holds one picture for each file
         env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ steps.horsegirl.outputs.artifact-id }}
           PICTURES: ${{ steps.horsegirl.outputs.pictures }}
         run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" >pictures.zip
           files=$(find tests/action -name '*.mmd' -o -name '*.horse' | wc -l)
-          svgs=$(find pictures -name '*.svg' | wc -l)
+          svgs=$(unzip -Z1 pictures.zip | grep -c '\.svg$')
           echo "$files files, $svgs pictures in the artifact, $PICTURES by the action"
           test "$files" -eq 10 && test "$svgs" -eq 10 && test "$PICTURES" -eq 10
       - uses: ./
