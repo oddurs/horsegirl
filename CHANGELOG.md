@@ -13,6 +13,10 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   no link reaches. `owners of S` lists the owners of a story in step order. A
   question that is none of the forms exits 2 and lists them.
   `horsegirl_core::query` holds the questions and their answers.
+- `horsegirl suggest [--json] [FILE]` prints one line for each lens on the
+  language card: `drawn`, `needs` the facts it lacks, or `not drawn by this
+  version`. `sequence` and `lanes` need a story, and the line says to add
+  `story <name> { ... }`. A new `lens::Need::Story` names that fact.
 - A first line `graph TD`, `flowchart LR` or `graph` alone, with any direction
   (`TD`, `TB`, `BT`, `LR`, `RL`), is a Mermaid header. It gives `N0101` with a safe
   fix that removes the line, and no `W0107`. The same words on a later line, or in

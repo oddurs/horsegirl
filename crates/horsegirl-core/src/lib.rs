@@ -26,6 +26,7 @@ pub mod overlap;
 pub mod picture;
 pub mod query;
 pub mod scene;
+pub mod suggest;
 pub mod svg;
 pub mod syntax;
 pub mod text;

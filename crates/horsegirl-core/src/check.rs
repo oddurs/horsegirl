@@ -797,6 +797,10 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
                     "`show {}` orders things by their links, and this file has no link, so there is nothing to order. Add a link with `->`, as in `Web app -> API gateway`.",
                     lens.name
                 ),
+                Need::Story => format!(
+                    "`show {}` draws a story, and this file has none. Add one with `story <name> {{ ... }}`.",
+                    lens.name
+                ),
             };
             found.push(Diagnostic {
                 code: "E0301",
