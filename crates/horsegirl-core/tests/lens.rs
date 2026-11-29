@@ -1,15 +1,17 @@
 //! The flow lens: its example draws with no overlap, missing facts give a
 //! diagnostic that names them, the language reference lists its dials, and
-//! the picture follows the dials and nothing else.
+//! the picture follows the dials and nothing else. The sequence solver: a
+//! story draws with a column for each thing, a row for each step, and no
+//! label across a lifeline or a bar.
 
 use std::fmt::Write as _;
 
 use horsegirl_core::check::check;
-use horsegirl_core::layout::Graph;
+use horsegirl_core::layout::{Graph, sequence};
 use horsegirl_core::lens::{self, Channel, Dial, FLOW, Field, Lens, Need, Solver};
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::overlap::overlaps;
-use horsegirl_core::scene::{Role, Scene};
+use horsegirl_core::scene::{self, LABEL_CUT, Placement, Point, Role, Scene, Shape};
 use horsegirl_core::svg;
 use horsegirl_core::syntax::parse;
 use horsegirl_core::text::Style;
@@ -555,4 +557,238 @@ fn a_selection_keeps_the_steps_of_a_story_on_the_links_it_keeps() {
         })
         .collect();
     assert_eq!(steps, [("C", "A"), ("A", "C")]);
+}
+
+/// The story that the sequence solver tests read most, with replies, a step
+/// from a thing to itself and links that repeat.
+const SIGN_IN: &str = include_str!("stories/sign-in.horse");
+const CHECKOUT_SEQUENCE: &str = include_str!("checkout.sequence.json");
+
+/// The first story of `source`, placed by the sequence solver.
+fn sequence(source: &str) -> (Model, Placement, Scene) {
+    let model = model(source);
+    let placement = sequence::place(&model, 0, STYLE);
+    let scene = scene::build(&model, &placement, STYLE);
+    (model, placement, scene)
+}
+
+/// Each step label that lies across a lifeline or an activation bar. The
+/// overlap detector does not read either, so the tests hold the solver to
+/// this rule.
+fn across(scene: &Scene) -> Vec<String> {
+    const SLACK: f64 = 0.01;
+    let shapes = |role: Role| scene.shapes.iter().filter(move |s| s.role == role);
+    let mut found = Vec::new();
+    for label in shapes(Role::Label).filter(|s| s.step.is_some()) {
+        let r = label.rect;
+        for line in shapes(Role::Lifeline) {
+            let (top, bottom) = (line.points[0], line.points[1]);
+            let beside = r.x + SLACK < top.x && top.x < r.x + r.width - SLACK;
+            let level = top.y < r.y + r.height - SLACK && r.y + SLACK < bottom.y;
+            if beside && level {
+                found.push(format!(
+                    "`{}` across the lifeline of {}",
+                    label.text, line.of[0]
+                ));
+            }
+        }
+        for bar in shapes(Role::Activation) {
+            let b = bar.rect;
+            let wide = f64::min(r.x + r.width, b.x + b.width) - f64::max(r.x, b.x);
+            let high = f64::min(r.y + r.height, b.y + b.height) - f64::max(r.y, b.y);
+            if wide > SLACK && high > SLACK {
+                found.push(format!("`{}` across a bar of {}", label.text, bar.of[0]));
+            }
+        }
+    }
+    found
+}
+
+fn lifeline(scene: &Scene, name: &str) -> f64 {
+    let line = scene
+        .shapes
+        .iter()
+        .find(|s| s.role == Role::Lifeline && s.of == [name]);
+    line.unwrap().points[0].x
+}
+
+/// The label of step `number`, from 1.
+fn step_label(scene: &Scene, number: usize) -> &Shape {
+    let label = scene
+        .shapes
+        .iter()
+        .find(|s| s.role == Role::Label && s.step.is_some_and(|step| step.number == number));
+    label.unwrap()
+}
+
+#[test]
+fn the_checkout_story_draws_as_a_sequence_with_no_overlap() {
+    let (_, _, scene) = sequence(CHECKOUT);
+    assert_eq!(collisions(&scene), Vec::<String>::new());
+    let count = |role: Role| scene.shapes.iter().filter(|s| s.role == role).count();
+    assert_eq!(
+        [Role::Thing, Role::Lifeline, Role::Link].map(count),
+        [8, 8, 7]
+    );
+}
+
+#[test]
+fn the_checkout_story_has_a_column_for_each_thing_in_model_order() {
+    let (_, _, scene) = sequence(CHECKOUT);
+    let mut heads: Vec<&Shape> = scene
+        .shapes
+        .iter()
+        .filter(|s| s.role == Role::Thing)
+        .collect();
+    heads.sort_by(|a, b| a.rect.x.total_cmp(&b.rect.x));
+    let order: Vec<&str> = heads.iter().map(|s| s.of[0].as_str()).collect();
+    assert_eq!(
+        order,
+        [
+            "Web app",
+            "API gateway",
+            "Payments",
+            "Postgres",
+            "Orders",
+            "Notify",
+            "Events",
+            "Email provider"
+        ]
+    );
+    assert_eq!(across(&scene), Vec::<String>::new());
+}
+
+#[test]
+fn a_reply_closes_the_open_call_and_gives_a_bar() {
+    let (model, placement, _) = sequence(SIGN_IN);
+    let replies: Vec<usize> = (0..placement.steps.len())
+        .filter(|&k| placement.steps[k].reply)
+        .map(|k| k + 1)
+        .collect();
+    assert_eq!(replies, [3, 6, 7, 10, 11]);
+    let bars: Vec<(&str, usize, usize)> = placement
+        .activations
+        .iter()
+        .map(|bar| {
+            let name = model.things[bar.thing].name.as_str();
+            (name, bar.call + 1, bar.reply + 1)
+        })
+        .collect();
+    assert_eq!(
+        bars,
+        [
+            ("Auth", 1, 7),
+            ("Users db", 2, 3),
+            ("Sessions", 5, 6),
+            ("Auth", 8, 11),
+            ("Sessions", 9, 10)
+        ]
+    );
+}
+
+#[test]
+fn the_sign_in_story_draws_as_a_sequence_with_no_overlap() {
+    let (_, _, scene) = sequence(SIGN_IN);
+    assert_eq!(collisions(&scene), Vec::<String>::new());
+    assert_eq!(across(&scene), Vec::<String>::new());
+}
+
+/// The points of the link of step `number`, from 1.
+fn step_points(scene: &Scene, number: usize) -> &[Point] {
+    let link = scene
+        .shapes
+        .iter()
+        .find(|s| s.role == Role::Link && s.step.is_some_and(|step| step.number == number));
+    &link.unwrap().points
+}
+
+/// Checks the loop of step `number`: four points right of the lifeline of
+/// `thing`, its label `LABEL_CUT` right of it, and the lifeline of `next`
+/// right of the label.
+fn assert_loop(scene: &Scene, number: usize, thing: &str, next: &str) {
+    let points = step_points(scene, number);
+    assert_eq!(points.len(), 4);
+    let line = lifeline(scene, thing);
+    assert!(
+        points.iter().all(|p| p.x >= line),
+        "{points:?} left of {line}"
+    );
+    assert!(points[1].x > points[0].x && points[3].y > points[0].y);
+    let right = points.iter().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);
+    let label = step_label(scene, number);
+    assert!(
+        (label.rect.x - (right + LABEL_CUT)).abs() < 1e-9,
+        "{label:?}"
+    );
+    assert!(label.rect.x + label.rect.width < lifeline(scene, next));
+}
+
+#[test]
+fn a_step_to_itself_is_a_loop_right_of_its_lifeline() {
+    let (_, _, scene) = sequence(SIGN_IN);
+    // Auth -> Auth: check password. Sessions is the column right of Auth.
+    assert_loop(&scene, 4, "Auth", "Sessions");
+    assert_eq!(across(&scene), Vec::<String>::new());
+}
+
+#[test]
+fn a_loop_on_a_deep_bar_leaves_room_for_its_label() {
+    let source = "A, Z, B, C, D, E, F, G, H\nstory deep {\n  B -> A: b\n  C -> A: c\n  D -> A: d\n  E -> A: e\n  F -> A: f\n  G -> A: g\n  H -> A: h\n  A -> A: think it over twice\n  A -> H\n  A -> G\n  A -> F\n  A -> E\n  A -> D\n  A -> C\n  A -> B\n  A -> Z: next\n}\n";
+    let (model, placement, scene) = sequence(source);
+    // Seven bars of A hold the loop, so the innermost is at a depth of 6.
+    let holding = placement
+        .activations
+        .iter()
+        .filter(|bar| model.things[bar.thing].name == "A" && bar.call < 7 && 7 < bar.reply);
+    assert_eq!(holding.count(), 7);
+    let innermost = placement.activations[6].rect;
+    let start = step_points(&scene, 8)[0].x;
+    assert!((start - (innermost.x + innermost.width)).abs() < 1e-9);
+    assert_loop(&scene, 8, "A", "Z");
+    assert_eq!(collisions(&scene), Vec::<String>::new());
+    assert_eq!(across(&scene), Vec::<String>::new());
+}
+
+#[test]
+fn no_label_lies_across_a_lifeline_or_a_bar() {
+    let bar = "A, B, C\nstory bar {\n  A -> B: open\n  A -> C: mmmmmmmmmm\n  C -> A: done\n  B -> A: closed\n}\n";
+    let long =
+        "A, B, C\nstory long {\n  A -> B: x\n  A -> C: a rather long label for one call\n}\n";
+    for source in [bar, long] {
+        let (_, _, scene) = sequence(source);
+        assert_eq!(across(&scene), Vec::<String>::new(), "{source}");
+        assert_eq!(collisions(&scene), Vec::<String>::new(), "{source}");
+        // The label of step 2 stands right of B, in the gap next to C.
+        let label = step_label(&scene, 2).rect;
+        assert!(label.x > lifeline(&scene, "B"), "{source}");
+        assert!(label.x + label.width < lifeline(&scene, "C"), "{source}");
+    }
+}
+
+#[test]
+fn a_story_with_no_steps_places_nothing() {
+    let (_, placement, scene) = sequence("story empty {}\n");
+    assert_eq!(placement.story, Some(0));
+    assert!(placement.steps.is_empty() && placement.activations.is_empty());
+    assert!(scene.shapes.is_empty(), "{:?}", scene.shapes);
+}
+
+#[test]
+fn the_sequence_solver_gives_the_same_positions_on_each_run() {
+    let json = sequence(CHECKOUT).2.to_json();
+    #[cfg(not(target_family = "wasm"))]
+    if std::env::var_os("HORSEGIRL_BLESS").is_some() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/checkout.sequence.json");
+        std::fs::write(path, &json).unwrap();
+        return;
+    }
+    // The bytes are held in a file, so a native run and a WebAssembly run
+    // must give the same ones.
+    assert_eq!(
+        json, CHECKOUT_SEQUENCE,
+        "the sequence moved; read the diff, then run HORSEGIRL_BLESS=1 cargo test -p horsegirl-core --test lens"
+    );
+    for source in [CHECKOUT, SIGN_IN] {
+        assert_eq!(sequence(source).1, sequence(source).1);
+    }
 }

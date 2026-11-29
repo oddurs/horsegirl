@@ -54,6 +54,14 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   lane is no collision. A flow sets none of the new fields, and its JSON keeps
   its bytes. Its SVG keeps every byte but the marker id, which changes once
   because the id is now a hash of the drawn SVG. No lens draws a story yet.
+- `horsegirl_core::layout::sequence::place` places one story as a sequence:
+  a head box and a lifeline for each thing of the story, in the order of the
+  model, and an arrow for each step, in the order of the story. A step
+  `B -> A` that answers the open call `A -> B` is a reply, and the pair gives
+  an activation bar on `B`. A step from a thing to itself is a loop right of
+  its lifeline. A label stands above its arrow in a gap between two lifelines,
+  and never lies across a lifeline or a bar: a column moves right until the
+  gap next to it holds the label. No lens draws with it yet.
 - `horsegirl draw --to mermaid` writes a Mermaid block for a host that renders
   Mermaid and not horsegirl, such as a README on GitHub. The flow lens becomes a
   `flowchart LR`, and `show sequence of S` becomes a `sequenceDiagram`. Each

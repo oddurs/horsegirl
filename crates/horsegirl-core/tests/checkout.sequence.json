@@ -1,0 +1,293 @@
+{
+  "width": 869.21,
+  "height": 298.48,
+  "font_size": 14,
+  "shapes": [
+    {
+      "role": "lifeline",
+      "of": ["Web app"],
+      "rect": [41.89, 36, 0, 262.48],
+      "points": [[41.89, 36], [41.89, 298.48]],
+      "facts": [["owner", "Apps"]]
+    },
+    {
+      "role": "lifeline",
+      "of": ["API gateway"],
+      "rect": [175.57, 36, 0, 262.48],
+      "points": [[175.57, 36], [175.57, 298.48]],
+      "facts": [["owner", "Platform"]]
+    },
+    {
+      "role": "lifeline",
+      "of": ["Payments"],
+      "rect": [297.99, 36, 0, 262.48],
+      "points": [[297.99, 36], [297.99, 298.48]],
+      "facts": [["owner", "Commerce"]]
+    },
+    {
+      "role": "lifeline",
+      "of": ["Postgres"],
+      "rect": [408.74, 36, 0, 262.48],
+      "points": [[408.74, 36], [408.74, 298.48]],
+      "facts": [["owner", "Platform"]]
+    },
+    {
+      "role": "lifeline",
+      "of": ["Orders"],
+      "rect": [509.76, 36, 0, 262.48],
+      "points": [[509.76, 36], [509.76, 298.48]],
+      "facts": [["owner", "Commerce"]]
+    },
+    {
+      "role": "lifeline",
+      "of": ["Notify"],
+      "rect": [601.04, 36, 0, 262.48],
+      "points": [[601.04, 36], [601.04, 298.48]],
+      "facts": [["owner", "Growth"]]
+    },
+    {
+      "role": "lifeline",
+      "of": ["Events"],
+      "rect": [692.34, 36, 0, 262.48],
+      "points": [[692.34, 36], [692.34, 298.48]],
+      "facts": [["owner", "Platform"]]
+    },
+    {
+      "role": "lifeline",
+      "of": ["Email provider"],
+      "rect": [810.47, 36, 0, 262.48],
+      "points": [[810.47, 36], [810.47, 298.48]],
+      "facts": [["owner", "External"]]
+    },
+    {
+      "role": "link",
+      "of": ["Web app", "API gateway"],
+      "rect": [41.89, 68.64, 133.68, 0],
+      "points": [[41.89, 68.64], [175.57, 68.64]],
+      "facts": [],
+      "step": 1,
+      "reply": false
+    },
+    {
+      "role": "link",
+      "of": ["API gateway", "Orders"],
+      "rect": [175.57, 101.28, 334.19, 0],
+      "points": [[175.57, 101.28], [509.76, 101.28]],
+      "facts": [],
+      "step": 2,
+      "reply": false
+    },
+    {
+      "role": "link",
+      "of": ["Orders", "Payments"],
+      "rect": [297.99, 133.92, 211.77, 0],
+      "points": [[509.76, 133.92], [297.99, 133.92]],
+      "facts": [],
+      "step": 3,
+      "reply": false
+    },
+    {
+      "role": "link",
+      "of": ["Orders", "Postgres"],
+      "rect": [408.74, 166.56, 101.02, 0],
+      "points": [[509.76, 166.56], [408.74, 166.56]],
+      "facts": [],
+      "step": 4,
+      "reply": false
+    },
+    {
+      "role": "link",
+      "of": ["Payments", "Notify"],
+      "rect": [297.99, 199.2, 303.05, 0],
+      "points": [[297.99, 199.2], [601.04, 199.2]],
+      "facts": [],
+      "step": 5,
+      "reply": false
+    },
+    {
+      "role": "link",
+      "of": ["Notify", "Events"],
+      "rect": [601.04, 231.84, 91.29, 0],
+      "points": [[601.04, 231.84], [692.34, 231.84]],
+      "facts": [],
+      "step": 6,
+      "reply": false
+    },
+    {
+      "role": "link",
+      "of": ["Events", "Email provider"],
+      "rect": [692.34, 264.48, 118.14, 0],
+      "points": [[692.34, 264.48], [810.47, 264.48]],
+      "facts": [],
+      "step": 7,
+      "reply": false
+    },
+    {
+      "role": "thing",
+      "of": ["Web app"],
+      "rect": [0, 0, 83.78, 36],
+      "facts": [["owner", "Apps"]]
+    },
+    {
+      "role": "thing",
+      "of": ["API gateway"],
+      "rect": [122.27, 0, 106.6, 36],
+      "facts": [["owner", "Platform"]]
+    },
+    {
+      "role": "thing",
+      "of": ["Payments"],
+      "rect": [252.87, 0, 90.25, 36],
+      "facts": [["owner", "Commerce"]]
+    },
+    {
+      "role": "thing",
+      "of": ["Postgres"],
+      "rect": [367.12, 0, 83.25, 36],
+      "facts": [["owner", "Platform"]]
+    },
+    {
+      "role": "thing",
+      "of": ["Orders"],
+      "rect": [474.36, 0, 70.79, 36],
+      "facts": [["owner", "Commerce"]]
+    },
+    {
+      "role": "thing",
+      "of": ["Notify"],
+      "rect": [569.15, 0, 63.79, 36],
+      "facts": [["owner", "Growth"]]
+    },
+    {
+      "role": "thing",
+      "of": ["Events"],
+      "rect": [656.94, 0, 70.8, 36],
+      "facts": [["owner", "Platform"]]
+    },
+    {
+      "role": "thing",
+      "of": ["Email provider"],
+      "rect": [751.74, 0, 117.48, 36],
+      "facts": [["owner", "External"]]
+    },
+    {
+      "role": "label",
+      "of": ["Web app"],
+      "rect": [14, 10.18, 55.78, 15.64],
+      "text": "Web app",
+      "facts": [["owner", "Apps"]]
+    },
+    {
+      "role": "label",
+      "of": ["API gateway"],
+      "rect": [136.27, 10.18, 78.6, 15.64],
+      "text": "API gateway",
+      "facts": [["owner", "Platform"]]
+    },
+    {
+      "role": "label",
+      "of": ["Payments"],
+      "rect": [266.87, 10.18, 62.25, 15.64],
+      "text": "Payments",
+      "facts": [["owner", "Commerce"]]
+    },
+    {
+      "role": "label",
+      "of": ["Postgres"],
+      "rect": [381.12, 10.18, 55.25, 15.64],
+      "text": "Postgres",
+      "facts": [["owner", "Platform"]]
+    },
+    {
+      "role": "label",
+      "of": ["Orders"],
+      "rect": [488.36, 10.18, 42.79, 15.64],
+      "text": "Orders",
+      "facts": [["owner", "Commerce"]]
+    },
+    {
+      "role": "label",
+      "of": ["Notify"],
+      "rect": [583.15, 10.18, 35.79, 15.64],
+      "text": "Notify",
+      "facts": [["owner", "Growth"]]
+    },
+    {
+      "role": "label",
+      "of": ["Events"],
+      "rect": [670.94, 10.18, 42.8, 15.64],
+      "text": "Events",
+      "facts": [["owner", "Platform"]]
+    },
+    {
+      "role": "label",
+      "of": ["Email provider"],
+      "rect": [765.74, 10.18, 89.48, 15.64],
+      "text": "Email provider",
+      "facts": [["owner", "External"]]
+    },
+    {
+      "role": "label",
+      "of": ["Web app", "API gateway"],
+      "rect": [53.89, 50, 101.68, 15.64],
+      "text": "POST /checkout",
+      "facts": [],
+      "step": 1,
+      "reply": false
+    },
+    {
+      "role": "label",
+      "of": ["API gateway", "Orders"],
+      "rect": [333.91, 82.64, 38.91, 15.64],
+      "text": "create",
+      "facts": [],
+      "step": 2,
+      "reply": false
+    },
+    {
+      "role": "label",
+      "of": ["Orders", "Payments"],
+      "rect": [335.96, 115.28, 42.81, 15.64],
+      "text": "charge",
+      "facts": [],
+      "step": 3,
+      "reply": false
+    },
+    {
+      "role": "label",
+      "of": ["Orders", "Postgres"],
+      "rect": [448.46, 147.92, 29.57, 15.64],
+      "text": "save",
+      "facts": [],
+      "step": 4,
+      "reply": false
+    },
+    {
+      "role": "label",
+      "of": ["Payments", "Notify"],
+      "rect": [446.01, 180.56, 26.47, 15.64],
+      "text": "paid",
+      "facts": [],
+      "step": 5,
+      "reply": false
+    },
+    {
+      "role": "label",
+      "of": ["Notify", "Events"],
+      "rect": [620.51, 213.2, 44.37, 15.64],
+      "text": "publish",
+      "facts": [],
+      "step": 6,
+      "reply": false
+    },
+    {
+      "role": "label",
+      "of": ["Events", "Email provider"],
+      "rect": [732.23, 245.84, 30.36, 15.64],
+      "text": "send",
+      "facts": [],
+      "step": 7,
+      "reply": false
+    }
+  ]
+}

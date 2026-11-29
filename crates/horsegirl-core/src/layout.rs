@@ -1,4 +1,5 @@
-//! The layered layout: rank, order, place and route.
+//! The layered layout: rank, order, place and route. The sequence solver of
+//! a story is [`sequence`], a module of its own.
 //!
 //! A flow reads from left to right. The rank phase gives each node a column,
 //! so that a link goes from a lower rank to a higher one. The order phase
@@ -37,6 +38,7 @@ mod order;
 mod place;
 mod rank;
 mod route;
+pub mod sequence;
 mod through;
 
 use std::collections::BTreeMap;
