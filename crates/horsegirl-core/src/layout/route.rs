@@ -150,8 +150,8 @@ pub(super) fn route(
         // A label can also sit on a shared line because its step shares a
         // trunk and every other part of its path is short or shared too.
         // That step then takes a trunk of its own, on the terms of a move
-        // above. A step is taken off its trunk once at most, and tried once,
-        // so this loop ends too.
+        // above. A step is tried off its trunk once at most, so this loop
+        // ends too.
         let mut tried = BTreeSet::new();
         let mut tried_alone = BTreeSet::new();
         let lay = |routes: &mut Routes, free: &[bool], alone: &[bool]| {
@@ -198,17 +198,15 @@ pub(super) fn route(
                 }
                 (routes.into[step], free[step]) = (into, false);
             }
-            for step in shared {
-                if kept {
-                    break;
-                }
-                if !tried_alone.insert(step) {
-                    continue;
-                }
-                alone[step] = true;
-                let (_, _, after) = lay(&mut routes, &free, &alone);
-                kept = after < crossed;
-                alone[step] = kept;
+            if !kept {
+                let new: Vec<usize> = shared
+                    .into_iter()
+                    .filter(|&s| tried_alone.insert(s))
+                    .collect();
+                kept = own_trunks(&new, &mut alone, crossed, |alone| {
+                    let (_, still, after) = lay(&mut routes, &free, alone);
+                    (still, after)
+                });
             }
             if !kept {
                 // A move that was tried and undone left its routes behind.
@@ -218,6 +216,52 @@ pub(super) fn route(
         }
     }
     routes
+}
+
+/// Gives each step of `new` a trunk of its own where its label gets off the
+/// shared line, and keeps those trunks when fewer labels than `crossed` are
+/// crossed after it. `lay` lays the corridor and returns the steps whose
+/// labels lie on a shared line and the count of the labels crossed. Returns
+/// whether the trunks are kept.
+///
+/// Each step is tried in the same lay, not in a lay of its own: a lay is
+/// about quadratic in the corridor, so a lay for each step made the work
+/// grow with the cube of the corridor. The steps that keep a trunk are laid
+/// again to count what they cross without the others.
+fn own_trunks(
+    new: &[usize],
+    alone: &mut [bool],
+    crossed: (usize, usize),
+    mut lay: impl FnMut(&[bool]) -> (Vec<usize>, (usize, usize)),
+) -> bool {
+    if new.is_empty() {
+        return false;
+    }
+    for &step in new {
+        alone[step] = true;
+    }
+    let (still, mut after) = lay(alone);
+    let still: BTreeSet<usize> = still.into_iter().collect();
+    let off: Vec<usize> = new.iter().copied().filter(|s| !still.contains(s)).collect();
+    if off.len() < new.len() {
+        for &step in new {
+            alone[step] = false;
+        }
+        if off.is_empty() {
+            return false;
+        }
+        for &step in &off {
+            alone[step] = true;
+        }
+        after = lay(alone).1;
+    }
+    let kept = after < crossed;
+    if !kept {
+        for &step in &off {
+            alone[step] = false;
+        }
+    }
+    kept
 }
 
 /// One end of a link: whether it is a group, and the index of the node or of
@@ -1468,12 +1512,18 @@ mod tests {
             writeln!(source, "hub -> t{i}: label {i}\nt{i} -> sink: back {i}")
                 .expect("a String takes any write");
         }
-        let model = lower(&parse(&source).tree);
+        tests_to_draw(&source, 2 * count)
+    }
+
+    /// The tests to place the labels of `source`, which holds `count`
+    /// labelled links, drawn as `horsegirl draw` draws it.
+    fn tests_to_draw(source: &str, count: usize) -> usize {
+        let model = lower(&parse(source).tree);
         TESTS.with(|tests| tests.set(0));
         let scene = lens::draw(&model, &FLOW, None, Style { size: 14.0 });
         let labels = scene.shapes.iter();
         let labels = labels.filter(|s| s.role == Role::Label && s.of.len() == 2);
-        assert_eq!(labels.count(), 2 * count);
+        assert_eq!(labels.count(), count);
         TESTS.with(Cell::get)
     }
 
@@ -1490,5 +1540,31 @@ mod tests {
     fn a_wide_labelled_fan_places_its_labels_in_little_work() {
         let tests = tests_for_fan(200);
         assert!(tests < 6 * 200 * 200, "a fan of 200 took {tests} tests");
+    }
+
+    /// The tests to place the labels of `count` hubs, each with three
+    /// labelled links: one to a shared sink and one to a thing on each side.
+    fn tests_for_hubs(count: usize) -> usize {
+        let mut source = String::new();
+        for i in 0..count {
+            writeln!(
+                source,
+                "hub{i} -> sink: to sink {i}\nhub{i} -> left{i}: left {i}\nhub{i} -> right{i}: right {i}"
+            )
+            .expect("a String takes any write");
+        }
+        tests_to_draw(&source, 3 * count)
+    }
+
+    // Each label of a hub lies on the trunk that its link shares with the
+    // other two links of the hub. Each step of such a label was once tried
+    // on a trunk of its own in a lay of the whole corridor of its own, so
+    // the work grew with the fourth power of the hubs: 56.7 million tests
+    // for 40 hubs. All of them are now tried in one lay: 4.3 million tests,
+    // where 3.3 million place the labels without that try.
+    #[test]
+    fn many_hubs_place_their_labels_in_little_work() {
+        let tests = tests_for_hubs(40);
+        assert!(tests < 4_000 * 40 * 40, "40 hubs took {tests} tests");
     }
 }
