@@ -63,3 +63,11 @@ Criterion 4: tests/check.rs passes a_story_inside_a_story_is_an_error_with_no_fi
 ## 2026-11-29
 
 Criterion 5 left unticked. The run in bench/runs/story (cargo run --release -p horsegirl-bench -- run --name story ...) printed: valid on the first try 99 of 100, valid after one fix 99 of 100, every expected fact 96 of 100. The last run printed 99, 100 and 95. The score after one fix is one lower: task 056 (A guess and a rule) writes '-x Accounts -> Frontend', which is E0006 with no fix; in the last run the same task was fixed. The story tasks 061-072 are all valid with every fact, no reply hits W0010, E0011, E0012 or W0012, and 15 replies hit W0010 in the last run.
+
+## 2026-11-29
+
+Fix round 1. Rebased onto origin/main adfaa7f. The card is the same as in the run in bench/runs/story. Two more runs with the same adapter, kept outside the repository. This branch: valid on the first try 98 of 100, after one fix 99 of 100, every expected fact 96 of 100; the one failure is task 051, 'Web app -x-> Database', E0006. origin/main adfaa7f, the card without this item: 98, 99 and 97; the one failure is task 016, 'Waiter <- Pass: collect', E0009. So main itself scores 99 after one fix today, and the drop from 100 comes from the model, not from this item. No failure in the three runs touches a story. Criterion 5 stays unticked, because each run on this branch scores 99 after one fix and the last run scored 100.
+
+## 2026-11-29
+
+Proposal for the owner: criterion 5 cannot be met reliably as written, because one run of the same card moves by one task between runs (main adfaa7f gave 99 after one fix; v0.1 gave 100). cairn propose takes only fields, so the proposal is here: change criterion 5 to 'A benchmark run is in bench/runs, and its scores are not lower than a run of main on the same day, or no failure in it touches the changed syntax.' Item 0091 owns a threshold for the gate.
