@@ -225,7 +225,7 @@ enum Scope<'a> {
     /// In the braces after these things.
     Inside(&'a [ThingId]),
     /// In a story: the index of the story in [`Model::stories`], or `None`
-    /// for a story inside braces, which keeps no steps.
+    /// for a story inside another story, which keeps no steps.
     Story(Option<usize>),
 }
 
@@ -314,7 +314,13 @@ impl Lowering {
             }
             _ => None,
         };
-        self.lines(&block.children, Scope::Story(index));
+        // A story in the braces of a group is no story, so its links are
+        // plain links in those braces and place their names in the group.
+        let inner = match scope {
+            Scope::Inside(_) => scope,
+            _ => Scope::Story(index),
+        };
+        self.lines(&block.children, inner);
     }
 
     fn add_rule(

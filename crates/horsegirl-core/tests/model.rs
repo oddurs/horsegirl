@@ -364,8 +364,15 @@ fn a_story_inside_braces_is_no_story_and_keeps_its_links() {
     assert_eq!(names, ["s"]);
     assert_eq!(steps(&model, &model.stories[0]), ["A -> B: "]);
     assert_eq!(links(&model), ["A -> B: ", "B -> C: ", "C -> D: "]);
-    // The braces of a group place nothing from a story inside them.
-    assert_eq!(model.parts(model.find("G").unwrap()), []);
+    // The links of a story in the braces of a group are plain links in those
+    // braces, so their names are parts of the group.
+    let g = model.find("G").unwrap();
+    let parts: Vec<&str> = model
+        .parts(g)
+        .into_iter()
+        .map(|id| model.things[id].name.as_str())
+        .collect();
+    assert_eq!(parts, ["C", "D"]);
 }
 
 #[test]
