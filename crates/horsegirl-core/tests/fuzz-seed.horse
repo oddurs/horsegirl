@@ -182,3 +182,5 @@ A -> GET /users/{id}
 G{ A, B } -> C
 Team@x{ A }
 Services { Orders } -> Postgres
+show flwo from Sensors: wind
+show room of Mirrors -> Hall
