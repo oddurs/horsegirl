@@ -68,3 +68,7 @@ Review round 1: a trap left the instance unusable, so every later call trapped. 
 ## 2026-11-29
 
 Criterion 1 on CI: run 46223428385, job check (141223016577), on head 3a3417e printed 'wasm-package: the package is 163715 B after gzip -9; the budget is 262144 B' and passed. The same job ran 'headless Chrome draws examples/checkout.horse as the command does, and recovers from a trap' (pass) and 'a call that traps throws, and the next call works' (pass): pass 11, fail 0, skipped 0. scripts/task check is the CI step, so the exit 1 of scripts/wasm-package fails it: WASM_BUDGET=100000 scripts/wasm-package exits 1 locally.
+
+## 2026-11-29
+
+After the rebase over #119 (show depth now passes through horsegirl_core::picture), CI run 46224970058 on 260347e passed: 'wasm-package: the package is 169291 B after gzip -9; the budget is 262144 B', Chrome and Node trap tests pass.
