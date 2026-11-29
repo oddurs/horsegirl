@@ -69,3 +69,7 @@ Evidence at 344f22e. cargo test -p horsegirl-core --test lens: 54 passed. Criter
 ## 2026-11-29
 
 Approach for criterion 4: a lane for each step that leaves a box (route.rs fans), not a detector rule. Only a pinned graph uses it, so layout.positions did not move. Heights follow the next item of each step, so lines that turn the same way do not cross; a step level with its box keeps the middle. Nine or more steps from one box go under Spacing::close apart: BUG-241.
+
+## 2026-11-29
+
+Fix round 1: a where clause kept step numbers (Step::number); lanes boxes grow to hold a fan. Old build: describe of the selection repro printed 'Handoffs: 1. C -> D'; new prints 'Handoffs: 2. C -> D (Z to W).' Old fan repro: 2 overlaps (LinkOnLabel); new: 0. 1,500 random lanes stories (seed 58): old 2 with overlaps, new 0. scripts/task check exit 0. Criterion 2 holds under a where clause too.

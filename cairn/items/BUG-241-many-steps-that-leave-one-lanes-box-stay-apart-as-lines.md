@@ -30,3 +30,7 @@ Grow a lanes box that starts more than seven steps, so that its heights stay at 
 
 - [ ] A lanes picture of `A -> B` nine times, with A and B in two lanes, has every two start heights of the nine steps at least `Spacing::close` apart. A test holds this.
 - [ ] The picture gives `overlap::overlaps(&scene) == []`, and it is looked at with webshot.
+
+## 2026-11-29
+
+PR #163 (LENS-58 fix round 1) adds layout::fan_room: a lanes box grows so its fan heights stay a label step apart (at least bend_gap, 12 px). A -> B nine times now leaves A at heights 12 px apart with 0 overlaps (looked at with webshot). Criterion 1 may already hold after #163 merges; it still needs its test.
