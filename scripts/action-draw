@@ -75,15 +75,24 @@ property() {
 }
 
 failed=0
+# Each picture path in OUT, a tab and the file that gave it. a.horse and a.mmd
+# both give a.svg, and the second picture must not replace the first.
+: >"$tmp/pictures"
+work=$tmp/work
 while IFS= read -r file; do
   rel=${file#"$source"/}
   stem=${rel%.*}
-  mkdir -p "$out/$(dirname "$rel")"
+  dir=$(dirname "$rel")
+  dest=$out
+  [ "$dir" = . ] || dest=$out/$dir
+  mkdir -p "$dest" "$work"
   # draw writes the picture beside its input, as <stem>.svg or, for several
-  # `show` lines, <stem>-<lens>.svg. The input goes into OUT for the draw, so
-  # each picture lands at the relative path of its file.
-  copy="$out/$stem.horse"
+  # `show` lines, <stem>-<lens>.svg. The input goes into an empty directory
+  # for the draw, so each picture it gives can be checked before it moves to
+  # the relative path of its file in OUT.
+  copy="$work/$(basename "$stem").horse"
   status=0
+  clash=0
   case $file in
   *.mmd)
     # convert names lines of the Mermaid file, and draw names lines of the
@@ -102,7 +111,22 @@ while IFS= read -r file; do
     ;;
   esac
   rm -f "$copy"
-  if [ "$status" -ne 0 ]; then
+  find "$work" -type f -name '*.svg' | LC_ALL=C sort >"$tmp/drawn"
+  while IFS= read -r picture; do
+    target=$dest/$(basename "$picture")
+    earlier=$(awk -F '\t' -v p="$target" '$1 == p { print $2; exit }' "$tmp/pictures")
+    if [ -n "$earlier" ]; then
+      echo "::error file=$(property "$file")::$file gives the picture $target, which $earlier gives too. Rename one of the two files."
+      clash=1
+    else
+      mv "$picture" "$target"
+      printf '%s\t%s\n' "$target" "$file" >>"$tmp/pictures"
+    fi
+  done <"$tmp/drawn"
+  rm -rf "$work"
+  if [ "$clash" -ne 0 ]; then
+    failed=1
+  elif [ "$status" -ne 0 ]; then
     echo "::error file=$(property "$file")::$file did not draw. Fix each error above."
     failed=1
   else

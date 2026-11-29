@@ -30,7 +30,7 @@ A team should adopt horsegirl by changing CI, not by changing habits.
 
 Publish a GitHub Action that checks every horsegirl and Mermaid file in a repository and writes the pictures as SVG, as a commit or as an artifact.
 
-A composite `action.yml` at the root of the repository installs the release with `install.sh`, checks every `.horse` and `.mmd` file, and uploads the SVGs as an artifact. A workflow uses it in one line: `uses: oddurs/horsegirl@v0.2`. Committing the pictures back needs `contents: write`, so it waits for a later item.
+A composite `action.yml` at the root of the repository installs the release with `install.sh`, checks every `.horse` and `.mmd` file, and uploads the SVGs as an artifact. A workflow uses it in one line: `uses: oddurs/horsegirl@v0.2.0`. Committing the pictures back needs `contents: write`, so it waits for a later item.
 
 ## Acceptance criteria
 
@@ -65,3 +65,7 @@ Version choice: the action takes a horsegirl input, the path to a binary that an
 ## 2026-11-29
 
 Final head e9a4754: CI run 46257888469, job action passed with no bad fixture. It printed '10 files, 10 pictures in the artifact, 10 by the action'.
+
+## 2026-11-29
+
+Review round 1: docs/action.md, README.md and CHANGELOG.md now show uses: oddurs/horsegirl@v0.2.0, because scripts/release-tag pushes only v<version> and @v0.2 would not resolve. Item 0229 asks for a moving v0.<minor> tag. scripts/action-draw now draws each file in an empty directory and fails with an ::error when a picture path in OUT already came from an earlier file (a.horse and a.mmd both give a.svg). tests/action.sh has the case: against the old script it printed 'FAIL: a.horse and a.mmd gave one picture and the run passed'; against the new script it printed 'tests/action.sh: ok'. Criterion 3 stays true: docs/action.md still opens with the one-line use.

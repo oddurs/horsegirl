@@ -79,7 +79,7 @@ package on npm is still a placeholder; `scripts/wasm-package` builds the
 tarball `target/npm/horsegirl-<version>.tgz` from a checkout.
 
 A repository checks and draws every file in CI with one line,
-`uses: oddurs/horsegirl@v0.2`. [docs/action.md](docs/action.md) states what the
+`uses: oddurs/horsegirl@v0.2.0`. [docs/action.md](docs/action.md) states what the
 action does and its inputs.
 
 [docs/quickstart.md](docs/quickstart.md) walks through one picture, and

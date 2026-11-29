@@ -53,6 +53,21 @@ grep -q "^::warning file=$tmp/mmd/lone.mmd,title=W0107::Line of the converted te
   fail "the warning of the converted text named a line of the .mmd file"
 }
 
+# Two files with one stem give one picture path. The first file in sorted
+# order keeps the picture, and the second fails the run.
+mkdir "$tmp/twin"
+printf 'A -> B\n' >"$tmp/twin/a.horse"
+printf 'flowchart LR\n    C --> D\n' >"$tmp/twin/a.mmd"
+if scripts/action-draw "$horsegirl" "$tmp/twin" "$tmp/twin-out" >"$tmp/log" 2>&1; then
+  cat "$tmp/log" >&2
+  fail "a.horse and a.mmd gave one picture and the run passed"
+fi
+grep -q "^::error file=$tmp/twin/a.mmd::$tmp/twin/a.mmd gives the picture $tmp/twin-out/a.svg, which $tmp/twin/a.horse gives too" "$tmp/log" || {
+  cat "$tmp/log" >&2
+  fail "the second file with one stem gave no error"
+}
+grep -q '>A<' "$tmp/twin-out/a.svg" || fail "the picture of a.mmd replaced the picture of a.horse"
+
 # A binary with no convert, as 0.1.0, names the version that a .mmd file needs.
 cat >"$tmp/old" <<'EOF'
 #!/bin/sh

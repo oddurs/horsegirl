@@ -4,7 +4,7 @@ The action checks every `.horse` and `.mmd` file in a repository and keeps the
 SVG pictures as a workflow artifact. A workflow uses it in one line:
 
 ```yaml
-      - uses: oddurs/horsegirl@v0.2
+      - uses: oddurs/horsegirl@v0.2.0
 ```
 
 The line goes after `actions/checkout` in a job on a Linux or macOS runner:
@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: oddurs/horsegirl@v0.2
+      - uses: oddurs/horsegirl@v0.2.0
 ```
 
 ## What it does
@@ -32,6 +32,10 @@ Each error and each warning becomes an annotation on its line, so GitHub shows
 it in the pull request. A note goes to the log. A file with an error gives no
 picture and fails the job, after every other file is drawn. The artifact still
 holds the pictures of the other files.
+
+Two files can give one picture path, such as `a.horse` and `a.mmd`. The first
+file in sorted order keeps the picture. The second file gives an error and
+fails the job.
 
 A `.mmd` file is converted first. A warning of the conversion names a line of
 the `.mmd` file. A diagnostic of the converted text names the `.mmd` file and
