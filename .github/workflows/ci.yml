@@ -29,10 +29,12 @@ jobs:
             target
           key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
+      # wasm32-unknown-unknown builds the npm package; wasm32-wasip1 runs the
+      # core tests in WebAssembly.
       - name: Install the pinned toolchain
         run: |
           rustup show active-toolchain || rustup toolchain install
-          rustup target add wasm32-wasip1
+          rustup target add wasm32-wasip1 wasm32-unknown-unknown
       - name: Install the backlog tool
         if: hashFiles('cairn.toml') != ''
         env:

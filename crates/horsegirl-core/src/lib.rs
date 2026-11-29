@@ -9,8 +9,8 @@
 //! places the nodes of a flow and routes its links, the lenses that bind the
 //! facts to the channels of a picture, the scene of positioned
 //! shapes that every backend draws, the overlap detector that reads a scene,
-//! the read-back that states a scene as text, and the SVG backend that draws
-//! it.
+//! the read-back that states a scene as text, the SVG backend that draws
+//! it, and the pictures of a file, one for each `show` line.
 
 pub mod add;
 pub mod check;
@@ -22,6 +22,7 @@ pub mod layout;
 pub mod lens;
 pub mod model;
 pub mod overlap;
+pub mod picture;
 pub mod scene;
 pub mod svg;
 pub mod syntax;

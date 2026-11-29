@@ -3,14 +3,16 @@ id: 67
 uid: 820c29d5-03cd-4267-bbb5-4137f9eaadbe
 title: A WebAssembly build and an npm package
 type: feature
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 depends_on:
 - 37
 - 59
 - 189
 created: 2026-11-25
-updated: 2026-11-28
+updated: 2026-11-29
 priority: p0
 risk: high
 surface: none

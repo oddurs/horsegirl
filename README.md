@@ -70,6 +70,13 @@ An agent in an MCP client calls the same commands as tools. Run
 `horsegirl mcp --config` and add what it prints to the configuration of the
 client. [docs/mcp.md](docs/mcp.md) states the shape of each tool.
 
+A page or a Node program calls the same core through the npm package
+`horsegirl`: the core built to WebAssembly, with `check`, `fix`, `draw` and
+`describe`. It gives the same bytes as the command.
+[Its README](crates/horsegirl-wasm/package/README.md) states the API. The
+package on npm is still a placeholder; `scripts/wasm-package` builds the
+tarball `target/npm/horsegirl-<version>.tgz` from a checkout.
+
 [docs/quickstart.md](docs/quickstart.md) walks through one picture, and
 [docs/reference.md](docs/reference.md) states the language, each command and each
 diagnostic code.

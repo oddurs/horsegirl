@@ -356,14 +356,18 @@ impl Horsegirl {
     ) -> Result<Json<DrawResult>, String> {
         let checked = CheckResult::of(&source, &check(&source));
         let pictures: Vec<DrawnPicture> = if checked.errors == 0 {
-            crate::pictures(&source, "diagram", &horsegirl_core::theme::Theme::plain())
-                .map_err(|d| d.message)?
-                .into_iter()
-                .map(|p| DrawnPicture {
-                    label: p.label,
-                    svg: p.svg,
-                })
-                .collect()
+            horsegirl_core::picture::pictures(
+                &source,
+                "diagram",
+                &horsegirl_core::theme::Theme::plain(),
+            )
+            .map_err(|d| d.message)?
+            .into_iter()
+            .map(|p| DrawnPicture {
+                label: p.label,
+                svg: p.svg,
+            })
+            .collect()
         } else {
             Vec::new()
         };

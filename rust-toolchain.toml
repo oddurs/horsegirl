@@ -1,5 +1,6 @@
 [toolchain]
 channel = "1.100.0"
 components = ["rustfmt", "clippy"]
-# The core tests also run in WebAssembly (scripts/task test:core).
-targets = ["wasm32-wasip1"]
+# The core tests also run in WebAssembly (scripts/task test:core), and the
+# npm package is the core built for the browser (scripts/wasm-package).
+targets = ["wasm32-wasip1", "wasm32-unknown-unknown"]

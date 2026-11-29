@@ -56,6 +56,14 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   prints the line where the file states it. It exits 1, and leaves the file as
   it is, when the file or the fact has an error, or when the fact gives a key a
   second value. `horsegirl_core::add::add` is the same operation on a string.
+- The npm package `horsegirl`: the core built to WebAssembly, with a typed
+  API of `init`, `check`, `fix`, `draw` and `describe`. It gives the same
+  bytes as the command. `scripts/wasm-package` builds and packs it, and fails
+  when `horsegirl.wasm` and `index.js` pass 262,144 B after `gzip -9`. Only a
+  manual release run of the owner publishes it.
+- The library adds `picture::pictures`, the pictures of a file that the
+  command, the MCP server and the package share, and
+  `diagnostic::json_string`.
 
 ### Changed
 

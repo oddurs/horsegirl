@@ -324,7 +324,8 @@ fn json_span(lines: &LineIndex<'_>, span: &Range<usize>) -> String {
 
 /// A JSON string, escaped as `serde_json` escapes it: the quote, the
 /// backslash and the control characters, and nothing else.
-fn json_string(text: &str) -> String {
+#[must_use]
+pub fn json_string(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push('"');
     for c in text.chars() {

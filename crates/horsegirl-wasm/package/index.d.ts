@@ -1,0 +1,115 @@
+// The types of the npm package horsegirl. docs/diagnostics.md in the
+// repository states the shape of a diagnostic.
+
+/** A place in the source. Both numbers start at 1. A column counts Unicode scalar values. */
+export interface Position {
+  column: number;
+  line: number;
+}
+
+/** A range of the source. `end` is exclusive. */
+export interface Span {
+  end: Position;
+  start: Position;
+}
+
+export interface Edit {
+  span: Span;
+  text: string;
+}
+
+export interface Fix {
+  confidence: "safe" | "suggested";
+  description: string;
+  edits: Edit[];
+}
+
+export interface Diagnostic {
+  /** `E`, `W` or `N` and four digits. Stable across releases. */
+  code: string;
+  fix: Fix | null;
+  /** Names the cause and says what to do next. */
+  message: string;
+  severity: "error" | "warning" | "note";
+  span: Span;
+}
+
+export interface Fixed {
+  /** The source with every safe fix applied. */
+  text: string;
+  /** How many fixes were applied. */
+  applied: number;
+  /** The diagnostics of `text`. */
+  diagnostics: Diagnostic[];
+}
+
+export type ThemeName = "plain" | "rosette" | "blueprint" | "ink";
+
+export interface DrawOptions {
+  /** The title of each SVG document. The command line uses the file stem. Default: "diagram". */
+  title?: string;
+  /** A theme changes colours and the font, never a place. Default: "plain". */
+  theme?: ThemeName;
+}
+
+export interface Picture {
+  /** The lens, with `-2`, `-3` after it for a later `show` line of the same lens. */
+  label: string;
+  svg: string;
+}
+
+export interface Handoff {
+  from: string;
+  to: string;
+  from_owner: string;
+  to_owner: string;
+}
+
+/** What `horsegirl describe --json` prints for one picture, without its label. */
+export interface Description {
+  things: number;
+  groups: number;
+  links: number;
+  deepest_path: string[];
+  busiest: { name: string; links: number } | null;
+  handoffs: Handoff[];
+  width: number;
+  height: number;
+  /** A good picture has 0. */
+  overlaps: number;
+  crossings: number;
+}
+
+export interface Described {
+  label: string;
+  description: Description;
+  /** The text that `horsegirl describe` prints. */
+  text: string;
+}
+
+/** A source with an error has no picture: `pictures` is empty and `diagnostics` says what to fix. */
+export interface Drawn<P> {
+  diagnostics: Diagnostic[];
+  pictures: P[];
+}
+
+/**
+ * Loads horsegirl.wasm. Call it once, and await it, before any other function.
+ * By default it loads the file beside this module. Pass a URL, the bytes, a
+ * Response or a compiled module to load it from elsewhere.
+ */
+export function init(
+  wasm?: URL | string | BufferSource | Response | WebAssembly.Module,
+): Promise<void>;
+
+/** Every diagnostic of `source`, as `horsegirl check --json` gives them. */
+export function check(source: string): Diagnostic[];
+
+/** `source` with every safe fix applied, and the diagnostics that are left. */
+export function fix(source: string): Fixed;
+
+/** The pictures of `source`, one SVG for each `show` line, the same bytes as `horsegirl draw`. */
+export function draw(source: string, options?: DrawOptions): Drawn<Picture>;
+
+/** What each picture of `source` shows, and its faults. */
+export function describe(source: string, options?: DrawOptions): Drawn<Described>;
