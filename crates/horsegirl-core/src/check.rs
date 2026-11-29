@@ -887,12 +887,21 @@ fn stories(model: &Model) -> Vec<Diagnostic> {
 /// `of` and the first story after the lens name. It is safe when the file has
 /// one story, and an agent decides when it has more.
 fn unnamed_story(model: &Model, show: &Show) -> Option<Diagnostic> {
+    // A name after `of` ends before a word that starts a clause, such as
+    // `where`, so a name that holds one is written in quotes there.
+    let after_of = |name: &str| {
+        if crate::format::starts_clause(name) && crate::format::bare(name) {
+            format!("\"{name}\"")
+        } else {
+            crate::describe::written(name)
+        }
+    };
     let first = model.stories.first()?;
-    let written = crate::describe::written(&first.name);
+    let written = after_of(&first.name);
     let names: Vec<String> = model
         .stories
         .iter()
-        .map(|story| format!("`{}`", crate::describe::written(&story.name)))
+        .map(|story| format!("`{}`", after_of(&story.name)))
         .collect();
     let confidence = if names.len() == 1 {
         Confidence::Safe

@@ -1479,3 +1479,26 @@ fn show_sequence_with_no_of_and_two_stories_suggests_the_first() {
     assert_eq!(fix.confidence, Confidence::Suggested);
     assert_eq!(fix.edits[0].text, " of a b");
 }
+
+// A bare name after `of` ends before `where` or `at depth`, so the safe fix
+// quotes a story name that holds one, and the fixed file has no error.
+#[test]
+fn the_fix_for_show_sequence_quotes_a_story_name_that_starts_a_clause() {
+    for (name, quoted) in [
+        ("pay where ok", "\"pay where ok\""),
+        ("a at depth 1", "\"a at depth 1\""),
+        ("x of y", "\"x of y\""),
+        ("a at b", "a at b"),
+    ] {
+        let source = format!("story \"{name}\" {{\n  A -> B\n}}\nshow sequence\n");
+        let diagnostics = check(&source);
+        let (error, _) = only(&source, &diagnostics, "E0303");
+        assert_eq!(error.fix.as_ref().unwrap().confidence, Confidence::Safe);
+        let fixed = fix_all(&source).text;
+        assert!(
+            fixed.ends_with(&format!("show sequence of {quoted}\n")),
+            "{fixed}"
+        );
+        assert!(check(&fixed).is_empty(), "{name}: {:?}", check(&fixed));
+    }
+}
