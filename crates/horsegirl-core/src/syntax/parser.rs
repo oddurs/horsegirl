@@ -563,7 +563,14 @@ impl<'s> Parser<'s> {
                 } else {
                     None
                 };
-                if colon && dashed.is_some() {
+                // Names that start with `|` are a Mermaid label. A line whose
+                // label cannot move stays as written: the arrow fix alone
+                // would leave a thing named after the label.
+                let pipe_names =
+                    mermaid && self.source[self.span_at(first).start..].starts_with('|');
+                if pipe_names && piped.is_none() {
+                    self.habits.truncate(dashed_edit);
+                } else if colon && dashed.is_some() {
                     self.habits.remove(dashed_edit);
                 }
                 if let Some((remove, _)) = &piped {
@@ -659,7 +666,8 @@ impl<'s> Parser<'s> {
         let rest = inside[close + 1..].trim_start_matches(' ');
         // A name has to stay. A comma would make a second target, and the
         // label would then change what the line states.
-        if rest.is_empty() || rest.contains(',') {
+        // A second `|` would stay in the name.
+        if rest.is_empty() || rest.contains(',') || rest.contains('|') {
             return None;
         }
         let label = inside[..close].trim_matches(' ');
@@ -1244,7 +1252,11 @@ impl<'s> Parser<'s> {
     /// fix is a suggestion, because the line has another mistake to read first.
     fn pipe_label_error(&self, first: usize, error: &Diagnostic) -> Option<Diagnostic> {
         let arrow = self.last_token(first);
-        if self.kind_at(arrow) != Some(TokenKind::Arrow) || self.tokens[arrow].text == "->" {
+        // The lexer reads the dotted `-.->` as the word `-.` and the arrow `->`.
+        let dotted = self.source[..self.span_at(arrow).start].ends_with("-.");
+        if self.kind_at(arrow) != Some(TokenKind::Arrow)
+            || (self.tokens[arrow].text == "->" && !dotted)
+        {
             return None;
         }
         let start = self.span_at(first).start;
@@ -1257,7 +1269,7 @@ impl<'s> Parser<'s> {
             "`{}` is a Mermaid label in pipes, and horsegirl writes a label after the target, as in `A -> B: label`. Write the label after the colon of the link.",
             quote(names)
         );
-        let fix = (!rest.is_empty() && !rest.contains(','))
+        let fix = (!rest.is_empty() && !rest.contains(',') && !rest.contains('|'))
             .then_some(())
             .and_then(|()| {
                 let label = canonical_label(label)?;

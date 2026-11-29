@@ -41,3 +41,7 @@ Audit of other safe fixes in the parser: N0101 (arrow, semicolon, quote removal,
 ## 2026-11-29
 
 Fix round 1: a chain with a pipe label gets no safe split (E0010 stays, no fix). Test now runs fix_all on each whole corpus file; it failed on 0147.mmd before the change and passes after. scripts/task check passed after rebase on origin/main.
+
+## 2026-11-29
+
+Round 2: test now fixes each corpus line alone; it failed on 27 lines before the change and passes after. scripts/task check passed.

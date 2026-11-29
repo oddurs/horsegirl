@@ -765,36 +765,48 @@ fn a_mermaid_label_that_cannot_be_written_is_left_alone() {
     }
 }
 
-/// No safe fix makes a thing whose name holds `|`: each corpus file, fixed as
-/// written, gives no such thing unless the fix left the line as it was.
+/// No safe fix makes a thing whose name holds `|`. Each corpus line is fixed
+/// alone. A line the fix changed names no such thing that it did not name before.
 #[test]
 // The corpus is on disk, and the WebAssembly run has no files.
 #[cfg(not(target_family = "wasm"))]
 fn no_safe_fix_makes_a_thing_named_after_a_pipe_label() {
     let directory =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/flowcharts");
-    let pipes = |model: &horsegirl_core::model::Model| {
-        model
-            .things
-            .iter()
-            .filter(|t| t.name.contains('|'))
-            .map(|t| t.name.clone())
-            .collect::<Vec<_>>()
-    };
-    let mut tried = 0;
+    let (mut tried, mut changed) = (0, 0);
+    let mut bad = Vec::new();
     for entry in std::fs::read_dir(directory).unwrap() {
-        let path = entry.unwrap().path();
-        let text = std::fs::read_to_string(&path).unwrap();
-        let fixed = fix_all(&text);
-        let before = pipes(&lower(&parse(&text).tree));
-        let after = pipes(&lower(&parse(&fixed.text).tree));
-        assert!(
-            after.len() <= before.len(),
-            "{path:?}: the fix made {after:?}, there were {before:?}"
-        );
-        tried += text.matches("-->|").count();
+        let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+        for line in text.lines().filter(|line| line.contains('|')) {
+            let line = format!("{line}\n");
+            let fixed = fix_all(&line);
+            tried += 1;
+            if fixed.text == line {
+                continue;
+            }
+            changed += 1;
+            let named = |text: &str| {
+                let model = lower(&parse(text).tree);
+                model
+                    .things
+                    .iter()
+                    .filter(|t| t.name.contains('|'))
+                    .map(|t| t.name.clone())
+                    .collect::<Vec<_>>()
+            };
+            let before = named(&line);
+            if named(&fixed.text).iter().any(|name| !before.contains(name)) {
+                bad.push(format!("{line:?} became {:?}", fixed.text));
+            }
+        }
     }
-    assert!(tried > 50, "only {tried} labels were tried");
+    assert!(tried > 50 && changed > 50, "{tried} lines, {changed} fixed");
+    assert!(
+        bad.is_empty(),
+        "{} lines: {:#?}",
+        bad.len(),
+        &bad[..bad.len().min(10)]
+    );
 }
 
 #[test]
