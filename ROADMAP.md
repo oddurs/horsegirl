@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 45 done
+`··········` 0% · 0 of 46 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -61,10 +61,11 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`BUG-227`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-227-a-report-of-many-diagnostics-on-one-long-line-stays-small.md) A report of many diagnostics on one long line stays small <sup>bug · p2 · cli</sup>
 - [ ] [`0229`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0229-a-release-moves-the-tag-v0-minor-so-a-workflow-can-pin-the-action-to-a-minor-version.md) A release moves the tag v0.<minor> so a workflow can pin the action to a minor version <sup>chore · p2 · release</sup>
 - [ ] [`BUG-230`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-230-the-sequence-reader-reads-a-front-matter-title-and-a-semicolon-as-mermaid-does.md) The sequence reader reads a front-matter title and a semicolon as Mermaid does <sup>bug · p2 · interop</sup>
+- [ ] [`BUG-241`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-241-many-steps-that-leave-one-lanes-box-stay-apart-as-lines.md) Many steps that leave one lanes box stay apart as lines <sup>bug · p2 · layout</sup>
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 16 done · due 2027-03-31
+`··········` 0% · 0 of 15 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -78,7 +79,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`BUG-238`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-238-down-on-cells-a-group-name-lies-across-a-line-that-arrives-off-the-middle-of-its-box.md) Down on cells, a group name lies across a line that arrives off the middle of its box <sup>bug · p1 · layout</sup>
 - [ ] [`BUG-239`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-239-the-sequence-diagnostics-name-the-wrong-story-drop-quotes-and-switch-off-w0110-too-widely.md) The sequence diagnostics name the wrong story, drop quotes and switch off W0110 too widely <sup>bug · p1 · check</sup>
 - [ ] [`BUG-240`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-240-a-sequence-ignores-at-depth-and-other-keywords-without-a-word-and-mermaid-orders-its-participants-differently.md) A sequence ignores at depth and other keywords without a word, and Mermaid orders its participants differently <sup>bug · p1 · lens</sup>
-- [ ] [`LENS-58`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-58-lanes.md) lanes <sup>lens · p0 · lens</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 - [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>
 - [ ] [`0074`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0074-a-reference-page-for-every-lens.md) A reference page for every lens <sup>docs · p1 · site</sup>
