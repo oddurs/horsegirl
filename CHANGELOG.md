@@ -136,6 +136,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A Mermaid line such as `A -- yes: no --> B` or `A -- x@y --> B` gives the error
+  `E0011` with no fix. Before, `check --fix` wrote `"A -- yes: no" -> B`, a thing
+  named after the label.
 - The fix for `W0111` is suggested and no longer safe. `horsegirl fix` used to
   turn `A -> Archive?`, a firm link to a thing named `Archive?`, into a guess
   to `Archive`. That changed what the line means. Now `fix` leaves the line as

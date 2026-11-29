@@ -1301,3 +1301,20 @@ fn where_folds_only_what_it_selects() {
     assert!(codes(&check(&source)).iter().all(|&code| code != "N0300"));
     assert!(codes(&check(&source.replace(" where owner is A", ""))).contains(&"N0300"));
 }
+
+#[test]
+fn a_dashed_label_with_a_reserved_character_gets_no_quote_fix() {
+    for line in ["A -- yes: no --> B\n", "A -- x@y --> B\n"] {
+        let fixed = fix_all(line);
+        let model = lower(&parse(&fixed.text).tree);
+        let bad: Vec<_> = model
+            .things
+            .iter()
+            .filter(|t| t.name.contains(" -- "))
+            .map(|t| t.name.clone())
+            .collect();
+        assert!(bad.is_empty(), "{line:?} became {:?}", fixed.text);
+        let codes: Vec<_> = parse(line).diagnostics.iter().map(|d| d.code).collect();
+        assert!(codes.contains(&"E0011"), "{line:?} gave {codes:?}");
+    }
+}
