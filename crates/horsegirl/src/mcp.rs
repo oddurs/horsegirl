@@ -13,6 +13,7 @@ use horsegirl_core::diagnostic::{self, LineIndex};
 use horsegirl_core::lens;
 use horsegirl_core::picture::Picture;
 use horsegirl_core::suggest::State;
+use horsegirl_core::terminal::{self, Charset};
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::schemars::{self, JsonSchema, Schema, SchemaGenerator, json_schema};
 use rmcp::{ServerHandler, ServiceExt, tool, tool_handler, tool_router, transport::stdio};
@@ -113,8 +114,12 @@ fn count(_: &mut SchemaGenerator) -> Schema {
 fn text_or_null(_: &mut SchemaGenerator) -> Schema {
     json_schema!({
         "anyOf": [{ "type": "string" }, { "type": "null" }],
-        "description": "The picture as SVG, or `null` when the file has an error."
+        "description": "The picture, or `null` when the file has an error or the other format was asked."
     })
+}
+
+fn columns(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({ "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }] })
 }
 
 fn line_or_null(_: &mut SchemaGenerator) -> Schema {
@@ -422,21 +427,67 @@ struct FixResult {
     notes: usize,
 }
 
+#[derive(Debug, Deserialize, JsonSchema)]
+struct DrawArguments {
+    /// The whole text of one horsegirl file.
+    source: String,
+    /// `svg` (the default) or `text`: the flow drawn on character cells, as
+    /// `horsegirl draw --to text` draws it.
+    #[serde(default)]
+    format: DrawFormat,
+    /// Text only: the most columns, a whole number above 0. The default is
+    /// 100. A wider picture gives E0306 and no picture.
+    #[serde(default)]
+    #[schemars(schema_with = "columns")]
+    width: Option<usize>,
+    /// Text only: `ascii` (the default), or `boxes` for box-drawing glyphs.
+    #[serde(default)]
+    chars: Option<DrawChars>,
+}
+
+#[derive(Debug, Default, Deserialize, JsonSchema, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+enum DrawFormat {
+    /// SVG in `svg` of each picture.
+    #[default]
+    Svg,
+    /// Text in `text` of each picture.
+    Text,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+enum DrawChars {
+    /// `+`, `-` and `|`.
+    Ascii,
+    /// Box-drawing glyphs.
+    Boxes,
+}
+
 /// The picture of one `show` line.
 #[derive(Debug, Serialize, JsonSchema)]
 struct DrawnPicture {
     /// The lens name, and `-2`, `-3` after it for a repeated lens. The command
-    /// line names its file `<stem>-<label>.svg`.
+    /// line names its file `<stem>-<label>.svg`, or `.txt` for text.
     label: String,
-    svg: String,
+    /// The SVG, or `null` when `format` is `text`.
+    #[schemars(schema_with = "text_or_null")]
+    svg: Option<String>,
+    /// The text picture, or `null` when `format` is `svg`.
+    #[schemars(schema_with = "text_or_null")]
+    text: Option<String>,
 }
 
 /// The `structuredContent` of a `draw` result.
 #[derive(Debug, Serialize, JsonSchema)]
 struct DrawResult {
-    /// The picture of the first `show` line, as before `pictures` existed.
+    /// The SVG of the first `show` line, as before `pictures` existed. `null`
+    /// when `format` is `text`.
     #[schemars(schema_with = "text_or_null")]
     svg: Option<String>,
+    /// The text of the first `show` line when `format` is `text`, else `null`.
+    #[schemars(schema_with = "text_or_null")]
+    text: Option<String>,
     /// One picture for each `show` line, in the order of the lines. Empty when
     /// the file has an error.
     pictures: Vec<DrawnPicture>,
@@ -600,22 +651,48 @@ impl Horsegirl {
     }
 
     #[tool(
-        description = "Draw the text of a horsegirl file as SVG, with one picture for each show line in pictures, or one flow picture when it has none. svg is the first picture. A file with an error gives no picture: svg is null, pictures is empty, and the diagnostics say what to fix."
+        description = "Draw the text of a horsegirl file as SVG, or with format text as text, with one picture for each show line in pictures, or one flow picture when it has none. svg, or text, is the first picture. A file with an error gives no picture: svg and text are null, pictures is empty, and the diagnostics say what to fix. A text picture wider than width gives E0306 in the diagnostics and no picture."
     )]
     fn draw(
         &self,
-        Parameters(Source { source }): Parameters<Source>,
+        Parameters(DrawArguments {
+            source,
+            format,
+            width,
+            chars,
+        }): Parameters<DrawArguments>,
     ) -> Result<Json<DrawResult>, String> {
-        let (checked, pictures) = drawn(&source)?;
-        let pictures: Vec<DrawnPicture> = pictures
+        let text = format == DrawFormat::Text;
+        if !text && (width.is_some() || chars.is_some()) {
+            return Err(
+                "`width` and `chars` set a text picture; add `format` text, or remove them"
+                    .to_owned(),
+            );
+        }
+        let (checked, drawn) = if text {
+            let options = terminal::Options {
+                charset: match chars {
+                    Some(DrawChars::Boxes) => Charset::Boxes,
+                    _ => Charset::Ascii,
+                },
+                width: width.unwrap_or(terminal::WIDTH),
+            };
+            drawn_text(&source, options)?
+        } else {
+            let (checked, pictures) = drawn(&source)?;
+            let pictures = pictures.into_iter();
+            (
+                checked,
+                pictures.map(|p| (p.label, Some(p.svg), None)).collect(),
+            )
+        };
+        let pictures: Vec<DrawnPicture> = drawn
             .into_iter()
-            .map(|p| DrawnPicture {
-                label: p.label,
-                svg: p.svg,
-            })
+            .map(|(label, svg, text)| DrawnPicture { label, svg, text })
             .collect();
         Ok(Json(DrawResult {
-            svg: pictures.first().map(|p| p.svg.clone()),
+            svg: pictures.first().and_then(|p| p.svg.clone()),
+            text: pictures.first().and_then(|p| p.text.clone()),
             pictures,
             diagnostics: checked.diagnostics,
             errors: checked.errors,
@@ -792,11 +869,46 @@ fn drawn(source: &str) -> Result<(CheckResult, Vec<Picture>), String> {
     Ok((checked, pictures))
 }
 
+/// One drawn picture: its label, its SVG and its text. One of the two is set.
+type Drawn = (String, Option<String>, Option<String>);
+
+/// The diagnostics of `source`, and its text pictures when it has no error and
+/// each fits `options.width`. A picture that is too wide gives E0306 as a
+/// diagnostic and no picture.
+///
+/// # Errors
+///
+/// The reason, when a clean file names a lens that has no text form.
+fn drawn_text(
+    source: &str,
+    options: terminal::Options,
+) -> Result<(CheckResult, Vec<Drawn>), String> {
+    let mut found = check(source);
+    if found
+        .iter()
+        .any(|d| d.severity() == diagnostic::Severity::Error)
+    {
+        return Ok((CheckResult::of(source, &found), Vec::new()));
+    }
+    let pictures = match horsegirl_core::picture::texts(source, options) {
+        Ok(texts) => texts
+            .into_iter()
+            .map(|(label, text)| (label, None, Some(text)))
+            .collect(),
+        Err(d) if d.code == "E0306" => {
+            found.push(d);
+            Vec::new()
+        }
+        Err(d) => return Err(d.message),
+    };
+    Ok((CheckResult::of(source, &found), pictures))
+}
+
 // The generated `get_info` answers at once; rmcp's trait makes it async.
 #[expect(clippy::unused_async_trait_impl, reason = "the code is generated")]
 #[tool_handler(
     name = "horsegirl",
-    instructions = "horsegirl is a diagram language. Call spec first and read the card. Then write a file, call check, apply the fixes (fix makes every safe one), and call draw for the SVG. Call describe to read the picture back as text, add to append a fact, fmt for the canonical form, suggest for the lenses the facts support, and query for paths and owners."
+    instructions = "horsegirl is a diagram language. Call spec first and read the card. Then write a file, call check, apply the fixes (fix makes every safe one), and call draw for the SVG, or with format text for a picture of text. Call describe to read the picture back as text, add to append a fact, fmt for the canonical form, suggest for the lenses the facts support, and query for paths and owners."
 )]
 impl ServerHandler for Horsegirl {}
 

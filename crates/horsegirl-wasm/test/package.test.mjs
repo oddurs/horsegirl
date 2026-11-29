@@ -33,6 +33,41 @@ test("the packed tarball draws examples/checkout.horse as the command does", () 
   assert.equal(sha256(pictures[0].svg), sha256(native.stdout));
 });
 
+test("the packed tarball draws examples/checkout.horse as text as the command does", () => {
+  for (const chars of ["ascii", "boxes"]) {
+    const native = horsegirl(["draw", "--to", "text", "--chars", chars, "-o", "-", checkout]);
+    assert.equal(native.status, 0, native.stderr);
+    const { diagnostics, pictures } = hg.draw(read(checkout), { format: "text", chars });
+    assert.deepEqual(diagnostics, []);
+    assert.equal(pictures.length, 1);
+    assert.equal(pictures[0].label, "flow");
+    assert.ok(pictures[0].text.length > 0);
+    assert.equal(pictures[0].text, native.stdout, chars);
+  }
+  // The defaults are the command's: ascii, 100 columns.
+  const native = horsegirl(["draw", "--to", "text", "-o", "-", checkout]);
+  assert.equal(hg.draw(read(checkout), { format: "text" }).pictures[0].text, native.stdout);
+});
+
+test("a text picture wider than its width gives E0306 and no picture, as the command does", () => {
+  const native = horsegirl(["draw", "--to", "text", "--width", "30", "-o", "-", checkout]);
+  assert.equal(native.status, 1);
+  const { diagnostics, pictures } = hg.draw(read(checkout), { format: "text", width: 30 });
+  assert.deepEqual(pictures, []);
+  assert.deepEqual(
+    diagnostics.map((d) => d.code),
+    ["E0306"],
+  );
+  assert.match(diagnostics[0].message, /columns wide, and the limit is 30/);
+  assert.ok(native.stderr.includes(diagnostics[0].message), native.stderr);
+});
+
+test("draw refuses a format, a character set or a width it does not know", () => {
+  assert.throws(() => hg.draw("A -> B\n", { format: "png" }), /horsegirl: `png` is not a format/);
+  assert.throws(() => hg.draw("A -> B\n", { format: "text", chars: "dots" }), /`dots`/);
+  assert.throws(() => hg.draw("A -> B\n", { format: "text", width: 0 }), /`0`/);
+});
+
 test("every corpus file gives the SVG of the command, or no picture when the command gives none", () => {
   const dir = "corpus/horse";
   const files = readdirSync(join(root, dir)).filter((name) => name.endsWith(".horse"));

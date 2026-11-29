@@ -78,9 +78,21 @@ function pictures(command, source, { title = "diagram", theme = "plain" } = {}) 
   return answer;
 }
 
-/** The pictures of `source`, one SVG for each `show` line. */
-export function draw(source, options) {
-  return pictures("draw", source, options);
+/** The pictures of `source`, one SVG for each `show` line, or one text with `format: "text"`. */
+export function draw(source, options = {}) {
+  if (options.format === undefined || options.format === "svg") {
+    return pictures("draw", source, options);
+  }
+  if (options.format !== "text") {
+    throw new Error(
+      `horsegirl: \`${options.format}\` is not a format. The formats are: svg, text.`,
+    );
+  }
+  // The width goes in as digits, so call() keeps one shape for every command.
+  const { chars = "ascii", width = 100 } = options;
+  const answer = call("text_picture", [chars, String(width), source]);
+  if (answer.error) throw new Error(`horsegirl: ${answer.error}`);
+  return answer;
 }
 
 /** What each picture of `source` shows, and its faults. */

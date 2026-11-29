@@ -52,6 +52,21 @@ export interface DrawOptions {
   theme?: ThemeName;
 }
 
+export interface TextOptions {
+  /** `text` draws the flow on character cells, as `horsegirl draw --to text` does. */
+  format: "text";
+  /** `ascii` or `boxes` for box-drawing glyphs. Default: "ascii". */
+  chars?: "ascii" | "boxes";
+  /** The most columns. A wider picture gives E0306 and no picture. Default: 100. */
+  width?: number;
+}
+
+export interface TextPicture {
+  /** The lens, as for `Picture`. */
+  label: string;
+  text: string;
+}
+
 export interface Picture {
   /** The lens, with `-2`, `-3` after it for a later `show` line of the same lens. */
   label: string;
@@ -112,7 +127,10 @@ export function check(source: string): Diagnostic[];
 export function fix(source: string): Fixed;
 
 /** The pictures of `source`, one SVG for each `show` line, the same bytes as `horsegirl draw`. */
-export function draw(source: string, options?: DrawOptions): Drawn<Picture>;
+export function draw(source: string, options?: DrawOptions & { format?: "svg" }): Drawn<Picture>;
+
+/** The text pictures of `source`, the same bytes as `horsegirl draw --to text`. */
+export function draw(source: string, options: TextOptions): Drawn<TextPicture>;
 
 /** What each picture of `source` shows, and its faults. */
 export function describe(source: string, options?: DrawOptions): Drawn<Described>;
