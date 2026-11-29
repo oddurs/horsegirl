@@ -640,6 +640,16 @@ fn a_show_line_with_a_mistake_in_its_argument_is_still_a_show_line() {
         kinds(&parse("show room of Mirrors -> Hall").tree),
         [NodeKind::Link]
     );
+    // A word one edit from a lens is still a name when the line is a link.
+    for source in [
+        "show teams of Acme -> Hall",
+        "show lines of Code -> Review",
+        "show kings of Spain -> Court",
+        "show Rings of Saturn -> Telescope",
+    ] {
+        assert_eq!(read(source).1, [""; 0], "{source}");
+        assert_eq!(kinds(&parse(source).tree), [NodeKind::Link], "{source}");
+    }
     // A link or a group after the lens is an error in the show line too.
     for (source, code) in [
         ("show flow of A -> B", "E0004"),

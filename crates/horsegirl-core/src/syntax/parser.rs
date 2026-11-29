@@ -1182,8 +1182,9 @@ impl<'s> Parser<'s> {
     /// arrow, a comma, a colon or a brace. Then `show` is a word of a name.
     /// `show`, a lens and `of`, `from` or `by` always start a `show` line, so
     /// a reserved character after them is a mistake in the argument. A lens
-    /// one edit from a known lens counts as a lens here. Any other word does
-    /// not, or `show room of Mirrors -> Hall` would stop being a link.
+    /// one edit from a known lens counts as a lens here, unless the line holds
+    /// an arrow or a cross. Any other word does not, or `show room of Mirrors
+    /// -> Hall` would stop being a link.
     fn is_show_line(&self) -> bool {
         if self.show_argument(self.pos).is_some() {
             return true;
@@ -1206,12 +1207,29 @@ impl<'s> Parser<'s> {
 
     /// The first token after `show`, a lens and `of`, `from` or `by`, when the
     /// tokens from `show`, at index `at`, start that way.
+    /// Whether an arrow or a cross comes between token `from` and the end of
+    /// its line.
+    fn line_has_link(&self, from: usize) -> bool {
+        let mut index = from;
+        while let Some(kind) = self.kind_at(index) {
+            match kind {
+                TokenKind::Newline => return false,
+                TokenKind::Arrow | TokenKind::Cross => return true,
+                _ => index += 1,
+            }
+        }
+        false
+    }
+
     fn show_argument(&self, at: usize) -> Option<usize> {
         let lens = at + 2;
         let spaced = |index: usize| self.kind_at(index) == Some(TokenKind::Space);
+        // A near lens counts only on a line with no arrow or cross. Words such
+        // as `teams` and `lines` are one edit from a lens, and `show teams of
+        // Acme -> Hall` is a link.
         let is_lens = self.kind_at(lens) == Some(TokenKind::Word)
             && (LENSES.contains(&self.tokens[lens].text)
-                || near_lens(self.tokens[lens].text).is_some());
+                || (near_lens(self.tokens[lens].text).is_some() && !self.line_has_link(lens)));
         if !spaced(at + 1) || !is_lens || !spaced(lens + 1) {
             return None;
         }
