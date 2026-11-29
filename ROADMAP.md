@@ -55,7 +55,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 29 done · due 2027-03-31
+`··········` 0% · 0 of 28 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -87,7 +87,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`BUG-200`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-200-two-pictures-on-one-page-each-draw-their-own-arrow-heads.md) Two pictures on one page each draw their own arrow heads <sup>bug · p2 · render</sup>
 - [ ] [`0203`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0203-the-layered-layout-ranks-top-to-bottom-on-a-grid-of-whole-cells.md) The layered layout ranks top to bottom on a grid of whole cells <sup>feature · p1 · layout</sup>
 - [ ] [`BUG-211`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-211-a-label-finds-a-part-of-its-own-line-when-the-steps-of-a-trunk-share-theirs.md) A label finds a part of its own line when the steps of a trunk share theirs <sup>bug · p2 · layout</sup>
-- [ ] [`0061`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0061-query-ask-the-facts-about-paths-and-owners.md) query: ask the facts about paths and owners <sup>feature · p1 · describe</sup>
 
 ## v0.3 — Canter
 
