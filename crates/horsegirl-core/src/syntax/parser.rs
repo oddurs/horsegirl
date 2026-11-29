@@ -569,9 +569,14 @@ impl<'s> Parser<'s> {
                 let pipe_names =
                     mermaid && self.source[self.span_at(first).start..].starts_with('|');
                 if pipe_names && piped.is_none() {
+                    // A brace is reported at the brace, with its own fix.
+                    if !chained && self.next() != Some(TokenKind::Open) {
+                        return Err(self.refused_pipe(first));
+                    }
                     self.habits.truncate(dashed_edit);
                 } else if colon && dashed.is_some() {
-                    self.habits.remove(dashed_edit);
+                    let name = entries.last().map_or(first, |e| e.start);
+                    return Err(self.refused_dash(name, at));
                 }
                 if let Some((remove, _)) = &piped {
                     // `-->|yes|B` has no space to keep between the arrow and `B`.
@@ -652,6 +657,35 @@ impl<'s> Parser<'s> {
         let last = self.span_at(end).end;
         let label = &self.source[self.span_at(words[dashes + 1]).start..last];
         Some((kept..last, canonical_label(label)?))
+    }
+
+    /// The error for `A -->|a| B: no` and its kin: the line cannot move the
+    /// label, and an arrow fix alone would leave a thing named after it.
+    fn refused_pipe(&self, first: usize) -> Diagnostic {
+        let start = self.span_at(first).start;
+        let end = self.span_at(self.last_token(first)).end;
+        diagnostic(
+            "E0004",
+            start..end,
+            format!(
+                "`{}` is a Mermaid label in pipes, and the line cannot move it: it has a second label, a second target, a quote or no target. horsegirl writes a label after the target, as in `A -> B: label`. Write the line again with one target and one label.",
+                quote(&self.source[start..end])
+            ),
+        )
+    }
+
+    /// The error for `A -- yes --> B: no`: the line has two labels.
+    fn refused_dash(&self, name: usize, arrow: usize) -> Diagnostic {
+        let start = self.span_at(name).start;
+        let end = self.span_at(arrow).end;
+        diagnostic(
+            "E0004",
+            start..end,
+            format!(
+                "`{}` reads as a thing named after the Mermaid label, and the line has a second label after the colon. Write one label, after the colon of the link, as in `A -> B: label`.",
+                quote(&self.source[start..end])
+            ),
+        )
     }
 
     /// For the names `|yes| B` after a Mermaid arrow: the span to remove, from

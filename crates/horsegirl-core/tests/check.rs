@@ -748,6 +748,11 @@ fn a_mermaid_label_that_cannot_be_written_is_left_alone() {
         "A -->|a \"b\"| B\n",
         "A -->|| B\n",
         "A -->|yes|\n",
+        "A -->|a| B :x\n",
+        "A -->|a|b| B\n",
+        "A -- yes --> B: no\n",
+        "Client -->|HTTP / SSE| SSE[\"SSE Transport<br/>(Express :5100)\"]\n",
+        "SI -->|\"keyword: graduate\"| GW\n",
     ] {
         let before = lower(&parse(source).tree);
         let fixed = fix_all(source);
@@ -762,11 +767,17 @@ fn a_mermaid_label_that_cannot_be_written_is_left_alone() {
             fixed.text
         );
         assert_eq!(before.links.len(), after.links.len(), "{source:?}");
+        // The line is refused with a diagnostic and no fix, so the check does not pass it.
+        let result = check(source);
+        assert!(
+            result.iter().any(|d| d.code == "E0004" && d.fix.is_none()),
+            "{source:?}: {result:?}"
+        );
     }
 }
 
 /// No safe fix makes a thing whose name holds `|`. Each corpus line is fixed
-/// alone. A line the fix changed names no such thing that it did not name before.
+/// alone. A line the fix changed names no such thing.
 #[test]
 // The corpus is on disk, and the WebAssembly run has no files.
 #[cfg(not(target_family = "wasm"))]
@@ -794,8 +805,8 @@ fn no_safe_fix_makes_a_thing_named_after_a_pipe_label() {
                     .map(|t| t.name.clone())
                     .collect::<Vec<_>>()
             };
-            let before = named(&line);
-            if named(&fixed.text).iter().any(|name| !before.contains(name)) {
+            // The fix keeps no thing that holds `|`, new or old.
+            if !named(&fixed.text).is_empty() {
                 bad.push(format!("{line:?} became {:?}", fixed.text));
             }
         }
