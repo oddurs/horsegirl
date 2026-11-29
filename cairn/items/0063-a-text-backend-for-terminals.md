@@ -38,12 +38,12 @@ The picture is ASCII by default, with an option for box-drawing characters, and 
 
 ## Acceptance criteria
 
-- [ ] `horsegirl draw --to text examples/checkout.horse -o -` prints the flow top to bottom, at most 40 columns wide, and a snapshot test holds it.
-- [ ] In `examples/checkout.horse` and the ten files of `spikes/layered-layout/corpus`, drawn with a width limit of 300 columns, every name is inside its box with a space at each side, and no label covers a box, a border, an arrow head or the line of another link. A test checks each cell.
-- [ ] The text backend reads only the scene: its module uses nothing from `layout`, `lens` or `model`.
-- [ ] An option draws with box-drawing characters, and a snapshot holds the reference file in ASCII and in box-drawing characters.
-- [ ] A picture wider than its width limit (100 columns, or the number that an option gives) gives no picture and an error that names its width and the limit.
-- [ ] Two runs give the same bytes, natively and under `scripts/task test:core`.
+- [x] `horsegirl draw --to text examples/checkout.horse -o -` prints the flow top to bottom, at most 40 columns wide, and a snapshot test holds it.
+- [x] In `examples/checkout.horse` and the ten files of `spikes/layered-layout/corpus`, drawn with a width limit of 300 columns, every name is inside its box with a space at each side, and no label covers a box, a border, an arrow head or the line of another link. A test checks each cell.
+- [x] The text backend reads only the scene: its module uses nothing from `layout`, `lens` or `model`.
+- [x] An option draws with box-drawing characters, and a snapshot holds the reference file in ASCII and in box-drawing characters.
+- [x] A picture wider than its width limit (100 columns, or the number that an option gives) gives no picture and an error that names its width and the limit.
+- [x] Two runs give the same bytes, natively and under `scripts/task test:core`.
 
 ## Proposed risk: medium -> high (Oddur Sigurdsson, 2026-11-28)
 
@@ -52,3 +52,27 @@ A terminal grid may need its own layout, which breaks the rule that a backend re
 ## Accepted risk: high (Oddur Sigurdsson, 2026-11-28)
 
 Proposed by Oddur Sigurdsson on 2026-11-28.
+
+## 2026-11-29
+
+Criterion 1: cargo test -p horsegirl --test cli draw_to_text_prints_the_flow_down_in_ascii passed against crates/horsegirl/tests/golden/checkout.txt; the picture is 37 columns wide (awk max line length) and the core test the_reference_file_draws_down_in_at_most_40_columns passed.
+
+## 2026-11-29
+
+Criterion 2: tests/terminal.rs every_name_is_in_its_box_and_no_label_covers_a_shape_a_head_or_another_line passed for checkout and the ten corpus files at --width 300. I moved each cell label by 3 cells to check that the test can fail; it failed with 'the box of "Web app" reads "|         |"' and similar faults.
+
+## 2026-11-29
+
+Criterion 3: the_text_backend_uses_nothing_from_the_layout_the_lenses_or_the_model passed: every use line of src/terminal.rs is crate::scene, and the file names no crate::layout, crate::lens or crate::model.
+
+## 2026-11-29
+
+Criterion 4: --chars boxes; the core snapshot test and the cli test draw_to_text_with_boxes_prints_box_drawing_characters passed against checkout.txt and checkout.boxes.txt.
+
+## 2026-11-29
+
+Criterion 5: 10-platform is 230 columns: terminal::draw gives TooWide{230,100}, picture::texts gives E0306 'is 230 columns wide, and the limit is 100'; the cli test with --width 30 exits 1 with E0306 and empty stdout. All passed.
+
+## 2026-11-29
+
+Criterion 6: two_runs_give_the_same_bytes passed natively and under wasm32-wasip1 in scripts/task check (6 passed in tests/terminal.rs .wasm). The wasm run also compares the output with the snapshot files that the native run wrote. scripts/task check exited 0 twice.
