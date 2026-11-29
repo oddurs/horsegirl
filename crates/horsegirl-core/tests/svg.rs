@@ -14,9 +14,10 @@ use horsegirl_core::lens::{self, FLOW};
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::picture;
 use horsegirl_core::scene::{HEAD_LENGTH, Point, Rect, Role, Scene};
-use horsegirl_core::svg::draw;
+use horsegirl_core::svg::{draw, draw_with};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::text::{Style, measure};
+use horsegirl_core::theme::Theme;
 
 const STYLE: Style = Style { size: 12.0 };
 
@@ -572,4 +573,46 @@ fn no_arrow_head_covers_a_label_in_any_golden_picture() {
         seen += 1;
     }
     assert!(seen > 0, "no golden picture found");
+}
+
+/// The ids of the markers that a picture defines, and the ids that its links
+/// refer to.
+fn head_ids(svg: &str) -> (Vec<String>, Vec<String>) {
+    let between = |open: &str, close: &str| {
+        svg.split(open)
+            .skip(1)
+            .map(|rest| rest.split(close).next().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    (
+        between("<marker id=\"", "\""),
+        between("marker-end=\"url(#", ")\""),
+    )
+}
+
+#[test]
+fn two_pictures_on_one_page_draw_their_own_arrow_heads() {
+    let flow = scene(CHECKOUT);
+    let plain = draw_with(&flow, "checkout", &Theme::plain(), 12.0);
+    let ink = draw_with(&flow, "checkout", &Theme::named("ink").unwrap(), 12.0);
+    let other = draw(&scene("A -> B\n"), "checkout");
+    let mut defined = Vec::new();
+    for svg in [&plain, &ink, &other] {
+        let (marks, uses) = head_ids(svg);
+        assert_eq!(marks.len(), 1, "one marker for each picture");
+        assert_ne!(uses.len(), 0, "the picture has links");
+        assert!(
+            uses.iter().all(|u| *u == marks[0]),
+            "a link uses its own marker"
+        );
+        defined.push(marks[0].clone());
+    }
+    defined.sort();
+    defined.dedup();
+    assert_eq!(defined.len(), 3, "a theme or a scene changes the marker id");
+}
+
+#[test]
+fn the_marker_id_is_the_same_for_the_same_input() {
+    assert_eq!(head_ids(&checkout()), head_ids(&checkout()));
 }

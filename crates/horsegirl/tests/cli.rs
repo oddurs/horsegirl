@@ -732,7 +732,16 @@ mod draw {
     #[test]
     fn a_theme_changes_the_style_and_no_shape() {
         let plain = text(&run(&[], SOURCE).stdout);
-        let body = |svg: &str| svg[svg.find("</style>").unwrap()..].to_owned();
+        // The marker id holds a hash of the style, so it differs by theme.
+        let body = |svg: &str| {
+            let (id, _) = svg
+                .split_once("<marker id=\"")
+                .unwrap()
+                .1
+                .split_once('"')
+                .unwrap();
+            svg[svg.find("</style>").unwrap()..].replace(id, "hg-head")
+        };
         for theme in ["plain", "rosette", "blueprint", "ink"] {
             let out = run(&["--theme", theme], SOURCE);
             assert_eq!(out.status.code(), Some(0), "{theme}");
