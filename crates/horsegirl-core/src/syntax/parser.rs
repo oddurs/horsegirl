@@ -1582,8 +1582,14 @@ impl<'s> Parser<'s> {
             "`{}` is a Mermaid label in pipes, and horsegirl writes a label after the target, as in `A -> B: label`. Write the label after the colon of the link.",
             quote(names)
         );
+        // A comma after the target means more targets follow. The label would
+        // land after the first one and drop the rest, so the error has no fix.
+        let more = self.source[error.span.end..]
+            .trim_start_matches(' ')
+            .starts_with(',');
         let fix = self
             .pipe_label(first, error.span.end)
+            .filter(|_| !more)
             .and_then(|(remove, label)| {
                 let label = canonical_label(label)?;
                 let end = error.span.end;

@@ -832,6 +832,16 @@ fn a_mermaid_label_with_a_brace_gets_a_suggestion_and_no_safe_fix() {
 }
 
 #[test]
+fn a_mermaid_label_with_a_brace_and_more_targets_gets_no_fix() {
+    // A fix would put the label after `B` and drop `C`.
+    let source = "A -->|uses {x}| B, C\n";
+    let diagnostics = check(source);
+    let (error, _) = only(source, &diagnostics, "E0004");
+    assert!(error.fix.is_none());
+    assert_eq!(fix_all(source).text, source);
+}
+
+#[test]
 fn a_mermaid_label_that_cannot_be_written_is_left_alone() {
     // Each line has a second label, a second target or a double quote, so the
     // fix would change what the line states.
