@@ -8,10 +8,15 @@
 //! The layout decides where things go and gives a [`Placement`]. [`build`]
 //! joins the placement with the model: it names each shape, copies its facts
 //! and measures each label.
+//!
+//! A flow places each thing and each link of the model once. A story picture
+//! places each step of a story instead, because a link can repeat in a story,
+//! and adds lifelines and activation bars (a sequence) or lanes and a box for
+//! each step that reaches a thing (lanes).
 
 use std::fmt::Write as _;
 
-use crate::model::{Fact, Model};
+use crate::model::{Fact, Model, ThingId};
 use crate::text::{self, Style};
 
 /// The room between the border of a group and the top-left corner of its
@@ -28,8 +33,15 @@ pub enum Role {
     /// A link: a line from its first point to its last, with an arrow head at
     /// the last.
     Link,
-    /// The text of a thing, a group or a link.
+    /// The text of a thing, a group, a link or a lane.
     Label,
+    /// The line of time under the box of a thing in a sequence: a line from
+    /// its first point to its last, with no arrow head.
+    Lifeline,
+    /// A bar on a lifeline from a call to its reply.
+    Activation,
+    /// The band of one owner across a lanes picture, behind its things.
+    Lane,
 }
 
 impl Role {
@@ -41,6 +53,9 @@ impl Role {
             Role::Group => "group",
             Role::Link => "link",
             Role::Label => "label",
+            Role::Lifeline => "lifeline",
+            Role::Activation => "activation",
+            Role::Lane => "lane",
         }
     }
 }
@@ -68,6 +83,15 @@ pub struct Rect {
     pub height: f64,
 }
 
+/// The step of a story that a shape draws.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StepOf {
+    /// The number of the step in its story, from 1.
+    pub number: usize,
+    /// The step answers the open call between the same two things.
+    pub reply: bool,
+}
+
 /// One shape of the picture.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shape {
@@ -79,13 +103,18 @@ pub struct Shape {
     /// The box that holds the shape. For a link, the box around its points.
     /// For a label, the box that its text fills: the text is centred in it.
     pub rect: Rect,
-    /// The points of a link, from the start to the end, with each bend
-    /// between. Empty for every other role.
+    /// The points of a link or a lifeline, from the start to the end, with
+    /// each bend between. Empty for every other role.
     pub points: Vec<Point>,
     /// The text of a label. Empty for every other role.
     pub text: String,
-    /// The facts of what the shape draws, in the order of the model.
+    /// The facts of what the shape draws, in the order of the model. A lane
+    /// has the one fact `owner`.
     pub facts: Vec<Fact>,
+    /// The step that the shape draws: set on the link and the label of a
+    /// step, on an activation (the step of its call) and on a lanes box (the
+    /// step that reaches it). `None` on every shape of a flow.
+    pub step: Option<StepOf>,
 }
 
 /// The whole picture.
@@ -101,15 +130,18 @@ pub struct Scene {
     /// the lens binds `colour`. `None` draws every thing in one colour.
     pub colour: Option<String>,
     /// Every shape in the order to draw it: a later shape covers an earlier
-    /// one. Groups come first, outer before inner, then links, then things,
-    /// then labels.
+    /// one. Lanes come first, then groups, outer before inner, then
+    /// lifelines, activations, links, things, and then labels.
     pub shapes: Vec<Shape>,
 }
 
 /// Where the layout put each part of a model.
 ///
-/// Each list has one entry for each thing or link of the model, at the same
-/// index. `None`, or a link with fewer than two points, is not drawn.
+/// `things`, `links`, `labels` and `lifelines` have one entry for each thing
+/// or link of the model, at the same index. `None`, or a link with fewer than
+/// two points, is not drawn. A flow sets only the first three. A story
+/// picture leaves `links` and `labels` empty and sets `story` and `steps`; a
+/// lanes picture leaves `things` empty too and sets `occurrences`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Placement {
     /// The box of each thing, groups included.
@@ -118,6 +150,57 @@ pub struct Placement {
     pub links: Vec<Vec<Point>>,
     /// The centre of the label of each link. A link without a label needs none.
     pub labels: Vec<Option<Point>>,
+    /// The story that `steps` draws, as an index into `Model::stories`.
+    pub story: Option<usize>,
+    /// One entry for each step of the story, in step order.
+    pub steps: Vec<Routed>,
+    /// The top and the bottom of the lifeline of each thing.
+    pub lifelines: Vec<Option<[Point; 2]>>,
+    /// Every activation bar, in the order of the calls.
+    pub activations: Vec<Activation>,
+    /// Every lane, from top to bottom.
+    pub lanes: Vec<Band>,
+    /// The boxes of a picture that draws a thing once for each step that
+    /// reaches it.
+    pub occurrences: Vec<Occurrence>,
+}
+
+/// The path of one step of a story.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Routed {
+    /// The points of the step, from its start to its end.
+    pub points: Vec<Point>,
+    /// The centre of its label. A step without a label needs none.
+    pub label: Option<Point>,
+    /// The step answers the open call between the same two things.
+    pub reply: bool,
+}
+
+/// A bar on the lifeline of `thing` from the step `call` to the step `reply`,
+/// both indexes into the steps of the story.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Activation {
+    pub thing: ThingId,
+    pub call: usize,
+    pub reply: usize,
+    pub rect: Rect,
+}
+
+/// The band of the lane of one owner.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Band {
+    pub owner: String,
+    pub rect: Rect,
+}
+
+/// One box of a thing in a picture that draws a thing more than once.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Occurrence {
+    pub thing: ThingId,
+    /// The index of the step that reaches this box, or `None` for the box
+    /// that the story starts at.
+    pub step: Option<usize>,
+    pub rect: Rect,
 }
 
 /// Joins a placement with the model that it places.
@@ -125,60 +208,65 @@ pub struct Placement {
 /// The scene is moved so that its top-left shape touches the origin.
 #[must_use]
 pub fn build(model: &Model, placement: &Placement, style: Style) -> Scene {
-    let groups = model.groups();
-    let leaves: Vec<usize> = (0..model.things.len())
-        .filter(|id| !groups.contains(id))
-        .collect();
-    let boxes = |id: usize| placement.things.get(id).copied().flatten();
+    let groups = groups(model, placement);
+    let leaves = leaves(model, placement);
+    let steps = steps(model, placement);
 
-    let mut shapes = Vec::new();
-    // A group is drawn before its parts, so an outer group comes before an
-    // inner one. Depth orders them; the sort is stable, so ties keep the
-    // order of first mention.
-    let mut ordered = groups.clone();
-    ordered.sort_by_key(|&id| depth(model, id));
-    for &id in &ordered {
-        if let Some(rect) = boxes(id) {
-            shapes.push(thing(model, id, Role::Group, rect));
+    let mut shapes: Vec<Shape> = placement.lanes.iter().map(lane).collect();
+    for &(id, rect) in &groups {
+        shapes.push(thing(model, id, Role::Group, rect, None));
+    }
+    for (id, line) in placement.lifelines.iter().enumerate() {
+        if let (Some(points), Some(_)) = (line, model.things.get(id)) {
+            let mut shape = thing(model, id, Role::Lifeline, around(&points[..]), None);
+            shape.points = points.to_vec();
+            shapes.push(shape);
+        }
+    }
+    for bar in &placement.activations {
+        if bar.thing < model.things.len() {
+            let step = StepOf {
+                number: bar.call + 1,
+                reply: false,
+            };
+            shapes.push(thing(
+                model,
+                bar.thing,
+                Role::Activation,
+                bar.rect,
+                Some(step),
+            ));
         }
     }
     for index in 0..model.links.len() {
-        let Some(points) = placement.links.get(index).filter(|p| p.len() >= 2) else {
-            continue;
-        };
-        shapes.push(Shape {
-            role: Role::Link,
-            of: ends(model, index),
-            rect: around(points),
-            points: points.clone(),
-            text: String::new(),
-            facts: Vec::new(),
-        });
-    }
-    for &id in &leaves {
-        if let Some(rect) = boxes(id) {
-            shapes.push(thing(model, id, Role::Thing, rect));
+        if let Some(points) = placement.links.get(index).filter(|p| p.len() >= 2) {
+            shapes.push(link(model, index, points, None));
         }
+    }
+    for &(index, routed, _, step) in &steps {
+        shapes.push(link(model, index, &routed.points, Some(step)));
+    }
+    for &(id, rect, step) in &leaves {
+        shapes.push(thing(model, id, Role::Thing, rect, step));
     }
 
-    for &id in &ordered {
-        if let Some(rect) = boxes(id) {
-            let size = text::measure(&model.things[id].name, style);
-            let at = Point {
-                x: rect.x + GROUP_INSET + size.width / 2.0,
-                y: rect.y + GROUP_INSET + size.height / 2.0,
-            };
-            shapes.push(label(model, id, at, style));
-        }
+    for band in &placement.lanes {
+        let mut name = lane(band);
+        name.role = Role::Label;
+        name.rect = corner(&band.owner, band.rect, style);
+        name.text.clone_from(&band.owner);
+        shapes.push(name);
     }
-    for &id in &leaves {
-        if let Some(rect) = boxes(id) {
-            let at = Point {
-                x: rect.x + rect.width / 2.0,
-                y: rect.y + rect.height / 2.0,
-            };
-            shapes.push(label(model, id, at, style));
-        }
+    for &(id, rect) in &groups {
+        let name = &model.things[id].name;
+        shapes.push(label(model, id, corner(name, rect, style)));
+    }
+    for &(id, rect, _) in &leaves {
+        let at = Point {
+            x: rect.x + rect.width / 2.0,
+            y: rect.y + rect.height / 2.0,
+        };
+        shapes.push(label(model, id, centred(&model.things[id].name, at, style)));
     }
     for (index, link) in model.links.iter().enumerate() {
         let drawn = placement.links.get(index).is_some_and(|p| p.len() >= 2);
@@ -188,14 +276,14 @@ pub fn build(model: &Model, placement: &Placement, style: Style) -> Scene {
         };
         // A link stated with two labels shows both.
         let text = link.labels.join(", ");
-        shapes.push(Shape {
-            role: Role::Label,
-            of: ends(model, index),
-            rect: centred(&text, at, style),
-            points: Vec::new(),
-            text,
-            facts: Vec::new(),
-        });
+        shapes.push(link_label(model, index, &text, at, style, None));
+    }
+    // A step shows the label of its own line of the story, not every label
+    // of its link.
+    for &(index, routed, text, step) in &steps {
+        if let (Some(at), Some(text)) = (routed.label, text) {
+            shapes.push(link_label(model, index, text, at, style, Some(step)));
+        }
     }
 
     origin(Scene {
@@ -211,7 +299,8 @@ fn depth(model: &Model, id: usize) -> usize {
     std::iter::successors(model.things[id].parent, |&p| model.things[p].parent).count()
 }
 
-fn thing(model: &Model, id: usize, role: Role, rect: Rect) -> Shape {
+/// A shape of the thing `id`: its box, its lifeline or one of its bars.
+fn thing(model: &Model, id: usize, role: Role, rect: Rect, step: Option<StepOf>) -> Shape {
     Shape {
         role,
         of: vec![model.things[id].name.clone()],
@@ -219,18 +308,143 @@ fn thing(model: &Model, id: usize, role: Role, rect: Rect) -> Shape {
         points: Vec::new(),
         text: String::new(),
         facts: model.things[id].facts.clone(),
+        step,
     }
 }
 
-fn label(model: &Model, id: usize, at: Point, style: Style) -> Shape {
+fn link(model: &Model, index: usize, points: &[Point], step: Option<StepOf>) -> Shape {
+    Shape {
+        role: Role::Link,
+        of: ends(model, index),
+        rect: around(points),
+        points: points.to_vec(),
+        text: String::new(),
+        facts: Vec::new(),
+        step,
+    }
+}
+
+/// The name of the thing `id` in the box `rect`.
+fn label(model: &Model, id: usize, rect: Rect) -> Shape {
     let thing = &model.things[id];
     Shape {
         role: Role::Label,
         of: vec![thing.name.clone()],
-        rect: centred(&thing.name, at, style),
+        rect,
         points: Vec::new(),
         text: thing.name.clone(),
         facts: thing.facts.clone(),
+        step: None,
+    }
+}
+
+/// The box of the name of a group or a lane: at its top-left corner.
+fn corner(name: &str, rect: Rect, style: Style) -> Rect {
+    let size = text::measure(name, style);
+    let at = Point {
+        x: rect.x + GROUP_INSET + size.width / 2.0,
+        y: rect.y + GROUP_INSET + size.height / 2.0,
+    };
+    centred(name, at, style)
+}
+
+/// The box of each placed group. A group is drawn before its parts, so an
+/// outer group comes before an inner one. Depth orders them; the sort is
+/// stable, so ties keep the order of first mention.
+fn groups(model: &Model, placement: &Placement) -> Vec<(ThingId, Rect)> {
+    let mut ordered = model.groups();
+    ordered.sort_by_key(|&id| depth(model, id));
+    ordered
+        .into_iter()
+        .filter_map(|id| placement.things.get(id).copied().flatten().map(|r| (id, r)))
+        .collect()
+}
+
+/// The box of each placed thing that holds nothing, then each occurrence,
+/// with the step that reaches it.
+fn leaves(model: &Model, placement: &Placement) -> Vec<(ThingId, Rect, Option<StepOf>)> {
+    let groups = model.groups();
+    let placed = (0..model.things.len())
+        .filter(|id| !groups.contains(id))
+        .filter_map(|id| {
+            placement
+                .things
+                .get(id)
+                .copied()
+                .flatten()
+                .map(|r| (id, r, None))
+        });
+    let occurrences = placement
+        .occurrences
+        .iter()
+        .filter(|o| o.thing < model.things.len());
+    let occurrences = occurrences.map(|o| {
+        let step = o.step.map(|k| StepOf {
+            number: k + 1,
+            reply: false,
+        });
+        (o.thing, o.rect, step)
+    });
+    placed.chain(occurrences).collect()
+}
+
+/// Each drawn step of the story: its link, its path, the label of its line
+/// in the story and its mark. A step that the story does not hold is not
+/// drawn, as a link that the model does not hold is not.
+fn steps<'a>(
+    model: &'a Model,
+    placement: &'a Placement,
+) -> Vec<(usize, &'a Routed, Option<&'a str>, StepOf)> {
+    let story = placement.story.and_then(|s| model.stories.get(s));
+    story
+        .map_or(&[][..], |story| story.steps.as_slice())
+        .iter()
+        .zip(&placement.steps)
+        .enumerate()
+        .filter(|(_, (_, routed))| routed.points.len() >= 2)
+        .map(|(index, (step, routed))| {
+            let mark = StepOf {
+                number: index + 1,
+                reply: routed.reply,
+            };
+            (step.link, routed, step.label.as_deref(), mark)
+        })
+        .collect()
+}
+
+/// The band of a lane. It has the fact `owner`, so a theme colours it as it
+/// colours a thing.
+fn lane(band: &Band) -> Shape {
+    Shape {
+        role: Role::Lane,
+        of: vec![band.owner.clone()],
+        rect: band.rect,
+        points: Vec::new(),
+        text: String::new(),
+        facts: vec![Fact {
+            key: "owner".to_owned(),
+            value: band.owner.clone(),
+        }],
+        step: None,
+    }
+}
+
+fn link_label(
+    model: &Model,
+    index: usize,
+    text: &str,
+    at: Point,
+    style: Style,
+    step: Option<StepOf>,
+) -> Shape {
+    Shape {
+        role: Role::Label,
+        of: ends(model, index),
+        rect: centred(text, at, style),
+        points: Vec::new(),
+        text: text.to_owned(),
+        facts: Vec::new(),
+        step,
     }
 }
 
@@ -343,7 +557,7 @@ fn shape_json(shape: &Shape) -> String {
             number(r.height)
         ),
     ];
-    if shape.role == Role::Link {
+    if matches!(shape.role, Role::Link | Role::Lifeline) {
         let points = shape
             .points
             .iter()
@@ -358,6 +572,11 @@ fn shape_json(shape: &Shape) -> String {
         .iter()
         .map(|f| format!("[{}, {}]", string(&f.key), string(&f.value)));
     fields.push(format!("\"facts\": [{}]", list(facts)));
+    // A flow has no step, so its JSON keeps the fields it had before steps.
+    if let Some(step) = shape.step {
+        fields.push(format!("\"step\": {}", step.number));
+        fields.push(format!("\"reply\": {}", step.reply));
+    }
     format!("    {{\n      {}\n    }}", fields.join(",\n      "))
 }
 

@@ -23,6 +23,7 @@ fn shape(role: Role, of: &[&str], rect: (f64, f64, f64, f64), points: &[(f64, f6
         points: points.iter().map(|&(x, y)| Point { x, y }).collect(),
         text: String::new(),
         facts: Vec::new(),
+        step: None,
     }
 }
 

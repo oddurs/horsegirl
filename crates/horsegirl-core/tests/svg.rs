@@ -13,7 +13,9 @@ use horsegirl_core::describe::describe;
 use horsegirl_core::lens::{self, FLOW};
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::picture;
-use horsegirl_core::scene::{HEAD_LENGTH, Point, Rect, Role, Scene};
+use horsegirl_core::scene::{
+    Activation, Band, HEAD_LENGTH, Occurrence, Placement, Point, Rect, Role, Routed, Scene, build,
+};
 use horsegirl_core::svg::{draw, draw_with};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::text::{Style, measure};
@@ -629,4 +631,224 @@ fn two_pictures_on_one_page_draw_their_own_arrow_heads() {
 #[test]
 fn the_marker_id_is_the_same_for_the_same_input() {
     assert_eq!(head_ids(&checkout()), head_ids(&checkout()));
+}
+
+/// The id hashes the drawn picture, not the scene: a field of the scene that
+/// the backend does not draw must not move the id of every picture again.
+#[test]
+fn a_change_the_backend_does_not_draw_keeps_the_marker_id() {
+    let flow = scene(CHECKOUT);
+    let mut moved = flow.clone();
+    let link = moved
+        .shapes
+        .iter_mut()
+        .find(|shape| shape.role == Role::Link)
+        .unwrap();
+    link.rect.x += 1.0;
+    assert_ne!(format!("{flow:?}"), format!("{moved:?}"));
+    let (first, second) = (draw(&flow, "checkout"), draw(&moved, "checkout"));
+    assert_eq!(first, second, "the backend draws the points of a link");
+    assert_eq!(head_ids(&first).0.len(), 1);
+}
+
+fn at(x: f64, y: f64) -> Point {
+    Point { x, y }
+}
+
+fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
+    Rect {
+        x,
+        y,
+        width,
+        height,
+    }
+}
+
+/// A sequence of a call and its reply: two boxes, their lifelines, a bar on
+/// B, and two arrows.
+fn sequence() -> String {
+    let model = model("A { owner: X }\nstory s {\n  A -> B: ask\n  B -> A: answer\n}\n");
+    let arrow = |y: f64, from: f64, to: f64, reply: bool| Routed {
+        points: vec![at(from, y), at(to, y)],
+        label: Some(at(50.0, y - 10.0)),
+        reply,
+    };
+    let placement = Placement {
+        things: vec![
+            Some(rect(-20.0, 0.0, 40.0, 20.0)),
+            Some(rect(80.0, 0.0, 40.0, 20.0)),
+        ],
+        story: Some(0),
+        steps: vec![arrow(40.0, 0.0, 96.0, false), arrow(60.0, 96.0, 0.0, true)],
+        lifelines: vec![
+            Some([at(0.0, 20.0), at(0.0, 80.0)]),
+            Some([at(100.0, 20.0), at(100.0, 80.0)]),
+        ],
+        activations: vec![Activation {
+            thing: 1,
+            call: 0,
+            reply: 1,
+            rect: rect(96.0, 40.0, 8.0, 20.0),
+        }],
+        ..Placement::default()
+    };
+    draw(&build(&model, &placement, STYLE), "sequence")
+}
+
+/// Two lanes, a box in each, and one step between them.
+fn lanes() -> String {
+    let model = model("A { owner: X }\nB { owner: Y }\nstory s {\n  A -> B: go\n}\n");
+    let band = |owner: &str, y: f64| Band {
+        owner: owner.to_owned(),
+        rect: rect(0.0, y, 200.0, 50.0),
+    };
+    let placement = Placement {
+        story: Some(0),
+        steps: vec![Routed {
+            points: vec![
+                at(40.0, 20.0),
+                at(70.0, 20.0),
+                at(70.0, 80.0),
+                at(100.0, 80.0),
+            ],
+            label: Some(at(70.0, 50.0)),
+            reply: false,
+        }],
+        lanes: vec![band("X", 0.0), band("Y", 50.0)],
+        occurrences: vec![
+            Occurrence {
+                thing: 0,
+                step: None,
+                rect: rect(10.0, 10.0, 30.0, 20.0),
+            },
+            Occurrence {
+                thing: 1,
+                step: Some(0),
+                rect: rect(100.0, 70.0, 30.0, 20.0),
+            },
+        ],
+        ..Placement::default()
+    };
+    let mut scene = build(&model, &placement, STYLE);
+    scene.colour = Some("owner".to_owned());
+    draw(&scene, "lanes")
+}
+
+/// The elements of the picture after the page, one for each shape.
+fn shapes(svg: &str) -> Vec<&str> {
+    svg.lines()
+        .skip_while(|line| !line.starts_with("<rect class=\"page\""))
+        .skip(1)
+        .filter(|line| line.starts_with('<') && !line.starts_with("</"))
+        .collect()
+}
+
+#[test]
+fn a_lifeline_is_a_dashed_line() {
+    let svg = sequence();
+    well_formed(&svg).unwrap_or_else(|e| panic!("{e}\n{svg}"));
+    assert!(
+        svg.contains("<path class=\"lifeline owner-x\" d=\"M20,20 L20,80\"/>\n"),
+        "{svg}"
+    );
+    assert!(
+        svg.contains("<path class=\"lifeline\" d=\"M120,20 L120,80\"/>\n"),
+        "{svg}"
+    );
+    assert!(
+        svg.contains(".horsegirl .lifeline{fill:none;stroke:var(--hg-muted,"),
+        "{svg}"
+    );
+    assert!(svg.contains("stroke-dasharray:4 4}"), "{svg}");
+}
+
+#[test]
+fn an_activation_is_a_box_with_the_step_of_its_call() {
+    let svg = sequence();
+    assert!(
+        svg.contains("<rect class=\"activation\" data-step=\"1\" x=\"116\" y=\"40\" width=\"8\" height=\"20\"/>\n"),
+        "{svg}"
+    );
+    assert!(
+        svg.contains(".horsegirl .activation{fill:var(--hg-paper,"),
+        "{svg}"
+    );
+}
+
+#[test]
+fn a_reply_has_the_classes_link_reply() {
+    let svg = sequence();
+    let links: Vec<&str> = shapes(&svg)
+        .into_iter()
+        .filter(|e| e.starts_with("<path class=\"link"))
+        .collect();
+    assert_eq!(links.len(), 2, "{svg}");
+    assert!(
+        links[0].starts_with("<path class=\"link\" data-step=\"1\" d="),
+        "{svg}"
+    );
+    assert!(
+        links[1].starts_with("<path class=\"link reply\" data-step=\"2\" d="),
+        "{svg}"
+    );
+    assert!(
+        svg.contains(".horsegirl .link.reply{stroke-dasharray:6 4}\n"),
+        "{svg}"
+    );
+}
+
+#[test]
+fn each_shape_of_a_step_has_its_number() {
+    let svg = sequence();
+    let stepped: Vec<&str> = shapes(&svg)
+        .into_iter()
+        .filter(|e| e.contains(" data-step="))
+        .collect();
+    // The bar, the two arrows and their two labels.
+    assert_eq!(stepped.len(), 5, "{svg}");
+    assert!(
+        svg.contains("<text class=\"label\" data-step=\"2\" x="),
+        "{svg}"
+    );
+    let lanes = lanes();
+    assert!(
+        lanes.contains("<rect class=\"thing slot-2 owner-y\" data-step=\"1\" x="),
+        "{lanes}"
+    );
+    assert!(
+        lanes.contains("<rect class=\"thing slot-1 owner-x\" x="),
+        "{lanes}"
+    );
+}
+
+#[test]
+fn a_lane_is_a_band_behind_every_other_shape() {
+    let svg = lanes();
+    well_formed(&svg).unwrap_or_else(|e| panic!("{e}\n{svg}"));
+    let shapes = shapes(&svg);
+    assert_eq!(
+        shapes[..2],
+        [
+            "<rect class=\"lane slot-1 owner-x\" x=\"0\" y=\"0\" width=\"200\" height=\"50\"/>",
+            "<rect class=\"lane slot-2 owner-y\" x=\"0\" y=\"50\" width=\"200\" height=\"50\"/>",
+        ],
+        "{svg}"
+    );
+    assert!(
+        shapes[2..].iter().all(|e| !e.contains("class=\"lane")),
+        "{svg}"
+    );
+    assert!(svg.contains(".horsegirl .lane{fill:var(--hg-c0,"), "{svg}");
+    assert!(
+        svg.contains(".horsegirl .lane.slot-2{fill:var(--hg-c2,"),
+        "{svg}"
+    );
+}
+
+#[test]
+fn a_flow_has_no_rule_or_mark_of_a_story() {
+    let svg = checkout();
+    for absent in [".lane", ".lifeline", ".activation", ".reply", "data-step"] {
+        assert!(!svg.contains(absent), "{absent}");
+    }
 }

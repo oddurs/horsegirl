@@ -5,16 +5,17 @@
 //! `--hg-accent` on the page changes the arrow heads. The fallbacks draw a
 //! plain picture where no property is set, such as in an image viewer.
 //!
-//! Each shape has a class for its role (`thing`, `group`, `link`, `label`) and
-//! one for each of its facts, such as `owner-commerce`, so a theme can colour
-//! by meaning. The document holds no script and loads nothing: the style is
-//! inline and the arrow head is a marker in the same document.
+//! Each shape has a class for its role (`thing`, `group`, `link`, `label`,
+//! `lifeline`, `activation`, `lane`) and one for each of its facts, such as
+//! `owner-commerce`, so a theme can colour by meaning. A reply has the classes
+//! `link reply`, and each shape that draws a step of a story has
+//! `data-step="<n>"`. The document holds no script and loads nothing: the
+//! style is inline and the arrow head is a marker in the same document.
 
-use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::describe;
-use crate::overlap::{self, Meet};
+use crate::overlap::{self, ByEnds, Meet};
 use crate::scene::{HEAD_LENGTH, LABEL_CUT, Point, Rect, Role, Scene, Shape, number};
 use crate::text::{self, Style};
 use crate::theme::{self, Theme};
@@ -29,7 +30,11 @@ use crate::theme::{self, Theme};
 /// The first three values of the colour fact take the palette slots 1 to 3,
 /// and a fourth value takes slot 1 again. `color-scheme` lets `light-dark()` follow the reader's
 /// mode; a page sets `--hg-scheme` to `light` or `dark` to force one.
-fn style(theme: &Theme) -> String {
+///
+/// The rules for a lane, a lifeline, an activation and a reply come only
+/// with a shape that needs them, so a flow keeps the style it had before
+/// stories drew.
+fn style(theme: &Theme, scene: &Scene) -> String {
     let v = |name: &str| theme.var(name);
     let mut css = format!(
         ".horsegirl{{color-scheme:var(--hg-scheme,light dark);font-family:var(--hg-font,{})}}\n\
@@ -58,7 +63,51 @@ fn style(theme: &Theme) -> String {
         )
         .expect("a String takes any write");
     }
+    let has = |role: Role| scene.shapes.iter().any(|s| s.role == role);
+    if has(Role::Lane) {
+        // A lane is half as strong as the boxes in it, so a thing stays
+        // apart from its band.
+        writeln!(
+            css,
+            ".horsegirl .lane{{fill:{};fill-opacity:0.5;stroke:{}}}",
+            v("c0"),
+            v("line")
+        )
+        .expect("a String takes any write");
+        for slot in 1..=3 {
+            writeln!(
+                css,
+                ".horsegirl .lane.slot-{slot}{{fill:{}}}",
+                v(&format!("c{slot}"))
+            )
+            .expect("a String takes any write");
+        }
+    }
+    if has(Role::Lifeline) {
+        writeln!(
+            css,
+            ".horsegirl .lifeline{{fill:none;stroke:{};stroke-dasharray:4 4}}",
+            v("muted")
+        )
+        .expect("a String takes any write");
+    }
+    if has(Role::Activation) {
+        writeln!(
+            css,
+            ".horsegirl .activation{{fill:{};stroke:{}}}",
+            v("paper"),
+            v("muted")
+        )
+        .expect("a String takes any write");
+    }
+    if scene.shapes.iter().any(is_reply) {
+        css.push_str(".horsegirl .link.reply{stroke-dasharray:6 4}\n");
+    }
     css
+}
+
+fn is_reply(shape: &Shape) -> bool {
+    shape.role == Role::Link && shape.step.is_some_and(|step| step.reply)
 }
 
 /// Draws `scene` as an SVG document.
@@ -95,9 +144,11 @@ pub fn draw_with(scene: &Scene, title: &str, theme: &Theme, margin: f64) -> Stri
     writeln!(out, "<title>{}</title>", escape(title)).expect("a String takes any write");
     let desc = escape(&describe::describe(scene).text());
     writeln!(out, "<desc>{desc}</desc>").expect("a String takes any write");
-    let css = style(theme);
+    let css = style(theme, scene);
     writeln!(out, "<style>\n{css}</style>").expect("a String takes any write");
-    let head = head_id(&format!("{title}\n{margin}\n{css}\n{scene:?}"));
+    // The marker id is written as a placeholder and replaced once the picture
+    // is complete, so the id is a hash of the drawn bytes and of nothing else.
+    let head = HEAD_PLACEHOLDER;
     let (n, half) = (number(HEAD_LENGTH), number(HEAD_LENGTH / 2.0));
     writeln!(
         out,
@@ -129,12 +180,17 @@ pub fn draw_with(scene: &Scene, title: &str, theme: &Theme, margin: f64) -> Stri
             style,
             (colour, &owners),
             &by_ends,
-            &head,
+            head,
         ));
     }
     out.push_str("</svg>\n");
-    out
+    let id = head_id(&out);
+    out.replace(HEAD_PLACEHOLDER, &id)
 }
+
+/// Stands for the marker id until the picture is drawn. It holds a character
+/// that `escape` never lets through, so no title or label can contain it.
+const HEAD_PLACEHOLDER: &str = "hg-head-\u{0}";
 
 /// The id of the arrow head marker of one picture. An id is unique to an HTML
 /// document, not to an SVG, so two pictures inline on one page need two ids or
@@ -153,19 +209,33 @@ fn element(
     shape: &Shape,
     style: Style,
     (colour, owners): (Option<&str>, &[&str]),
-    by_ends: &BTreeMap<&[String], Vec<(Point, Point)>>,
+    by_ends: &ByEnds,
     head: &str,
 ) -> String {
     let class = class(shape, colour, owners);
+    // The step mark follows the class on every element that draws a step.
+    let attrs = match shape.step {
+        Some(step) => format!("class=\"{class}\" data-step=\"{}\"", step.number),
+        None => format!("class=\"{class}\""),
+    };
     let r = shape.rect;
     match shape.role {
-        Role::Group | Role::Thing => format!(
-            "<rect class=\"{class}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"4\"/>\n",
-            number(r.x),
-            number(r.y),
-            number(r.width),
-            number(r.height)
-        ),
+        Role::Group | Role::Thing => format!("<rect {attrs} {} rx=\"4\"/>\n", place(r)),
+        // A lane and a bar have square corners: a lane meets the next lane,
+        // and a bar is narrower than a round corner.
+        Role::Lane | Role::Activation => format!("<rect {attrs} {}/>\n", place(r)),
+        Role::Lifeline => {
+            let path: Vec<String> = shape
+                .points
+                .iter()
+                .enumerate()
+                .map(|(i, p)| {
+                    let pen = if i == 0 { 'M' } else { 'L' };
+                    format!("{pen}{},{}", number(p.x), number(p.y))
+                })
+                .collect();
+            format!("<path {attrs} d=\"{}\"/>\n", path.join(" "))
+        }
         // The layout puts a link label on its own line, and the text has no
         // background: a colour behind it would have to match the page or the
         // group that it sits on. So the line stops at the label instead, and
@@ -181,7 +251,7 @@ fn element(
             let holes: Vec<Rect> = scene
                 .shapes
                 .iter()
-                .filter(|s| s.role == Role::Label && (s.of == shape.of || along(s)))
+                .filter(|s| s.role == Role::Label && (overlap::names(shape, s) || along(s)))
                 .map(|s| pad(s.rect))
                 .collect();
             let mut d = String::new();
@@ -198,7 +268,7 @@ fn element(
                     .expect("a String takes any write");
                 }
             }
-            format!("<path class=\"{class}\" d=\"{d}\" marker-end=\"url(#{head})\"/>\n")
+            format!("<path {attrs} d=\"{d}\" marker-end=\"url(#{head})\"/>\n")
         }
         // The baseline comes from the measured face, not from
         // `dominant-baseline`, which renderers treat differently.
@@ -222,13 +292,24 @@ fn element(
                 String::new()
             };
             format!(
-                "<text class=\"{class}\" x=\"{}\" y=\"{}\" text-anchor=\"middle\"{length}>{}</text>\n",
+                "<text {attrs} x=\"{}\" y=\"{}\" text-anchor=\"middle\"{length}>{}</text>\n",
                 number(r.x + r.width / 2.0),
                 number(r.y + text::ascent(style)),
                 escape(&shape.text)
             )
         }
     }
+}
+
+/// The position and the size of a box as the attributes of a `rect`.
+fn place(r: Rect) -> String {
+    format!(
+        "x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"",
+        number(r.x),
+        number(r.y),
+        number(r.width),
+        number(r.height)
+    )
 }
 
 fn pad(r: Rect) -> Rect {
@@ -307,7 +388,10 @@ fn inside(a: Point, b: Point, r: Rect) -> Option<(f64, f64)> {
 /// `key-value` for each of its facts.
 fn class(shape: &Shape, colour: Option<&str>, owners: &[&str]) -> String {
     let mut class = shape.role.as_str().to_owned();
-    if shape.role == Role::Thing {
+    if is_reply(shape) {
+        class.push_str(" reply");
+    }
+    if matches!(shape.role, Role::Thing | Role::Lane) {
         let owner = shape
             .facts
             .iter()
@@ -347,10 +431,12 @@ fn owners(scene: &Scene) -> Vec<&str> {
     let Some(key) = &scene.colour else {
         return owners;
     };
+    // Lanes come first in a scene, so the slots follow the lanes from top
+    // to bottom.
     let things = scene
         .shapes
         .iter()
-        .filter(|shape| shape.role == Role::Thing);
+        .filter(|shape| matches!(shape.role, Role::Thing | Role::Lane));
     let facts = things.flat_map(|shape| &shape.facts);
     for fact in facts.filter(|fact| &fact.key == key) {
         if !owners.contains(&fact.value.as_str()) {

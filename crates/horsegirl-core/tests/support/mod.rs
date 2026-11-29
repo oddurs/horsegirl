@@ -102,6 +102,7 @@ pub fn place(model: &Model) -> Placement {
         things,
         links,
         labels,
+        ..Placement::default()
     }
 }
 

@@ -28,6 +28,21 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   name. `docs/action.md` states the action.
 - `E0303` names a `show` line whose story does not exist, as in `show sequence of
   nothing`, and lists the stories of the file.
+- The scene holds a story. `scene::Role` has three new roles: `lifeline`,
+  `activation` and `lane`. `Shape::step` names the step of a story that a
+  link, its label, an activation bar or a lanes box draws, and whether the
+  step is a reply. `Placement` gains `story`, `steps`, `lifelines`,
+  `activations`, `lanes` and `occurrences`, so a link that repeats in a story
+  draws once for each step. `Scene::to_json` writes `"step"` and `"reply"` on a
+  shape with a step. The SVG backend draws a lifeline as a dashed line with
+  the class `lifeline`, a bar as a box with the class `activation`, and a lane
+  as a band with the class `lane` behind every other shape. A reply has the
+  classes `link reply`, and each shape of a step has `data-step="<n>"`. The
+  overlap detector reports two lanes that share room as `Boxes` and a
+  lifeline across the box of another thing as `LinkOnThing`. A link through a
+  lane is no collision. A flow sets none of the new fields, and its JSON keeps
+  its bytes. Its SVG keeps every byte but the marker id, which changes once
+  because the id is now a hash of the drawn SVG. No lens draws a story yet.
 - `horsegirl draw --to mermaid` writes a Mermaid block for a host that renders
   Mermaid and not horsegirl, such as a README on GitHub. The flow lens becomes a
   `flowchart LR`, and `show sequence of S` becomes a `sequenceDiagram`. Each
@@ -145,6 +160,10 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `LabelOffLink` reads the label of a step as on its link when the label
+  box, grown by `LABEL_CUT` on each side, meets the link, so a label above
+  its arrow or beside its loop is on it. A flow label is still on its link
+  only when its centre is.
 - The `desc` of each SVG holds the text of `describe`, on several lines, in
   place of the count of things, groups and links alone. The `title` stays the
   file stem.
@@ -188,9 +207,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Two pictures inline on one HTML page each draw their own arrow heads. Every
   SVG used the marker id `hg-head`, so the second picture drew the marker of the
   first, and a dark picture beside a light one had arrow heads that vanished.
-  The id is now `hg-head-` and a hash of the title, the margin, the style and
-  the scene, so the same input still gives the same bytes. The same scene in
-  two themes gets two ids.
+  The id is now `hg-head-` and a hash of the drawn SVG, so the same input still
+  gives the same bytes, and a new field of the scene does not change the id.
+  The same scene in two themes gets two ids.
 - `horsegirl convert` puts a node that two subgraphs name in the one whose `end`
   comes first, as Mermaid does. Before, the first subgraph to open held it, so
   an inner subgraph could lose its nodes to the one around it. It also writes

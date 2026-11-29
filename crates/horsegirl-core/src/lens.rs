@@ -252,6 +252,7 @@ pub fn place(model: &Model, bound: &Bound, picture: &Layout) -> Placement {
         things: vec![None; model.things.len()],
         links: vec![Vec::new(); model.links.len()],
         labels: vec![None; model.links.len()],
+        ..Placement::default()
     };
     for (&thing, node) in bound.nodes.iter().zip(&picture.nodes) {
         placement.things[thing] = Some(*node);
