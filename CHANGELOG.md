@@ -66,6 +66,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - An arrow after a group, as in `Services { Orders } -> Postgres`, gives an E0001
   message that says a link cannot hold a group and to write the group on its own
   line. Before, the message said only that it could not read the arrow.
+- A link label sits on a part of the line that only its own link uses. In
+  `examples/checkout.horse`, `charge` sat on the line that
+  `API gateway -> Payments` and `Orders -> Payments` share before `Payments`.
+  `API gateway -> Payments` now arrives at `Payments` at its own height. The
+  overlap detector reports a label on a shared line as `LabelOnSharedLine`, so
+  `describe` counts it as an overlap.
 - `horsegirl draw` and the MCP `draw` tool draw each `show` line, not only the
   first. The command writes `<stem>-<lens>.svg` for each line, and `-o` names a
   directory. The MCP result adds `pictures`, one entry with a `label` and an

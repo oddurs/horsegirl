@@ -38,9 +38,13 @@ pub enum Kind {
     /// Two labels overlap.
     Labels,
     /// A link crosses the label of another link. A part of the link that
-    /// lies on the link of the label is no collision: two links from one
-    /// thing share the line that leaves it.
+    /// lies on the link of the label is not across it: that is
+    /// [`Kind::LabelOnSharedLine`].
     LinkOnLabel,
+    /// The label of a link sits on a part of the line that another link uses
+    /// too, such as the line that two links from one thing leave on. A reader
+    /// cannot tell which of the two links the label names.
+    LabelOnSharedLine,
 }
 
 /// One collision in a scene.
@@ -71,6 +75,7 @@ impl Overlap {
             Kind::LabelOnThing | Kind::Labels => format!("{first} covers {second}"),
             Kind::LabelOnGroup => format!("{first} lies across the border of {second}"),
             Kind::LabelOffLink => format!("{first} is not on {second}"),
+            Kind::LabelOnSharedLine => format!("{first} sits on a line that {second} uses too"),
         }
     }
 }
@@ -173,8 +178,12 @@ pub fn overlaps(scene: &Scene) -> Vec<Overlap> {
             }
         }
     }
-    for (i, j) in links_on_labels(&links, &labels) {
+    let (across, along) = links_on_labels(&links, &labels);
+    for (i, j) in across {
         report(Kind::LinkOnLabel, i, j);
+    }
+    for (i, j) in along {
+        report(Kind::LabelOnSharedLine, i, j);
     }
     found
 }
@@ -223,19 +232,30 @@ fn cross(p: (Point, Point), q: (Point, Point)) -> bool {
     apart(p, q) && apart(q, p)
 }
 
+/// Two indices in [`Scene::shapes`] for each collision of one kind.
+type Pairs = Vec<(usize, usize)>;
+
 /// Each link and label of another link that the link crosses, as two
-/// indices in [`Scene::shapes`].
-fn links_on_labels(links: &[(usize, &Shape)], labels: &[(usize, &Shape)]) -> Vec<(usize, usize)> {
+/// indices in [`Scene::shapes`], and each label and link of another link that
+/// lies on the line of the label there, label first, as
+/// [`Kind::LabelOnSharedLine`] reports them.
+fn links_on_labels(links: &[(usize, &Shape)], labels: &[(usize, &Shape)]) -> (Pairs, Pairs) {
     let by_ends = parts_by_ends(links.iter().map(|&(_, link)| link));
-    let mut found = Vec::new();
+    let (mut across, mut along) = (Vec::new(), Vec::new());
     for &(i, link) in links {
         for &(j, label) in labels.iter().filter(|(_, label)| label.of.len() == 2) {
-            if label.of != link.of && meet(link, label, &by_ends) == Meet::Across {
-                found.push((i, j));
+            if label.of == link.of {
+                continue;
+            }
+            match meet(link, label, &by_ends) {
+                Meet::Across => across.push((i, j)),
+                Meet::Along => along.push((j, i)),
+                Meet::Apart => {}
             }
         }
     }
-    found
+    along.sort_unstable();
+    (across, along)
 }
 
 /// How a link meets the label of another link.
@@ -245,8 +265,9 @@ pub(crate) enum Meet {
     Apart,
     /// Each part of the link inside the box lies on the link that the label
     /// names. Two links from one thing share the line that leaves it, and a
-    /// label on that line is on both links. That is no collision, and the
-    /// SVG backend stops the line of both links at the label.
+    /// label on that line is on both links. The detector reports it as
+    /// [`Kind::LabelOnSharedLine`], and the SVG backend stops the line of both
+    /// links at the label, so no line goes through the text.
     Along,
     /// A part of the link inside the box does not lie on the link that the
     /// label names.

@@ -250,10 +250,13 @@ fn a_link_across_the_label_of_another_link_is_found() {
         found(vec![own.clone(), text.clone(), across]),
         [(Kind::LinkOnLabel, 2, 1)]
     );
-    // A link that shares the upright line of the label crosses nothing, but
-    // the line where it turns off inside the label does.
+    // A link that shares the upright line of the label does not cross it,
+    // but the line where it turns off inside the label does.
     let shared = link("a", "c", &[(60.0, 18.0), (130.0, 18.0), (130.0, 90.0)]);
-    assert_eq!(found(vec![own.clone(), text.clone(), shared]), []);
+    assert_eq!(
+        found(vec![own.clone(), text.clone(), shared]),
+        [(Kind::LabelOnSharedLine, 1, 2)]
+    );
     let turns = link(
         "a",
         "c",
@@ -266,6 +269,41 @@ fn a_link_across_the_label_of_another_link_is_found() {
     // A line along the edge of the label is not across it.
     let edge = link("c", "d", &[(100.0, 40.0), (160.0, 40.0)]);
     assert_eq!(found(vec![own, text, edge]), []);
+}
+
+// Two links into one thing join before it, as `API gateway -> Payments` and
+// `Orders -> Payments` do in `examples/checkout.horse`. A label on the part
+// that both use names neither link for the reader.
+#[test]
+fn a_label_on_a_line_that_two_links_use_is_found() {
+    let own = link("a", "c", &[(60.0, 78.0), (200.0, 78.0)]);
+    let joins = link(
+        "b",
+        "c",
+        &[(60.0, 18.0), (130.0, 18.0), (130.0, 78.0), (200.0, 78.0)],
+    );
+    let shared = label(&["a", "c"], (150.0, 70.0, 40.0, 16.0));
+    assert_eq!(
+        found(vec![own.clone(), joins.clone(), shared]),
+        [(Kind::LabelOnSharedLine, 2, 1)]
+    );
+    // Before the two lines join, the line is its own.
+    let before = label(&["a", "c"], (80.0, 70.0, 40.0, 16.0));
+    assert_eq!(found(vec![own.clone(), joins.clone(), before]), []);
+    // A label that the shared part only touches at its edge is not on it.
+    let edge = label(&["a", "c"], (90.0, 70.0, 40.0, 16.0));
+    assert_eq!(found(vec![own.clone(), joins.clone(), edge]), []);
+    let scene = Scene {
+        width: 400.0,
+        height: 400.0,
+        font_size: 12.0,
+        colour: None,
+        shapes: vec![own, joins, label(&["a", "c"], (150.0, 70.0, 40.0, 16.0))],
+    };
+    assert_eq!(
+        overlaps(&scene)[0].describe(&scene),
+        "label `a -> c` sits on a line that link `b -> c` uses too"
+    );
 }
 
 #[test]

@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="horsegirl" role="img" width="1125.4" height="202" viewBox="-16 -16 1125.4 202" font-size="12">
+<svg xmlns="http://www.w3.org/2000/svg" class="horsegirl" role="img" width="1113.4" height="202" viewBox="-16 -16 1113.4 202" font-size="12">
 <title>checkout</title>
 <desc>9 things, 1 group and 9 links.
 Deepest path: Mobile app -&gt; API gateway -&gt; Orders -&gt; Payments -&gt; Notify -&gt; Events -&gt; Email provider, 6 links.
 Busiest thing: API gateway, 4 links.
 8 handoffs: Web app -&gt; API gateway (Apps to Platform), Mobile app -&gt; API gateway (Apps to Platform), API gateway -&gt; Payments (Platform to Commerce), API gateway -&gt; Orders (Platform to Commerce), Orders -&gt; Postgres (Commerce to Platform), Payments -&gt; Notify (Commerce to Growth), Notify -&gt; Events (Growth to Platform), Events -&gt; Email provider (Platform to External).
-Drawn size: 1093.4 by 170 pixels.
+Drawn size: 1081.4 by 170 pixels.
 0 overlaps and 0 crossings.</desc>
 <style>
 .horsegirl{color-scheme:var(--hg-scheme,light dark);font-family:var(--hg-font,Arial,"Liberation Sans",Helvetica,sans-serif)}
@@ -21,41 +21,41 @@ Drawn size: 1093.4 by 170 pixels.
 <defs>
 <marker id="hg-head" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="head" d="M0,0 L8,4 L0,8 z"/></marker>
 </defs>
-<rect class="page" x="-16" y="-16" width="1125.4" height="202"/>
-<rect class="group" x="385.93" y="18" width="410.09" height="92" rx="4"/>
+<rect class="page" x="-16" y="-16" width="1113.4" height="202"/>
+<rect class="group" x="385.93" y="18" width="398.09" height="92" rx="4"/>
 <path class="link" d="M81.26,18 L141.28,18 L141.28,38.3 M141.28,57.7 L141.28,78 L195.86,78" marker-end="url(#hg-head)"/>
 <path class="link" d="M86.71,78 L195.86,78" marker-end="url(#hg-head)"/>
-<path class="link" d="M291.23,78 L338.58,78 L338.58,48 L527.3,48 L527.3,78 M569.99,78 L577.99,78" marker-end="url(#hg-head)"/>
+<path class="link" d="M291.23,78 L338.58,78 L338.58,48 L515.3,48 L515.3,66 L565.99,66" marker-end="url(#hg-head)"/>
 <path class="link" d="M291.23,78 L338.58,78 M377.93,78 L399.93,78" marker-end="url(#hg-head)"/>
-<path class="link" d="M464.61,78 L527.3,78 M569.99,78 L577.99,78" marker-end="url(#hg-head)"/>
-<path class="link" d="M464.61,78 L515.3,78 L515.3,110 M515.3,129.41 L515.3,152 L580.99,152" marker-end="url(#hg-head)"/>
-<path class="link" d="M659.34,78 L677,78 M705.69,78 L723.34,78" marker-end="url(#hg-head)"/>
-<path class="link" d="M782.02,78 L806,78 M850.03,78 L860.02,78" marker-end="url(#hg-head)"/>
-<path class="link" d="M924.7,78 L940.69,78 M972.71,78 L988.7,78" marker-end="url(#hg-head)"/>
+<path class="link" d="M464.61,78 L515.3,78 M557.99,78 L565.99,78" marker-end="url(#hg-head)"/>
+<path class="link" d="M464.61,78 L515.3,78 L515.3,110 M515.3,129.41 L515.3,152 L568.99,152" marker-end="url(#hg-head)"/>
+<path class="link" d="M647.34,78 L665,78 M693.69,78 L711.34,78" marker-end="url(#hg-head)"/>
+<path class="link" d="M770.02,78 L794,78 M838.03,78 L848.02,78" marker-end="url(#hg-head)"/>
+<path class="link" d="M912.7,78 L928.69,78 M960.71,78 L976.7,78" marker-end="url(#hg-head)"/>
 <rect class="thing slot-1 owner-apps" x="5.45" y="0" width="75.81" height="36" rx="4"/>
 <rect class="thing slot-1 owner-apps" x="0" y="60" width="86.71" height="36" rx="4"/>
 <rect class="thing slot-2 owner-platform" x="195.86" y="60" width="95.37" height="36" rx="4"/>
-<rect class="thing slot-3 owner-commerce" x="577.99" y="60" width="81.36" height="36" rx="4"/>
-<rect class="thing slot-2 owner-platform" x="580.99" y="134" width="75.36" height="36" rx="4"/>
+<rect class="thing slot-3 owner-commerce" x="565.99" y="60" width="81.36" height="36" rx="4"/>
+<rect class="thing slot-2 owner-platform" x="568.99" y="134" width="75.36" height="36" rx="4"/>
 <rect class="thing slot-3 owner-commerce" x="399.93" y="60" width="64.67" height="36" rx="4"/>
-<rect class="thing slot-1 owner-growth" x="723.34" y="60" width="58.67" height="36" rx="4"/>
-<rect class="thing slot-2 owner-platform" x="860.02" y="60" width="64.69" height="36" rx="4"/>
-<rect class="thing slot-2 owner-external" x="988.7" y="60" width="104.69" height="36" rx="4"/>
+<rect class="thing slot-1 owner-growth" x="711.34" y="60" width="58.67" height="36" rx="4"/>
+<rect class="thing slot-2 owner-platform" x="848.02" y="60" width="64.69" height="36" rx="4"/>
+<rect class="thing slot-2 owner-external" x="976.7" y="60" width="104.69" height="36" rx="4"/>
 <text class="label" x="416.94" y="36.86" text-anchor="middle" textLength="46.01" lengthAdjust="spacingAndGlyphs">Services</text>
 <text class="label owner-apps" x="43.35" y="22.16" text-anchor="middle" textLength="47.81" lengthAdjust="spacingAndGlyphs">Web app</text>
 <text class="label owner-apps" x="43.35" y="82.16" text-anchor="middle" textLength="58.71" lengthAdjust="spacingAndGlyphs">Mobile app</text>
 <text class="label owner-platform" x="243.54" y="82.16" text-anchor="middle" textLength="67.37" lengthAdjust="spacingAndGlyphs">API gateway</text>
-<text class="label owner-commerce" x="618.67" y="82.16" text-anchor="middle" textLength="53.36" lengthAdjust="spacingAndGlyphs">Payments</text>
-<text class="label owner-platform" x="618.67" y="156.16" text-anchor="middle" textLength="47.36" lengthAdjust="spacingAndGlyphs">Postgres</text>
+<text class="label owner-commerce" x="606.67" y="82.16" text-anchor="middle" textLength="53.36" lengthAdjust="spacingAndGlyphs">Payments</text>
+<text class="label owner-platform" x="606.67" y="156.16" text-anchor="middle" textLength="47.36" lengthAdjust="spacingAndGlyphs">Postgres</text>
 <text class="label owner-commerce" x="432.27" y="82.16" text-anchor="middle" textLength="36.67" lengthAdjust="spacingAndGlyphs">Orders</text>
-<text class="label owner-growth" x="752.68" y="82.16" text-anchor="middle" textLength="30.67" lengthAdjust="spacingAndGlyphs">Notify</text>
-<text class="label owner-platform" x="892.36" y="82.16" text-anchor="middle" textLength="36.69" lengthAdjust="spacingAndGlyphs">Events</text>
-<text class="label owner-external" x="1041.05" y="82.16" text-anchor="middle" textLength="76.69" lengthAdjust="spacingAndGlyphs">Email provider</text>
+<text class="label owner-growth" x="740.68" y="82.16" text-anchor="middle" textLength="30.67" lengthAdjust="spacingAndGlyphs">Notify</text>
+<text class="label owner-platform" x="880.36" y="82.16" text-anchor="middle" textLength="36.69" lengthAdjust="spacingAndGlyphs">Events</text>
+<text class="label owner-external" x="1029.05" y="82.16" text-anchor="middle" textLength="76.69" lengthAdjust="spacingAndGlyphs">Email provider</text>
 <text class="label" x="141.28" y="52.16" text-anchor="middle" textLength="87.15" lengthAdjust="spacingAndGlyphs">POST /checkout</text>
 <text class="label" x="358.26" y="82.16" text-anchor="middle" textLength="33.35" lengthAdjust="spacingAndGlyphs">create</text>
-<text class="label" x="548.64" y="82.16" text-anchor="middle" textLength="36.69" lengthAdjust="spacingAndGlyphs">charge</text>
+<text class="label" x="536.64" y="82.16" text-anchor="middle" textLength="36.69" lengthAdjust="spacingAndGlyphs">charge</text>
 <text class="label" x="515.3" y="123.86" text-anchor="middle" textLength="25.35" lengthAdjust="spacingAndGlyphs">save</text>
-<text class="label" x="691.34" y="82.16" text-anchor="middle" textLength="22.69" lengthAdjust="spacingAndGlyphs">paid</text>
-<text class="label" x="828.02" y="82.16" text-anchor="middle" textLength="38.03" lengthAdjust="spacingAndGlyphs">publish</text>
-<text class="label" x="956.7" y="82.16" text-anchor="middle" textLength="26.02" lengthAdjust="spacingAndGlyphs">send</text>
+<text class="label" x="679.34" y="82.16" text-anchor="middle" textLength="22.69" lengthAdjust="spacingAndGlyphs">paid</text>
+<text class="label" x="816.02" y="82.16" text-anchor="middle" textLength="38.03" lengthAdjust="spacingAndGlyphs">publish</text>
+<text class="label" x="944.7" y="82.16" text-anchor="middle" textLength="26.02" lengthAdjust="spacingAndGlyphs">send</text>
 </svg>

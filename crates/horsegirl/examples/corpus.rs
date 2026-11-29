@@ -29,14 +29,16 @@ use horsegirl_core::text::Style;
 /// It fell from 184 to 181 when E0420 began to refuse a thing written into
 /// two groups: those files drew clean only because the model dropped the
 /// second group with no word. It rose to 224 when the flow lens drew a
-/// link that starts or ends at a group.
-const BASELINE: usize = 225;
+/// link that starts or ends at a group. It fell from 225 to 205 when the
+/// detector began to report a label on a line that two links use: 63 files
+/// had one, and the route phase that keeps labels off such lines leaves 20.
+const BASELINE: usize = 205;
 
 /// The style of `horsegirl draw`, so that the count is of the pictures that
 /// the command line draws.
 const STYLE: Style = Style { size: 14.0 };
 
-const KINDS: [Kind; 10] = [
+const KINDS: [Kind; 11] = [
     Kind::Boxes,
     Kind::LinkOnThing,
     Kind::LinkThroughGroup,
@@ -47,6 +49,7 @@ const KINDS: [Kind; 10] = [
     Kind::LabelOffLink,
     Kind::Labels,
     Kind::LinkOnLabel,
+    Kind::LabelOnSharedLine,
 ];
 
 /// What one file gives.
