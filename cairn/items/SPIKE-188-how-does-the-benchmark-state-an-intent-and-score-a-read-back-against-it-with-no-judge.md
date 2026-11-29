@@ -3,12 +3,12 @@ id: 188
 uid: 82f60f3a-ca41-4693-9e83-4e7f3ec655c3
 title: How does the benchmark state an intent and score a read-back against it with no judge?
 type: spike
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 created: 2026-11-28
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: medium
 surface: none
@@ -153,9 +153,9 @@ A read-back reply is recorded as `NNN-seeded.txt` or `NNN-control.txt`, and `HOR
 
 ## Acceptance criteria
 
-- [ ] The Answer section states a conclusion and the evidence for it, with two worked tasks.
-- [ ] The Answer says how a run is labelled so that no file in the repository names a model or its vendor.
-- [ ] Follow-up items exist for the work the answer implies, and 0070 is rewritten to match.
+- [x] The Answer section states a conclusion and the evidence for it, with two worked tasks.
+- [x] The Answer says how a run is labelled so that no file in the repository names a model or its vendor.
+- [x] Follow-up items exist for the work the answer implies, and 0070 is rewritten to match.
 
 ## 2026-11-29
 
