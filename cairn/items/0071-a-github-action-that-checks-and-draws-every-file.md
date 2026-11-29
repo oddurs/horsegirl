@@ -3,13 +3,15 @@ id: 71
 uid: 75208f60-3db7-4e40-be8a-d2cd3f8c5c0a
 title: A GitHub Action that checks and draws every file
 type: feature
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 depends_on:
 - 42
 - 64
 created: 2026-11-25
-updated: 2026-11-28
+updated: 2026-11-29
 priority: p0
 risk: medium
 surface: none

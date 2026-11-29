@@ -1,0 +1,65 @@
+name: horsegirl
+description: Check every horsegirl and Mermaid file in a repository, and keep the SVG pictures as an artifact.
+branding:
+  icon: git-branch
+  color: blue
+
+inputs:
+  path:
+    description: The directory to search for .horse and .mmd files.
+    default: .
+  version:
+    description: >-
+      The release to install, such as v0.2.0. Empty installs the latest
+      release. A .mmd file needs v0.2.0 or later.
+    default: ""
+  horsegirl:
+    description: >-
+      The path to a horsegirl binary that a step before this one built. When
+      it is set, the action installs no release.
+    default: ""
+  artifact:
+    description: The name of the artifact that holds the pictures.
+    default: horsegirl-pictures
+
+outputs:
+  pictures:
+    description: The number of SVG pictures in the artifact.
+    value: ${{ steps.draw.outputs.pictures }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install horsegirl
+      id: install
+      shell: bash
+      env:
+        HORSEGIRL: ${{ inputs.horsegirl }}
+        HORSEGIRL_VERSION: ${{ inputs.version }}
+        HORSEGIRL_INSTALL_DIR: ${{ runner.temp }}/horsegirl-bin
+      run: |
+        if [ -n "$HORSEGIRL" ]; then
+          binary=$(cd "$(dirname "$HORSEGIRL")" && pwd)/$(basename "$HORSEGIRL")
+        else
+          sh "$GITHUB_ACTION_PATH/install.sh"
+          binary=$HORSEGIRL_INSTALL_DIR/horsegirl
+        fi
+        "$binary" --version
+        echo "binary=$binary" >>"$GITHUB_OUTPUT"
+    - name: Check and draw every file
+      id: draw
+      shell: bash
+      env:
+        HORSEGIRL: ${{ steps.install.outputs.binary }}
+        SOURCE: ${{ inputs.path }}
+        OUT: ${{ runner.temp }}/horsegirl-pictures
+      run: sh "$GITHUB_ACTION_PATH/scripts/action-draw" "$HORSEGIRL" "$SOURCE" "$OUT"
+    # The pictures of the files that drew are kept when another file fails,
+    # so a reader sees both.
+    - name: Upload the pictures
+      if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.artifact }}
+        path: ${{ runner.temp }}/horsegirl-pictures
+        if-no-files-found: warn
