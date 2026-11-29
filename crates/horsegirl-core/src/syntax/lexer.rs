@@ -144,10 +144,17 @@ pub(crate) fn foreign(text: &str) -> Option<Foreign> {
 }
 
 /// The length of the Mermaid arrow with no horsegirl form at `start`. It is a
-/// whole word: a space or the start of the line comes before it, and a space,
-/// the end or the `|` of a Mermaid label after it. `A--xB` stays a name.
+/// whole word: a space comes before it, and a space, the end or the `|` of a
+/// Mermaid label after it. `A--xB` stays a name. A word with no name before it
+/// on the line stays a name too: a `---` fence, or `A -> ---`.
 fn foreign_at(source: &str, start: usize) -> Option<usize> {
-    if !source[..start].chars().next_back().is_none_or(is_space) {
+    let before = &source[..start];
+    if !before.chars().next_back().is_some_and(is_space) {
+        return None;
+    }
+    let line = &before[before.rfind('\n').map_or(0, |at| at + 1)..];
+    let word = line.split(is_space).rfind(|word| !word.is_empty())?;
+    if arrow(word).is_some() || foreign(word).is_some() {
         return None;
     }
     let rest = &source[start..];

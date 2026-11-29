@@ -963,3 +963,24 @@ fn the_formatter_keeps_an_arrow_with_no_form() {
         Ok("A <-> B\n".to_owned())
     );
 }
+
+#[test]
+fn a_foreign_arrow_word_with_no_name_before_it_stays_a_name() {
+    for source in ["---\n", "A -> ---\n", "--- \n", "~~~\n"] {
+        let found = codes(&check(source));
+        assert!(
+            !found.contains(&"E0006") && !found.contains(&"W0112"),
+            "{source:?}: {found:?}"
+        );
+    }
+    let model = lower(&parse("A -> ---\n").tree);
+    assert_eq!(model.things.len(), 2);
+    assert_eq!(model.links.len(), 1);
+}
+
+#[test]
+fn a_foreign_arrow_with_no_name_after_it_names_the_arrow() {
+    let found = check("A ---\n");
+    let error = found.iter().find(|d| d.code == "E0006").expect("E0006");
+    assert!(error.message.contains("Mermaid arrow"), "{}", error.message);
+}

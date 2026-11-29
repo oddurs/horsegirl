@@ -2355,11 +2355,16 @@ impl<'s> Parser<'s> {
             }
             Some(_) => format!("before `{}`", quote(&self.source[span.clone()])),
         };
-        diagnostic(
-            "E0006",
-            span,
-            format!("A {what} is missing {place}. Write the {what} there."),
-        )
+        let mut message = format!("A {what} is missing {place}. Write the {what} there.");
+        // A Mermaid arrow with no form is no reason to expect a name after it.
+        let before = &self.tokens[self.last_token(index)];
+        if before.kind == TokenKind::Arrow && foreign(before.text).is_some() {
+            message = format!(
+                "{message} `{}` is a Mermaid arrow that horsegirl has no form for. Write a name on both sides, or remove the line.",
+                before.text
+            );
+        }
+        diagnostic("E0006", span, message)
     }
 
     fn unexpected(&self, index: usize) -> Diagnostic {
