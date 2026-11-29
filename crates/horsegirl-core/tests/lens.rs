@@ -942,6 +942,24 @@ fn a_reply_draws_as_a_reply_link_and_the_pair_gives_a_bar() {
     assert_eq!(overlaps(scene), []);
 }
 
+// The scene once numbered the drawn steps, so a step after one that the
+// selection dropped took the number of the dropped step.
+#[test]
+fn a_sequence_keeps_the_number_of_each_step_in_its_story() {
+    let source = "A { tier: a }\nB\nC { tier: a }\nD { tier: a }\n\
+                  story s {\n  A -> B: one\n  C -> D: two\n}\nshow sequence of s where tier is a\n";
+    let [scene] = shown(source).try_into().unwrap();
+    let numbers: Vec<usize> = scene
+        .shapes
+        .iter()
+        .filter_map(|s| Some(s.step?.number))
+        .collect();
+    assert!(
+        !numbers.is_empty() && numbers.iter().all(|&n| n == 2),
+        "{numbers:?}"
+    );
+}
+
 #[test]
 fn a_sequence_does_not_draw_as_text() {
     let source = "story s {\n  A -> B\n}\nshow sequence of s\n";
