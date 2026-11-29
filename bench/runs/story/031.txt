@@ -1,0 +1,6 @@
+```
+Private network { App server, Database }
+Load balancer { location: outside }
+Load balancer -> App server: traffic
+App server -> Database: query
+```

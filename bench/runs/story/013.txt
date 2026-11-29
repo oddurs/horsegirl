@@ -1,0 +1,13 @@
+```
+story Lookup {
+  Laptop -> Resolver: ask
+  Resolver -> Root server: ask
+  Root server -> Resolver: referral
+  Resolver -> TLD server: ask
+  TLD server -> Resolver: referral
+  Resolver -> Authoritative server: ask
+  Authoritative server -> Resolver: referral
+}
+
+show sequence of Lookup
+```

@@ -1,0 +1,10 @@
+```
+EU region { EU API, EU database }
+US region { US API, US database }
+
+EU API -> EU database
+US API -> US database
+
+EU database -> US database: replicate
+US database -> EU database: replicate
+```

@@ -1,0 +1,6 @@
+```
+Edge -> Search
+Edge -> Profile
+Search { language: Rust }
+Profile { language: Go }
+```

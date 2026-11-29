@@ -1,0 +1,4 @@
+```
+"Region: EU" { API, Database }
+API -> Database: read
+```

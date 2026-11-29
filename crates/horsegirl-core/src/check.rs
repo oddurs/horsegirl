@@ -4,7 +4,8 @@
 //! error from the parser. The checks read the model and report a typo, a thing
 //! with no link, a part that the model leaves out of a group, a link that
 //! breaks a `-x` rule, a link between a group and what it holds, a guess, an unknown lens and a lens whose facts the
-//! file does not state.
+//! file does not state. They also report a story that is not at the top level,
+//! two stories with one name and a line in a story that is not a link.
 
 use crate::diagnostic::{Confidence, Diagnostic, Edit, Fix, Fixed, LineIndex, apply_safe};
 use crate::lens::Need;
@@ -23,6 +24,7 @@ pub fn check(source: &str) -> Vec<Diagnostic> {
     diagnostics.extend(of_model(source, &lower(&parse.tree)));
     diagnostics.extend(paths(&parse.tree));
     diagnostics.extend(label_links(source, &parse.tree));
+    diagnostics.extend(story_lines(&parse.tree));
     sort(&mut diagnostics);
     diagnostics
 }
@@ -38,6 +40,7 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(broken_rules(source, model));
     diagnostics.extend(inward(model));
     diagnostics.extend(guesses(model));
+    diagnostics.extend(story_names(source, model));
     diagnostics.extend(lenses(model));
     diagnostics.extend(needs(model));
     diagnostics.extend(budgets(model));
@@ -549,11 +552,159 @@ fn label_link(source: &str, link: &Node<'_>) -> Option<Diagnostic> {
     })
 }
 
+/// What holds a line: nothing at the top level, a story, or the braces of a
+/// group.
+#[derive(Clone, Copy)]
+enum Holder<'a> {
+    Top,
+    Story(&'a Node<'a>),
+    Group(&'a Node<'a>),
+}
+
+/// E0012 and W0012: a story that is not at the top level, and a line in a
+/// story that is not a link. A story is a flat list of links in order, so
+/// the checker says at once when a file treats it as anything else. This
+/// reads the tree, because the model keeps no story inside braces and no
+/// line of a story that is not a step.
+fn story_lines(tree: &Node<'_>) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    story_lines_in(tree, Holder::Top, &mut found);
+    found
+}
+
+fn story_lines_in<'a>(node: &'a Node<'a>, holder: Holder<'a>, found: &mut Vec<Diagnostic>) {
+    for line in node.children.iter().filter_map(|element| match element {
+        Element::Node(inner) => Some(inner),
+        Element::Token(_) => None,
+    }) {
+        let inner = match line.kind {
+            NodeKind::Story => match nested_story(line, holder) {
+                // A story that is not at the top level is no story, so its
+                // lines belong to what holds it.
+                Some(diagnostic) => {
+                    found.push(diagnostic);
+                    holder
+                }
+                None => Holder::Story(line),
+            },
+            NodeKind::Things | NodeKind::Facts | NodeKind::Rule | NodeKind::Show => {
+                if let Holder::Story(story) = holder
+                    && let Some(diagnostic) = not_a_step(line, story)
+                {
+                    found.push(diagnostic);
+                }
+                match child_of(line, NodeKind::Names) {
+                    Some(names) if line.kind == NodeKind::Things => Holder::Group(names),
+                    _ => continue,
+                }
+            }
+            _ => continue,
+        };
+        if let Some(block) = child_of(line, NodeKind::Block) {
+            story_lines_in(block, inner, found);
+        }
+    }
+}
+
+fn nested_story(story: &Node<'_>, holder: Holder<'_>) -> Option<Diagnostic> {
+    let name = story_name(story);
+    let place = match holder {
+        Holder::Top => return None,
+        Holder::Story(outer) => format!("inside the story `{}`", story_name(outer)),
+        Holder::Group(names) => format!("inside the braces of `{}`", names.to_string().trim()),
+    };
+    let start = first_start(story)?;
+    let end = child_of(story, NodeKind::Name).and_then(|name| node_end(name))?;
+    Some(Diagnostic {
+        code: "E0012",
+        span: start..end,
+        message: format!(
+            "The story `{name}` is {place}. A story holds links only, at the top level, so `{name}` is no story and its links are plain links. Move the story out of the braces to the top level of the file, or write its links without the `story` line."
+        ),
+        fix: None,
+    })
+}
+
+fn not_a_step(line: &Node<'_>, story: &Node<'_>) -> Option<Diagnostic> {
+    let start = first_start(line)?;
+    let end = node_end(line)?;
+    let text = line.to_string();
+    let text = text.trim_end();
+    let what = if text.contains('\n') || text.chars().count() > 60 {
+        "This line".to_owned()
+    } else {
+        format!("`{text}`")
+    };
+    let name = story_name(story);
+    let message = match line.kind {
+        NodeKind::Facts => format!(
+            "{what} is a fact in the story `{name}`. A story holds links only, so it is no step, and a fact here belongs to no thing and states nothing. Write the fact in the braces of a thing outside the story, as in `Orders {{ owner: Commerce }}`, or write a link with `->`."
+        ),
+        NodeKind::Rule => format!(
+            "{what} is a rule in the story `{name}`. A story holds links only, so it is no step. The rule still holds, as if it were written outside the story. Move the line outside the story."
+        ),
+        _ => format!(
+            "{what} is no link, and the story `{name}` holds links only, so it is no step. The line still states what it states outside the story. Move the line outside the story, or write a link with `->`."
+        ),
+    };
+    Some(Diagnostic {
+        code: "W0012",
+        span: start..end,
+        message,
+        fix: None,
+    })
+}
+
+/// The name of a story as the file writes it.
+fn story_name(story: &Node<'_>) -> String {
+    child_of(story, NodeKind::Name).map_or_else(String::new, ToString::to_string)
+}
+
+/// E0013: a story with the name of an earlier story. The message names both
+/// lines. There is no fix, because only the writer knows whether the two are
+/// one story or two.
+fn story_names(source: &str, model: &Model) -> Vec<Diagnostic> {
+    let lines = LineIndex::new(source);
+    let line = |span: &std::ops::Range<usize>| lines.position(span.start).line;
+    let mut found = Vec::new();
+    for (index, story) in model.stories.iter().enumerate() {
+        let Some(first) = model.stories[..index]
+            .iter()
+            .find(|earlier| earlier.name == story.name)
+        else {
+            continue;
+        };
+        found.push(Diagnostic {
+            code: "E0013",
+            span: story.span.clone(),
+            message: format!(
+                "Two stories are named `{}`, on line {} and line {}. A name names one story. Rename one of them, or write the links of both in one story.",
+                story.name,
+                line(&first.span),
+                line(&story.span)
+            ),
+            fix: None,
+        });
+    }
+    found
+}
+
 fn child_of<'a, 's>(node: &'a Node<'s>, kind: NodeKind) -> Option<&'a Node<'s>> {
     node.children.iter().find_map(|element| match element {
         Element::Node(inner) if inner.kind == kind => Some(inner),
         _ => None,
     })
+}
+
+/// The byte offset where the last token under a node ends.
+fn node_end(node: &Node<'_>) -> Option<usize> {
+    node.children
+        .iter()
+        .rev()
+        .find_map(|element| match element {
+            Element::Token(token) => Some(token.span().end),
+            Element::Node(inner) => node_end(inner),
+        })
 }
 
 /// The byte offset of the first token under a node.

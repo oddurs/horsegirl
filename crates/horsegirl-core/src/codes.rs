@@ -61,6 +61,14 @@ pub const CATALOGUE: &[Code] = &[
         summary: "A link is written the Mermaid way with a label, in pipes after the arrow or as in `A -- yes --> B`, and the line cannot move the label after the target: it has a second label, a second target, a comma, a double quote or no target. The line gets no fix, because a fix of the arrow alone would make a thing named after the label.",
     },
     Code {
+        code: "E0012",
+        summary: "A story stands inside another story or inside the braces of a group. A story holds links only, at the top level, so the inner story is no story and its links are plain links. There is no fix, because the writer must choose where the links belong.",
+    },
+    Code {
+        code: "E0013",
+        summary: "Two stories have one name. The message names both lines. There is no fix.",
+    },
+    Code {
         code: "E0300",
         summary: "A `show` line names a lens that does not exist. The message lists the lenses, and a lens one edit from a known lens gets a safe fix. A line with such a lens and `of`, `from` or `by` is a `show` line, so the lens is named first even when the argument is also wrong.",
     },
@@ -102,7 +110,11 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "W0010",
-        summary: "A story is parsed, and this version does not order its links.",
+        summary: "No longer given. Before v0.2 it said that a story was parsed and its links were not ordered. A story now keeps its links in order.",
+    },
+    Code {
+        code: "W0012",
+        summary: "A line in a story is not a link: a fact, a rule, a name or a `show` line, as in `A { owner: X }` or `A: note`. It is no step. A fact on a thing stays a fact, and a bare `key: value` states nothing. The message says to move the line outside the story.",
     },
     Code {
         code: "W0107",

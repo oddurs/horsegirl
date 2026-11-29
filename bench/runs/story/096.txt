@@ -1,0 +1,16 @@
+```
+Transfer API { owner: Payments }
+Ledger { owner: Payments }
+Fraud check { owner: Risk }
+
+Mobile app -x Ledger: audit
+
+story transfer {
+  Mobile app -> Transfer API: transfer
+  Transfer API -> Fraud check: check
+  Transfer API -> Ledger: write
+  Ledger -> Payment rail: send money
+}
+
+show sequence of transfer
+```

@@ -29,6 +29,9 @@ pub struct Model {
     pub rules: Vec<Rule>,
     /// Every `show` line, in order.
     pub shows: Vec<Show>,
+    /// Every story at the top level, in source order. A story inside braces
+    /// is no story, and its links are plain links.
+    pub stories: Vec<Story>,
     /// Every name in braces that the model does not place there, in source
     /// order.
     pub misplaced: Vec<Misplaced>,
@@ -109,6 +112,28 @@ pub enum Why {
     Shared(Vec<ThingId>),
 }
 
+/// `story name { ... }`: links in the order they happen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Story {
+    pub name: String,
+    /// The bytes of `story` and the name.
+    pub span: Range<usize>,
+    /// Each link of the story, in the order the lines state them.
+    pub steps: Vec<Step>,
+}
+
+/// One link of a story, at one moment. A link written twice in a story is
+/// two steps and one link.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step {
+    /// The index of the link in [`Model::links`].
+    pub link: usize,
+    /// The label of this statement, which can differ from the others.
+    pub label: Option<String>,
+    /// The bytes of the line that states the step.
+    pub span: Range<usize>,
+}
+
 /// `show lens`, with `of name`, `at depth n` and `where field is value`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Show {
@@ -182,7 +207,9 @@ impl Model {
 /// An `Error` node states nothing, so its names make no thing: the parser has
 /// reported it already. A `-x` rule mentions its things and is stored as a
 /// rule, not as a link.
-/// A story's links are plain links; the order of a story is not kept yet.
+/// A story's links are links too, and the story keeps their order as steps.
+/// A line in a story that is not a link lowers as if it were written outside
+/// the story.
 #[must_use]
 pub fn lower(tree: &Node<'_>) -> Model {
     let mut lowering = Lowering::default();
@@ -197,7 +224,9 @@ enum Scope<'a> {
     Top,
     /// In the braces after these things.
     Inside(&'a [ThingId]),
-    Story,
+    /// In a story: the index of the story in [`Model::stories`], or `None`
+    /// for a story inside another story, which keeps no steps.
+    Story(Option<usize>),
 }
 
 #[derive(Default)]
@@ -212,21 +241,20 @@ impl Lowering {
     fn lines(&mut self, children: &[Element<'_>], scope: Scope<'_>) {
         for node in nodes(children) {
             match node.kind {
+                // Only a link is a step. A rule or a name in a story states
+                // what it states at the top level.
                 NodeKind::Link | NodeKind::Rule => self.link(node, scope),
                 NodeKind::Things => self.things(node, scope),
                 NodeKind::Facts => {
-                    // Facts in a story have no thing to belong to.
+                    // Facts at the top level or in a story have no thing to
+                    // belong to.
                     if let Scope::Inside(owners) = scope {
                         for fact in nodes(&node.children) {
                             self.fact(fact, owners);
                         }
                     }
                 }
-                NodeKind::Story => {
-                    if let Some(block) = child(node, NodeKind::Block) {
-                        self.lines(&block.children, Scope::Story);
-                    }
-                }
+                NodeKind::Story => self.story(node, scope),
                 NodeKind::Show => self.show(node),
                 _ => {}
             }
@@ -254,11 +282,45 @@ impl Lowering {
             }
             return;
         }
+        // Sources outside and targets inside, so `A, B -> C` is the steps
+        // `A -> C` and then `B -> C`.
         for &a in &from {
             for &b in &to {
-                self.add_link(a, b, label.as_deref(), span.clone(), guess);
+                let link = self.add_link(a, b, label.as_deref(), span.clone(), guess);
+                if let Scope::Story(Some(story)) = scope {
+                    self.model.stories[story].steps.push(Step {
+                        link,
+                        label: label.clone(),
+                        span: span.clone(),
+                    });
+                }
             }
         }
+    }
+
+    fn story(&mut self, node: &Node<'_>, scope: Scope<'_>) {
+        let Some(block) = child(node, NodeKind::Block) else {
+            return;
+        };
+        let index = match (scope, child(node, NodeKind::Name)) {
+            (Scope::Top, Some(name)) => {
+                let start = span(node).start;
+                self.model.stories.push(Story {
+                    name: text(name),
+                    span: start..span(name).end,
+                    steps: Vec::new(),
+                });
+                Some(self.model.stories.len() - 1)
+            }
+            _ => None,
+        };
+        // A story in the braces of a group is no story, so its links are
+        // plain links in those braces and place their names in the group.
+        let inner = match scope {
+            Scope::Inside(_) => scope,
+            _ => Scope::Story(index),
+        };
+        self.lines(&block.children, inner);
     }
 
     fn add_rule(
@@ -293,7 +355,7 @@ impl Lowering {
         label: Option<&str>,
         span: Range<usize>,
         guess: bool,
-    ) {
+    ) -> usize {
         let links = &mut self.model.links;
         let index = *self.links.entry((from, to)).or_insert_with(|| {
             links.push(Link {
@@ -312,6 +374,7 @@ impl Lowering {
         {
             labels.push(label.to_owned());
         }
+        index
     }
 
     fn things(&mut self, node: &Node<'_>, scope: Scope<'_>) {

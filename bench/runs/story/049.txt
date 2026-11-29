@@ -1,0 +1,5 @@
+```
+Checkout -> Payments, Reviews
+Payments { critical: yes }
+Reviews { critical: no }
+```

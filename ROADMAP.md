@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 35 done
+`··········` 0% · 0 of 36 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -43,6 +43,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`0181`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0181-a-host-sets-the-margin-of-a-drawing.md) A host sets the margin of a drawing <sup>feature · p2 · cli</sup>
 - [ ] [`ADR-192`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-192-whether-a-file-can-define-a-theme-and-in-what-syntax.md) Whether a file can define a theme, and in what syntax <sup>decision · p2 · language</sup>
 - [ ] [`0201`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0201-the-mcp-draw-tool-takes-a-theme.md) The MCP draw tool takes a theme <sup>feature · p2 · mcp</sup>
+- [ ] [`0202`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0202-the-card-shows-the-form-of-a-x-rule.md) The card shows the form of a -x rule <sup>feature · p2 · language</sup>
 - [ ] [`0204`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0204-a-terminal-picture-gives-a-wide-character-two-cells.md) A terminal picture gives a wide character two cells <sup>feature · p2 · render</sup>
 - [ ] [`0205`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0205-a-theme-in-another-face-draws-its-labels-at-their-natural-width.md) A theme in another face draws its labels at their natural width <sup>feature · p2 · layout</sup>
 - [ ] [`0206`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0206-the-benchmark-states-the-intent-of-every-task-whose-lens-draws.md) The benchmark states the intent of every task whose lens draws <sup>chore · p2 · bench</sup>
@@ -58,7 +59,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
-- [ ] [`0055`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0055-stories-links-in-the-order-they-happen.md) Stories: links in the order they happen <sup>feature · p0 · model</sup>
+- [ ] [`0197`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0197-the-benchmark-checks-the-order-of-a-story.md) The benchmark checks the order of a story <sup>feature · p2 · bench</sup>
 - [ ] [`0056`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0056-the-grid-solver.md) The grid solver <sup>feature · p0 · layout</sup>
 - [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
 - [ ] [`LENS-58`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-58-lanes.md) lanes <sup>lens · p0 · lens</sup>

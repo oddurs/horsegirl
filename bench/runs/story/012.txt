@@ -1,0 +1,7 @@
+```
+Thermometer, Barometer, Anemometer -> Logger
+Logger -> SD card: write
+Logger -> Website: summary
+```
+
+I did not run `check` on this file. The environment has no `check` command that I could use here.

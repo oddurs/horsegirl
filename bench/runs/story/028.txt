@@ -1,0 +1,7 @@
+```
+Frontier -> Fetcher: urls
+Fetcher -> Web: download
+Fetcher -> Parser: pages
+Parser -> Frontier: new urls
+Parser -> Index: text
+```

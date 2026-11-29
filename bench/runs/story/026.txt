@@ -1,0 +1,8 @@
+```
+Voter -> Poll API: vote
+Poll API -> Tally: add
+Results page -> Tally: read
+show flow
+```
+
+I did not run `check`, because no checker is available in this session.

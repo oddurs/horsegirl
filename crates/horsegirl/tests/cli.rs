@@ -302,9 +302,12 @@ mod check {
 
     #[test]
     fn reads_a_file_and_names_it() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/checkout.horse");
+        let dir = crate::scratch("check_names_the_file");
+        let file = dir.join("lone.horse");
+        // `C` has no link, which is the file's one warning.
+        std::fs::write(&file, "A -> B\nC\n").unwrap();
+        let path = file.to_str().unwrap();
         let out = run(&[path], "");
-        // The one warning says that stories arrive in v0.2.
         assert_eq!(out.status.code(), Some(0));
         let stdout = text(&out.stdout);
         assert!(stdout.contains(&format!("--> {path}:")), "{stdout}");
@@ -480,8 +483,8 @@ mod draw {
         let dash = run(&["-o", "-", path], "");
         assert_eq!(dash.status.code(), Some(0));
         is_svg(&text(&dash.stdout));
-        // The file's one warning is printed, and it does not stop the picture.
-        assert!(text(&dash.stderr).contains("warning[W0010]"));
+        // The file gives no diagnostic, so nothing is printed beside it.
+        assert_eq!(text(&dash.stderr), "");
     }
 
     #[test]

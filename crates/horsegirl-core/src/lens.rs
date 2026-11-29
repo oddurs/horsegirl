@@ -451,6 +451,13 @@ pub fn fold(model: &Model, folded: &[ThingId]) -> Model {
         links,
         rules,
         shows: model.shows.clone(),
+        // A fold renumbers the links, so a story's steps would point at the
+        // wrong ones. A picture does not read a story.
+        stories: if folded.is_empty() {
+            model.stories.clone()
+        } else {
+            Vec::new()
+        },
         // The checks read misplaced names, and a picture does not.
         misplaced: Vec::new(),
     }

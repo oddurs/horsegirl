@@ -1,0 +1,7 @@
+```
+UI -> Domain: calls
+Domain -> Storage: calls
+UI -x Storage: calls
+Storage -x Domain: calls
+Storage -x UI: calls
+```

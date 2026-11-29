@@ -49,12 +49,6 @@ error[E0008]: A `show` line is `show` and a lens, as in `show flow`, or with `of
 7 | show flow of
   | ^^^^^^^^^^^^
 
-warning[W0010]: Stories arrive in v0.2. This version parses the story `checkout` and does not order its links. You do not need to change the file.
- --> mistakes.horse:8:1
-  |
-8 | story checkout {
-  | ^^^^^^^^^^^^^^
-
 error[E0003]: This `}` closes nothing. Remove it, or add the `{` that it closes.
   --> mistakes.horse:11:1
    |

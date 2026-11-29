@@ -151,8 +151,21 @@ story checkout {
 show flow
 ```
 
-This version parses a story and does not order its links. `check` gives
-`W0010` and you need not change the file.
+A story keeps its links in the order the lines state them. Each link is one
+step. A link in a story is also a plain link, so `show flow` draws it. A link
+written twice in one story is two steps and one link.
+
+A story holds links only, at the top level:
+
+- A line with a list expands left to right, the sources outside and the
+  targets inside. `A, B -> C` is the steps `A -> C`, `B -> C`, and
+  `A -> B, C` is the steps `A -> B`, `A -> C`.
+- A story inside a story, or inside the braces of a group, is the error
+  `E0012`. It is no story, and its links are plain links.
+- Two stories with one name is the error `E0013`.
+- A line in a story that is not a link, such as `A { owner: X }`, `A: note`,
+  `A -x B` or `show flow`, gives the warning `W0012`. It is no step. A fact on
+  a thing stays a fact, and a bare `key: value` states nothing.
 
 A line that holds `,` `:` `{` or `->` and starts with `show` or `story` is not a
 `show` line or a story. It is a link.
@@ -415,6 +428,8 @@ from it.
 | `E0009` | Put a fact inside braces, and keep names and facts on separate lines. |
 | `E0010` | Write each link on its own line. The fix does it. |
 | `E0011` | Write the Mermaid label after the colon of the link, as in `A -> B: label`, with one target and one label. There is no fix. |
+| `E0012` | Move the story to the top level of the file, or write its links without the `story` line. |
+| `E0013` | Rename one of the stories, or write the links of both in one story. |
 | `E0300` | Write a lens that exists. The fix replaces a name that is one edit away. |
 | `E0301` | Add a link, or remove the `show` line. |
 | `E0302` | Change that `show` line to a lens that this version draws. The message names them. |
@@ -425,7 +440,8 @@ from it.
 | `N0101` | Write the canonical form. The fix does it. |
 | `N0200` | Confirm the guess against the system, then remove the final `?`. |
 | `N0300` | Nothing, or draw less: move a folded group and its links into a file of its own, or write `at depth`. |
-| `W0010` | Nothing. This version does not order a story. |
+| `W0010` | Nothing. No version since v0.2 gives it. |
+| `W0012` | Move the line outside the story. A fact belongs in the braces of a thing. |
 | `W0107` | Link the thing, or remove it. |
 | `W0108` | Write the whole name in double quotes, as in `"GET /users/{id}"`. |
 | `W0109` | Write the second link on its own line, or write the label in double quotes. The suggested fix writes the two lines. |

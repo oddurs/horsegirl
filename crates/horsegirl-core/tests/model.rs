@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use horsegirl_core::model::{Fact, Model, Rule, Show, lower};
+use horsegirl_core::model::{Fact, Model, Rule, Show, Story, lower};
 use horsegirl_core::syntax::parse;
 
 const CHECKOUT: &str = include_str!("../../../examples/checkout.horse");
@@ -278,6 +278,108 @@ fn a_story_gives_plain_links_and_no_thing() {
     assert_eq!(names(&model), ["A", "B"]);
     assert_eq!(links(&model), ["A -> B: go"]);
     assert_eq!(model.owners(), [""; 0]);
+}
+
+/// Each step of a story as `from -> to: label`.
+fn steps(model: &Model, story: &Story) -> Vec<String> {
+    story
+        .steps
+        .iter()
+        .map(|step| {
+            let link = &model.links[step.link];
+            format!(
+                "{} -> {}: {}",
+                model.things[link.from].name,
+                model.things[link.to].name,
+                step.label.as_deref().unwrap_or("")
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_reference_file_lowers_to_one_story_in_source_order() {
+    let model = model(CHECKOUT);
+    let [story] = model.stories.as_slice() else {
+        panic!("one story expected: {:#?}", model.stories);
+    };
+    assert_eq!(story.name, "checkout");
+    assert_eq!(&CHECKOUT[story.span.clone()], "story checkout");
+    assert_eq!(
+        steps(&model, story),
+        [
+            "Web app -> API gateway: POST /checkout",
+            "API gateway -> Orders: create",
+            "Orders -> Payments: charge",
+            "Orders -> Postgres: save",
+            "Payments -> Notify: paid",
+            "Notify -> Events: publish",
+            "Events -> Email provider: send",
+        ]
+    );
+    // Each step points at its own line.
+    assert_eq!(
+        &CHECKOUT[story.steps[2].span.clone()],
+        "Orders -> Payments: charge"
+    );
+    // A story link still counts as a plain link.
+    assert_eq!(links(&model)[0], "Web app -> API gateway: POST /checkout");
+}
+
+#[test]
+fn a_link_written_twice_in_a_story_is_two_steps_and_one_link() {
+    let model = model("story s {\n  A -> B: ask\n  B -> A: answer\n  A -> B: ask again\n}\n");
+    assert_eq!(links(&model), ["A -> B: ask | ask again", "B -> A: answer"]);
+    let story = &model.stories[0];
+    assert_eq!(
+        steps(&model, story),
+        ["A -> B: ask", "B -> A: answer", "A -> B: ask again"]
+    );
+    assert_eq!(story.steps[0].link, story.steps[2].link);
+}
+
+#[test]
+fn a_list_in_a_story_expands_sources_outside_and_targets_inside() {
+    let model = model("story s {\n  A, B -> C\n  D -> E, F\n}\n");
+    assert_eq!(
+        steps(&model, &model.stories[0]),
+        ["A -> C: ", "B -> C: ", "D -> E: ", "D -> F: "]
+    );
+}
+
+#[test]
+fn a_fact_in_a_story_stays_a_fact_and_is_no_step() {
+    let model = model("story s {\n  A -> B\n  A { owner: X }\n  A -x C\n}\n");
+    assert_eq!(steps(&model, &model.stories[0]), ["A -> B: "]);
+    assert_eq!(model.owners(), ["X"]);
+    assert_eq!(model.rules.len(), 1);
+}
+
+#[test]
+fn a_story_inside_braces_is_no_story_and_keeps_its_links() {
+    let model = model(
+        "story s {\n  A -> B\n  story t {\n    B -> C\n  }\n}\nG {\n  story u { C -> D }\n}\n",
+    );
+    let names: Vec<&str> = model.stories.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["s"]);
+    assert_eq!(steps(&model, &model.stories[0]), ["A -> B: "]);
+    assert_eq!(links(&model), ["A -> B: ", "B -> C: ", "C -> D: "]);
+    // The links of a story in the braces of a group are plain links in those
+    // braces, so their names are parts of the group.
+    let g = model.find("G").unwrap();
+    let parts: Vec<&str> = model
+        .parts(g)
+        .into_iter()
+        .map(|id| model.things[id].name.as_str())
+        .collect();
+    assert_eq!(parts, ["C", "D"]);
+}
+
+#[test]
+fn two_stories_with_one_name_are_both_kept() {
+    let model = model("story s { A -> B }\nstory \"s\" { B -> C }\n");
+    let names: Vec<&str> = model.stories.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["s", "s"]);
 }
 
 #[test]

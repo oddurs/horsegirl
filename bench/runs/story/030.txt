@@ -1,0 +1,5 @@
+```
+Services { Orders, Payments }
+Web app -> Orders: calls
+Orders -> Payments: calls
+```

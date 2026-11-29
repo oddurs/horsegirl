@@ -1,0 +1,5 @@
+```
+Browser -> Auth
+Auth -> User store: lookup
+Auth -> Browser: token
+```

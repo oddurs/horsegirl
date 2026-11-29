@@ -1,0 +1,9 @@
+```
+Uploader -> Storage: upload
+Storage -> Transcoder: new file
+Transcoder -> Storage: renditions
+Player -> CDN: stream
+CDN -> Storage: pull
+
+show flow
+```
