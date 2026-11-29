@@ -3,15 +3,15 @@ id: 55
 uid: 79beeb54-06ff-4612-bce4-9b923a5ef9ef
 title: 'Stories: links in the order they happen'
 type: feature
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 depends_on:
 - 25
 - 184
 created: 2026-11-25
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p0
 risk: medium
 surface: language
@@ -91,3 +91,7 @@ Lead decision after review round 4: fixed findings 2 to 4 in 985b7c5. A story in
 ## 2026-11-29
 
 Owner ruling, 2026-11-29: criterion 5 is reworded as proposed. One run of an unchanged card moves by one task between runs, so the baseline is main on the same day. bench/runs/story scores 99 valid on the first try, 99 after one fix and 96 with every fact; main at adfaa7f on the same day scored 99 after one fix. The one failure, task 056 (-x Accounts -> Frontend, E0006), holds no story. The criterion is true on both arms.
+
+## Result
+
+Model.stories holds each top-level story: name, span and ordered steps {link, label, span}. A repeated link is two steps and one link. E0012 is a story inside a story or in group braces, E0013 is two stories with one name, W0012 is a line in a story that is not a link. W0010 is no longer given.
