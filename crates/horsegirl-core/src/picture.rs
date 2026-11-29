@@ -63,15 +63,25 @@ pub fn texts(
         match terminal::draw(&scene, options) {
             Ok(text) => texts.push((label, text)),
             Err(wide) => {
-                let line = show.map_or_else(
-                    || "The flow of the file".to_owned(),
-                    |_| format!("The picture of `show {}`", lens.name),
+                let (line, part) = show.map_or_else(
+                    || {
+                        (
+                            "The flow of the file".to_owned(),
+                            "add `show flow at depth N` or `show flow where ...`",
+                        )
+                    },
+                    |_| {
+                        (
+                            format!("The picture of `show {}`", lens.name),
+                            "add `at depth` or `where` on its `show` line",
+                        )
+                    },
                 );
                 return Err(Diagnostic {
                     code: "E0306",
                     span: show.map_or(0..0, |show| show.span.clone()),
                     message: format!(
-                        "{line} is {} columns wide, and the limit is {}. Give a larger limit with --width {}, draw it as SVG, or draw a part of it with `at depth` or `where` on its `show` line.",
+                        "{line} is {} columns wide, and the limit is {}. Give a larger limit with --width {}, draw it as SVG, or draw a part of it: {part}.",
                         wide.width, wide.limit, wide.width
                     ),
                     fix: None,

@@ -77,8 +77,9 @@ pub const LABEL_CUT: f64 = 3.0;
 pub enum Unit {
     /// A pixel. A label is as wide as its text in this style.
     Px(Style),
-    /// A character cell of a terminal. A label is one cell for each `char`
-    /// and one cell high, and every position is a whole number of cells.
+    /// A character cell of a terminal. A label is as many cells wide as the
+    /// columns that a terminal gives its text ([`columns`]) and one cell
+    /// high, and every position is a whole number of cells.
     Cell,
 }
 
@@ -89,7 +90,7 @@ impl Unit {
         match self {
             Unit::Px(style) => text::measure(text, style),
             Unit::Cell => text::Size {
-                width: cells(text.chars().count()),
+                width: cells(text.chars().map(columns).sum()),
                 height: 1.0,
             },
         }
@@ -116,6 +117,60 @@ impl Unit {
             },
             Unit::Cell => Point { x: 2.0, y: 1.0 },
         }
+    }
+}
+
+/// The columns of a terminal that `c` takes: 2 for a wide character of East
+/// Asian scripts and for an emoji from U+1F300, 0 for a mark that combines
+/// with the character before it, for a joiner, a variation selector and a
+/// skin tone, and 1 for every other character. A control character counts
+/// as 1: the text backend writes U+FFFD in its place. The table holds the
+/// common ranges of Unicode 15, not every one, so a rare wide or combining
+/// character counts as 1, and so does a symbol from U+2600 to U+27BF, such
+/// as `✅`, which a terminal can draw in two.
+#[must_use]
+pub fn columns(c: char) -> usize {
+    const NONE: [(u32, u32); 8] = [
+        (0x0300, 0x036F),
+        (0x1F3FB, 0x1F3FF),
+        (0x1AB0, 0x1AFF),
+        (0x1DC0, 0x1DFF),
+        (0x200B, 0x200F),
+        (0x20D0, 0x20FF),
+        (0xFE00, 0xFE0F),
+        (0xFE20, 0xFE2F),
+    ];
+    const WIDE: [(u32, u32); 17] = [
+        (0x1100, 0x115F),
+        (0x2E80, 0x303E),
+        (0x3041, 0x33FF),
+        (0x3400, 0x4DBF),
+        (0x4E00, 0x9FFF),
+        (0xA000, 0xA4CF),
+        (0xA960, 0xA97F),
+        (0xAC00, 0xD7A3),
+        (0xF900, 0xFAFF),
+        (0xFE30, 0xFE4F),
+        (0xFF00, 0xFF60),
+        (0xFFE0, 0xFFE6),
+        (0x1F300, 0x1F64F),
+        (0x1F680, 0x1F6FF),
+        (0x1F900, 0x1F9FF),
+        (0x1FA70, 0x1FAFF),
+        (0x20000, 0x3FFFD),
+    ];
+    let code = u32::from(c);
+    let within = |ranges: &[(u32, u32)]| {
+        ranges
+            .iter()
+            .any(|&(low, high)| (low..=high).contains(&code))
+    };
+    if within(&NONE) {
+        0
+    } else if within(&WIDE) {
+        2
+    } else {
+        1
     }
 }
 
@@ -325,7 +380,11 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
     }
     for &(id, rect) in &groups {
         let name = &model.things[id].name;
-        shapes.push(label(model, id, corner(name, rect, unit)));
+        let mut at = corner(name, rect, unit);
+        if unit == Unit::Cell {
+            at.x = free_start(at, rect, &placement.links);
+        }
+        shapes.push(label(model, id, at));
     }
     for &(id, rect, _) in &leaves {
         let at = Point {
@@ -413,6 +472,31 @@ fn corner(name: &str, rect: Rect, unit: Unit) -> Rect {
         y: rect.y + inset.y + size.height / 2.0,
     };
     centred(name, at, unit)
+}
+
+/// The first column of the name of a group on cells, `name` at its corner,
+/// where the name and a space at each side cross no line. The layout keeps
+/// such a stretch at one end of the row (`layout::place`), so the first
+/// column is the one at the corner when no stretch is free.
+fn free_start(name: Rect, group: Rect, links: &[Vec<Point>]) -> f64 {
+    let row = name.y;
+    let mut taken: Vec<(f64, f64)> = Vec::new();
+    for pair in links.iter().flat_map(|points| points.windows(2)) {
+        let (a, b) = (pair[0], pair[1]);
+        if a.y.min(b.y) <= row && row <= a.y.max(b.y) {
+            taken.push((a.x.min(b.x), a.x.max(b.x)));
+        }
+    }
+    let last = group.x + group.width - 2.0 - name.width;
+    let mut start = name.x;
+    while start <= last {
+        let (left, right) = (start - 1.0, start + name.width);
+        if taken.iter().all(|&(from, to)| to < left || right < from) {
+            return start;
+        }
+        start += 1.0;
+    }
+    name.x
 }
 
 /// The box of each placed group. A group is drawn before its parts, so an

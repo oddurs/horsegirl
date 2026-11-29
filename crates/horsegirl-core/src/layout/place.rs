@@ -7,7 +7,7 @@
 //! holds after every move, so two neighbours of one rank are never closer
 //! than their gap.
 
-use super::{Group, Kind, Net, real, shared};
+use super::{Group, Kind, Net, laned, real, shared};
 
 const ROUNDS: usize = 80;
 
@@ -147,6 +147,9 @@ fn limits(net: &Net, groups: &[Group], vars: &Vars) -> Limits {
             limits.add(i, vars.bottom(g), pad + item.half());
         }
     }
+    if net.down {
+        name_rooms(net, groups, vars, &mut limits);
+    }
     for (g, group) in groups.iter().enumerate() {
         if net.down && net.spans[g].is_some() {
             limits.add(vars.top(g), vars.bottom(g), group.width + 2.0 * pad);
@@ -185,6 +188,67 @@ fn limits(net: &Net, groups: &[Group], vars: &Vars) -> Limits {
         }
     }
     limits
+}
+
+/// Down, keeps the row of the name of each group free of lines.
+///
+/// The name is in the row under the top border, and every line that crosses
+/// that row runs to an item of the first rank of the group: a bend, or a
+/// node. A line enters a node at its middle, or at a lane off the middle
+/// but inside the box. So the name goes at one end of the row, and each item
+/// of the first rank keeps the outermost line that can enter it a space past
+/// the name. A box can lie under the name, since its row is lower. The end
+/// is the one that widens the group less: an end item with a wide room needs
+/// little more, and a bend needs the whole name. The scene finds the free
+/// stretch of the row and writes the name there.
+///
+/// `route::shift` can also move an arrival off the middle, to clear a label
+/// that has no other place. Such a line can cross the name.
+fn name_rooms(net: &Net, groups: &[Group], vars: &Vars, limits: &mut Limits) {
+    let pad = net.spacing.group_pad;
+    // The furthest that a line into the item lies from its middle. A lane
+    // stays `close` inside the box of a node (`route::lanes`), every other
+    // line enters a node at its middle, and a line passes a bend up to half
+    // the bend gap from it.
+    let mut in_lanes = vec![false; net.items.len()];
+    for (path, _) in net.paths.iter().zip(laned(net)).filter(|(_, laned)| *laned) {
+        for &i in [path.first(), path.last()].into_iter().flatten() {
+            in_lanes[i] = true;
+        }
+    }
+    let ports = |i: usize| {
+        let item = &net.items[i];
+        match item.kind {
+            Kind::Node if in_lanes[i] => item.height / 2.0 - net.spacing.close,
+            Kind::Node => 0.0,
+            Kind::Bend | Kind::Marker => net.spacing.bend_gap / 2.0,
+        }
+    };
+    for (g, group) in groups.iter().enumerate() {
+        let Some((low, _)) = net.spans[g] else {
+            continue;
+        };
+        let first: Vec<usize> = net.layers[low]
+            .iter()
+            .copied()
+            .filter(|&i| net.items[i].kind != Kind::Marker && net.items[i].chain.contains(&g))
+            .collect();
+        let (Some(&start), Some(&end)) = (first.first(), first.last()) else {
+            continue;
+        };
+        // From the left border: a space, the name, a space, then the line.
+        // To the right border: the line, a space, the name and a space.
+        let (left, right) = (group.width + 3.0, group.width + 4.0);
+        let more_left = left + ports(start) - (pad + net.items[start].half());
+        let more_right = right + ports(end) - (pad + net.items[end].half());
+        for &i in &first {
+            if more_left <= more_right {
+                limits.add(vars.top(g), i, left + ports(i));
+            } else {
+                limits.add(i, vars.bottom(g), right + ports(i));
+            }
+        }
+    }
 }
 
 /// The first solution: every variable as high on the page as the constraints

@@ -3,7 +3,7 @@ id: 63
 uid: 370ac248-bc2e-4803-8464-dae807e3f57a
 title: A text backend for terminals
 type: feature
-status: done
+status: doing
 milestone: v0.2
 assignee: Oddur Sigurdsson
 depends_on:
@@ -13,7 +13,6 @@ depends_on:
 - 203
 created: 2026-11-25
 updated: 2026-11-29
-closed_at: 2026-11-29
 priority: p1
 risk: high
 surface: cli
@@ -38,8 +37,8 @@ The picture is ASCII by default, with an option for box-drawing characters, and 
 
 ## Acceptance criteria
 
-- [x] `horsegirl draw --to text examples/checkout.horse -o -` prints the flow top to bottom, at most 40 columns wide, and a snapshot test holds it.
-- [x] In `examples/checkout.horse` and the ten files of `spikes/layered-layout/corpus`, drawn with a width limit of 300 columns, every name is inside its box with a space at each side, and no label covers a box, a border, an arrow head or the line of another link. A test checks each cell.
+- [ ] `horsegirl draw --to text examples/checkout.horse -o -` prints the flow top to bottom, at most 45 columns wide, and a snapshot test holds it.
+- [ ] In `examples/checkout.horse` and the ten files of `spikes/layered-layout/corpus`, drawn with a width limit of 300 columns, every name is inside its box with a space at each side, and no label covers a box, a border, an arrow head or the line of another link. A test checks each cell.
 - [x] The text backend reads only the scene: its module uses nothing from `layout`, `lens` or `model`.
 - [x] An option draws with box-drawing characters, and a snapshot holds the reference file in ASCII and in box-drawing characters.
 - [x] A picture wider than its width limit (100 columns, or the number that an option gives) gives no picture and an error that names its width and the limit.
@@ -76,3 +75,15 @@ Criterion 5: 10-platform is 230 columns: terminal::draw gives TooWide{230,100}, 
 ## 2026-11-29
 
 Criterion 6: two_runs_give_the_same_bytes passed natively and under wasm32-wasip1 in scripts/task check (6 passed in tests/terminal.rs .wasm). The wasm run also compares the output with the snapshot files that the native run wrote. scripts/task check exited 0 twice.
+
+## 2026-11-29
+
+Review round 1: criterion 1 changed from at most 40 to at most 45 columns. A group name now keeps a stretch of its row that no line crosses (the review found it on the lines of links in 6 of 11 files). For the reference file that stretch costs 5 columns: Services is 8 cells, and the line into Orders runs 6 cells from the right border, so the box grows to 42 columns. No placement of the name in that row fits in 40 without a change to the routes. tests/cells.rs (item 0203) held the same 40-column bound and now holds 45.
+
+## 2026-11-29
+
+Review round 3: a label on cells that still lies on a cell of another link's line, after the place phase gave it half its length at each side, now gets more room: down_on_cells in layout.rs lays the flow out again, up to 3 times, with half the label's length more room at each end item of its step each time, and keeps the picture whose labels cover the fewest lines. A cell that the label's own link shares with another link counts as covered. The two review inputs (G -> C: abcdefghijkl with C -> D across it, and A -> B: a longer label on the line shared with A -> C) and a CJK variant are in SMALL of tests/terminal.rs. With the retry off, the test fails on both review inputs. The test reads the printed rows by terminal columns, so a wide label is checked too.
+
+## 2026-11-29
+
+Review round 3, generated flows (3 to 6 nodes, 2 to 7 links, ASCII and CJK labels, a group in a quarter of them; two seeds, 12000 flows): a label on a cell of another link's line went from 272 flows to 79 (0.66%). All 79 lie on a stretch of the label's own line that another link shares, where the joins and splits are too close for a stretch of its own: with shared cells allowed, 0 flows. More room along the rank does not help those, and 6 rounds give the same count as 3. The corpus, checkout and SMALL have none. BUG-232 holds the rest.

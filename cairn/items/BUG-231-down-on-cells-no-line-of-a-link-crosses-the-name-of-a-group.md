@@ -28,3 +28,7 @@ Down, a line that crosses the top border of a group keeps out of the cells of th
 
 - [ ] Top to bottom on cells, no line of a link crosses a cell of the name of a group in `examples/checkout.horse` and in the ten files of `spikes/layered-layout/corpus`, and a test checks each cell.
 - [ ] `crates/horsegirl-core/tests/layout.positions` does not change.
+
+## 2026-11-29
+
+PR #155 (0063) keeps the row of a group name free of lines down on cells (name_rooms in layout/place.rs, free_start in scene.rs), and tests/terminal.rs checks each cell of every group name in checkout, the ten corpus files and SMALL. BUG-238 holds the case that remains: a step that arrives off the middle of a box without lanes.

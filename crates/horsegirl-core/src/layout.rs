@@ -39,6 +39,8 @@ mod rank;
 mod route;
 mod through;
 
+use std::collections::BTreeMap;
+
 use crate::scene::{HEAD_LENGTH, LABEL_CUT, Point, Rect};
 use crate::text::Size;
 use route::{Bands, Routes};
@@ -234,9 +236,11 @@ pub struct Layout {
     /// third group that only goes through the other.
     pub paths: Vec<Vec<Point>>,
     /// The centre of the label of each link that has one. It is on the path
-    /// of the link, and a label of the size in the [`Graph`] overlaps no box
-    /// of a node there. It lies across no border of a group when its upright
-    /// line has a height that is clear of every border. It covers no other
+    /// of the link, or on cells up to half the label and a cell beside it
+    /// along the rank, so that the label still touches its line. A label of
+    /// the size in the [`Graph`] overlaps no box of a node there. It lies
+    /// across no border of a group when its upright line has a height that
+    /// is clear of every border. It covers no other
     /// label between the same two ranks, unless it moved off a border and
     /// every height off the borders covers one. No line of another link
     /// between the same two ranks crosses it where its path has such a
@@ -312,6 +316,24 @@ impl Net {
             self.spacing.group_title
         }
     }
+
+    /// The bands of the two borders of a group from `top` to `bottom` that
+    /// a label keeps out of. Across, a border is a line on each edge, and
+    /// the top band also holds the name. On cells, a border is the first
+    /// and the last cell of the box. The layout rounds each edge down to a
+    /// whole cell at the end, so the bands are the cells that the edges round
+    /// to.
+    fn borders(&self, top: f64, bottom: f64) -> [(f64, f64); 2] {
+        if self.spacing.whole {
+            let (top, bottom) = (top.floor(), bottom.floor());
+            [
+                (top, top + self.title_along().max(1.0)),
+                (bottom - 1.0, bottom),
+            ]
+        } else {
+            [(top, top + self.title_along()), (bottom, bottom)]
+        }
+    }
 }
 
 /// Places every node and every group of `graph`.
@@ -331,12 +353,13 @@ impl Net {
 #[must_use]
 pub fn layout(graph: &Graph, options: &Options, _seed: Option<&Layout>) -> Layout {
     let mut picture = match options.direction {
-        Direction::Across => lay_out(graph, options).0,
+        Direction::Across => lay_out(graph, options, &[]).0,
         // The phases rank across. Down is the same layout turned over its
         // diagonal: the graph goes in with its two axes swapped, and the
         // picture comes out swapped back.
+        Direction::Down if options.spacing.whole => down_on_cells(graph, options),
         Direction::Down => {
-            let mut turned = lay_out(&transposed(graph), options).0;
+            let mut turned = lay_out(&transposed(graph), options, &[]).0;
             transpose(&mut turned);
             turned
         }
@@ -345,6 +368,104 @@ pub fn layout(graph: &Graph, options: &Options, _seed: Option<&Layout>) -> Layou
         to_whole(&mut picture);
     }
     picture
+}
+
+/// How many times a picture down on cells is laid out again with more room
+/// for the labels that cover the line of another link.
+const ROOM_ROUNDS: usize = 3;
+
+/// The picture down on cells. The place phase keeps room along the rank for
+/// half of each label at each side of the items of its step
+/// ([`label_rooms`]). A label that runs along a track between two items, or
+/// beside a line that two links share, can still find no spot off the lines
+/// of the other links: the items of the corridor stand too close. Each such
+/// label then gets more room, half its length each round, and the graph is
+/// laid out again. The picture whose labels cover the fewest lines stays, and of
+/// two with as few, the first, which is the narrower.
+///
+/// Room for one label should cost about its own length across the rank. A
+/// round that widens the picture more than the longest label that covered a
+/// line in the first round moved the whole layout, and it can make a flow
+/// that fits a terminal too wide for it, so such a round never stays.
+fn down_on_cells(graph: &Graph, options: &Options) -> Layout {
+    let turned = transposed(graph);
+    let mut more = vec![0.0; graph.links.len()];
+    let mut best: Option<(usize, Layout)> = None;
+    let mut widest = f64::INFINITY;
+    for _ in 0..=ROOM_ROUNDS {
+        let mut picture = lay_out(&turned, options, &more).0;
+        transpose(&mut picture);
+        to_whole(&mut picture);
+        let covering = covering_labels(graph, &picture);
+        if best.is_none() {
+            let longest = covering
+                .iter()
+                .filter_map(|&link| label(graph, link))
+                .map(|size| size.width)
+                .fold(0.0, f64::max);
+            widest = width(&picture) + longest;
+        }
+        let keep = width(&picture) <= widest
+            && best
+                .as_ref()
+                .is_none_or(|(count, _)| covering.len() < *count);
+        let done = covering.is_empty();
+        if keep {
+            best = Some((covering.len(), picture));
+        }
+        if done {
+            break;
+        }
+        for link in covering {
+            more[link] += label(graph, link).map_or(0.0, |size| (size.width / 2.0).ceil());
+        }
+    }
+    best.map(|(_, picture)| picture)
+        .expect("the first round lays the graph out")
+}
+
+/// The right edge of the furthest box or group of `picture`.
+fn width(picture: &Layout) -> f64 {
+    picture
+        .nodes
+        .iter()
+        .chain(picture.groups.iter().flatten())
+        .map(|r| r.x + r.width)
+        .fold(0.0, f64::max)
+}
+
+/// Each link whose label, drawn in whole cells as the text backend draws it,
+/// lies on a cell of the line of another link. A cell that the two links
+/// share counts: a reader cannot tell which of them the label names.
+fn covering_labels(graph: &Graph, picture: &Layout) -> Vec<usize> {
+    let mut found = Vec::new();
+    for (link, centre) in picture.labels.iter().enumerate() {
+        let (Some(centre), Some(size)) = (centre, label(graph, link)) else {
+            continue;
+        };
+        // The scene puts the first cell of a label where its centre rounds
+        // to, less half its length (`scene::centred`).
+        let left = (centre.x - size.width / 2.0 + 0.5).floor();
+        let right = left + size.width - 1.0;
+        let row = (centre.y - size.height / 2.0 + 0.5).floor();
+        let covers = picture
+            .paths
+            .iter()
+            .enumerate()
+            .filter(|&(other, _)| other != link)
+            .flat_map(|(_, path)| path.windows(2))
+            .any(|pair| {
+                let (a, b) = (pair[0], pair[1]);
+                a.x.min(b.x) <= right
+                    && left <= a.x.max(b.x)
+                    && a.y.min(b.y) <= row
+                    && row <= a.y.max(b.y)
+            });
+        if covers {
+            found.push(link);
+        }
+    }
+    found
 }
 
 /// The graph with the two axes of each size swapped.
@@ -401,7 +522,10 @@ fn to_whole(picture: &mut Layout) {
 
 /// The layout, and the work of the pass search. A graph laid out
 /// [`Direction::Down`] comes in with its axes swapped.
-fn lay_out(graph: &Graph, options: &Options) -> (Layout, usize) {
+///
+/// `more` holds, for each link, room along the rank that each item of the
+/// step of its label keeps besides what [`label_rooms`] gives it.
+fn lay_out(graph: &Graph, options: &Options, more: &[f64]) -> (Layout, usize) {
     let chains = chains(&graph.groups);
     let held = held(graph, &chains);
     let sets: Vec<(Vec<usize>, Vec<usize>)> = graph
@@ -454,6 +578,9 @@ fn lay_out(graph: &Graph, options: &Options) -> (Layout, usize) {
         &ranks,
         &loops,
     );
+    if net.down {
+        label_rooms(graph, &mut net, more);
+    }
     let (work, swept) = order::order(&mut net, &graph.groups);
     let parts = Parts {
         chains: &chains,
@@ -558,7 +685,7 @@ fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
                 (centre, size, &paths[link]),
                 &groups,
                 (&other, &others),
-                (net.title_along(), net.spacing.label_clear),
+                (net, net.spacing.label_clear),
             );
             labels[link] = Some(Point { x: centre.x, y });
         }
@@ -583,7 +710,7 @@ fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
     // the side of every box, and a grid of cells has no column before its
     // first one.
     let sizes: &[Option<Size>] = if net.down { &graph.labels } else { &[] };
-    to_origin(&mut picture, sizes);
+    to_origin(&mut picture, sizes, net.spacing.whole);
     picture
 }
 
@@ -831,6 +958,58 @@ fn label_sizes(graph: &Graph, net: &Net) -> Vec<Option<Size>> {
     sizes
 }
 
+/// Down, gives each item at an end of a step with a label the room along
+/// the rank for half the label at each side of its middle, and the space
+/// that a label keeps from a line. Down, a label lies along the rank, so it
+/// is as long as its text there, and a box of a short name is narrower. The
+/// place phase keeps the neighbours of the item and the borders of its
+/// groups out of that room, so the label covers no box, no border and no
+/// line of a neighbour where it is centred on the line of the item.
+///
+/// Two links between the same two items leave and arrive in lanes inside
+/// the box (`route::lanes`), and a box can be narrower than a label. A label
+/// of a lane then lies beside its line, past the outermost lane, so such an
+/// item keeps room for the whole label at each side of its box.
+fn label_rooms(graph: &Graph, net: &mut Net, more: &[f64]) {
+    let mut rooms = Vec::new();
+    for (link, laned) in laned(net).into_iter().enumerate() {
+        let (Some(step), Some(size)) = (label_step(net, link), label(graph, link)) else {
+            continue;
+        };
+        let (a, b) = net.steps[step];
+        for i in [a, b] {
+            let item = &net.items[i];
+            let mut room = size.height / 2.0 + net.spacing.line_space - item.height / 2.0;
+            if laned && item.kind == Kind::Node {
+                room = room.max(size.height + net.spacing.close);
+            }
+            rooms.push((i, room + more.get(link).copied().unwrap_or(0.0)));
+        }
+    }
+    for (i, room) in rooms {
+        net.items[i].margin = net.items[i].margin.max(room);
+    }
+}
+
+/// Whether each link has the same two ends as another link, so that the
+/// two leave and arrive in lanes (`route::lanes`). A port stands for its
+/// group there.
+fn laned(net: &Net) -> Vec<bool> {
+    let end = |item: usize| match net.items[item].kind {
+        Kind::Node => (false, item),
+        Kind::Bend | Kind::Marker => (true, net.items[item].chain.last().copied().unwrap_or(item)),
+    };
+    let ends = |path: &[usize]| Some((end(*path.first()?), end(*path.last()?)));
+    let mut by_ends: BTreeMap<_, usize> = BTreeMap::new();
+    for key in net.paths.iter().filter_map(|path| ends(path)) {
+        *by_ends.entry(key).or_default() += 1;
+    }
+    net.paths
+        .iter()
+        .map(|path| ends(path).is_some_and(|key| by_ends[&key] > 1))
+        .collect()
+}
+
 /// The groups that hold an end of `link`, at any depth.
 fn around_link(graph: &Graph, chains: &[Vec<usize>], link: usize) -> Vec<usize> {
     let group_of = |end: End| match end {
@@ -874,9 +1053,7 @@ fn label_bands(
             .filter(|&(_, span)| span.is_some_and(|(low, high)| low <= rank && rank < high));
         for (g, _) in spanning {
             let (top, bottom) = edges[g];
-            bands[step]
-                .borders
-                .extend([(top, top + net.title_along()), (bottom, bottom)]);
+            bands[step].borders.extend(net.borders(top, bottom));
             if !around.contains(&g) {
                 bands[step].others.push((top, bottom));
             }
@@ -1395,8 +1572,8 @@ fn from_border(points: Vec<Point>, r: &Rect) -> Vec<Point> {
 ///
 /// A label is at the middle of an upright line, and a line that leaves a
 /// group through its top or its bottom has that border somewhere on it. The
-/// name of a group is drawn in the band of height `title` under its top
-/// border, so the top border is that whole band here. A label that lies
+/// name of a group is drawn in the band under its top border, so the top
+/// border is that whole band here (`Net::borders`). A label that lies
 /// across a border moves along its upright line to the nearest height where
 /// it is `clear` from every border that it would lie across. It stays where
 /// it is when the line has no such height.
@@ -1413,7 +1590,7 @@ fn off_borders(
     (centre, size, path): (Point, Size, &[Point]),
     groups: &[Option<Rect>],
     (other, labels): (&[Rect], &[Rect]),
-    (title, clear): (f64, f64),
+    (net, clear): (&Net, f64),
 ) -> f64 {
     let half = size.width / 2.0;
     let beside =
@@ -1427,10 +1604,7 @@ fn off_borders(
         .iter()
         .flatten()
         .filter(beside)
-        .flat_map(|group| {
-            let bottom = group.y + group.height;
-            [(group.y, group.y + title), (bottom, bottom)]
-        })
+        .flat_map(|group| net.borders(group.y, group.y + group.height))
         .collect();
     let labels: Vec<(f64, f64)> = labels
         .iter()
@@ -1500,7 +1674,7 @@ fn turn_back(node: &Rect, turn: Turn, gap: f64) -> (Vec<Point>, Point) {
 
 /// Moves the picture to `0, 0`. `sizes` holds the size of the label of each
 /// link whose label counts toward the corner.
-fn to_origin(picture: &mut Layout, sizes: &[Option<Size>]) {
+fn to_origin(picture: &mut Layout, sizes: &[Option<Size>], whole: bool) {
     // A path is between the ranks of two nodes, so the boxes alone give the
     // left edge of the picture. A bend can be the first item of its rank, and
     // a path can pass it a few pixels higher, so the top edge needs both. A
@@ -1519,6 +1693,14 @@ fn to_origin(picture: &mut Layout, sizes: &[Option<Size>]) {
     if !x.is_finite() || !y.is_finite() {
         return;
     }
+    // On cells, the phases keep a label off the cells that a border and a
+    // line round down to. A move by a whole number of cells keeps each
+    // position in its cell, so those cells stay the same.
+    let (x, y) = if whole {
+        (x.floor(), y.floor())
+    } else {
+        (x, y)
+    };
     let boxes = picture.nodes.iter_mut();
     for r in boxes.chain(picture.groups.iter_mut().flatten()) {
         r.x -= x;
@@ -1566,7 +1748,7 @@ mod tests {
                 .map(|_| (End::Node(next(100)), End::Node(next(100))))
                 .collect(),
         };
-        let work = lay_out(&graph, &Options::PIXELS).1;
+        let work = lay_out(&graph, &Options::PIXELS, &[]).1;
         // The numbers are literals, so a change to `LIMIT` fails this test
         // and the person who makes it must read it. The search checks the
         // limit before each move, so it can end a little past 1 000 000.

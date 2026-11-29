@@ -378,9 +378,18 @@ horsegirl draw: wrote shop.mmd
 code comment. The ranks run from top to bottom on a grid of character cells,
 because a terminal is wide enough for the widest rank of a flow and not for
 all its ranks side by side. A box is its name with a border and a space at
-each side, and a label is one cell for each character. The layout is the
-flow layout with spacings in whole cells, so the text and the SVG show the
-same facts, not the same picture. The file goes beside the source with the
+each side, and a label takes the columns that a terminal gives its text:
+two for a wide character of an East Asian script, none for a mark that
+combines with the character before it. A control character, such as an
+escape or a tab, is written as U+FFFD, so a name cannot move the cursor or
+change the terminal. The name of a group is in the row under its top
+border, in a stretch of the row that no line crosses. The layout keeps room
+along the rank for half of each label at each side of its line, so that the
+label lies clear of the boxes, the borders and the lines beside it. When a
+label still lies on the line of another link, the layout gives it more room
+and lays the flow out again, up to three times. The layout is the flow
+layout with spacings in whole cells, so the text and the SVG show the same
+facts, not the same picture. The file goes beside the source with the
 extension `.txt`, or `<stem>-<lens>.txt` for each `show` line.
 
 ```text

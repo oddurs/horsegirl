@@ -845,23 +845,25 @@ fn place_label(
         x: track.unwrap_or(0.0),
         y: f64::midpoint(top, bottom),
     };
-    // Every place that the label can take is on its own path, so a line that
-    // stays out of reach of the path can never cross the label. Most lines of
-    // a busy corridor are of that kind, and each one would add places to try
-    // and work to each place.
+    // Every place that the label can take is on its own path, or on cells
+    // up to `aside` along the rank from it, so a line that stays out of reach
+    // of those can never cross the label. Most lines of a busy corridor are
+    // of that kind, and each one would add places to try and work to each
+    // place.
     let own = lines(step);
-    let mut path = own.clone();
-    path.push(Line {
-        level: true,
-        at: first.y,
-        low: first.x,
-        high: first.x,
-    });
+    let aside = if spacing.whole {
+        size.height / 2.0 + 1.0
+    } else {
+        0.0
+    };
     let reach = Obstacles::reach(size, spacing);
     let others: Vec<Line> = others
         .iter()
         .copied()
-        .filter(|line| path.iter().any(|part| line.near(part, reach)))
+        .filter(|line| {
+            own.iter()
+                .any(|part| line.near(part, (reach.0, reach.1 + aside)))
+        })
         .collect();
     let (apart, along) = split(&others, &own);
     let obstacles = Obstacles::new(size, placed, (&apart, along), spacing);
@@ -906,14 +908,26 @@ fn place_label(
     };
     let mut xs = places_across(size, placed, &others, spacing);
     xs.push(first.x);
+    // On cells, a box can be too narrow to keep two lanes as far apart as a
+    // label is wide, so a label centred on its line covers the line beside
+    // it. The label can then move along the rank to one side of its line,
+    // as far as the cell beside the line, at each place on a level line.
+    let mut offsets = vec![0.0];
+    let mut by = 1.0;
+    while by <= aside {
+        offsets.extend([by, -by]);
+        by += 1.0;
+    }
     for (y, low, high) in [left, right] {
         for &x in xs.iter().filter(|x| x.is_finite()) {
-            spots.push(Point {
-                x: x.clamp(low, high),
-                y,
-            });
+            let x = x.clamp(low, high);
+            spots.extend(offsets.iter().map(|by| Point { x, y: y + by }));
         }
     }
+    spots.extend(offsets.iter().map(|by| Point {
+        x: first.x,
+        y: first.y + by,
+    }));
     // The ends of many lines clamp to one corner of the path. A spot after
     // the first at the same place has the same cost, so it can never win.
     let mut seen = BTreeSet::new();

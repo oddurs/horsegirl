@@ -9,11 +9,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `horsegirl draw --to text` draws the flow as text for a terminal, a commit
   message or a code comment. The ranks run from top to bottom on character
-  cells, so the reference file is 37 columns wide. The picture is ASCII, and
+  cells, so the reference file is 42 columns wide. The picture is ASCII, and
   `--chars boxes` draws it with box-drawing characters. `--width N` sets the
   most columns, 100 when absent; a wider picture gives the new error `E0306`,
-  which names its width and the limit, and no picture. The file goes beside
-  the source with the extension `.txt`. In the library, `terminal::draw` draws
+  which names its width and the limit, and no picture. A wide character
+  takes two columns, and a control character in a name is written as U+FFFD.
+  The file goes beside the source with the extension `.txt`. In the library, `terminal::draw` draws
   a scene in cells, `lens::draw_in` and `lens::bind_in` take a
   `scene::Unit` (px or cells), `scene::build_in` builds a scene in either,
   and `picture::texts` gives the text pictures of a file.

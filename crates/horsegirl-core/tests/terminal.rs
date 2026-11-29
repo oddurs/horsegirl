@@ -8,7 +8,7 @@
 use horsegirl_core::lens::{self, FLOW};
 use horsegirl_core::model::lower;
 use horsegirl_core::picture::texts;
-use horsegirl_core::scene::{Rect, Role, Scene, Unit};
+use horsegirl_core::scene::{Rect, Role, Scene, Unit, columns};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::terminal::{self, Charset, Options, TooWide};
 
@@ -40,6 +40,60 @@ const DIAGRAMS: [(&str, &str); 11] = [
     spike!("08-module-deps"),
     spike!("09-incident"),
     spike!("10-platform"),
+];
+
+/// Small flows where a name or a label once covered a line or a border on
+/// cells: a group name across a line that enters the group, a label of a
+/// lane across the line of the link beside it, a label across the line of
+/// a third link, a label wider than its group, and a label on a line that
+/// its link shares with another.
+const SMALL: [(&str, &str); 13] = [
+    (
+        "a long group name",
+        "A very long group name indeed { A }\nA -> B\nC -> A\n",
+    ),
+    ("a link back with a label", "A -> B\nB -> A: back\n"),
+    ("two labels", "A -> B: forth\nB -> A: back\n"),
+    (
+        "a group name over two lines",
+        "G { A, B }\nC -> A\nC -> B\n",
+    ),
+    (
+        "a group name over a lane",
+        "Ops { B }\nC -> B\nB -> C\nC -> A\n",
+    ),
+    (
+        "a longer group name over a lane",
+        "Services { A }\nB -> A\nA -> B\nB -> C\n",
+    ),
+    (
+        "a label of a lane beside a third link",
+        "B -> C: back\nA -> C\nC -> B\n",
+    ),
+    (
+        "a long label of a lane beside a third link",
+        "B -> A: a longer label\nB -> C\nA -> B\n",
+    ),
+    (
+        "a label wider than its group",
+        "Q { A, B }\nA -> B: a longer label\n",
+    ),
+    (
+        "two labelled lanes into a group",
+        "G { A }\nB -> A: one\nB -> A: two\n",
+    ),
+    (
+        "a label beside a shared line, across a third link",
+        "G -> A\nG -> C: abcdefghijkl\nD -> G\nC -> D\nE -> C\nA -> G: ok\n",
+    ),
+    (
+        "a wide label beside a shared line, across a third link",
+        "G -> A\nG -> C: 支付支付支付\nD -> G\nC -> D\nE -> C\nA -> G: ok\n",
+    ),
+    (
+        "a label on a line that two links share",
+        "A -> B: a longer label\nA -> C\nD -> B\n",
+    ),
 ];
 
 /// The snapshots that `horsegirl draw --to text` prints, held by the tests
@@ -116,20 +170,35 @@ fn lines(scene: &Scene) -> Vec<Line<'_>> {
     found
 }
 
-/// The printed picture as rows of characters, read by column and row.
-struct Printed(Vec<Vec<char>>);
+/// The printed picture as rows of the columns of a terminal, read by column
+/// and row. A wide character fills its first column and leaves the second
+/// empty, and a mark that combines joins the column before it.
+struct Printed(Vec<Vec<String>>);
 
 impl Printed {
     fn new(text: &str) -> Self {
-        Self(text.lines().map(|line| line.chars().collect()).collect())
+        let row = |line: &str| {
+            let mut cells: Vec<String> = Vec::new();
+            for c in line.chars() {
+                match (columns(c), cells.last_mut()) {
+                    (0, Some(last)) => last.push(c),
+                    (width, _) => {
+                        cells.push(c.to_string());
+                        cells.extend((1..width).map(|_| String::new()));
+                    }
+                }
+            }
+            cells
+        };
+        Self(text.lines().map(row).collect())
     }
 
-    fn at(&self, (column, row): (i64, i64)) -> char {
+    fn at(&self, (column, row): (i64, i64)) -> &str {
         let (Ok(column), Ok(row)) = (usize::try_from(column), usize::try_from(row)) else {
-            return '\0';
+            return "\0";
         };
         let row = self.0.get(row).map_or(&[][..], Vec::as_slice);
-        row.get(column).copied().unwrap_or(' ')
+        row.get(column).map_or(" ", String::as_str)
     }
 
     fn row(&self, from: (i64, i64), count: i64) -> String {
@@ -165,7 +234,7 @@ fn faults(name: &str, source: &str) -> Vec<String> {
         .collect();
     for label in scene.shapes.iter().filter(|s| s.role == Role::Label) {
         let r = label.rect;
-        let n = i64::try_from(label.text.chars().count()).unwrap();
+        let n = i64::try_from(width(&label.text)).unwrap();
         let start = (cell(r.x), cell(r.y));
         let got = printed.row(start, n);
         if got != label.text {
@@ -174,11 +243,10 @@ fn faults(name: &str, source: &str) -> Vec<String> {
                 label.text
             ));
         }
-        // A group name lies inside its group; the checks below are for the
-        // label of a link.
-        if label.of.len() != 2 {
-            continue;
-        }
+        // Every label is checked: the label of a link, the name of a group
+        // and the name of a box. A name lies inside its own box, so only the
+        // other boxes count. A link label is checked against the lines of
+        // other links, and a name against every line.
         for column in start.0..start.0 + n {
             let p = (column, start.1);
             let mut fault = |what: &str| {
@@ -189,7 +257,7 @@ fn faults(name: &str, source: &str) -> Vec<String> {
             };
             for shape in &scene.shapes {
                 match shape.role {
-                    Role::Thing if holds(&shape.rect, p) => fault("a box"),
+                    Role::Thing if shape.of != label.of && holds(&shape.rect, p) => fault("a box"),
                     Role::Group if on_border(&shape.rect, p) => fault("the border of a group"),
                     _ => {}
                 }
@@ -197,6 +265,9 @@ fn faults(name: &str, source: &str) -> Vec<String> {
             if heads.contains(&p) {
                 fault("an arrow head");
             }
+            // A cell that the line of the label's own link shares with
+            // another link counts too: a reader cannot tell which of the two
+            // the label names.
             let other = lines
                 .iter()
                 .any(|(of, cells)| *of != label.of.as_slice() && cells.contains(&p));
@@ -211,17 +282,101 @@ fn faults(name: &str, source: &str) -> Vec<String> {
 #[test]
 fn every_name_is_in_its_box_and_no_label_covers_a_shape_a_head_or_another_line() {
     let mut all = Vec::new();
-    for (name, source) in DIAGRAMS {
+    for (name, source) in DIAGRAMS.into_iter().chain(SMALL) {
         all.extend(faults(name, source));
     }
     assert!(all.is_empty(), "{}", all.join("\n"));
 }
 
+/// The columns that a terminal gives a line of text.
+fn width(line: &str) -> usize {
+    line.chars().map(columns).sum()
+}
+
 #[test]
-fn the_reference_file_draws_down_in_at_most_40_columns() {
+fn a_wide_or_a_combining_character_takes_the_columns_that_a_terminal_gives_it() {
+    for (source, name) in [
+        ("A, B -> 数据库服务\n", "| 数据库服务 |"),
+        ("Cafe\u{301} -> B\n", "| Cafe\u{301} |"),
+        ("\u{1F680} -> B\n", "| \u{1F680} |"),
+        ("\u{1FA90} -> B\n", "| \u{1FA90} |"),
+        ("\u{1F44D}\u{1F3FD} -> B\n", "| \u{1F44D}\u{1F3FD} |"),
+    ] {
+        let text = terminal::draw(&scene(source), WIDE).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        let row = lines.iter().position(|l| l.contains(name)).unwrap();
+        let (top, middle, bottom) = (lines[row - 1], lines[row], lines[row + 1]);
+        let at = middle.find(name).unwrap();
+        let start = width(&middle[..at]);
+        let edge = format!("+{}+", "-".repeat(width(name) - 2));
+        for border in [top, bottom] {
+            let cells: Vec<char> = border.chars().collect();
+            let got: String = cells[start..start + width(name)].iter().collect();
+            assert_eq!(got, edge, "{source:?}:\n{text}");
+        }
+        let widest = lines.iter().map(|l| width(l)).max().unwrap();
+        let narrow = Options {
+            width: 1,
+            ..Options::default()
+        };
+        let Err(TooWide { width: told, .. }) = terminal::draw(&scene(source), narrow) else {
+            panic!("{source:?} fits 1 column");
+        };
+        assert_eq!(told, widest, "{source:?}");
+    }
+    assert_eq!(width("数据库服务"), 10);
+    assert_eq!(width("Cafe\u{301}"), 4);
+    assert_eq!(width("\u{1F44D}\u{1F3FD}"), 2);
+}
+
+#[test]
+fn a_name_of_a_combining_mark_alone_is_written_on_a_space() {
+    let text = terminal::draw(&scene("\u{301} -> B\n"), WIDE).unwrap();
+    let row = text.lines().nth(1).unwrap();
+    assert_eq!(row.trim(), "|  \u{301}|", "{text}");
+    assert_eq!(width(row.trim()), 4);
+}
+
+/// A flow whose label covers another line in the first round, where more
+/// room for the label widened the picture from 79 to 109 columns.
+const RETRY_WIDENS: &str = "Ee -> B: retries after a timeout\nH -> B\nEe -> A\nC -> Gateway: create\nGateway -> B\nServices { B, Dee }\nG { H }\n";
+
+#[test]
+fn more_room_for_a_label_never_widens_a_flow_past_the_label() {
+    let text = terminal::draw(&scene(RETRY_WIDENS), WIDE).unwrap();
+    let widest = text.lines().map(width).max().unwrap();
+    assert!(widest <= 79 + 23, "{widest} columns:\n{text}");
+    assert!(terminal::draw(&scene(RETRY_WIDENS), Options::default()).is_ok());
+}
+
+#[test]
+fn a_control_character_in_a_name_reaches_the_terminal_as_a_replacement_character() {
+    for (source, name) in [
+        ("A\u{1b}]0;title\u{7} -> B\n", "A\u{fffd}]0;title\u{fffd}"),
+        ("A\u{1b}[2J -> B\n", "A\u{fffd}[2J"),
+        ("A\u{9b}B -> C\n", "A\u{fffd}B"),
+    ] {
+        let text = terminal::draw(&scene(source), WIDE).unwrap();
+        assert!(
+            !text.chars().any(|c| c.is_control() && c != '\n'),
+            "{source:?}:\n{text:?}"
+        );
+        let edge = format!("+{}+", "-".repeat(name.chars().count() + 2));
+        let lines: Vec<&str> = text.lines().collect();
+        let row = lines
+            .iter()
+            .position(|l| l.contains(&format!("| {name} |")))
+            .unwrap_or_else(|| panic!("{source:?}:\n{text}"));
+        assert!(lines[row - 1].contains(&edge), "{source:?}:\n{text}");
+        assert!(lines[row + 1].contains(&edge), "{source:?}:\n{text}");
+    }
+}
+
+#[test]
+fn the_reference_file_draws_down_in_at_most_45_columns() {
     let text = terminal::draw(&scene(CHECKOUT), Options::default()).unwrap();
-    let width = text.lines().map(|l| l.chars().count()).max().unwrap();
-    assert!(width <= 40, "{width} columns:\n{text}");
+    let width = text.lines().map(width).max().unwrap();
+    assert!(width <= 45, "{width} columns:\n{text}");
     let row = |name: &str| text.lines().position(|line| line.contains(name)).unwrap();
     assert!(row("API gateway") < row("Orders"));
     assert!(row("Orders") < row("Payments"));
@@ -277,6 +432,24 @@ fn a_picture_wider_than_its_limit_gives_no_picture_and_names_both_numbers() {
     let error = texts(CHECKOUT, narrow).unwrap_err();
     assert!(
         error.message.contains("the limit is 20"),
+        "{}",
+        error.message
+    );
+    assert!(
+        error
+            .message
+            .contains("`at depth` or `where` on its `show` line"),
+        "{}",
+        error.message
+    );
+    let tiny = Options {
+        width: 4,
+        ..Options::default()
+    };
+    let error = texts("A -> B\n", tiny).unwrap_err();
+    assert!(
+        error.message.contains("add `show flow at depth N`")
+            && !error.message.contains("its `show` line"),
         "{}",
         error.message
     );

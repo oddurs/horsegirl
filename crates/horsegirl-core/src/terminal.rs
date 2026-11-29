@@ -12,7 +12,7 @@
 //! outside the box it leaves, and its arrow head is outside the box it
 //! reaches.
 
-use crate::scene::{Point, Rect, Role, Scene, Shape};
+use crate::scene::{Point, Rect, Role, Scene, Shape, columns};
 
 /// The characters that a picture draws with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,11 +82,7 @@ pub fn draw(scene: &Scene, options: Options) -> Result<String, TooWide> {
         }
     }
     let picture = grid.render(charset);
-    let width = picture
-        .lines()
-        .map(|line| line.chars().count())
-        .max()
-        .unwrap_or(0);
+    let width = grid.width();
     if width > options.width {
         return Err(TooWide {
             width,
@@ -107,8 +103,13 @@ enum Cell {
     Blank,
     /// A line, as the sides that it leaves by.
     Line(u8),
-    /// A character that no later line joins: a border, an arrow head or text.
+    /// A character that no later line joins: a border or an arrow head.
     Char(char),
+    /// A character of a label and the marks that combine with it, as an
+    /// index into [`Grid::texts`].
+    Text(usize),
+    /// The second column of a wide character of a label.
+    Covered,
 }
 
 /// A box on the grid, in whole cells.
@@ -157,6 +158,7 @@ fn group(charset: Charset) -> Frame {
 struct Grid {
     columns: usize,
     cells: Vec<Cell>,
+    texts: Vec<String>,
 }
 
 impl Grid {
@@ -175,6 +177,7 @@ impl Grid {
         Self {
             columns,
             cells: vec![Cell::Blank; columns * rows],
+            texts: Vec::new(),
         }
     }
 
@@ -266,12 +269,57 @@ impl Grid {
         }
     }
 
-    /// Writes the text of a label from the top-left cell of its box.
+    /// Writes the text of a label from the top-left cell of its box. A wide
+    /// character takes two cells, and a mark that combines stays in the
+    /// cell of the character before it, as a terminal shows them. A control
+    /// character is written as U+FFFD: a terminal would act on it, so an
+    /// escape in a name could set the title of the window or clear the
+    /// screen, and a tab would move the rest of the row.
     fn text(&mut self, label: &Shape) {
-        let (column, row) = (whole(label.rect.x), whole(label.rect.y));
-        for (i, c) in label.text.chars().enumerate() {
-            self.set((column + i, row), Cell::Char(c));
+        let (mut column, row) = (whole(label.rect.x), whole(label.rect.y));
+        let mut pending = String::new();
+        let mut last: Option<usize> = None;
+        for c in label.text.chars() {
+            let c = if c.is_control() { '\u{FFFD}' } else { c };
+            let width = columns(c);
+            if width == 0 {
+                match last {
+                    Some(i) => self.texts[i].push(c),
+                    None => pending.push(c),
+                }
+                continue;
+            }
+            pending.push(c);
+            let i = self.texts.len();
+            self.texts.push(std::mem::take(&mut pending));
+            last = Some(i);
+            self.set((column, row), Cell::Text(i));
+            for more in 1..width {
+                self.set((column + more, row), Cell::Covered);
+            }
+            column += width;
         }
+        // A text of marks alone has no character to combine with. A blank
+        // cell, or the inside of a box, gives it a space to sit on; a border
+        // or a line keeps its glyph, since the text takes no column of its
+        // own.
+        let seat = self.cells.get(row * self.columns + column);
+        if !pending.is_empty() && matches!(seat, Some(Cell::Blank | Cell::Char(' '))) {
+            pending.insert(0, ' ');
+            let i = self.texts.len();
+            self.texts.push(pending);
+            self.set((column, row), Cell::Text(i));
+        }
+    }
+
+    /// The columns of the widest row, up to its last cell that is not blank.
+    fn width(&self) -> usize {
+        self.cells
+            .chunks(self.columns.max(1))
+            .filter_map(|row| row.iter().rposition(|&cell| cell != Cell::Blank))
+            .map(|last| last + 1)
+            .max()
+            .unwrap_or(0)
     }
 
     fn render(&self, charset: Charset) -> String {
@@ -280,7 +328,14 @@ impl Grid {
             .cells
             .chunks(self.columns.max(1))
             .map(|row| {
-                let line: String = row.iter().map(|&cell| glyph(cell, charset)).collect();
+                let mut line = String::new();
+                for &cell in row {
+                    match cell {
+                        Cell::Text(i) => line.push_str(&self.texts[i]),
+                        Cell::Covered => {}
+                        cell => line.push(glyph(cell, charset)),
+                    }
+                }
                 line.trim_end().to_owned()
             })
             .collect();
@@ -349,7 +404,7 @@ fn arrow(charset: Charset, toward: u8) -> char {
 
 fn glyph(cell: Cell, charset: Charset) -> char {
     let sides = match cell {
-        Cell::Blank => return ' ',
+        Cell::Blank | Cell::Text(_) | Cell::Covered => return ' ',
         Cell::Char(c) => return c,
         Cell::Line(sides) => sides,
     };
@@ -459,5 +514,16 @@ mod tests {
             ..Options::default()
         };
         assert_eq!(draw(&two(), narrow), Err(TooWide { width: 5, limit: 4 }));
+    }
+
+    #[test]
+    fn a_control_character_of_a_label_is_written_as_a_replacement_character() {
+        let mut scene = two();
+        scene.shapes[3].text = "\t".to_owned();
+        scene.shapes[4].text = "\u{1b}".to_owned();
+        assert_eq!(
+            draw(&scene, Options::default()).unwrap(),
+            "+---+\n| \u{fffd} |\n+---+\n  |\n  v\n+---+\n| \u{fffd} |\n+---+\n"
+        );
     }
 }

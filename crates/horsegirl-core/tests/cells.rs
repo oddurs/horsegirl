@@ -134,7 +134,7 @@ fn picture(source: &str) -> Picture {
 enum Mark {
     /// A cell of the box of a node: a border or its inside.
     Node,
-    /// A cell of the name of a group.
+    /// A cell of the label of a link.
     Name,
     /// A cell of the line of a link.
     Line(usize),
@@ -169,19 +169,13 @@ fn holds(r: &Rect, (column, row): (i64, i64)) -> bool {
     (x..x + cell(r.width)).contains(&column) && (y..y + cell(r.height)).contains(&row)
 }
 
-/// Draws the picture, and gives each fault in words: a box on the name of a
-/// group, a label on an arrow head or on the line of another link, and a
+/// Draws the picture, and gives each fault in words: no room for the name
+/// of a group, a label on an arrow head or on the line of another link, and a
 /// label before the first row or column.
 fn faults(picture: &Picture) -> (Grid, Vec<String>) {
     let (model, bound, at) = (&picture.model, &picture.bound, &picture.layout);
     let mut grid = Grid::default();
-    for (g, &thing) in bound.groups.iter().enumerate() {
-        let Some(r) = at.groups[g] else { continue };
-        let name = &model.things[thing].name;
-        for (i, _) in name.chars().enumerate() {
-            let column = cell(r.x) + 2 + i64::try_from(i).expect("a name is short");
-            grid.put((column, cell(r.y) + 1), Mark::Name);
-        }
+    for r in at.groups.iter().flatten() {
         // The borders count toward the width of the picture.
         grid.put((cell(r.x), cell(r.y)), Mark::Line(usize::MAX));
         let right = cell(r.x + r.width) - 1;
@@ -230,17 +224,20 @@ fn faults(picture: &Picture) -> (Grid, Vec<String>) {
         }
     }
     let mut found = Vec::new();
+    // The name of a group is in the row under its top border, with a space
+    // at each side, where the row holds no box and no line.
     for (g, &thing) in bound.groups.iter().enumerate() {
         let Some(r) = at.groups[g] else { continue };
         let name = &model.things[thing].name;
-        for (i, _) in name.chars().enumerate() {
-            let p = (
-                cell(r.x) + 2 + i64::try_from(i).expect("short"),
-                cell(r.y) + 1,
-            );
-            if grid.marks(p).contains(&Mark::Node) {
-                found.push(format!("a box covers the name {name} at {p:?}"));
-            }
+        let n = i64::try_from(chars(name)).expect("a name is short");
+        let (row, right) = (cell(r.y) + 1, cell(r.x + r.width) - 1);
+        let free = (cell(r.x) + 2..=right - 1 - n).any(|start| {
+            (start - 1..=start + n).all(|column| grid.marks((column, row)).is_empty())
+        });
+        if !free {
+            found.push(format!(
+                "no box and no line leaves room for the name {name}"
+            ));
         }
     }
     for (link, centre) in at.labels.iter().enumerate() {
@@ -291,7 +288,7 @@ fn every_position_down_on_cells_is_a_whole_number() {
 }
 
 #[test]
-fn no_box_covers_a_group_name_and_no_label_covers_a_head_or_a_line_down() {
+fn every_group_name_has_room_and_no_label_covers_a_head_or_a_line_down() {
     let mut all = Vec::new();
     for (name, source) in DIAGRAMS.into_iter().chain(LOOPS) {
         let (_, found) = faults(&picture(source));
@@ -327,11 +324,13 @@ fn no_arrow_head_of_a_loop_lies_on_the_line_of_another_link_down() {
     assert!(all.is_empty(), "{}", all.join("\n"));
 }
 
+// The name of a group keeps a row of its own free of lines, and that takes
+// 42 columns for the reference file. It took 37 when the name lay on lines.
 #[test]
-fn the_reference_file_down_on_cells_is_at_most_40_columns_wide() {
+fn the_reference_file_down_on_cells_is_at_most_45_columns_wide() {
     let (grid, _) = faults(&picture(DIAGRAMS[0].1));
     let width = grid.width();
-    assert!(width <= 40, "{width} columns");
+    assert!(width <= 45, "{width} columns");
 }
 
 #[test]
