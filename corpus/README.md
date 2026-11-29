@@ -33,6 +33,13 @@ to test the parser, the converter and the layout.
 A Markdown file gives the body of its fenced `mermaid` block. Line endings are
 LF, and blank lines at the start and the end are removed. Nothing else changes.
 
+## The sequence diagrams
+
+`sequence/NNNN.mmd` holds 16 Mermaid sequence diagrams, chosen as the
+flowcharts were (SPIKE-194 gives the details). `manifest.tsv` lists them with
+the path `sequence/NNNN.mmd` in its first column. SPIKE-194 maps their
+constructs to a story. Item 0195 reads them.
+
 ## Licences
 
 Each file stays under the licence of its source repository, named in

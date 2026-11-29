@@ -1,0 +1,28 @@
+sequenceDiagram
+  participant GH as GitHub
+  participant API as API
+  participant RD as Redis queue
+  participant W as Worker
+  participant PG as Postgres
+  participant AI as AI provider
+  participant ST as Static analysis
+
+  GH->>API: POST /webhooks/github (pull_request.opened, signed)
+  API->>API: verify HMAC + timestamp window + delivery-id dedup
+  API->>PG: record webhook receipt (idempotency)
+  API->>RD: enqueue review-queue job {jobId, orgId, repoId, pr, sha}
+  API-->>GH: 202 Accepted (< 300 ms, no LLM on this path)
+  RD->>W: dequeue job
+  W->>PG: load durable state (org, settings) — never trust payload for authz
+  W->>GH: fetch PR diff + bounded context
+  par deterministic stage
+    W->>ST: ESLint + Semgrep on changed files
+    ST-->>W: static findings
+  and AI stage
+    W->>AI: completeStructured(task, schema)
+    AI-->>W: raw AI findings
+  end
+  W->>W: merge → validate (line-exists, enums) → dedup → policy (floor, suppression) → summary
+  W->>PG: persist findings + job state + usage events
+  W->>GH: create review (summary) + inline comments (validated anchors)
+  W->>PG: mark job succeeded, store published review id

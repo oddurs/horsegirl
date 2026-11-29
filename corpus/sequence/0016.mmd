@@ -1,0 +1,56 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant BJS as Browser JavaScript
+    participant BLS as Browser Storage
+    participant BC as Browser WebAuthn core
+    participant API as REST API+Lambda
+    participant DB as DynamoDB
+    BJS->>BLS: Query user FIDO2 enabled
+    Activate BJS
+    Activate BLS
+    BLS->>BJS: null
+    Deactivate BLS
+    BJS->>User: Show enable-face-or-touch-login dialog
+    Deactivate BJS
+    Activate User
+    User->>BJS: Click "Enable Face or Touch sign-in"
+    Activate BJS
+    BJS->>API: Start create-credential, include JWT (ID token)
+    Activate API
+    API->>API: Verify JWT
+    API->>API: Generate random challenge
+    API->>DB: Store challenge
+    Activate DB
+    DB->>API: OK
+    Deactivate DB
+    API->>BJS: Challenge and other FIDO2 options
+    Deactivate API
+    BJS->>BC: navigator.credentials.create()
+    Activate BC
+    BC->>User: Show register-authenticator native dialog
+    User->>BC: Execute gesture (e.g. touch, face)
+    BC->>BJS: FIDO2 public key response
+    Deactivate BC
+    BJS->>User: Show input-friendly-authenticator-name custom dialog
+    User->>BJS: Friendly name
+    BJS->>API: Complete create-credential
+    Activate API
+    API->>DB: Lookup challenge
+    Activate DB
+    DB->>API: Challenge
+    Deactivate DB
+    API->>API: Verify authenticator response
+    API->>DB: Store credential
+    Activate DB
+    DB->>API: OK
+    Deactivate DB
+    API->>BJS: Credential metadata
+    Deactivate API
+    BJS->>BLS: Store FIDO2 enabled user
+    Activate BLS
+    BLS->>BJS: OK
+    Deactivate BLS
+    BJS->>User: "Authenticator activated successfully"
+    Deactivate BJS
+    Deactivate User
