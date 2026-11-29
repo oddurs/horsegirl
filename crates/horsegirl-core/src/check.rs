@@ -186,26 +186,32 @@ fn siblings(a: &str, b: &str) -> bool {
 fn orphans(model: &Model, typos: &[(ThingId, Diagnostic)]) -> Vec<Diagnostic> {
     // A link that W0110 reports is out of the picture, so it does not reach
     // the parts of a group. It still names the thing at its end.
-    let named_directly = |id: ThingId, around: bool| {
-        let links = model
-            .links
-            .iter()
-            .filter(|link| !(around && inward_ends(model, link.from, link.to).is_some()))
-            .map(|link| (link.from, link.to));
-        let rules = model.rules.iter().map(|rule| (rule.from, rule.to));
-        links.chain(rules).any(|(from, to)| from == id || to == id)
-    };
+    // Each thing that a link or a rule names, and each that one names which
+    // reaches its parts. Found once, so a deep chart of groups stays fast.
+    let mut named_directly = vec![false; model.things.len()];
+    let mut named_around = vec![false; model.things.len()];
+    for link in &model.links {
+        let reaches = inward_ends(model, link.from, link.to).is_none();
+        for id in [link.from, link.to] {
+            named_directly[id] = true;
+            named_around[id] |= reaches;
+        }
+    }
+    for rule in &model.rules {
+        for id in [rule.from, rule.to] {
+            named_directly[id] = true;
+            named_around[id] = true;
+        }
+    }
     let named = |id: ThingId| {
-        let mut at = Some(id);
-        let mut around = false;
+        let mut at = model.things[id].parent;
         while let Some(thing) = at {
-            if named_directly(thing, around) {
+            if named_around[thing] {
                 return true;
             }
-            around = true;
             at = model.things[thing].parent;
         }
-        false
+        named_directly[id]
     };
     (0..model.things.len())
         .filter(|&id| !named(id))

@@ -30,12 +30,18 @@ pub struct Converted {
 ///
 /// # Errors
 ///
-/// `E0600` when the first line of `source` is not `flowchart` or `graph`.
+/// `E0600` when the first line of `source` is not `flowchart`,
+/// `flowchart-elk` or `graph`.
 pub fn convert(source: &str) -> Result<Converted, Diagnostic> {
     // A `\r` before a line end is space to Mermaid. A space of the same
     // length keeps each span on the bytes of `source`. A `\r` that is left,
     // as at the end of a file with no final line feed, is space to the reader.
-    let source = &source.replace("\r\n", " \n");
+    // A byte order mark before the header is space too, for the same reason.
+    let mut source = source.replace("\r\n", " \n");
+    if source.starts_with('\u{feff}') {
+        source.replace_range(..'\u{feff}'.len_utf8(), "   ");
+    }
+    let source = &source;
     let header = header(source)?;
     let mut chart = Chart::new(blank(source, &header));
     chart.parse();
@@ -80,7 +86,8 @@ fn header(source: &str) -> Result<Header, Diagnostic> {
             .unwrap_or(line.len() - lead);
         let word = &line[lead..lead + word_len];
         let span = start + lead..start + lead + word_len;
-        if ["flowchart", "graph"]
+        // `flowchart-elk` is a flowchart that Mermaid lays out with ELK.
+        if ["flowchart", "graph", "flowchart-elk"]
             .iter()
             .any(|kind| kind.eq_ignore_ascii_case(word))
         {
@@ -244,8 +251,9 @@ struct Chart {
     /// finds it.
     parent: BTreeMap<String, String>,
     /// Each id that a subgraph names in its own lines, not in a subgraph
-    /// inside it, with that subgraph, in source order.
-    listed: Vec<(String, String)>,
+    /// inside it, with that subgraph and the bytes of the line, in source
+    /// order.
+    listed: Vec<(String, String, Range<usize>)>,
     /// Each subgraph id, in the order of its first `end`.
     closed: Vec<String>,
     /// Each subgraph id, in the order of opening, with its raw title.
@@ -259,6 +267,8 @@ struct Chart {
     diagnostics: Vec<Diagnostic>,
     /// The nodes of `order` whose label the current line set.
     labelled: Vec<usize>,
+    /// See [`text_link_at`].
+    no_closer: Range<usize>,
 }
 
 impl Chart {
@@ -279,6 +289,7 @@ impl Chart {
             pending: None,
             diagnostics: Vec::new(),
             labelled: Vec::new(),
+            no_closer: 0..0,
         }
     }
 
@@ -354,13 +365,17 @@ impl Chart {
         if span.is_empty() {
             return None;
         }
-        let id = self.text[span].to_owned();
+        let id = self.text[span.clone()].to_owned();
         let mut label = self.shape();
         if self.peek("@{") {
-            let end = self.rest().find('}').map(|at| at + self.pos);
-            let body = &self.text[self.pos + 2..end.unwrap_or(self.text.len())];
-            label = metadata_label(body).map(str::to_owned).or(label);
-            self.pos = end.map_or(self.text.len(), |end| end + 1);
+            // A `}` on a later line may close something else, so the lines
+            // between would be lost. With none on this line, the line fails.
+            let line = self.rest().split('\n').next().unwrap_or("");
+            let end = line.find('}')? + self.pos;
+            label = metadata_label(&self.text[self.pos + 2..end])
+                .map(str::to_owned)
+                .or(label);
+            self.pos = end + 1;
         }
         if self.peek(":::") {
             self.pos += 3;
@@ -376,10 +391,12 @@ impl Chart {
             self.order.push((id.clone(), label));
         }
         self.found.push(id.clone());
-        if let Some(group) = self.stack.last()
-            && id != *group
+        // A link from a subgraph inside its own lines is common, and states
+        // no place.
+        if let Some(group) = self.stack.last().cloned()
+            && id != group
         {
-            self.listed.push((id.clone(), group.clone()));
+            self.place(&id, &group, span);
         }
         Some(id)
     }
@@ -443,7 +460,7 @@ impl Chart {
 
     fn link(&mut self) -> bool {
         let start = self.pos;
-        if let Some((label, end, arrow)) = text_link_at(&self.text, self.pos) {
+        if let Some((label, end, arrow)) = text_link_at(&self.text, self.pos, &mut self.no_closer) {
             self.pos = end;
             self.arrow(arrow, Some(label), start..end);
             return true;
@@ -505,14 +522,13 @@ impl Chart {
         let after = self.text[self.pos + word.len()..].chars().next();
         let skips_line = !after.is_some_and(|c| "[({>-".contains(c));
         if word == "subgraph" {
+            let start = self.pos;
             self.pos += word.len();
             let span = self.rest_of_line();
-            let line = self.text[span].trim().to_owned();
+            let line = self.text[span.clone()].trim().to_owned();
             let (id, title) = subgraph(&line);
-            if let Some(group) = self.stack.last()
-                && id != *group
-            {
-                self.listed.push((id.clone(), group.clone()));
+            if let Some(group) = self.stack.last().cloned() {
+                self.place(&id, &group, start..span.end);
             }
             if !self.subgraphs.iter().any(|(known, _)| *known == id) {
                 self.subgraphs.push((id.clone(), title));
@@ -533,21 +549,27 @@ impl Chart {
             return;
         }
         let start = self.pos;
-        let mark = Mark {
-            nodes: self.order.len(),
-            edges: self.edges.len(),
-            diagnostics: self.diagnostics.len(),
-            listed: self.listed.len(),
-        };
         self.labelled.clear();
+        // A line that fails takes back what it added since `mark`, and its
+        // warning starts at `from`.
+        let mut mark = self.mark();
+        let mut from = start;
         if self.nodes() {
             loop {
                 // A link may start on the next line, so look past one newline.
                 let before = self.pos;
+                let held = self.mark();
                 self.skip_space(true);
+                let wrapped = self.text[before..self.pos].rfind('\n');
                 if !self.link() {
                     self.pos = before;
                     break;
+                }
+                // The lines before a wrapped link state their facts whole, so
+                // a failure after it leaves them be.
+                if let Some(newline) = wrapped {
+                    mark = held;
+                    from = before + newline + 1;
                 }
                 self.skip_space(true);
                 if !self.nodes() {
@@ -559,7 +581,7 @@ impl Chart {
         match self.rest().chars().next() {
             Some(c) if c != '\n' && c != ';' => {
                 let line = self.rest_of_line();
-                let span = start.min(line.start)..line.end;
+                let span = from.min(line.start)..line.end;
                 let text = self.text[span.clone()].trim().to_owned();
                 self.forget(mark);
                 self.diagnostics.push(Diagnostic {
@@ -583,7 +605,7 @@ impl Chart {
         for (id, _) in self.order.drain(mark.nodes..) {
             self.seen.remove(&id);
         }
-        for index in self.labelled.drain(..) {
+        for index in self.labelled.drain(mark.labelled..) {
             if let Some(node) = self.order.get_mut(index) {
                 node.1 = None;
             }
@@ -591,6 +613,35 @@ impl Chart {
         self.listed.truncate(mark.listed);
         self.edges.truncate(mark.edges);
         self.diagnostics.truncate(mark.diagnostics);
+    }
+
+    /// Lists `id` in `group`, unless `group` is `id`, which would put a
+    /// group inside itself and fail `check` with E0420. A longer loop shows
+    /// only when each id has its one parent, so [`Chart::settle`] finds it.
+    fn place(&mut self, id: &str, group: &str, span: Range<usize>) {
+        if id == group {
+            let text = self.text[span.clone()].trim();
+            self.diagnostics.push(Diagnostic {
+                code: "W0600",
+                span,
+                message: format!(
+                    "`{text}` opens `{id}` inside itself, and a group cannot hold itself. convert read the lines of the inner `{id}` as lines of the outer one. Write the groups in horsegirl by hand."
+                ),
+                fix: None,
+            });
+            return;
+        }
+        self.listed.push((id.to_owned(), group.to_owned(), span));
+    }
+
+    fn mark(&self) -> Mark {
+        Mark {
+            nodes: self.order.len(),
+            edges: self.edges.len(),
+            diagnostics: self.diagnostics.len(),
+            listed: self.listed.len(),
+            labelled: self.labelled.len(),
+        }
     }
 
     fn close(&mut self) {
@@ -605,20 +656,60 @@ impl Chart {
     /// when it reads its `end`, and gives a node to the first subgraph added
     /// that names it. So of the subgraphs that name an id, the one that
     /// closes first holds it, which is the innermost when they nest.
+    ///
+    /// A group inside itself fails `check` with E0420. So of the places that
+    /// decide a parent, in source order, a place that closes a loop is left
+    /// out with W0600. A place that decides no parent cannot close a loop.
     fn settle(&mut self) {
         while !self.stack.is_empty() {
             self.close();
         }
         let rank = |group: &String| self.closed.iter().position(|known| known == group);
-        for (id, group) in &self.listed {
-            let better = self
-                .parent
-                .get(id)
-                .is_none_or(|held| rank(group) < rank(held));
+        let mut winner: BTreeMap<&str, usize> = BTreeMap::new();
+        for (index, (id, group, _)) in self.listed.iter().enumerate() {
+            let better = winner
+                .get(id.as_str())
+                .is_none_or(|&held| rank(group) < rank(&self.listed[held].1));
             if better {
+                winner.insert(id, index);
+            }
+        }
+        let mut chosen: Vec<usize> = winner.into_values().collect();
+        chosen.sort_unstable();
+        let mut dropped = Vec::new();
+        for index in chosen {
+            let (id, group, span) = &self.listed[index];
+            if self.holds(id, group) {
+                dropped.push(Diagnostic {
+                    code: "W0600",
+                    span: span.clone(),
+                    message: format!(
+                        "This line puts `{id}` inside `{group}`, but `{id}` holds `{group}` already, and a group cannot hold itself. convert left `{id}` out of `{group}`. Write the groups in horsegirl by hand."
+                    ),
+                    fix: None,
+                });
+            } else {
                 self.parent.insert(id.clone(), group.clone());
             }
         }
+        if !dropped.is_empty() {
+            self.diagnostics.extend(dropped);
+            self.diagnostics.sort_by_key(|d| d.span.start);
+        }
+    }
+
+    /// Whether `parent` puts `group` inside `id`, at any depth.
+    fn holds(&self, id: &str, group: &str) -> bool {
+        let mut at = group;
+        // Each step goes up one level, and `parent` has no loop, so the walk
+        // ends within one step for each entry.
+        while let Some(up) = self.parent.get(at) {
+            if up == id {
+                return true;
+            }
+            at = up;
+        }
+        false
     }
 
     fn parse(&mut self) {
@@ -645,6 +736,7 @@ struct Mark {
     edges: usize,
     diagnostics: usize,
     listed: usize,
+    labelled: usize,
 }
 
 /// The id and the title of a `subgraph` line, after the word.
@@ -743,14 +835,25 @@ fn link_at(text: &str, at: usize) -> Option<(usize, Arrow)> {
 /// A Mermaid arrow with text at `at`: `-- text -->`, `== text ==>` or
 /// `-. text .->`. The text may wrap once. Gives the text, the end of the
 /// arrow and what it states.
-fn text_link_at(text: &str, at: usize) -> Option<(String, usize, Arrow)> {
+///
+/// `no_closer` holds bytes of a line from which an earlier call found no
+/// closer. A text that starts there has fewer ends to try, so it finds none
+/// either, and a line of many arrows is read once, not once per arrow.
+fn text_link_at(
+    text: &str,
+    at: usize,
+    no_closer: &mut Range<usize>,
+) -> Option<(String, usize, Arrow)> {
     let bytes = text.as_bytes();
     let two_way = bytes.get(at) == Some(&b'<');
     let pos = at + usize::from(two_way);
     let rest = &text[pos..];
     let next = rest.get(2..).and_then(|tail| tail.chars().next());
+    // Mermaid reads `A--text-->B` as a label, but `--x` and `--o` before a
+    // name stay a cross and a circle, as `link_at` reads them.
+    let bare = |c: char| is_word(c) && link_at(text, pos) == Some((pos + 2, Arrow::Open));
     let solid = (rest.starts_with("--") || rest.starts_with("=="))
-        && next.is_some_and(|c| c.is_whitespace() || c == '"');
+        && next.is_some_and(|c| c.is_whitespace() || c == '"' || bare(c));
     let dotted = rest.starts_with("-.") && !matches!(next, Some('-' | '.'));
     if !solid && !dotted {
         return None;
@@ -761,8 +864,13 @@ fn text_link_at(text: &str, at: usize) -> Option<(String, usize, Arrow)> {
         closer_at(bytes, from)
     };
     // The text is as short as it can be, and the regex of `measure.py` tries
-    // a second line before it tries none.
+    // a second line before it tries none. An end after a space finds the
+    // closer that the end before the space found, so only an end after
+    // another character is tried, and each space is skipped once.
     let line_end = text[start..].find('\n').map_or(text.len(), |n| start + n);
+    if no_closer.contains(&start) && no_closer.end == line_end {
+        return None;
+    }
     for (offset, c) in text[start..line_end].char_indices() {
         let end = start + offset + c.len_utf8();
         if end == line_end && bytes.get(end) == Some(&b'\n') {
@@ -770,16 +878,23 @@ fn text_link_at(text: &str, at: usize) -> Option<(String, usize, Arrow)> {
             let second_end = text[second..].find('\n').map_or(text.len(), |n| second + n);
             for (offset, c) in text[second..second_end].char_indices() {
                 let end2 = second + offset + c.len_utf8();
+                if c.is_whitespace() && end2 > second + c.len_utf8() {
+                    continue;
+                }
                 if let Some((stop, arrow)) = closer(end2) {
                     let label = text[start..end2].to_owned();
                     return Some((label, stop, both(arrow, two_way)));
                 }
             }
         }
+        if c.is_whitespace() {
+            continue;
+        }
         if let Some((stop, arrow)) = closer(end) {
             return Some((text[start..end].to_owned(), stop, both(arrow, two_way)));
         }
     }
+    *no_closer = start..line_end;
     None
 }
 
@@ -1447,6 +1562,125 @@ mod tests {
             let codes: Vec<_> = warnings(&source).into_iter().map(|w| w.0).collect();
             assert_eq!(codes, ["W0600"], "{source:?}");
         }
+    }
+
+    #[test]
+    fn a_line_that_fails_after_a_wrapped_link_keeps_the_lines_before_it() {
+        let source = "graph TD\nA --> B\n--> C junk [\n";
+        assert_eq!(text(source), "A -> B\n");
+        assert_eq!(warnings(source), [("W0600", 3)]);
+        let converted = convert(source).unwrap();
+        let span = converted.diagnostics[0].span.clone();
+        assert_eq!(&source[span], "--> C junk [");
+        // A label that the line before sets stays.
+        let source = "graph TD\nA[Web] --> B\n--> C junk [\n";
+        assert_eq!(text(source), "Web -> B\n");
+    }
+
+    #[test]
+    fn metadata_with_no_close_on_its_line_is_named() {
+        let source = "graph TD\nA@{ shape: rect\nB --> C\nD{decision}\n";
+        assert_eq!(warnings(source), [("W0600", 2)]);
+        let converted = text(source);
+        assert_eq!(converted, "B -> C\ndecision\n");
+        let errors: Vec<_> = check(&converted)
+            .into_iter()
+            .filter(|d| d.code.starts_with('E'))
+            .collect();
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(text("graph TD\nA@{ label: \"Web\" } --> B\n"), "Web -> B\n");
+    }
+
+    #[test]
+    fn a_subgraph_inside_itself_or_its_own_part_converts_to_a_file_that_checks() {
+        for (source, warned) in [
+            (
+                "subgraph S\nsubgraph S\nA --> B\nend\nend",
+                vec![("W0600", 3)],
+            ),
+            (
+                "subgraph X\nsubgraph Y\nA\nend\nend\nsubgraph Y\nsubgraph X\nB\nend\nend",
+                vec![("W0600", 8)],
+            ),
+            ("subgraph X\nsubgraph Y\nX\nend\nend", vec![("W0600", 4)]),
+            (
+                "subgraph X\nsubgraph Y\nsubgraph X\nA\nend\nend\nend",
+                vec![("W0600", 4)],
+            ),
+            // Two subgraphs name `Y`, and `P` closes first, so `Y` is in `P`
+            // and not in `X`. Then `X` inside `Y` closes no loop.
+            (
+                "subgraph P\nY\nend\nsubgraph X\nY\nend\nsubgraph Y\nX\nend",
+                vec![],
+            ),
+        ] {
+            let source = format!("graph TD\n{source}\n");
+            assert_eq!(warnings(&source), warned, "{source:?}");
+            let converted = text(&source);
+            let errors: Vec<_> = check(&converted)
+                .into_iter()
+                .filter(|d| d.code.starts_with('E'))
+                .collect();
+            assert!(errors.is_empty(), "{source:?}\n{converted}\n{errors:?}");
+        }
+        let source = "graph TD\nsubgraph P\nY\nend\nsubgraph X\nY\nend\nsubgraph Y\nX\nend\n";
+        assert_eq!(text(source), "\nP { Y }\nX\nY { X }\n");
+    }
+
+    #[test]
+    fn a_byte_order_mark_before_the_header_is_skipped() {
+        let source = "\u{feff}graph TD\nA --> B\n";
+        assert_eq!(text(source), "A -> B\n");
+        assert_eq!(warnings(source), []);
+        let source = "\u{feff}graph TD\nA --> B junk [\n";
+        let converted = convert(source).unwrap();
+        assert_eq!(
+            &source[converted.diagnostics[0].span.clone()],
+            "A --> B junk ["
+        );
+    }
+
+    #[test]
+    fn text_between_two_arrows_with_no_space_is_a_label() {
+        for line in ["A--text-->B", "A==text==>B", "A--text---B"] {
+            let source = format!("graph TD\n{line}\n");
+            assert_eq!(text(&source), "A -> B: text\n", "{line}");
+        }
+        assert_eq!(warnings("graph TD\nA--text-->B\n"), []);
+        // `--x` and `--o` before a name stay a cross and a circle.
+        assert_eq!(text("graph TD\nA --x B --> C\n"), "A -> B\nB -> C\n");
+        assert_eq!(text("graph TD\nA--oB-->C\n"), "A -> B\nB -> C\n");
+    }
+
+    /// Before BUG-220, `check` walked every link at each level of a deep
+    /// chart, and this test took minutes.
+    #[test]
+    fn a_deep_chart_and_a_long_line_convert() {
+        let deep: String = (0..200)
+            // Each number is in a name twice, so that no two names are one
+            // edit apart and `distinct` has nothing to raise.
+            .map(|i| format!("subgraph S{i}s{i}\nN{i}n{i} --> M{i}m{i}\n"))
+            .chain((0..200).map(|_| "end\n".to_owned()))
+            .collect();
+        let converted = text(&format!("graph TD\n{deep}"));
+        assert_eq!(converted.lines().filter(|l| l.contains('{')).count(), 200);
+        let errors = check(&converted)
+            .into_iter()
+            .filter(|d| d.code.starts_with('E'));
+        assert_eq!(errors.count(), 0);
+        let long = format!(
+            "graph TD\nA -- x{}y\n{}\n",
+            " ".repeat(10_000),
+            "A--".repeat(3_333)
+        );
+        assert_eq!(convert(&long).unwrap().diagnostics.len(), 3_333);
+    }
+
+    #[test]
+    fn flowchart_elk_is_a_flowchart() {
+        assert_eq!(text("flowchart-elk TD\nA --> B\n"), "A -> B\n");
+        assert_eq!(text("flowchart-elk\nA --> B\n"), "A -> B\n");
+        assert!(convert("flowchart-x TD\nA --> B\n").is_err());
     }
 
     #[test]

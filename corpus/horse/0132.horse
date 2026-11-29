@@ -1,7 +1,10 @@
-Xarray -> lossless
-lossless -> Neutral
-Scipp -> lossless
-NDData -> lossless
-Neutral -> lossless
-lossless -> JSON
-lossless -> DataFrame
+Xarray -> Neutral: lossless
+Neutral -> Xarray: lossless
+Scipp -> Neutral: lossless
+Neutral -> Scipp: lossless
+NDData -> Neutral: lossless
+Neutral -> NDData: lossless
+Neutral -> JSON: lossless
+JSON -> Neutral: lossless
+Neutral -> DataFrame: lossless
+DataFrame -> Neutral: lossless
