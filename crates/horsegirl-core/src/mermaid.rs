@@ -1,4 +1,5 @@
-//! Reads a Mermaid flowchart and writes the same facts in horsegirl.
+//! Reads a Mermaid flowchart and writes the same facts in horsegirl, and
+//! writes a horsegirl file as Mermaid ([`blocks`]).
 //!
 //! The reader is the line parser of `corpus/measure.py`, which reads all 239
 //! flowcharts of the corpus with no line it does not understand. It keeps the
@@ -12,6 +13,9 @@ use std::ops::Range;
 
 use crate::diagnostic::Diagnostic;
 use crate::format::bare;
+
+mod block;
+pub use block::{Block, Blocks, blocks};
 
 /// A Mermaid flowchart in horsegirl, and what was lost on the way.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -236,8 +240,14 @@ struct Chart {
     order: Vec<(String, Option<String>)>,
     seen: BTreeMap<String, usize>,
     edges: Vec<Edge>,
-    /// The subgraph that holds each node or subgraph.
+    /// The subgraph that holds each node or subgraph, as [`Chart::settle`]
+    /// finds it.
     parent: BTreeMap<String, String>,
+    /// Each id that a subgraph names in its own lines, not in a subgraph
+    /// inside it, with that subgraph, in source order.
+    listed: Vec<(String, String)>,
+    /// Each subgraph id, in the order of its first `end`.
+    closed: Vec<String>,
     /// Each subgraph id, in the order of opening, with its raw title.
     subgraphs: Vec<(String, String)>,
     stack: Vec<String>,
@@ -249,8 +259,6 @@ struct Chart {
     diagnostics: Vec<Diagnostic>,
     /// The nodes of `order` whose label the current line set.
     labelled: Vec<usize>,
-    /// The ids that the current line put in a subgraph.
-    placed: Vec<String>,
 }
 
 impl Chart {
@@ -262,6 +270,8 @@ impl Chart {
             seen: BTreeMap::new(),
             edges: Vec::new(),
             parent: BTreeMap::new(),
+            listed: Vec::new(),
+            closed: Vec::new(),
             subgraphs: Vec::new(),
             stack: Vec::new(),
             previous: Vec::new(),
@@ -269,7 +279,6 @@ impl Chart {
             pending: None,
             diagnostics: Vec::new(),
             labelled: Vec::new(),
-            placed: Vec::new(),
         }
     }
 
@@ -368,11 +377,9 @@ impl Chart {
         }
         self.found.push(id.clone());
         if let Some(group) = self.stack.last()
-            && !self.parent.contains_key(&id)
             && id != *group
         {
-            self.parent.insert(id.clone(), group.clone());
-            self.placed.push(id.clone());
+            self.listed.push((id.clone(), group.clone()));
         }
         Some(id)
     }
@@ -388,12 +395,19 @@ impl Chart {
             let label = pending.label.as_ref();
             for from in &self.previous {
                 for to in &found {
+                    // horsegirl states a link once, so an edge that Mermaid
+                    // draws twice is one line.
                     let mut push = |from: &String, to: &String| {
-                        self.edges.push(Edge {
-                            from: from.clone(),
-                            to: to.clone(),
-                            label: label.cloned(),
-                        });
+                        let same = |edge: &Edge| {
+                            edge.from == *from && edge.to == *to && edge.label.as_ref() == label
+                        };
+                        if !self.edges.iter().any(same) {
+                            self.edges.push(Edge {
+                                from: from.clone(),
+                                to: to.clone(),
+                                label: label.cloned(),
+                            });
+                        }
                     };
                     match pending.arrow {
                         Arrow::Invisible => {}
@@ -496,9 +510,9 @@ impl Chart {
             let line = self.text[span].trim().to_owned();
             let (id, title) = subgraph(&line);
             if let Some(group) = self.stack.last()
-                && !self.parent.contains_key(&id)
+                && id != *group
             {
-                self.parent.insert(id.clone(), group.clone());
+                self.listed.push((id.clone(), group.clone()));
             }
             if !self.subgraphs.iter().any(|(known, _)| *known == id) {
                 self.subgraphs.push((id.clone(), title));
@@ -507,7 +521,7 @@ impl Chart {
             return;
         }
         if word == "end" && skips_line {
-            self.stack.pop();
+            self.close();
         }
         if word == "accDescr" && self.rest()[word.len()..].trim_start().starts_with('{') {
             let end = self.rest().find('}').map(|at| at + self.pos);
@@ -519,9 +533,13 @@ impl Chart {
             return;
         }
         let start = self.pos;
-        let mark = (self.order.len(), self.edges.len(), self.diagnostics.len());
+        let mark = Mark {
+            nodes: self.order.len(),
+            edges: self.edges.len(),
+            diagnostics: self.diagnostics.len(),
+            listed: self.listed.len(),
+        };
         self.labelled.clear();
-        self.placed.clear();
         if self.nodes() {
             loop {
                 // A link may start on the next line, so look past one newline.
@@ -561,8 +579,8 @@ impl Chart {
     /// Removes the nodes, labels, subgraph places, links and warnings that
     /// the current line added since `mark`. W0600 says that the line states
     /// nothing, so a part of it read before the failure must not stay.
-    fn forget(&mut self, (nodes, edges, diagnostics): (usize, usize, usize)) {
-        for (id, _) in self.order.drain(nodes..) {
+    fn forget(&mut self, mark: Mark) {
+        for (id, _) in self.order.drain(mark.nodes..) {
             self.seen.remove(&id);
         }
         for index in self.labelled.drain(..) {
@@ -570,11 +588,37 @@ impl Chart {
                 node.1 = None;
             }
         }
-        for id in self.placed.drain(..) {
-            self.parent.remove(&id);
+        self.listed.truncate(mark.listed);
+        self.edges.truncate(mark.edges);
+        self.diagnostics.truncate(mark.diagnostics);
+    }
+
+    fn close(&mut self) {
+        if let Some(group) = self.stack.pop()
+            && !self.closed.contains(&group)
+        {
+            self.closed.push(group);
         }
-        self.edges.truncate(edges);
-        self.diagnostics.truncate(diagnostics);
+    }
+
+    /// Puts each id in a subgraph as Mermaid does. Mermaid adds a subgraph
+    /// when it reads its `end`, and gives a node to the first subgraph added
+    /// that names it. So of the subgraphs that name an id, the one that
+    /// closes first holds it, which is the innermost when they nest.
+    fn settle(&mut self) {
+        while !self.stack.is_empty() {
+            self.close();
+        }
+        let rank = |group: &String| self.closed.iter().position(|known| known == group);
+        for (id, group) in &self.listed {
+            let better = self
+                .parent
+                .get(id)
+                .is_none_or(|held| rank(group) < rank(held));
+            if better {
+                self.parent.insert(id.clone(), group.clone());
+            }
+        }
     }
 
     fn parse(&mut self) {
@@ -585,11 +629,22 @@ impl Chart {
                 self.skip_space(true);
             }
             if self.pos >= self.text.len() {
+                self.settle();
                 return;
             }
             self.statement();
         }
     }
+}
+
+/// The lengths of the lists of a chart before a line, so a line that fails to
+/// read can be taken back.
+#[derive(Clone, Copy)]
+struct Mark {
+    nodes: usize,
+    edges: usize,
+    diagnostics: usize,
+    listed: usize,
 }
 
 /// The id and the title of a `subgraph` line, after the word.
@@ -1406,6 +1461,20 @@ mod tests {
         let source = "---\ntitle: x\n---\n%% a note\nflowchart LR;\n  A --> B\n  style A fill:#f9f\n  classDef c fill:#000\n  click A call\n";
         assert_eq!(text(source), "A -> B\n");
         assert_eq!(warnings(source), []);
+    }
+
+    #[test]
+    fn a_node_two_subgraphs_name_is_in_the_one_that_closes_first() {
+        // Mermaid adds a subgraph at its `end`, and the first one added keeps
+        // a node (0106.mmd).
+        let source = "graph TD\nsubgraph Outer\n  A --> B\n  subgraph Inner\n    B\n  end\nend\n";
+        assert_eq!(text(source), "A -> B\n\nOuter { Inner, A }\nInner { B }\n");
+    }
+
+    #[test]
+    fn an_edge_drawn_twice_is_one_line() {
+        let source = "graph TD\nA --> B\nA --> B\nA -->|x| B\nA -->|x| B\n";
+        assert_eq!(text(source), "A -> B\nA -> B: x\n");
     }
 
     #[test]

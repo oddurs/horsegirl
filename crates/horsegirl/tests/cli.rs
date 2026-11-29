@@ -651,6 +651,68 @@ mod draw {
     }
 
     #[test]
+    fn to_mermaid_writes_a_flowchart_beside_the_source() {
+        let dir = scratch("draw_mermaid_beside");
+        let path = dir.join("shop.horse");
+        std::fs::write(&path, SOURCE).unwrap();
+        let out = run(&["--to", "mermaid", path.to_str().unwrap()], "");
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        let mmd = dir.join("shop.mmd");
+        assert_eq!(
+            text(&out.stderr),
+            format!("horsegirl draw: wrote {}\n", mmd.display())
+        );
+        assert_eq!(
+            std::fs::read_to_string(mmd).unwrap(),
+            "flowchart LR\n  n1[\"Web app\"]\n  n2[\"API gateway\"]\n  n3[\"Orders\"]\n  n1 --> n2\n  n2 --> n3\n"
+        );
+    }
+
+    #[test]
+    fn to_mermaid_warns_for_a_rule_and_a_fact_on_their_lines() {
+        let source = "A -> B\nA -x C\nB { owner: Web }\n";
+        let out = run(&["--to", "mermaid", "--json"], source);
+        assert_eq!(out.status.code(), Some(0));
+        assert!(text(&out.stdout).starts_with("flowchart LR\n"));
+        let lines: Vec<String> = text(&out.stderr).lines().map(str::to_owned).collect();
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert!(lines[0].contains("\"code\":\"W0602\"") && lines[0].contains("\"line\":2"));
+        assert!(lines[1].contains("\"code\":\"W0602\"") && lines[1].contains("\"line\":3"));
+    }
+
+    #[test]
+    fn to_mermaid_writes_a_sequence_and_a_flow_for_two_show_lines() {
+        let dir = scratch("draw_mermaid_two");
+        let path = dir.join("shop.horse");
+        let source = "story S {\n  Web -> API: call\n}\nshow flow\nshow sequence of S\n";
+        std::fs::write(&path, source).unwrap();
+        let out = run(&["--to", "mermaid", path.to_str().unwrap()], "");
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        let flow = std::fs::read_to_string(dir.join("shop-flow.mmd")).unwrap();
+        assert!(flow.starts_with("flowchart LR\n"), "{flow}");
+        let sequence = std::fs::read_to_string(dir.join("shop-sequence.mmd")).unwrap();
+        assert_eq!(
+            sequence,
+            "sequenceDiagram\n  participant n1 as Web\n  participant n2 as API\n  n1->>n2: call\n"
+        );
+    }
+
+    #[test]
+    fn to_mermaid_refuses_a_lens_with_no_mermaid_form_and_a_theme() {
+        let out = run(&["--to", "mermaid"], "A -> B\nshow matrix\n");
+        assert_eq!(out.status.code(), Some(1));
+        assert_eq!(text(&out.stdout), "");
+        assert!(text(&out.stderr).contains("E0601"), "{}", text(&out.stderr));
+        let out = run(&["--to", "mermaid", "--theme", "ink"], SOURCE);
+        assert_eq!(out.status.code(), Some(2));
+        assert!(
+            text(&out.stderr).contains("`--theme`"),
+            "{}",
+            text(&out.stderr)
+        );
+    }
+
+    #[test]
     fn a_theme_changes_the_style_and_no_shape() {
         let plain = text(&run(&[], SOURCE).stdout);
         let body = |svg: &str| svg[svg.find("</style>").unwrap()..].to_owned();

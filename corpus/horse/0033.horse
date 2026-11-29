@@ -2,7 +2,6 @@ VoteBot -> REST
 REST -> EmojiUI
 EmojiUI -> gRPC
 gRPC -> EmojiSvc
-EmojiUI -> gRPC
 gRPC -> EmojiVoting
 EmojiUI -> Console: logs
 EmojiSvc -> Console: logs

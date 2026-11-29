@@ -328,7 +328,7 @@ shop.horse:42: added Cache -> Postgres
 
 ### draw
 
-`horsegirl draw [--to svg] [-o OUT] [--theme THEME] [--from mermaid] [--json] [FILE]` draws the file through the
+`horsegirl draw [--to svg|mermaid] [-o OUT] [--theme THEME] [--from mermaid] [--json] [FILE]` draws the file through the
 lens of each `show` line. A file with one `show` line, or none, gives one
 picture. It goes beside the file with the extension `.svg`, or to `OUT`. `-o -`,
 or standard input with no `-o`, prints the picture.
@@ -338,7 +338,7 @@ order of the lines. `draw` writes `<stem>-<lens>.svg` for each, beside the file.
 A second line of the same lens gives `<stem>-<lens>-2.svg`, a third gives `-3`.
 `-o` then names a directory, which `draw` makes when it is missing. Standard
 input has the stem `diagram`. Several pictures cannot go to standard output, so
-`-o -` and standard input with no `-o` exit 2 and name the fix. SVG is the only format. A file with an error gives no picture:
+`-o -` and standard input with no `-o` exit 2 and name the fix. A file with an error gives no picture:
 `draw` names each error and exits 1.
 
 ```text
@@ -351,6 +351,23 @@ horsegirl draw: wrote shop.svg
 `--theme` picks the colours and the font: `plain` (the default), `rosette`,
 `blueprint`, `ink`, or a theme file. A theme moves no shape. [The
 themes](theme.md) lists each one and states the theme file.
+
+`--to mermaid` writes Mermaid in place of SVG, for a host that renders
+Mermaid and not horsegirl, such as a README on GitHub. Paste the text into a
+fenced `mermaid` block. The flow lens becomes a `flowchart LR`, and
+`show sequence of S` becomes a `sequenceDiagram` of the steps of `S`. Each
+thing has the id `n1` to `nN`, in the order of its first mention, and its
+name as the label. A group becomes a `subgraph`, and a link that is a guess
+becomes `-.->`. The file goes beside the source with the extension `.mmd`, or
+`<stem>-<lens>.mmd` for each `show` line. A `-x` rule, a fact, a citation,
+and an `at depth` or `where` clause have no Mermaid form: each gives `W0602`, which
+names its line, and the block leaves it out. Any other lens gives `E0601` and
+exits 1. `--theme` cannot join `--to mermaid`.
+
+```text
+$ horsegirl draw --to mermaid shop.horse
+horsegirl draw: wrote shop.mmd
+```
 
 `draw` reads a Mermaid flowchart when the file ends in `.mmd`, or with
 `--from mermaid`. It converts the file as `convert` does, prints the warnings
@@ -372,7 +389,8 @@ with `--from mermaid`. Any other file exits 2.
   that `check` would read as a typo of another name (`E0412`), get their id
   the same way.
 - A link label becomes the label of the link, as in `A -> B: yes`.
-- A subgraph becomes a group that holds its nodes.
+- A subgraph becomes a group that holds its nodes. A node that two subgraphs
+  name is in the one whose `end` comes first, as Mermaid places it.
 - `<-->` becomes a link in each direction. `-.->` and `==>` become `->`.
 - `---`, `--x` and `--o` become `->` with the warning `W0601`, because the
   direction is a guess. `--x` never becomes a `-x` rule. `~~~` becomes no link,
@@ -548,6 +566,7 @@ from it.
 | `E0420` | Keep the thing in one group, and write a part in the braces after one name. The suggested fix removes the later name; apply it only when the two mentions mean one thing. |
 | `E0500` | Remove the link, or remove the rule if it no longer holds. |
 | `E0600` | Give `convert` a Mermaid `flowchart` or `graph`. Write any other diagram in horsegirl by hand. |
+| `E0601` | Change the `show` line to `show flow` or `show sequence of <story>`, or remove it. |
 | `N0101` | Write the canonical form. The fix does it. |
 | `N0200` | Confirm the guess against the system, then remove the final `?`. |
 | `N0300` | Nothing, or draw less: move a folded group and its links into a file of its own, or write `at depth`. |
@@ -562,6 +581,7 @@ from it.
 | `W0300` | Remove the `where` clause, or keep it and expect every thing in the picture. |
 | `W0600` | Write the facts of the quoted Mermaid line in horsegirl by hand. |
 | `W0601` | Read the link that `convert` wrote. Turn it around when its direction is wrong. For `~~~`, write `->` when the two names are linked. |
+| `W0602` | Nothing in the file: it keeps the rule, the fact, the citation or the clause. Say it in words beside the Mermaid picture when its reader needs it. |
 
 These files each show one mistake:
 

@@ -7,8 +7,8 @@
 ?compound -> ?status: "schema:status"
 ?compound -> ?approval: "ncit:NCIT_C25425"
 
-"GRAPH https://purl.org/okn/frink/kg/prokn" { (optional), (optional) optionalgraph01, (optional) optionalgraph02, (optional) optionalgraph03, ?compound, ?d, ?dLabel, "up:Disease", "contains(lcase(str(?dLabel)),'alzheimer')" }
-(optional) { ?cName }
+"GRAPH https://purl.org/okn/frink/kg/prokn" { (optional), (optional) optionalgraph01, (optional) optionalgraph02, (optional) optionalgraph03, ?d, ?dLabel, "up:Disease", "contains(lcase(str(?dLabel)),'alzheimer')" }
+(optional) { ?cName, ?compound }
 (optional) optionalgraph01 { ?cType }
 (optional) optionalgraph02 { ?status }
 (optional) optionalgraph03 { ?approval }

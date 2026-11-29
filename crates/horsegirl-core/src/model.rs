@@ -602,7 +602,7 @@ fn span(node: &Node<'_>) -> Range<usize> {
 /// The text of a name, a value, a label or a lens. Quotes around the whole
 /// text are not a part of it, and a run of spaces is one space, so each way
 /// of writing a name means the same thing.
-fn text(node: &Node<'_>) -> String {
+pub(crate) fn text(node: &Node<'_>) -> String {
     let mut all = Vec::new();
     tokens(node, &mut all);
     if let [token] = all.as_slice()

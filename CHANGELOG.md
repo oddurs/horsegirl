@@ -7,6 +7,16 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `horsegirl draw --to mermaid` writes a Mermaid block for a host that renders
+  Mermaid and not horsegirl, such as a README on GitHub. The flow lens becomes a
+  `flowchart LR`, and `show sequence of S` becomes a `sequenceDiagram`. Each
+  thing has the id `n1` to `nN` and its name as the label. A group becomes a
+  `subgraph`, and a link that is a guess becomes `-.->`. The file goes beside
+  the source with the extension `.mmd`. A `-x` rule, a fact, a citation and an
+  `at depth` or `where` clause have no Mermaid form: each gives the new warning
+  `W0602`, which names its line. A lens with no Mermaid form gives the new error
+  `E0601`.
+  `horsegirl_core::mermaid::blocks` writes the blocks.
 - `horsegirl mcp` serves nine tools: `fmt`, `add`, `describe`, `suggest` and
   `query` join `spec`, `check`, `fix` and `draw`. Each takes the text of a file,
   so `fmt` and `add` return the new text. `add` returns a refusal as a result,
@@ -123,6 +133,11 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `horsegirl convert` puts a node that two subgraphs name in the one whose `end`
+  comes first, as Mermaid does. Before, the first subgraph to open held it, so
+  an inner subgraph could lose its nodes to the one around it. It also writes
+  an edge that Mermaid draws twice with the same label as one line, because
+  horsegirl states a link once. Five files of `corpus/horse` change.
 - A link to a group whose things other links put on both sides of the other
   end, as in `Orders -> Audit`, `Audit -> Payments` and `Audit -> Services`
   with `Services { Orders, Payments }`, ends on the top or the bottom border of
