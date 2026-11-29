@@ -3,16 +3,16 @@ id: 214
 uid: f59577dc-9e12-4018-aaf7-134e376a06cc
 title: The scene holds a link for each step, lifelines, activation bars and lanes
 type: feature
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 depends_on:
 - 31
 - 55
 - 186
 created: 2026-11-29
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p0
 risk: high
 surface: svg
@@ -77,3 +77,7 @@ Criterion 2 reworded after review of PR #152: the marker id is now a hash of the
 ## 2026-11-29
 
 Criterion 6 reworded after review round 2 of PR #152 to 'the label of a step', because overlap.rs on_link applies the grown-box rule only when label.step is Some; a flow label keeps the centre rule, so the_label_of_a_link_has_its_centre_on_the_link stays unchanged. cargo test -p horsegirl-core --test overlap printed: 22 passed. New test a_change_the_backend_does_not_draw_keeps_the_marker_id in tests/svg.rs moves the rect of one Role::Link shape of checkout and asserts the same SVG and one marker id. With head_id hashing format!("{scene:?}") (the code before 09cfbf9) the test failed; on HEAD cargo test --test svg printed 30 passed.
+
+## Result
+
+The scene holds the Lifeline, Activation and Lane roles, Shape::step (StepOf: number, reply) and the six Placement fields of the SPIKE-186 Answer. A flow sets none of them, so every flow shape keeps its place; the marker id is now a hash of the drawn SVG bytes.
