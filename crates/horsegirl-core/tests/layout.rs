@@ -15,7 +15,7 @@
 use std::fmt::Write as _;
 
 use horsegirl_core::layout::{
-    End, GROUP_PAD, GROUP_TITLE, Graph, Group, LABEL_CLEAR, Layout, NODE_GAP, Node, RANK_GAP,
+    End, GROUP_PAD, GROUP_TITLE, Graph, Group, LABEL_CLEAR, Layout, NODE_GAP, Node, Pin, RANK_GAP,
     layout,
 };
 use horsegirl_core::lens;
@@ -423,6 +423,143 @@ fn the_reference_flow_places_nine_things_in_ranks_that_follow_the_links() {
 }
 
 #[test]
+fn a_pinned_graph_places_each_node_in_its_pinned_rank() {
+    let node = Node {
+        width: 60.0,
+        height: 36.0,
+        group: None,
+    };
+    // The rank phase gives 0, 1 and 0: C has no link.
+    let graph = |pin| Graph {
+        nodes: vec![node; 3],
+        links: between_nodes([(0, 1)]),
+        pin,
+        ..Graph::default()
+    };
+    assert_eq!(layout(&graph(None), None).ranks, [0, 1, 0]);
+    let ranks = vec![2, 5, 3];
+    let picture = layout(
+        &graph(Some(Pin {
+            ranks: ranks.clone(),
+        })),
+        None,
+    );
+    assert_eq!(picture.ranks, ranks);
+    let x = |i: usize| picture.nodes[i].x;
+    assert!(x(0) < x(2) && x(2) < x(1), "{:?}", picture.nodes);
+}
+
+#[test]
+#[should_panic(expected = "a link of a pinned graph goes to a higher rank")]
+fn a_pinned_graph_refuses_a_link_to_a_lower_rank() {
+    let node = Node {
+        width: 60.0,
+        height: 36.0,
+        group: None,
+    };
+    let graph = Graph {
+        nodes: vec![node; 2],
+        links: between_nodes([(0, 1)]),
+        pin: Some(Pin { ranks: vec![1, 0] }),
+        ..Graph::default()
+    };
+    let _ = layout(&graph, None);
+}
+
+/// The lanes graph of the story of `examples/checkout.horse`: one box for
+/// the source of the first step, and one box for each step, in the rank of
+/// the step, for the thing that the step reaches. A step runs from the
+/// latest box of its source. Each owner is a lane, in the order the story
+/// first meets it. The result is the graph and the name of each lane.
+fn checkout_lanes() -> (Graph, Vec<String>) {
+    let model = lower(&parse(DIAGRAMS[0].1).tree);
+    let steps = &model.stories[0].steps;
+    let owner = |thing: usize| {
+        let facts = &model.things[thing].facts;
+        let fact = facts.iter().find(|fact| fact.key == "owner").unwrap();
+        fact.value.clone()
+    };
+    let mut things = Vec::new();
+    let mut ranks = Vec::new();
+    let mut links = Vec::new();
+    let mut latest = vec![None; model.things.len()];
+    for (k, step) in steps.iter().enumerate() {
+        let Link { from, to, .. } = model.links[step.link];
+        let start = latest[from].unwrap_or_else(|| {
+            things.push(from);
+            ranks.push(k);
+            things.len() - 1
+        });
+        things.push(to);
+        ranks.push(k + 1);
+        latest[to] = Some(things.len() - 1);
+        links.push((start, things.len() - 1));
+    }
+    let mut owners: Vec<String> = Vec::new();
+    for &thing in &things {
+        if !owners.contains(&owner(thing)) {
+            owners.push(owner(thing));
+        }
+    }
+    let graph = Graph {
+        nodes: things
+            .iter()
+            .map(|&thing| Node {
+                width: measure(&model.things[thing].name, STYLE).width + 2.0 * lens::NAME_PAD,
+                height: lens::BOX_HEIGHT,
+                group: owners.iter().position(|o| *o == owner(thing)),
+            })
+            .collect(),
+        groups: owners
+            .iter()
+            .map(|name| Group {
+                parent: None,
+                width: measure(name, STYLE).width,
+            })
+            .collect(),
+        links: between_nodes(links),
+        labels: steps
+            .iter()
+            .map(|step| step.label.as_deref().map(|text| measure(text, STYLE)))
+            .collect(),
+        pin: Some(Pin { ranks }),
+    };
+    (graph, owners)
+}
+
+#[test]
+fn the_lanes_of_checkout_span_the_picture_in_the_order_of_the_story() {
+    let (graph, owners) = checkout_lanes();
+    assert_eq!(graph.nodes.len(), 8);
+    assert_eq!(graph.pin.as_ref().unwrap().ranks, [0, 1, 2, 3, 4, 5, 6, 7]);
+    assert_eq!(
+        owners,
+        ["Apps", "Platform", "Commerce", "Growth", "External"]
+    );
+    // `Events -> Email provider` runs from Platform to External, so it
+    // passes through Commerce and Growth. The order phase would move the
+    // lanes to keep it out of them.
+    let picture = layout(&graph, None);
+    let lanes: Vec<Rect> = picture.groups.iter().map(|g| g.unwrap()).collect();
+    for lane in &lanes {
+        assert_eq!((lane.x, lane.width), (lanes[0].x, lanes[0].width));
+    }
+    for pair in lanes.windows(2) {
+        assert!(pair[0].y + pair[0].height <= pair[1].y, "{lanes:?}");
+    }
+    for (node, rect) in graph.nodes.iter().zip(&picture.nodes) {
+        assert!(holds(&lanes[node.group.unwrap()], rect));
+    }
+    assert_eq!(picture.ranks, graph.pin.as_ref().unwrap().ranks);
+}
+
+#[test]
+fn a_pinned_graph_gives_the_same_positions_on_two_runs() {
+    let (graph, _) = checkout_lanes();
+    assert_eq!(layout(&graph, None), layout(&graph, None));
+}
+
+#[test]
 fn a_group_box_is_as_wide_as_its_name_plus_the_pad_on_each_side() {
     let name = "A group name of thirty letters";
     assert_eq!(name.len(), 30);
@@ -659,6 +796,7 @@ fn a_link_beside_a_group_stays_on_one_side_of_it() {
         }],
         links: between_nodes([(3, 0), (0, 1)]),
         labels: Vec::new(),
+        pin: None,
     };
     let picture = layout(&graph, None);
     assert_eq!(picture.ranks, [1, 2, 0, 0]);
@@ -687,6 +825,7 @@ fn every_link_beside_a_group_takes_one_side_of_it() {
         }],
         links: between_nodes([(1, 3), (4, 3), (4, 5), (4, 0)]),
         labels: Vec::new(),
+        pin: None,
     };
     let picture = layout(&graph, None);
     let flow = named(graph, vec![None; 4]);
@@ -718,6 +857,7 @@ fn no_link_passes_through_the_only_group_of_a_generated_graph() {
             }],
             labels: Vec::new(),
             links,
+            pin: None,
         };
         let picture = layout(&graph, None);
         let texts = vec![None; graph.links.len()];
@@ -768,6 +908,7 @@ fn no_link_passes_through_a_chain_of_groups(seed: u32, depth: usize, most: usize
                 .collect(),
             labels: Vec::new(),
             links,
+            pin: None,
         };
         let picture = layout(&graph, None);
         let texts = vec![None; graph.links.len()];
@@ -963,6 +1104,7 @@ fn loops(texts: &[&str], onward: bool) -> (Flow, Layout) {
             .iter()
             .map(|text| text.as_ref().map(|text| measure(text, STYLE)))
             .collect(),
+        pin: None,
     };
     let picture = layout(&graph, None);
     let faults = faults(&graph, &picture);
@@ -1167,6 +1309,7 @@ fn a_dense_graph_has_no_fault_when_the_pass_search_stops() {
         ],
         labels: Vec::new(),
         links: between_nodes((0..390).map(|_| (next(100), next(100)))),
+        pin: None,
     };
     let picture = layout(&graph, None);
     let faults = faults(&graph, &picture);
@@ -1203,6 +1346,7 @@ fn a_move_that_changes_no_rank_counts_toward_the_limit() {
         ],
         labels: Vec::new(),
         links: between_nodes(links),
+        pin: None,
     };
     let picture = layout(&graph, None);
     let faults = faults(&graph, &picture);
@@ -1240,6 +1384,7 @@ fn generated(next: &mut impl FnMut(usize) -> usize, scale: usize) -> (Graph, Vec
             .iter()
             .map(|text| text.as_ref().map(|text| measure(text, STYLE)))
             .collect(),
+        pin: None,
     };
     (graph, texts)
 }
@@ -1386,6 +1531,7 @@ fn the_exchange_of_neighbours_does_not_add_crossings_to_a_generated_graph() {
             groups,
             links,
             labels: Vec::new(),
+            pin: None,
         });
     }
     let graph = graph.unwrap();
@@ -1445,6 +1591,7 @@ fn the_exchange_of_neighbours_does_not_add_crossings_to_a_graph_with_no_group() 
         groups: Vec::new(),
         links: between_nodes(links),
         labels: Vec::new(),
+        pin: None,
     };
     let crossed = crossings(&layout(&graph, None));
     assert!(crossed <= 10, "{crossed} crossings");
@@ -1607,6 +1754,7 @@ fn a_group_that_holds_no_node_has_no_box() {
         ],
         links: between_nodes([(0, 0)]),
         labels: Vec::new(),
+        pin: None,
     };
     let picture = layout(&graph, None);
     assert_eq!(picture.groups[0], None);
@@ -1843,6 +1991,7 @@ fn no_generated_graph_with_links_to_groups_has_a_fault() {
             groups,
             links,
             labels: Vec::new(),
+            pin: None,
         };
         let chains: Vec<Vec<usize>> = (0..graph.groups.len())
             .map(|g| around(&graph, Some(g)))

@@ -19,6 +19,10 @@
 //! sides of the other end, the port is in a middle rank, inside the group
 //! box, and the path stops where it meets the border on its way to the port.
 //!
+//! A lens can pin the ranks, as lanes does with the steps of a story. Then
+//! the rank phase does not run, every top-level group is a lane across every
+//! rank, and the order phase keeps the lanes in the order of the graph.
+//!
 //! The phases use sums, differences, halves and means only, and they iterate
 //! no hash map, so the same graph gives the same bits on every machine.
 
@@ -58,6 +62,22 @@ pub struct Graph {
     /// The size of the label of each link, in the order of `links`. A link
     /// with `None` or with no entry has no label.
     pub labels: Vec<Option<Size>>,
+    /// The ranks that a lens fixes. `None` lets the rank phase rank the nodes.
+    pub pin: Option<Pin>,
+}
+
+/// The ranks of a lanes picture, which the lens fixes from the steps of a
+/// story. The rank phase does not run, and every top-level group is a lane:
+/// it spans every rank, and the lanes keep the order of [`Graph::groups`]
+/// from the top of the page to the bottom, in every rank.
+///
+/// Every link joins two nodes. It goes to a node of a higher rank, or from a
+/// node to itself. A link through a lane between its two ends stays there: that is
+/// a handoff between two lanes that are not neighbours.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Pin {
+    /// The rank of each node, in the order of [`Graph::nodes`].
+    pub ranks: Vec<usize>,
 }
 
 /// One end of a link.
@@ -165,6 +185,9 @@ struct Net {
     first_steps: Vec<usize>,
     /// The first and the last rank of each group that holds a node.
     spans: Vec<Option<(usize, usize)>>,
+    /// The graph is pinned: the groups keep their order, and the order phase
+    /// moves no group.
+    lanes: bool,
 }
 
 /// Places every node and every group of `graph`.
@@ -177,7 +200,10 @@ struct Net {
 /// When a link names a node or a group that is not in the graph, when a node
 /// or a group names a group that is not in the graph, or when a link joins a
 /// group to itself or to a node or a group inside it, or ends at a group that
-/// holds no node.
+/// holds no node. When the graph is pinned: when the pin has not one rank
+/// for each node, when a link starts or ends at a group, or when a link goes
+/// to a rank that is not higher than its start and is not a link from a node
+/// to itself.
 #[must_use]
 pub fn layout(graph: &Graph, _seed: Option<&Layout>) -> Layout {
     lay_out(graph).0
@@ -204,8 +230,12 @@ fn lay_out(graph: &Graph) -> (Layout, usize) {
             (from, to)
         })
         .collect();
-    let (reversed, apart) = orient(graph.nodes.len(), &sets);
-    let ranks = rank::rank(graph.nodes.len(), &apart);
+    let (reversed, ranks) = if let Some(pin) = &graph.pin {
+        (vec![false; sets.len()], pinned(graph, pin))
+    } else {
+        let (reversed, apart) = orient(graph.nodes.len(), &sets);
+        (reversed, rank::rank(graph.nodes.len(), &apart))
+    };
     let forward_ends: Vec<(End, End)> = graph
         .links
         .iter()
@@ -250,6 +280,25 @@ fn lay_out(graph: &Graph) -> (Layout, usize) {
         }
     }
     (picture, work)
+}
+
+/// The ranks of a pinned graph, after a check of the contract of [`Pin`].
+fn pinned(graph: &Graph, pin: &Pin) -> Vec<usize> {
+    assert_eq!(
+        pin.ranks.len(),
+        graph.nodes.len(),
+        "a pin has one rank for each node"
+    );
+    for &ends in &graph.links {
+        let (End::Node(from), End::Node(to)) = ends else {
+            panic!("a link of a pinned graph joins two nodes");
+        };
+        assert!(
+            from == to || pin.ranks[from] < pin.ranks[to],
+            "a link of a pinned graph goes to a higher rank"
+        );
+    }
+    pin.ranks.clone()
 }
 
 /// What the phases after the order phase read, besides the graph and the net.
@@ -682,6 +731,17 @@ fn build(
             spans[g] = Some((low.min(item.rank), high.max(item.rank)));
         }
     }
+    // A lane is as wide as the picture, so each of its boxes stands in one
+    // band across every rank.
+    let lanes = graph.pin.is_some();
+    if lanes {
+        let last = ranks.iter().copied().max().unwrap_or(0);
+        for (span, group) in spans.iter_mut().zip(&graph.groups) {
+            if group.parent.is_none() {
+                *span = Some((0, last));
+            }
+        }
+    }
 
     let mut steps = Vec::new();
     let mut paths = Vec::new();
@@ -756,6 +816,7 @@ fn build(
         paths,
         first_steps,
         spans,
+        lanes,
     }
 }
 
@@ -1226,6 +1287,7 @@ mod tests {
                 10
             ],
             labels: Vec::new(),
+            pin: None,
             links: (0..390)
                 .map(|_| (End::Node(next(100)), End::Node(next(100))))
                 .collect(),

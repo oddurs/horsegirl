@@ -87,6 +87,12 @@ pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>)
         }
     }
     net.layers.clone_from(&best);
+    // Lanes keep their order. The exchange of neighbours moves a group past
+    // another, and the pass search moves groups so that a link misses a
+    // group, but a handoff passes through the lanes between its two owners.
+    if net.lanes {
+        return (0, best);
+    }
     // Once, on the best order only. A round that sweeps from untangled ranks
     // takes another path, and the best of those can have more crossings than
     // the best of plain sweeps.
@@ -159,7 +165,12 @@ pub(super) fn positions(layers: &[Vec<usize>], count: usize) -> Vec<f64> {
 
 /// One number for each group: how far down its ranks its items are, as a
 /// mean. The groups under one parent keep the order of these numbers.
+///
+/// Lanes stand in the order of the groups of the graph.
 fn group_keys(net: &Net, groups: usize) -> Vec<f64> {
+    if net.lanes {
+        return (0..groups).map(real).collect();
+    }
     let mut sum = vec![(0.0, 0.0); groups];
     for layer in &net.layers {
         for (index, &i) in layer.iter().enumerate() {
