@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 37 done
+`··········` 0% · 0 of 38 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -53,15 +53,19 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`0210`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0210-a-show-line-draws-one-folded-group-alone.md) A show line draws one folded group alone <sup>feature · p2 · lens</sup>
 - [ ] [`BUG-212`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-212-a-flow-of-10-000-links-draws-in-under-one-second.md) A flow of 10,000 links draws in under one second <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-213`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-213-links-between-the-same-two-things-keep-apart-at-a-node-with-loops.md) Links between the same two things keep apart at a node with loops <sup>bug · p2 · layout</sup>
+- [ ] [`0216`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0216-the-grid-solver-a-cell-for-each-pair-of-things.md) The grid solver: a cell for each pair of things <sup>feature · p2 · layout</sup>
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 25 done · due 2027-03-31
+`··········` 0% · 0 of 27 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
 - [ ] [`0197`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0197-the-benchmark-checks-the-order-of-a-story.md) The benchmark checks the order of a story <sup>feature · p2 · bench</sup>
-- [ ] [`0056`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0056-the-grid-solver.md) The grid solver <sup>feature · p0 · layout</sup>
+- [ ] [`0214`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0214-the-scene-holds-a-link-for-each-step-lifelines-activation-bars-and-lanes.md) The scene holds a link for each step, lifelines, activation bars and lanes <sup>feature · p2 · render</sup>
+- [ ] [`0215`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0215-the-layered-layout-takes-pinned-ranks-and-lanes.md) The layered layout takes pinned ranks and lanes <sup>feature · p2 · layout</sup>
+- [ ] [`0219`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0219-a-lanes-picture-of-a-long-story-stays-within-a-width-budget.md) A lanes picture of a long story stays within a width budget <sup>feature · p2 · lens</sup>
+- [ ] [`0056`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0056-the-sequence-solver-a-column-for-each-thing-and-a-row-for-each-step.md) The sequence solver: a column for each thing and a row for each step <sup>feature · p0 · layout</sup>
 - [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
 - [ ] [`LENS-58`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-58-lanes.md) lanes <sup>lens · p0 · lens</sup>
 - [ ] [`0063`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0063-a-text-backend-for-terminals.md) A text backend for terminals <sup>feature · p1 · render</sup>
@@ -77,7 +81,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0173`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0173-a-link-to-a-group-that-other-links-split-meets-the-border-of-the-group.md) A link to a group that other links split meets the border of the group <sup>feature · p2 · layout</sup>
 - [ ] [`BUG-177`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-177-the-svg-of-a-wide-labelled-fan-grows-with-the-square-of-the-fan.md) The SVG of a wide labelled fan grows with the square of the fan <sup>bug · p2 · render</sup>
 - [ ] [`0185`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0185-show-of-names-a-story-that-exists-and-a-story-keeps-the-right-fix-for-a-colon.md) show of names a story that exists, and a story keeps the right fix for a colon <sup>feature · p0 · model</sup>
-- [ ] [`SPIKE-186`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-186-what-does-the-scene-hold-for-steps-lifelines-and-lanes-and-is-it-one-solver-or-two.md) What does the scene hold for steps, lifelines and lanes, and is it one solver or two? <sup>spike · p0 · layout</sup>
 - [ ] [`0195`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0195-read-mermaid-sequence-diagrams-into-a-story.md) Read Mermaid sequence diagrams into a story <sup>feature · p1 · interop</sup>
 - [ ] [`BUG-196`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-196-the-safe-fix-for-w0111-turns-a-firm-link-to-a-name-ending-in-into-a-guess.md) The safe fix for W0111 turns a firm link to a name ending in ? into a guess <sup>bug · p1 · check</sup>
 - [ ] [`BUG-198`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-198-the-quote-fix-for-a-dashed-mermaid-label-makes-a-thing-named-after-the-label.md) The quote fix for a dashed Mermaid label makes a thing named after the label <sup>bug · p1 · language</sup>
