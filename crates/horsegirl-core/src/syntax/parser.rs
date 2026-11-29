@@ -524,18 +524,76 @@ impl<'s> Parser<'s> {
                 wrap(into, 0, NodeKind::Names);
                 self.spaces(into);
                 let at = self.pos;
-                self.bump(into);
-                if arrow == TokenKind::Arrow && self.tokens[at].text != "->" {
+                let mermaid = arrow == TokenKind::Arrow && self.tokens[at].text != "->";
+                // `A -- yes --> B` reads as a link from a thing named
+                // `A -- yes`. The fix moves the text to a label.
+                let dashed = if mermaid {
+                    entries
+                        .last()
+                        .and_then(|entry| self.dashed_label(entry.start, at))
+                } else {
+                    None
+                };
+                let dashed_edit = self.habits.len();
+                if let Some((remove, _)) = &dashed {
+                    self.habits.push(Edit {
+                        span: remove.clone(),
+                        text: String::new(),
+                    });
+                }
+                if mermaid {
                     self.habits.push(Edit {
                         span: self.tokens[at].span(),
                         text: "->".to_owned(),
                     });
                 }
+                self.bump(into);
                 self.spaces(into);
+                let first = self.pos;
                 let from = into.len();
                 self.list(false, into)?;
                 wrap(into, from, NodeKind::Names);
-                if self.next() == Some(TokenKind::Colon) {
+                let colon = self.next() == Some(TokenKind::Colon);
+                // A line with a label already has no second one to write.
+                // A chain is split later, from the names as written. An edit to
+                // the first link would leave the rest naming `|yes| B`.
+                let chained = matches!(self.next(), Some(TokenKind::Arrow | TokenKind::Cross));
+                let piped = if mermaid && !colon && dashed.is_none() && !chained {
+                    self.piped_label(first)
+                } else {
+                    None
+                };
+                // Names that start with `|` are a Mermaid label. A line whose
+                // label cannot move stays as written: the arrow fix alone
+                // would leave a thing named after the label.
+                let pipe_names =
+                    mermaid && self.source[self.span_at(first).start..].starts_with('|');
+                if pipe_names && piped.is_none() {
+                    // A brace is reported at the brace, with its own fix.
+                    if !chained && self.next() != Some(TokenKind::Open) {
+                        return Err(self.refused_pipe(first));
+                    }
+                    self.habits.truncate(dashed_edit);
+                } else if let Some(error) = self.refused_dash(&entries, at, colon, dashed.is_some())
+                {
+                    return Err(error);
+                }
+                if let Some((remove, _)) = &piped {
+                    // `-->|yes|B` has no space to keep between the arrow and `B`.
+                    let spaced = self.kind_at(first - 1) == Some(TokenKind::Space);
+                    self.habits.push(Edit {
+                        span: remove.clone(),
+                        text: if spaced { "" } else { " " }.to_owned(),
+                    });
+                }
+                if !colon && let Some(label) = piped.map(|p| p.1).or(dashed.map(|d| d.1)) {
+                    let end = self.span_at(self.last_token(self.pos)).end;
+                    self.habits.push(Edit {
+                        span: end..end,
+                        text: format!(": {label}"),
+                    });
+                }
+                if colon {
                     if self.kind() == Some(TokenKind::Space) {
                         self.habits.push(Edit {
                             span: self.tokens[self.pos].span(),
@@ -564,6 +622,113 @@ impl<'s> Parser<'s> {
                 Ok(NodeKind::Things)
             }
         }
+    }
+
+    /// The index of the last token before `end` that is no space.
+    fn last_token(&self, end: usize) -> usize {
+        (0..end)
+            .rev()
+            .find(|&index| self.kind_at(index) != Some(TokenKind::Space))
+            .unwrap_or(0)
+    }
+
+    /// For the names `A -- yes` before a Mermaid arrow: the span to remove, from
+    /// the end of `A` to the end of `yes`, and the label text as the canonical
+    /// form writes it. `start` is the first token of the last name and `arrow`
+    /// the token of the arrow. A name in quotes gives none.
+    fn dashed_label(&self, start: usize, arrow: usize) -> Option<(Range<usize>, String)> {
+        let end = self.last_token(arrow);
+        let words: Vec<usize> = (start..=end)
+            .filter(|&index| self.kind_at(index) != Some(TokenKind::Space))
+            .collect();
+        if words
+            .iter()
+            .any(|&index| self.kind_at(index) != Some(TokenKind::Word))
+        {
+            return None;
+        }
+        let dashes = words
+            .iter()
+            .position(|&index| self.tokens[index].text == "--")?;
+        if dashes == 0 || dashes + 1 == words.len() {
+            return None;
+        }
+        let kept = self.span_at(words[dashes - 1]).end;
+        let last = self.span_at(end).end;
+        let label = &self.source[self.span_at(words[dashes + 1]).start..last];
+        Some((kept..last, canonical_label(label)?))
+    }
+
+    /// The error for `A -->|a| B: no` and its kin: the line cannot move the
+    /// label, and an arrow fix alone would leave a thing named after it.
+    fn refused_pipe(&self, first: usize) -> Diagnostic {
+        let start = self.span_at(first).start;
+        let end = self.span_at(self.last_token(self.pos)).end;
+        diagnostic(
+            "E0011",
+            start..end,
+            format!(
+                "`{}` is a Mermaid label in pipes, and the line cannot move it: it has a second label, a second target, a quote or no target. horsegirl writes a label after the target, as in `A -> B: label`. Write the line again with one target and one label.",
+                quote(&self.source[start..end])
+            ),
+        )
+    }
+
+    /// The error for `A -- yes --> B: no` and `A -- yes, no --> B`: a bare
+    /// `--` stands in the names before the Mermaid arrow at `arrow`, and the
+    /// line cannot move the label, so an arrow fix alone would leave a thing
+    /// named after it. `found` is whether `dashed_label` found the label.
+    fn refused_dash(
+        &self,
+        entries: &[Entry],
+        arrow: usize,
+        colon: bool,
+        found: bool,
+    ) -> Option<Diagnostic> {
+        let name = entries.first()?.start;
+        let dashes = (name..arrow).any(|index| {
+            self.kind_at(index) == Some(TokenKind::Word) && self.tokens[index].text == "--"
+        });
+        if self.tokens[arrow].text == "->" || !dashes || (found && !colon) {
+            return None;
+        }
+        let start = self.span_at(name).start;
+        let end = self.span_at(arrow).end;
+        Some(diagnostic(
+            "E0011",
+            start..end,
+            format!(
+                "`{}` reads as a thing named after a Mermaid label, and the line cannot move the label: it has a second label or a comma. horsegirl writes a label after the target, as in `A -> B: label`. Write the line again with one label, after the colon of the link.",
+                quote(&self.source[start..end])
+            ),
+        ))
+    }
+
+    /// For the names `|yes| B` after a Mermaid arrow: the span to remove, from
+    /// the start of the names to the start of `B`, and the label text as the
+    /// canonical form writes it. `first` is the first token of the names.
+    fn piped_label(&self, first: usize) -> Option<(Range<usize>, String)> {
+        let start = self.span_at(first).start;
+        let end = self.span_at(self.last_token(self.pos)).end;
+        let text = &self.source[start..end];
+        let inside = text.strip_prefix('|')?;
+        let close = inside.find('|')?;
+        let rest = inside[close + 1..].trim_start_matches(' ');
+        // A name has to stay. A comma would make a second target, and the
+        // label would then change what the line states.
+        // A second `|` would stay in the name.
+        if rest.is_empty() || rest.contains(',') || rest.contains('|') {
+            return None;
+        }
+        let label = inside[..close].trim_matches(' ');
+        let label = match label
+            .strip_prefix('"')
+            .and_then(|quoted| quoted.strip_suffix('"'))
+        {
+            Some(unquoted) if !unquoted.contains('"') => unquoted,
+            _ => label,
+        };
+        Some((start..end - rest.len(), canonical_label(label)?))
     }
 
     /// Reads names with commas between them. With `facts`, an entry can be
@@ -1026,6 +1191,15 @@ impl<'s> Parser<'s> {
         }) {
             return None;
         }
+        // A Mermaid label `|yes| B` after an arrow is not part of the name.
+        // The split would copy it to the next line as a name.
+        if lists
+            .iter()
+            .skip(1)
+            .any(|(_, list)| self.source[list.clone()].starts_with('|'))
+        {
+            return None;
+        }
         let names: Vec<Range<usize>> = lists.into_iter().map(|(_, list)| list).collect();
         // What follows the last name: a label, a guess mark and a citation.
         let mut end = index;
@@ -1110,12 +1284,65 @@ impl<'s> Parser<'s> {
             first = name;
         }
         let mut diagnostic = self.quotes_or_unexpected(first, text, index);
+        if diagnostic.code == "E0004"
+            && let Some(label) = self.pipe_label_error(first, &diagnostic)
+        {
+            return label;
+        }
         if diagnostic.code == "E0004" && self.source[diagnostic.span.clone()].contains('@') {
             diagnostic.message.push_str(
                 " A citation is a space, `@`, a path and a line number at the end of the line, as in ` @ src/app.ts:17`.",
             );
         }
         diagnostic
+    }
+
+    /// Quotes would make a thing of `|label| B` after a Mermaid arrow, as in
+    /// `A -->|uses {x}| B`, and the line states a label. The error says so. Its
+    /// fix is a suggestion, because the line has another mistake to read first.
+    fn pipe_label_error(&self, first: usize, error: &Diagnostic) -> Option<Diagnostic> {
+        let arrow = self.last_token(first);
+        // The lexer reads the dotted `-.->` as the word `-.` and the arrow `->`.
+        let dotted = self.source[..self.span_at(arrow).start].ends_with("-.");
+        if self.kind_at(arrow) != Some(TokenKind::Arrow)
+            || (self.tokens[arrow].text == "->" && !dotted)
+        {
+            return None;
+        }
+        let start = self.span_at(first).start;
+        let names = &self.source[start..error.span.end];
+        let inside = names.strip_prefix('|')?;
+        let close = inside.find('|')?;
+        let rest = inside[close + 1..].trim_start_matches(' ');
+        let label = inside[..close].trim_matches(' ');
+        let message = format!(
+            "`{}` is a Mermaid label in pipes, and horsegirl writes a label after the target, as in `A -> B: label`. Write the label after the colon of the link.",
+            quote(names)
+        );
+        let fix = (!rest.is_empty() && !rest.contains(',') && !rest.contains('|'))
+            .then_some(())
+            .and_then(|()| {
+                let label = canonical_label(label)?;
+                let end = error.span.end;
+                Some(Fix {
+                    confidence: Confidence::Suggested,
+                    description: "Move the label after the target.".to_owned(),
+                    edits: vec![
+                        Edit {
+                            span: start..end - rest.len(),
+                            text: String::new(),
+                        },
+                        Edit {
+                            span: end..end,
+                            text: format!(": {label}"),
+                        },
+                    ],
+                })
+            });
+        Some(Diagnostic {
+            fix,
+            ..diagnostic("E0004", error.span.clone(), message)
+        })
     }
 
     /// The index of the token after the keyword `story` and its space, when
@@ -1746,6 +1973,24 @@ impl<'s> Parser<'s> {
 
 const UNCLOSED: &str =
     "A double quote opens here and does not close. Add the closing `\"` on the same line.";
+
+/// A label as the canonical form writes it: bare when every character is a
+/// plain one, else in double quotes. A label with a double quote, or with
+/// nothing in it, has no canonical form.
+fn canonical_label(text: &str) -> Option<String> {
+    if text.is_empty() || text.contains(['"', '\n', '\r']) {
+        return None;
+    }
+    let plain = text
+        .chars()
+        .all(|c| c.is_alphanumeric() || " .,!/_-()'+=*&%<>[]".contains(c))
+        && !text.contains("  ");
+    Some(if plain {
+        text.to_owned()
+    } else {
+        format!("\"{text}\"")
+    })
+}
 
 /// Whether a name that holds `text` reads the same without double quotes. The
 /// reader gives a bare name back with one space between words, so `text` must

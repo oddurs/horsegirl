@@ -18,6 +18,15 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   directory. The MCP result adds `pictures`, one entry with a `label` and an
   `svg` for each line. `svg` stays the first picture. `E0302` now names any
   `show` line that this version cannot draw.
+- The N0101 fix for a Mermaid label writes the label after the target. `A -->|yes| B` and
+  `A -- yes --> B` become `A -> B: yes`. Before, the fix kept `|yes| B` or `A -- yes` as the
+  name of a thing. A label that holds a brace gets an E0004 error with a suggested fix and
+  no safe one. A chain such as `A -->|yes| B --> C` gets no fix for E0010, so the fix cannot
+  split it into a line that names `|yes| B`.
+- A new error, E0011, names a Mermaid label that the fix cannot move after the target,
+  as in `A -->|a| B, C`, `A -->|a| B: no` and `A -- yes, no --> B`. In 0.1.0 these lines
+  got the N0101 note and a safe fix that made a thing named after the label. Now
+  `horsegirl check` exits 1 on them, and they get no fix.
 
 ## [0.1.0] - 2026-11-27
 

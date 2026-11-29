@@ -703,3 +703,157 @@ fn a_link_between_a_group_and_what_it_holds_is_a_warning() {
             .contains("the group `Services` to itself")
     );
 }
+
+#[test]
+fn a_mermaid_label_becomes_the_label_of_the_link() {
+    for (habit, canonical) in [
+        ("A -->|yes| B\n", "A -> B: yes\n"),
+        ("A -->|yes|B\n", "A -> B: yes\n"),
+        ("A --> |yes| B\n", "A -> B: yes\n"),
+        ("A -- yes --> B\n", "A -> B: yes\n"),
+        ("A -- two words --> B;\n", "A -> B: two words\n"),
+        ("A -->|\"yes\"| B\n", "A -> B: yes\n"),
+        ("A -->|a; b| B\n", "A -> B: \"a; b\"\n"),
+    ] {
+        let fixed = fix_all(habit);
+        assert_eq!(fixed.text, canonical, "{habit:?}");
+        assert!(check(&fixed.text).is_empty(), "{habit:?}");
+        let model = lower(&parse(&fixed.text).tree);
+        let names: Vec<&str> = model.things.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names, ["A", "B"], "{habit:?}");
+    }
+    // The guess mark and the citation stay after the label.
+    let fixed = fix_all("A -->|yes| B ? @ src/a.ts:1\n");
+    assert_eq!(fixed.text, "A -> B: yes ? @ src/a.ts:1\n");
+}
+
+#[test]
+fn a_mermaid_label_with_a_brace_gets_a_suggestion_and_no_safe_fix() {
+    let source = "A -->|uses {x}| B\n";
+    let diagnostics = check(source);
+    let (error, _) = only(source, &diagnostics, "E0004");
+    let fix = error.fix.as_ref().expect("the error suggests a fix");
+    assert_eq!(fix.confidence, Confidence::Suggested);
+    assert_eq!(fix.apply(source), "A -->B: \"uses {x}\"\n");
+    assert_eq!(fix_all(source).text, source);
+}
+
+#[test]
+fn a_mermaid_label_that_cannot_be_written_is_left_alone() {
+    // Each line has a second label, a second target or a double quote, so the
+    // fix would change what the line states.
+    for source in [
+        "A -->|yes| B: no\n",
+        "A -->|a| B, C\n",
+        "A -->|a \"b\"| B\n",
+        "A -->|| B\n",
+        "A -->|yes|\n",
+        "A -->|a| B :x\n",
+        "A -->|a|b| B\n",
+        "A -- yes --> B: no\n",
+        "A --> |a| B, C\n",
+        "A --> |a| B: no\n",
+        "A -- yes, no --> B\n",
+        "A -- yes, no --> B: x\n",
+        "F(vanilla-drylus) -- CSS, JS --> E\n",
+        "Client -->|HTTP / SSE| SSE[\"SSE Transport<br/>(Express :5100)\"]\n",
+        "SI -->|\"keyword: graduate\"| GW\n",
+    ] {
+        let before = lower(&parse(source).tree);
+        let fixed = fix_all(source);
+        let after = lower(&parse(&fixed.text).tree);
+        let pipes = |model: &horsegirl_core::model::Model| {
+            model.things.iter().filter(|t| t.name.contains('|')).count()
+        };
+        assert_eq!(
+            pipes(&before),
+            pipes(&after),
+            "{source:?} -> {:?}",
+            fixed.text
+        );
+        assert_eq!(before.links.len(), after.links.len(), "{source:?}");
+        // The line is refused with a diagnostic and no fix, so the check does not pass it.
+        let result = check(source);
+        assert!(
+            result.iter().any(|d| d.code == "E0011" && d.fix.is_none()),
+            "{source:?}: {result:?}"
+        );
+    }
+    // The error quotes the names after the arrow, with or without a space
+    // before the pipe.
+    for source in ["A -->|a| B, C\n", "A --> |a| B, C\n"] {
+        let diagnostics = check(source);
+        let (error, _) = only(source, &diagnostics, "E0011");
+        assert_eq!(&source[error.span.clone()], "|a| B, C", "{source:?}");
+        assert!(error.message.starts_with("`|a| B, C`"), "{source:?}");
+    }
+}
+
+/// No safe fix makes a thing whose name holds `|` or ` -- `, which is a
+/// Mermaid label. Each corpus line is fixed alone. A line the fix changed
+/// names no such thing.
+#[test]
+// The corpus is on disk, and the WebAssembly run has no files.
+#[cfg(not(target_family = "wasm"))]
+fn no_safe_fix_makes_a_thing_named_after_a_pipe_label() {
+    let directory =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/flowcharts");
+    let (mut tried, mut changed) = (0, 0);
+    let mut bad = Vec::new();
+    for entry in std::fs::read_dir(directory).unwrap() {
+        let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+        let mermaid = |line: &&str| line.contains('|') || line.contains(" -- ");
+        for line in text.lines().filter(mermaid) {
+            let line = format!("{line}\n");
+            let fixed = fix_all(&line);
+            tried += 1;
+            if fixed.text == line {
+                continue;
+            }
+            changed += 1;
+            let named = |text: &str| {
+                let model = lower(&parse(text).tree);
+                model
+                    .things
+                    .iter()
+                    .filter(|t| t.name.contains('|') || t.name.contains(" -- "))
+                    .map(|t| t.name.clone())
+                    .collect::<Vec<_>>()
+            };
+            // The fix keeps no thing that holds a label, new or old.
+            if !named(&fixed.text).is_empty() {
+                bad.push(format!("{line:?} became {:?}", fixed.text));
+            }
+        }
+    }
+    assert!(tried > 50 && changed > 50, "{tried} lines, {changed} fixed");
+    assert!(
+        bad.is_empty(),
+        "{} lines: {:#?}",
+        bad.len(),
+        &bad[..bad.len().min(10)]
+    );
+}
+
+#[test]
+fn a_mermaid_label_in_a_chain_does_not_split_the_name() {
+    for source in [
+        "A -->|yes| B --> C\n",
+        "A -->|yes| B --> C --> D\n",
+        "A -- yes --> B --> C\n",
+    ] {
+        // The fix may leave the line as written. It may not split the chain
+        // into lines that name `|yes| B`.
+        let fixed = fix_all(source);
+        if fixed.text == source {
+            continue;
+        }
+        let model = lower(&parse(&fixed.text).tree);
+        let names: Vec<&str> = model.things.iter().map(|t| t.name.as_str()).collect();
+        assert!(
+            names.contains(&"B") && names.iter().all(|n| !n.contains('|')),
+            "{source:?} became {:?}",
+            fixed.text
+        );
+    }
+}
