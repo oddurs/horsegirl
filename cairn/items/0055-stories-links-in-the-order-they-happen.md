@@ -79,3 +79,7 @@ Fix round 1, second rebase onto 06ce86b: #108 took E0011 for a Mermaid label tha
 ## 2026-11-29
 
 Fix round 2: a show line in a story now gives W0012, and the lines of a nested story that gives E0012 belong to what holds it. Tests a_show_line_in_a_story_is_a_warning and a_line_in_a_nested_story_names_the_story_that_holds_it failed on 18928ea and pass with the change. scripts/task check exited 0. Criterion 5 stays unticked: no new benchmark run, because the owner's ruling on the proposal decides it.
+
+## 2026-11-29
+
+Fix round 3: rebased onto be97dc0 (#114). Only CHANGELOG.md conflicted; both Unreleased entries now sit under one Changed heading. Rendered ROADMAP.md. scripts/task check exited 0 on the rebased tree. Criterion 5 stays unticked: it waits for the owner to rule on the proposal in the 2026-11-29 note.
