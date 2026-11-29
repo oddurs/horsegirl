@@ -3,10 +3,12 @@ id: 199
 uid: 1b4f8454-4ff4-4eeb-8c02-60f809d2466d
 title: The pipe and dashed forms of a Mermaid label use different rules for a comma
 type: bug
-status: planned
+status: done
 milestone: v0.2
+assignee: Oddur Sigurdsson
 created: 2026-11-29
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: low
 surface: none
@@ -26,5 +28,9 @@ Choose one rule for a comma after the target, and use it for both forms. Write o
 
 ## Acceptance criteria
 
-- [ ] `A -- yes --> B, C` and `A -->|yes| B, C` get the same result: the same fix, or the same E0011 error. A test covers both.
-- [ ] One function computes the label span and the end of the names for the pipe form.
+- [x] `A -- yes --> B, C` and `A -->|yes| B, C` get the same result: the same fix, or the same E0011 error. A test covers both.
+- [x] One function computes the label span and the end of the names for the pipe form.
+
+## 2026-11-29
+
+scripts/task check exit 0. New test the_pipe_and_dashed_forms_treat_a_comma_after_the_target_alike: A -- yes --> B, C, A -->|yes| B, C and A --> |yes| B, C all fix to 'A -> B, C: yes' and check clean. Chose the dashed rule (label on every target); pipe_label is the one function for the label span and end of names. refused_pipe only builds the error span and holds no label rule.
