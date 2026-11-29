@@ -260,9 +260,20 @@ struct Item {
     kind: Kind,
     width: f64,
     height: f64,
+    /// The room that the item keeps free along the rank at each side of its
+    /// box, for the labels of its loops. The lines of the item stay inside
+    /// `height`.
+    margin: f64,
     rank: usize,
     /// The groups around the item, outermost first.
     chain: Vec<usize>,
+}
+
+impl Item {
+    /// Half the room that the item takes along the rank.
+    fn half(&self) -> f64 {
+        self.height / 2.0 + self.margin
+    }
 }
 
 /// The graph as the order phase and the place phase read it.
@@ -434,7 +445,7 @@ fn lay_out(graph: &Graph, options: &Options) -> (Layout, usize) {
             stand_ins(set, &ranks)
         })
         .collect();
-    let (loops, turns) = loops(graph, &options.spacing);
+    let (loops, turns) = loops(graph, options);
     let mut net = build(
         graph,
         (&chains, options),
@@ -493,7 +504,7 @@ struct Parts<'a> {
     chains: &'a [Vec<usize>],
     forward: &'a [(usize, usize)],
     turns: &'a [Option<Turn>],
-    loops: &'a [f64],
+    loops: &'a [Room],
     reversed: &'a [bool],
     ranks: &'a [usize],
 }
@@ -567,7 +578,12 @@ fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
         picture.bends[link].reverse();
         picture.paths[link].reverse();
     }
-    to_origin(&mut picture);
+    // Across, the corner of the boxes and the lines is the origin, and the
+    // positions of the SVG picture rest on it. Down, a label can reach past
+    // the side of every box, and a grid of cells has no column before its
+    // first one.
+    let sizes: &[Option<Size>] = if net.down { &graph.labels } else { &[] };
+    to_origin(&mut picture, sizes);
     picture
 }
 
@@ -674,6 +690,29 @@ struct Turn {
     /// How far the loop reaches past the loops of the columns nearer the
     /// box: 0 for the first column, towards 1 for the last.
     spread: f64,
+    /// The distance from the middle of the box to the centre of the label.
+    label: f64,
+}
+
+/// The room that a node keeps free at each side of its box for its loops:
+/// across the rank for the columns of the loops, and along the rank for the
+/// labels that reach past the box.
+#[derive(Clone, Copy, Debug, Default)]
+struct Room {
+    across: f64,
+    along: f64,
+}
+
+/// The distances from the middle of the box to the two ends of a loop: the
+/// end where the loop leaves, and the nearer end where it arrives.
+///
+/// The first loop is from the bend gap to a third of it off the middle. The
+/// free height is from there to 1 unit inside the box and to 1 unit off the
+/// middle, where the links to other nodes leave.
+fn reach(half: f64, gap: f64, spread: f64) -> (f64, f64) {
+    let far = gap + spread * (half - 1.0 - gap).max(0.0);
+    let near = gap / 3.0 - spread * (gap / 3.0 - 1.0);
+    (far, near)
 }
 
 /// The room that each node keeps free at each side for its links to itself,
@@ -685,7 +724,14 @@ struct Turn {
 /// centred on the upright line of the loop, so the column is as wide as its
 /// widest label. The room is at both sides, so that the box stays in the
 /// middle of its rank.
-fn loops(graph: &Graph, spacing: &Spacing) -> (Vec<f64>, Vec<Option<Turn>>) {
+///
+/// Down, a label lies along its upright line, and a label longer than the
+/// loop would cover the middle of the box, where the other links leave. So
+/// the label moves off the middle until it is the line space from it, and
+/// the box keeps room along the rank for the part of the label past its
+/// border.
+fn loops(graph: &Graph, options: &Options) -> (Vec<Room>, Vec<Option<Turn>>) {
+    let spacing = &options.spacing;
     let mut of_node: Vec<Vec<usize>> = vec![Vec::new(); graph.nodes.len()];
     for (link, &ends) in graph.links.iter().enumerate() {
         if let (End::Node(from), End::Node(to)) = ends
@@ -694,24 +740,36 @@ fn loops(graph: &Graph, spacing: &Spacing) -> (Vec<f64>, Vec<Option<Turn>>) {
             of_node[from].push(link);
         }
     }
-    let mut rooms = vec![0.0; graph.nodes.len()];
+    let mut rooms = vec![Room::default(); graph.nodes.len()];
     let mut turns = vec![None; graph.links.len()];
-    for (room, links) in rooms.iter_mut().zip(&of_node) {
+    let gap = spacing.bend_gap;
+    for ((room, links), node) in rooms.iter_mut().zip(&of_node).zip(&graph.nodes) {
         let columns = links.len().div_ceil(2);
+        let half = node.height / 2.0;
         for (column, pair) in links.chunks(2).enumerate() {
             let text = |&link: &usize| {
                 label(graph, link).map_or(0.0, |size| size.width + 2.0 * spacing.label_pad)
             };
-            let width = pair.iter().map(text).fold(2.0 * spacing.bend_gap, f64::max);
+            let width = pair.iter().map(text).fold(2.0 * gap, f64::max);
+            let spread = real(column) / real(columns);
+            let (far, near) = reach(half, gap, spread);
             for (&link, below) in pair.iter().zip([false, true]) {
+                let mut centre = f64::midpoint(far, near);
+                if options.direction == Direction::Down
+                    && let Some(size) = label(graph, link)
+                {
+                    centre = centre.max(size.height / 2.0 + spacing.line_space);
+                    room.along = room.along.max(centre + size.height / 2.0 - half);
+                }
                 turns[link] = Some(Turn {
-                    start: *room,
+                    start: room.across,
                     width,
                     below,
-                    spread: real(column) / real(columns),
+                    spread,
+                    label: centre,
                 });
             }
-            *room += width;
+            room.across += width;
         }
     }
     (rooms, turns)
@@ -903,7 +961,7 @@ fn build(
     links: &[(usize, usize)],
     ends: &[(End, End)],
     ranks: &[usize],
-    loops: &[f64],
+    loops: &[Room],
 ) -> Net {
     let mut items: Vec<Item> = graph
         .nodes
@@ -911,8 +969,9 @@ fn build(
         .zip(ranks.iter().zip(loops))
         .map(|(node, (&rank, room))| Item {
             kind: Kind::Node,
-            width: node.width + 2.0 * room,
+            width: node.width + 2.0 * room.across,
             height: node.height,
+            margin: room.along,
             rank,
             chain: node.group.map_or_else(Vec::new, |g| chains[g].clone()),
         })
@@ -960,6 +1019,7 @@ fn build(
                     kind: Kind::Bend,
                     width: 0.0,
                     height: 0.0,
+                    margin: 0.0,
                     rank: ranks[node],
                     chain: chains[g].clone(),
                 });
@@ -988,6 +1048,7 @@ fn build(
                 kind: Kind::Bend,
                 width: 0.0,
                 height: 0.0,
+                margin: 0.0,
                 rank,
                 chain: chain.clone(),
             });
@@ -1055,6 +1116,7 @@ fn add_markers(
                     kind: Kind::Marker,
                     width: 0.0,
                     height: 0.0,
+                    margin: 0.0,
                     rank,
                     chain: chains[g].clone(),
                 });
@@ -1163,7 +1225,7 @@ fn boxes(
     centres: &[f64],
     edges: &[(f64, f64)],
     columns: &Columns,
-    loops: &[f64],
+    loops: &[Room],
 ) -> (Vec<Rect>, Vec<Option<Rect>>) {
     let nodes = net
         .items
@@ -1171,9 +1233,9 @@ fn boxes(
         .zip(centres)
         .zip(loops)
         .map(|((item, centre), room)| Rect {
-            x: columns.x(item) + room,
+            x: columns.x(item) + room.across,
             y: centre - item.height / 2.0,
-            width: item.width - 2.0 * room,
+            width: item.width - 2.0 * room.across,
             height: item.height,
         })
         .collect();
@@ -1421,33 +1483,34 @@ fn turn_back(node: &Rect, turn: Turn, gap: f64) -> (Vec<Point>, Point) {
     let right = node.x + node.width;
     let out = right + turn.start + turn.width / 2.0;
     let middle = node.y + node.height / 2.0;
-    let half = node.height / 2.0;
-    // The first loop is from the bend gap to a third of it above the middle.
-    // The free height is from there to 1 unit inside the box and to 1 unit
-    // off the middle, where the links to other nodes leave.
-    let far = gap + turn.spread * (half - 1.0 - gap).max(0.0);
-    let near = gap / 3.0 - turn.spread * (gap / 3.0 - 1.0);
+    let (far, near) = reach(node.height / 2.0, gap, turn.spread);
     let side = if turn.below { 1.0 } else { -1.0 };
     let (first, last) = (middle + side * far, middle + side * near);
     let points = [(right, first), (out, first), (out, last), (right, last)];
     let centre = Point {
         x: out,
-        y: f64::midpoint(first, last),
+        y: middle + side * turn.label,
     };
     (points.map(|(x, y)| Point { x, y }).to_vec(), centre)
 }
 
-/// Moves the picture to `0, 0`.
-fn to_origin(picture: &mut Layout) {
+/// Moves the picture to `0, 0`. `sizes` holds the size of the label of each
+/// link whose label counts toward the corner.
+fn to_origin(picture: &mut Layout, sizes: &[Option<Size>]) {
     // A path is between the ranks of two nodes, so the boxes alone give the
     // left edge of the picture. A bend can be the first item of its rank, and
-    // a path can pass it a few pixels higher, so the top edge needs both.
+    // a path can pass it a few pixels higher, so the top edge needs both. A
+    // label of `sizes` can reach higher still.
     let boxes = || picture.nodes.iter().chain(picture.groups.iter().flatten());
     let points = || picture.bends.iter().chain(&picture.paths).flatten();
+    let labels = picture.labels.iter().zip(sizes);
+    let label_tops =
+        labels.filter_map(|(centre, size)| Some(centre.as_ref()?.y - size.as_ref()?.height / 2.0));
     let x = boxes().map(|r| r.x).fold(f64::INFINITY, f64::min);
     let tops = boxes().map(|r| r.y);
     let y = tops
         .chain(points().map(|point| point.y))
+        .chain(label_tops)
         .fold(f64::INFINITY, f64::min);
     if !x.is_finite() || !y.is_finite() {
         return;

@@ -45,6 +45,22 @@ const DIAGRAMS: [(&str, &str); 11] = [
     spike!("10-platform"),
 ];
 
+/// Small flows with loops. Down, the label of a loop lies along the rank,
+/// and it once lay across the middle of its box, where the other links of
+/// the box leave.
+const LOOPS: [(&str, &str); 4] = [
+    ("one loop", "A -> A: retry\nA -> B: go\n"),
+    (
+        "loops in a chain",
+        "a -> a: retry\na -> b\nb -> b: again\nb -> b: twice\nb -> c\n",
+    ),
+    (
+        "neighbours",
+        "a -> b, c\nb -> b: a long retry label\nc -> c: again\nb -> d\nc -> d\n",
+    ),
+    ("in a group", "Edge { a -> a: retry\n b }\na -> b\nb -> c\n"),
+];
+
 fn chars(text: &str) -> usize {
     text.chars().count()
 }
@@ -140,7 +156,8 @@ fn holds(r: &Rect, (column, row): (i64, i64)) -> bool {
 }
 
 /// Draws the picture, and gives each fault in words: a box on the name of a
-/// group, and a label on an arrow head or on the line of another link.
+/// group, a label on an arrow head or on the line of another link, and a
+/// label before the first row or column.
 fn faults(picture: &Picture) -> (Grid, Vec<String>) {
     let (model, bound, at) = (&picture.model, &picture.bound, &picture.layout);
     let mut grid = Grid::default();
@@ -221,6 +238,11 @@ fn faults(picture: &Picture) -> (Grid, Vec<String>) {
         let start = cell(centre.x) - n / 2;
         for column in start..start + n {
             let p = (column, cell(centre.y));
+            if column < 0 || p.1 < 0 {
+                found.push(format!(
+                    "the label {text:?} lies before the picture at {p:?}"
+                ));
+            }
             for &mark in grid.marks(p) {
                 let fault = match mark {
                     Mark::Head(_) => "an arrow head",
@@ -257,7 +279,7 @@ fn every_position_down_on_cells_is_a_whole_number() {
 #[test]
 fn no_box_covers_a_group_name_and_no_label_covers_a_head_or_a_line_down() {
     let mut all = Vec::new();
-    for (name, source) in DIAGRAMS {
+    for (name, source) in DIAGRAMS.into_iter().chain(LOOPS) {
         let (_, found) = faults(&picture(source));
         all.extend(found.into_iter().map(|fault| format!("{name}: {fault}")));
     }

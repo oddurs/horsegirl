@@ -68,3 +68,11 @@ Criterion 3: tests/cells.rs no_box_covers_a_group_name_and_no_label_covers_a_hea
 ## 2026-11-29
 
 Criterion 4: tests/cells.rs the_reference_file_down_on_cells_is_at_most_40_columns_wide passed. A drawer copied from spikes/terminal measured checkout at 37 x 68 cells; corpus widths 35 to 96, 10-platform 230.
+
+## 2026-11-29
+
+Review round 1: down on cells, the label of a loop lay across the middle of its box, where the other links leave ('A -> A: retry / A -> B: go'). loops() now moves the label off the middle by half its length and the line space, and the box keeps that room along the rank (Item::margin). to_origin counts label tops down, so no label lies before column 0; before, 'POST /checkout' in examples/checkout.horse started at column -2. cargo test -p horsegirl-core --test cells: 4 passed, with 4 loop fixtures that failed before the change. cargo test --workspace: no failure, layout.positions unchanged. The fan, both-ways and long-group-name faults are filed as BUG-232.
+
+## 2026-11-29
+
+Review round 2: scripts/task check exited 0 with the loop fix: 670 tests run, 670 passed, 1 skipped (the ignored test that main has too). layout.positions unchanged.

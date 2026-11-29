@@ -1,0 +1,42 @@
+---
+id: 232
+uid: b9a0f718-9b55-43c8-81cd-dbc70e8b1b7b
+title: Down on cells, no label covers the line of another link
+type: bug
+status: backlog
+milestone: v0.2
+created: 2026-11-29
+updated: 2026-11-29
+priority: p2
+risk: low
+surface: none
+effort: m
+area: layout
+related:
+- 203
+- 231
+- 176
+- 63
+---
+
+## Problem
+
+Top to bottom on cells (`Options::CELLS`, item 0203), a label lies along its line, so it is many cells long along the rank and one cell high. The place phase keeps room along the rank for the boxes only. The lanes of `lanes` in `crates/horsegirl-core/src/layout/route.rs` stay inside the box, and `place_label` finds no part of the path that is the label's own. So a label covers the line of another link. Left to right, a label is short along the rank, and the same inputs in px have no such fault.
+
+The test drawer of `crates/horsegirl-core/tests/cells.rs` finds these faults:
+
+- `a -> b, c, d, e: fan out label` / `b, c, d, e -> f: back in` / `a -> f: skip over`: the four `fan out label` labels and `skip over` sit on the one trunk from `a`. The drawer reports 20 faults.
+- `A -> B: one` / `B -> A: two` / `A -> B: three`: `one, three` covers the line of `B -> A`. The two lanes are 2 cells apart, and the label is 10 cells long.
+- `A very long group name indeed { X }` / `X -> Y: go` / `Y -> X: back`: `back` covers the line of `X -> Y`, which is 2 cells away.
+
+Over 300 random flows, a review of 0203 found a label on another link's line in 173 down on cells, and in 76 across on cells. Item 0203 fixed the label of a loop only: it now keeps off the middle of its box.
+
+## Proposal
+
+Down, keep room along the rank for each label: let the place phase spread the items of a rank so that each label of a fan has a part of its line of its own, and let `lanes` part two links between the same boxes by the length of the label, with the box as wide as the lanes need.
+
+## Acceptance criteria
+
+- [ ] The three inputs above are in the fixtures of `no_box_covers_a_group_name_and_no_label_covers_a_head_or_a_line_down` in `crates/horsegirl-core/tests/cells.rs`, and the test passes.
+- [ ] A test over at least 300 generated flows down on cells finds no label on the line of another link, or states the count it allows and why.
+- [ ] `crates/horsegirl-core/tests/layout.positions` does not change.

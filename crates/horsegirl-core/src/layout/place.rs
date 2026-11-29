@@ -143,8 +143,8 @@ fn limits(net: &Net, groups: &[Group], vars: &Vars) -> Limits {
     let (title, pad) = (net.title_along().max(spacing.group_pad), spacing.group_pad);
     for (i, item) in net.items.iter().enumerate() {
         if let Some(&g) = item.chain.last() {
-            limits.add(vars.top(g), i, title + item.height / 2.0);
-            limits.add(i, vars.bottom(g), pad + item.height / 2.0);
+            limits.add(vars.top(g), i, title + item.half());
+            limits.add(i, vars.bottom(g), pad + item.half());
         }
     }
     for (g, group) in groups.iter().enumerate() {
@@ -166,11 +166,11 @@ fn limits(net: &Net, groups: &[Group], vars: &Vars) -> Limits {
             let shared = shared(&a.chain, &b.chain);
             let (upper, upper_half) = match a.chain.get(shared) {
                 Some(&g) => (vars.bottom(g), 0.0),
-                None => (pair[0], a.height / 2.0),
+                None => (pair[0], a.half()),
             };
             let (lower, lower_half) = match b.chain.get(shared) {
                 Some(&g) => (vars.top(g), 0.0),
-                None => (pair[1], b.height / 2.0),
+                None => (pair[1], b.half()),
             };
             // A marker is the only item of its group in its rank, so one side
             // of a pair with a marker is the edge of a group, and the pair
