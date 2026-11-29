@@ -35,7 +35,7 @@ Commands:
   query      Answer a question about the paths and the owners of a file
   suggest    Print which lenses the facts of a file support
   theme      Check the contrast and the owner colours of a theme
-  mcp        Serve spec, check, fix and draw as MCP tools over stdio
+  mcp        Serve every command but theme as an MCP tool over stdio
   --version  Print the version
   --help     Print this help";
 

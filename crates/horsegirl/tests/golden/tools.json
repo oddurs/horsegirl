@@ -1,5 +1,271 @@
 [
   {
+    "description": "Append a fact to the text of a horsegirl file, and change no byte before it. The fact is fixed and written in canonical form. Returns the new text as source, each line added, and each statement the file states already. A fact that contradicts the file, or a file with an error, gives a refusal and the text as it was.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "fact": {
+          "description": "One or more statements to append, such as `Orders -> Postgres`.",
+          "type": "string"
+        },
+        "source": {
+          "description": "The whole text of one horsegirl file.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "fact"
+      ],
+      "type": "object"
+    },
+    "name": "add",
+    "outputSchema": {
+      "$defs": {
+        "AddRefusal": {
+          "properties": {
+            "checked": {
+              "description": "The text that the spans of `diagnostics` point into: the file, the\nfact, or the file with the fact appended. Empty when no diagnostic\ncaused the refusal.",
+              "type": "string"
+            },
+            "diagnostics": {
+              "description": "The errors that caused it, if any.",
+              "items": {
+                "$ref": "#/$defs/Diagnostic"
+              },
+              "type": "array"
+            },
+            "message": {
+              "description": "What went wrong and what to do next.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "message",
+            "diagnostics",
+            "checked"
+          ],
+          "type": "object"
+        },
+        "AddedLine": {
+          "properties": {
+            "line": {
+              "description": "The number of the line in the new `source`, counted from 1.",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "line",
+            "text"
+          ],
+          "type": "object"
+        },
+        "Confidence": {
+          "oneOf": [
+            {
+              "const": "safe",
+              "description": "`fix` applies it with no question.",
+              "type": "string"
+            },
+            {
+              "const": "suggested",
+              "description": "An agent decides.",
+              "type": "string"
+            }
+          ]
+        },
+        "Diagnostic": {
+          "description": "What is wrong in the source, where, and the fix when one exists.",
+          "properties": {
+            "code": {
+              "description": "`E`, `W` or `N` and four digits. Stable across releases.",
+              "type": "string"
+            },
+            "fix": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Fix"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The replacement. Always present; `null` when there is none."
+            },
+            "message": {
+              "description": "Names the cause and says what to do next.",
+              "type": "string"
+            },
+            "severity": {
+              "$ref": "#/$defs/Severity"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "code",
+            "severity",
+            "message",
+            "span",
+            "fix"
+          ],
+          "type": "object"
+        },
+        "Edit": {
+          "properties": {
+            "span": {
+              "$ref": "#/$defs/Span"
+            },
+            "text": {
+              "description": "Replaces the text in `span`. An empty text deletes it.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "span",
+            "text"
+          ],
+          "type": "object"
+        },
+        "Fix": {
+          "properties": {
+            "confidence": {
+              "$ref": "#/$defs/Confidence"
+            },
+            "description": {
+              "description": "What the fix does, in one sentence.",
+              "type": "string"
+            },
+            "edits": {
+              "description": "Edits against the original source. They do not overlap and are sorted.",
+              "items": {
+                "$ref": "#/$defs/Edit"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "confidence",
+            "description",
+            "edits"
+          ],
+          "type": "object"
+        },
+        "Position": {
+          "description": "Lines and columns start at 1. A column counts Unicode scalar values.",
+          "properties": {
+            "column": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "line": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "line",
+            "column"
+          ],
+          "type": "object"
+        },
+        "PresentLine": {
+          "properties": {
+            "line": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the file states it."
+            },
+            "text": {
+              "description": "The statement, in canonical form.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "line",
+            "text"
+          ],
+          "type": "object"
+        },
+        "Severity": {
+          "enum": [
+            "error",
+            "warning",
+            "note"
+          ],
+          "type": "string"
+        },
+        "Span": {
+          "description": "A range in the source. `end` is exclusive.",
+          "properties": {
+            "end": {
+              "$ref": "#/$defs/Position"
+            },
+            "start": {
+              "$ref": "#/$defs/Position"
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "added": {
+          "description": "Each line that was appended.",
+          "items": {
+            "$ref": "#/$defs/AddedLine"
+          },
+          "type": "array"
+        },
+        "present": {
+          "description": "Each statement of the fact that the file states already.",
+          "items": {
+            "$ref": "#/$defs/PresentLine"
+          },
+          "type": "array"
+        },
+        "refusal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AddRefusal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why nothing was added, or `null` when the fact was added."
+        },
+        "source": {
+          "description": "The file with each new line at its end, and every old byte before\nthem. The file as it was given when `refusal` is not `null`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "added",
+        "present",
+        "refusal"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "description": "Check the text of a horsegirl file. Returns every diagnostic with its code, span, message and fix, and the count of each severity.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -175,6 +441,323 @@
         }
       },
       "required": [
+        "diagnostics",
+        "errors",
+        "warnings",
+        "notes"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "description": "Read back what each picture of a horsegirl file shows, as draw would draw it: the count of things, groups and links, the deepest path, the busiest thing, each handoff between two owners, the drawn size, and the number of overlaps and crossings. A good picture has 0 overlaps. A file with an error gives no picture, and the diagnostics say what to fix.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "source": {
+          "description": "The whole text of one horsegirl file.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "name": "describe",
+    "outputSchema": {
+      "$defs": {
+        "Busiest": {
+          "properties": {
+            "links": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "links"
+          ],
+          "type": "object"
+        },
+        "Confidence": {
+          "oneOf": [
+            {
+              "const": "safe",
+              "description": "`fix` applies it with no question.",
+              "type": "string"
+            },
+            {
+              "const": "suggested",
+              "description": "An agent decides.",
+              "type": "string"
+            }
+          ]
+        },
+        "DescribedPicture": {
+          "description": "What one picture shows.",
+          "properties": {
+            "busiest": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Busiest"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The thing with the most links and how many it has, or `null` when the\npicture has no link."
+            },
+            "crossings": {
+              "description": "How many points two links cross at.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "deepest_path": {
+              "description": "The names on the longest chain of links, first to last. Empty when the\npicture has no link.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "groups": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "handoffs": {
+              "description": "Each link whose two ends have different `owner` values.",
+              "items": {
+                "$ref": "#/$defs/Handoff"
+              },
+              "type": "array"
+            },
+            "height": {
+              "description": "The height of the picture in pixels, without the margin of a backend.",
+              "minimum": 0,
+              "type": "number"
+            },
+            "label": {
+              "description": "The label of the picture, as `draw` gives it.",
+              "type": "string"
+            },
+            "links": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "overlaps": {
+              "description": "How many collisions the overlap check finds. A good picture has 0.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "text": {
+              "description": "The read-back as lines of text, as `horsegirl describe` prints it.",
+              "type": "string"
+            },
+            "things": {
+              "description": "The things that hold nothing.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "width": {
+              "description": "The width of the picture in pixels, without the margin of a backend.",
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "label",
+            "text",
+            "things",
+            "groups",
+            "links",
+            "deepest_path",
+            "busiest",
+            "handoffs",
+            "width",
+            "height",
+            "overlaps",
+            "crossings"
+          ],
+          "type": "object"
+        },
+        "Diagnostic": {
+          "description": "What is wrong in the source, where, and the fix when one exists.",
+          "properties": {
+            "code": {
+              "description": "`E`, `W` or `N` and four digits. Stable across releases.",
+              "type": "string"
+            },
+            "fix": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Fix"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The replacement. Always present; `null` when there is none."
+            },
+            "message": {
+              "description": "Names the cause and says what to do next.",
+              "type": "string"
+            },
+            "severity": {
+              "$ref": "#/$defs/Severity"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "code",
+            "severity",
+            "message",
+            "span",
+            "fix"
+          ],
+          "type": "object"
+        },
+        "Edit": {
+          "properties": {
+            "span": {
+              "$ref": "#/$defs/Span"
+            },
+            "text": {
+              "description": "Replaces the text in `span`. An empty text deletes it.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "span",
+            "text"
+          ],
+          "type": "object"
+        },
+        "Fix": {
+          "properties": {
+            "confidence": {
+              "$ref": "#/$defs/Confidence"
+            },
+            "description": {
+              "description": "What the fix does, in one sentence.",
+              "type": "string"
+            },
+            "edits": {
+              "description": "Edits against the original source. They do not overlap and are sorted.",
+              "items": {
+                "$ref": "#/$defs/Edit"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "confidence",
+            "description",
+            "edits"
+          ],
+          "type": "object"
+        },
+        "Handoff": {
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "from_owner": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "to_owner": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "to",
+            "from_owner",
+            "to_owner"
+          ],
+          "type": "object"
+        },
+        "Position": {
+          "description": "Lines and columns start at 1. A column counts Unicode scalar values.",
+          "properties": {
+            "column": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "line": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "line",
+            "column"
+          ],
+          "type": "object"
+        },
+        "Severity": {
+          "enum": [
+            "error",
+            "warning",
+            "note"
+          ],
+          "type": "string"
+        },
+        "Span": {
+          "description": "A range in the source. `end` is exclusive.",
+          "properties": {
+            "end": {
+              "$ref": "#/$defs/Position"
+            },
+            "start": {
+              "$ref": "#/$defs/Position"
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "diagnostics": {
+          "description": "Every diagnostic of the file.",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "errors": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "notes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pictures": {
+          "description": "One read-back for each picture that `draw` draws, in the same order.\nEmpty when the file has an error.",
+          "items": {
+            "$ref": "#/$defs/DescribedPicture"
+          },
+          "type": "array"
+        },
+        "warnings": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pictures",
         "diagnostics",
         "errors",
         "warnings",
@@ -600,11 +1183,504 @@
     }
   },
   {
+    "description": "Print the text of a horsegirl file in its one canonical form. Returns the formatted text as source, or null when the file has an error that stops the formatter, and every diagnostic of the file.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "source": {
+          "description": "The whole text of one horsegirl file.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "name": "fmt",
+    "outputSchema": {
+      "$defs": {
+        "Confidence": {
+          "oneOf": [
+            {
+              "const": "safe",
+              "description": "`fix` applies it with no question.",
+              "type": "string"
+            },
+            {
+              "const": "suggested",
+              "description": "An agent decides.",
+              "type": "string"
+            }
+          ]
+        },
+        "Diagnostic": {
+          "description": "What is wrong in the source, where, and the fix when one exists.",
+          "properties": {
+            "code": {
+              "description": "`E`, `W` or `N` and four digits. Stable across releases.",
+              "type": "string"
+            },
+            "fix": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Fix"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The replacement. Always present; `null` when there is none."
+            },
+            "message": {
+              "description": "Names the cause and says what to do next.",
+              "type": "string"
+            },
+            "severity": {
+              "$ref": "#/$defs/Severity"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "code",
+            "severity",
+            "message",
+            "span",
+            "fix"
+          ],
+          "type": "object"
+        },
+        "Edit": {
+          "properties": {
+            "span": {
+              "$ref": "#/$defs/Span"
+            },
+            "text": {
+              "description": "Replaces the text in `span`. An empty text deletes it.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "span",
+            "text"
+          ],
+          "type": "object"
+        },
+        "Fix": {
+          "properties": {
+            "confidence": {
+              "$ref": "#/$defs/Confidence"
+            },
+            "description": {
+              "description": "What the fix does, in one sentence.",
+              "type": "string"
+            },
+            "edits": {
+              "description": "Edits against the original source. They do not overlap and are sorted.",
+              "items": {
+                "$ref": "#/$defs/Edit"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "confidence",
+            "description",
+            "edits"
+          ],
+          "type": "object"
+        },
+        "Position": {
+          "description": "Lines and columns start at 1. A column counts Unicode scalar values.",
+          "properties": {
+            "column": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "line": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "line",
+            "column"
+          ],
+          "type": "object"
+        },
+        "Severity": {
+          "enum": [
+            "error",
+            "warning",
+            "note"
+          ],
+          "type": "string"
+        },
+        "Span": {
+          "description": "A range in the source. `end` is exclusive.",
+          "properties": {
+            "end": {
+              "$ref": "#/$defs/Position"
+            },
+            "start": {
+              "$ref": "#/$defs/Position"
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "diagnostics": {
+          "description": "Every diagnostic of the file as it was given.",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "errors": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "notes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The file in its one canonical form, or `null` when it has an error that stops the formatter."
+        },
+        "warnings": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source",
+        "diagnostics",
+        "errors",
+        "warnings",
+        "notes"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "description": "Answer a question about the paths and the owners of a horsegirl file: paths A to B, reaches X, from X, or owners of S. A path follows links, never a -x rule, and holds no thing twice. An answer lists at most 100 paths. A file with an error gives no answer, and the diagnostics say what to fix.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "question": {
+          "description": "`paths A to B`, `reaches X`, `from X` or `owners of S`. A name is\nwritten as a file writes it, in double quotes when it holds the word\n`to` or a `\"`.",
+          "type": "string"
+        },
+        "source": {
+          "description": "The whole text of one horsegirl file.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "question"
+      ],
+      "type": "object"
+    },
+    "name": "query",
+    "outputSchema": {
+      "$defs": {
+        "Confidence": {
+          "oneOf": [
+            {
+              "const": "safe",
+              "description": "`fix` applies it with no question.",
+              "type": "string"
+            },
+            {
+              "const": "suggested",
+              "description": "An agent decides.",
+              "type": "string"
+            }
+          ]
+        },
+        "Diagnostic": {
+          "description": "What is wrong in the source, where, and the fix when one exists.",
+          "properties": {
+            "code": {
+              "description": "`E`, `W` or `N` and four digits. Stable across releases.",
+              "type": "string"
+            },
+            "fix": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Fix"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The replacement. Always present; `null` when there is none."
+            },
+            "message": {
+              "description": "Names the cause and says what to do next.",
+              "type": "string"
+            },
+            "severity": {
+              "$ref": "#/$defs/Severity"
+            },
+            "span": {
+              "$ref": "#/$defs/Span"
+            }
+          },
+          "required": [
+            "code",
+            "severity",
+            "message",
+            "span",
+            "fix"
+          ],
+          "type": "object"
+        },
+        "Edit": {
+          "properties": {
+            "span": {
+              "$ref": "#/$defs/Span"
+            },
+            "text": {
+              "description": "Replaces the text in `span`. An empty text deletes it.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "span",
+            "text"
+          ],
+          "type": "object"
+        },
+        "Fix": {
+          "properties": {
+            "confidence": {
+              "$ref": "#/$defs/Confidence"
+            },
+            "description": {
+              "description": "What the fix does, in one sentence.",
+              "type": "string"
+            },
+            "edits": {
+              "description": "Edits against the original source. They do not overlap and are sorted.",
+              "items": {
+                "$ref": "#/$defs/Edit"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "confidence",
+            "description",
+            "edits"
+          ],
+          "type": "object"
+        },
+        "Position": {
+          "description": "Lines and columns start at 1. A column counts Unicode scalar values.",
+          "properties": {
+            "column": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "line": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "line",
+            "column"
+          ],
+          "type": "object"
+        },
+        "Severity": {
+          "enum": [
+            "error",
+            "warning",
+            "note"
+          ],
+          "type": "string"
+        },
+        "Span": {
+          "description": "A range in the source. `end` is exclusive.",
+          "properties": {
+            "end": {
+              "$ref": "#/$defs/Position"
+            },
+            "start": {
+              "$ref": "#/$defs/Position"
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "answer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The answer, one line for each path or owner, or `null` when the file has an error."
+        },
+        "diagnostics": {
+          "description": "Every diagnostic of the file.",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": "array"
+        },
+        "errors": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "notes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "warnings": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "answer",
+        "diagnostics",
+        "errors",
+        "warnings",
+        "notes"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "description": "Return the language card: the whole horsegirl language on one page. Read it before you write a file.",
     "inputSchema": {
       "properties": {},
       "type": "object"
     },
     "name": "spec"
+  },
+  {
+    "description": "List each lens on the language card and whether show <lens> draws from the facts of a horsegirl file: drawn, missing with the facts to add, or not-drawn by this version. Reads the facts that parse, so it works on a file that is not finished.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "source": {
+          "description": "The whole text of one horsegirl file.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "name": "suggest",
+    "outputSchema": {
+      "$defs": {
+        "LensState": {
+          "properties": {
+            "lens": {
+              "type": "string"
+            },
+            "missing": {
+              "description": "Each fact that the lens needs and the file does not state. Empty\nunless `state` is `missing`.",
+              "items": {
+                "$ref": "#/$defs/Need"
+              },
+              "type": "array"
+            },
+            "question": {
+              "description": "The question that the lens answers.",
+              "type": "string"
+            },
+            "state": {
+              "$ref": "#/$defs/LensUse"
+            }
+          },
+          "required": [
+            "lens",
+            "question",
+            "state",
+            "missing"
+          ],
+          "type": "object"
+        },
+        "LensUse": {
+          "oneOf": [
+            {
+              "const": "drawn",
+              "description": "`show <lens>` draws a picture.",
+              "type": "string"
+            },
+            {
+              "const": "missing",
+              "description": "The lens needs facts that the file does not state.",
+              "type": "string"
+            },
+            {
+              "const": "not-drawn",
+              "description": "This version does not draw the lens, whatever the facts.",
+              "type": "string"
+            }
+          ]
+        },
+        "Need": {
+          "oneOf": [
+            {
+              "const": "links",
+              "description": "A link, written with `->`.",
+              "type": "string"
+            },
+            {
+              "const": "story",
+              "description": "A story, written as `story <name> { ... }`.",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "lenses": {
+          "description": "One entry for each lens on the language card, in the order of the card.",
+          "items": {
+            "$ref": "#/$defs/LensState"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "lenses"
+      ],
+      "type": "object"
+    }
   }
 ]
