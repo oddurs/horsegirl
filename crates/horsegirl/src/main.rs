@@ -5,10 +5,11 @@ use std::process::ExitCode;
 use horsegirl_core::add::add;
 use horsegirl_core::check::{check, fix_all};
 use horsegirl_core::diagnostic::{Diagnostic, LineIndex, Severity};
+use horsegirl_core::model::lower;
 use horsegirl_core::picture::{Picture, pictures};
+use horsegirl_core::syntax::parse;
 use horsegirl_core::theme::{self, Theme};
-use horsegirl_core::{describe, format};
-use horsegirl_core::{model, suggest as lenses, syntax};
+use horsegirl_core::{describe, format, model, query, suggest as lenses, syntax};
 
 mod mcp;
 
@@ -31,6 +32,7 @@ Commands:
   add        Append a fact to a file and change no other byte
   draw       Draw a file as SVG
   describe   Print what each picture of a file shows, and its faults
+  query      Answer a question about the paths and the owners of a file
   suggest    Print which lenses the facts of a file support
   theme      Check the contrast and the owner colours of a theme
   mcp        Serve spec, check, fix and draw as MCP tools over stdio
@@ -139,6 +141,23 @@ A file with an error gives no picture: describe names each error and exits 1.
   --json  Print each picture as one JSON object on one line, in the order of
           the `show` lines, and each diagnostic as JSON on standard error.";
 
+const QUERY_USAGE: &str = "\
+Usage: horsegirl query QUESTION [FILE]
+
+Answers QUESTION about FILE, one line for each path or owner. QUESTION is one
+of these forms. Write a name as a file writes it, in double quotes when it
+holds the word `to` or a `\"`.
+
+  paths A to B   every path from A to B
+  reaches X      every path to X from a thing that no link reaches
+  from X         every path from X to a thing that links to nothing
+  owners of S    the owners of the things in story S, in step order
+
+A path follows links, never a `-x` rule, and holds no thing twice. An answer
+lists at most 100 paths. A file with an error gives no answer: query names
+each error and exits 1. A question that is none of the forms, or a name that
+is no thing or story, exits 2.";
+
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let command = args.next();
@@ -163,6 +182,7 @@ fn main() -> ExitCode {
         Some("describe") => run("describe", DESCRIBE_USAGE, &[], rest, |options| {
             describe(&options)
         }),
+        Some("query") => query_command(rest),
         Some("suggest") => run("suggest", SUGGEST_USAGE, &[], rest, |options| {
             suggest(&options)
         }),
@@ -233,7 +253,7 @@ struct Input {
 
 /// Reads the command line of `name` and its input, then runs `command`.
 ///
-/// Every command but `fmt` takes `--json`. `extra` names the other options of
+/// Every command but `fmt` and `query` takes `--json`. `extra` names the other options of
 /// the command: `--check` and `--write` are switches, and every other one takes a value.
 fn run(
     name: &str,
@@ -258,7 +278,7 @@ fn run(
                 println!("{usage}");
                 return ExitCode::SUCCESS;
             }
-            "--json" if name != "fmt" => json = true,
+            "--json" if !["fmt", "query"].contains(&name) => json = true,
             "--check" if extra.contains(&"--check") => check = true,
             "--write" if extra.contains(&"--write") => write = true,
             option if extra.contains(&option) => {
@@ -575,6 +595,54 @@ fn describe(options: &Options) -> ExitCode {
         println!("{}", read.text());
     }
     ExitCode::SUCCESS
+}
+
+/// `query QUESTION [FILE]`: the question comes first, and is read before the
+/// file, so a mistake in it is named first.
+fn query_command(mut args: Vec<String>) -> ExitCode {
+    let question = match args.first().map(String::as_str) {
+        Some("--help" | "-h") => {
+            println!("{QUERY_USAGE}");
+            return ExitCode::SUCCESS;
+        }
+        Some(_) => args.remove(0),
+        None => {
+            eprintln!("horsegirl query: give a question\n\n{QUERY_USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    let question = match query::parse(&question) {
+        Ok(question) => question,
+        Err(message) => {
+            eprintln!("horsegirl query: {message}");
+            return ExitCode::from(2);
+        }
+    };
+    run("query", QUERY_USAGE, &[], args, |options| {
+        let input = &options.input;
+        let diagnostics = check(&input.source);
+        eprint!("{}", report(input, &diagnostics, false));
+        let count = errors(&diagnostics);
+        if count > 0 {
+            let s = if count == 1 { "" } else { "s" };
+            eprintln!(
+                "\nhorsegirl query: {} has {count} error{s}, so it gives no answer. Fix each error above and query again.",
+                input.label
+            );
+            return ExitCode::FAILURE;
+        }
+        let model = lower(&parse(&input.source).tree);
+        match query::answer(&model, &question) {
+            Ok(answer) => {
+                println!("{answer}");
+                ExitCode::SUCCESS
+            }
+            Err(message) => {
+                eprintln!("horsegirl query: {message}");
+                ExitCode::from(2)
+            }
+        }
+    })
 }
 
 fn suggest(options: &Options) -> ExitCode {

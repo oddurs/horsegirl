@@ -7,6 +7,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `horsegirl query QUESTION [FILE]` answers four questions: `paths A to B`,
+  `reaches X`, `from X` and `owners of S`. A path follows links, never a `-x`
+  rule, and holds no thing twice. `reaches` starts each path at a thing that
+  no link reaches. `owners of S` lists the owners of a story in step order. A
+  question that is none of the forms exits 2 and lists them.
+  `horsegirl_core::query` holds the questions and their answers.
 - `horsegirl suggest [--json] [FILE]` prints one line for each lens on the
   language card: `drawn`, `needs` the facts it lacks, or `not drawn by this
   version`. `sequence` and `lanes` need a story, and the line says to add

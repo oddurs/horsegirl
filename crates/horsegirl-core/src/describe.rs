@@ -266,7 +266,7 @@ fn busiest<'a>(links: &[(&'a str, &'a str)]) -> Option<(&'a str, usize)> {
 
 /// A name as a file writes it: in quotes when a bare name would read as
 /// something else, so a name such as `Hub, main` stays one name in the text.
-fn written(name: &str) -> String {
+pub(crate) fn written(name: &str) -> String {
     if format::bare(name) {
         name.to_owned()
     } else {

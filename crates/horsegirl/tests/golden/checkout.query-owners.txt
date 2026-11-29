@@ -1,0 +1,5 @@
+Apps: Web app
+Platform: API gateway, Postgres, Events
+Commerce: Orders, Payments
+Growth: Notify
+External: Email provider

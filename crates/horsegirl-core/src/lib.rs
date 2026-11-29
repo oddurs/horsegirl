@@ -10,7 +10,8 @@
 //! facts to the channels of a picture, the scene of positioned
 //! shapes that every backend draws, the overlap detector that reads a scene,
 //! the read-back that states a scene as text, the SVG backend that draws
-//! it, and the pictures of a file, one for each `show` line.
+//! it, the pictures of a file, one for each `show` line, and the questions
+//! about paths and owners that a file answers.
 
 pub mod add;
 pub mod check;
@@ -23,6 +24,7 @@ pub mod lens;
 pub mod model;
 pub mod overlap;
 pub mod picture;
+pub mod query;
 pub mod scene;
 pub mod suggest;
 pub mod svg;
