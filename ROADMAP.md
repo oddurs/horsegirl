@@ -61,7 +61,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`LENS-58`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-58-lanes.md) lanes <sup>lens · p0 · lens</sup>
 - [ ] [`0060`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0060-suggest-which-lenses-these-facts-support.md) suggest: which lenses these facts support <sup>feature · p1 · describe</sup>
 - [ ] [`0061`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0061-query-ask-the-facts-about-paths-and-owners.md) query: ask the facts about paths and owners <sup>feature · p1 · describe</sup>
-- [ ] [`0062`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0062-add-append-a-fact-without-rewriting-the-file.md) add: append a fact without rewriting the file <sup>feature · p1 · cli</sup>
 - [ ] [`0063`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0063-a-text-backend-for-terminals.md) A text backend for terminals <sup>feature · p1 · render</sup>
 - [ ] [`0064`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0064-read-mermaid-flowcharts.md) Read Mermaid flowcharts <sup>feature · p0 · interop</sup>
 - [ ] [`0065`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0065-write-mermaid-for-hosts-that-do-not-know-horsegirl.md) Write Mermaid for hosts that do not know horsegirl <sup>feature · p0 · interop</sup>
@@ -88,6 +87,7 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`SPIKE-188`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-188-how-does-the-benchmark-state-an-intent-and-score-a-read-back-against-it-with-no-judge.md) How does the benchmark state an intent and score a read-back against it with no judge? <sup>spike · p1 · bench</sup>
 - [ ] [`SPIKE-194`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-194-how-do-the-parts-of-a-mermaid-sequence-diagram-map-to-a-story.md) How do the parts of a Mermaid sequence diagram map to a story? <sup>spike · p1 · interop</sup>
 - [ ] [`0195`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0195-read-mermaid-sequence-diagrams-into-a-story.md) Read Mermaid sequence diagrams into a story <sup>feature · p1 · interop</sup>
+- [ ] [`0062`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0062-add-append-a-fact-without-rewriting-the-file.md) add: append a fact without rewriting the file <sup>feature · p1 · cli</sup>
 
 ## v0.3 — Canter
 

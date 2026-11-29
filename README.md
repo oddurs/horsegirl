@@ -62,6 +62,7 @@ horsegirl check shop.horse         # every diagnostic, each with its fix
 horsegirl check --json shop.horse  # the same, one JSON object per line
 horsegirl fix shop.horse           # apply every safe fix in place
 horsegirl fmt shop.horse           # print the one canonical form
+horsegirl add shop.horse 'A -> B'  # append a fact, change no other byte
 horsegirl draw shop.horse          # write shop.svg beside the file
 ```
 

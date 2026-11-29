@@ -26,6 +26,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   tritanopia. It prints each measure that fails and exits 1.
 - The library adds `theme::Theme`, `theme::check`, `theme::contrast` and
   `svg::draw_with`, which draws in a theme.
+- `horsegirl add FILE FACT` appends a fact to a file in canonical form and
+  changes no byte before it. It fixes the fact first, so `A -> B -> C` adds
+  `A -> B` and `B -> C`. It skips a statement that the file makes already and
+  prints the line where the file states it. It exits 1, and leaves the file as
+  it is, when the file or the fact has an error, or when the fact gives a key a
+  second value. `horsegirl_core::add::add` is the same operation on a string.
 
 ### Changed
 

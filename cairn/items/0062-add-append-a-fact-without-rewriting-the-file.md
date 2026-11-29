@@ -3,13 +3,15 @@ id: 62
 uid: 91ccbf98-b99a-41d6-8608-38f1a294311f
 title: 'add: append a fact without rewriting the file'
 type: feature
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 depends_on:
 - 29
 - 37
 created: 2026-11-25
-updated: 2026-11-28
+updated: 2026-11-29
 priority: p1
 risk: low
 surface: cli
