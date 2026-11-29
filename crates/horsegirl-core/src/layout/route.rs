@@ -90,6 +90,10 @@ pub(super) struct Bands {
     /// Each group that spans the corridor and holds neither end of the link.
     /// A label there reads as a label of that group.
     pub others: Vec<(f64, f64)>,
+    /// Each group box that the link stops at the border of, from a port
+    /// inside it (ADR-191). The part of the line inside is not drawn, so a
+    /// label there is as bad as a label across a border.
+    pub cut: Vec<(f64, f64)>,
 }
 
 /// Routes every step. `labels` gives, for each step, the size of the label
@@ -338,22 +342,114 @@ type Joined = Vec<(usize, (f64, Size))>;
 /// joins the line of such a label: the step arrives at the item of the label
 /// at the height where the label's step arrives. Each step comes with that
 /// height and the size of the label.
+///
+/// Neighbouring tracks are [`BEND_GAP`] apart. A label centred on its own
+/// track is wider than that, so the line of a neighbouring trunk that runs
+/// beside the whole upright line crosses it wherever it goes. The upright
+/// line of a link to a group can be short: the link stops at the border of
+/// the group (ADR-191). The tracks on each side of such a label then stand
+/// out of its reach, and the corridor is placed again. The wider tracks are
+/// kept only when fewer labels lie in a band, or as many and fewer labels
+/// are crossed.
 fn corridor(
     net: &Net,
     steps: &[usize],
     routes: &mut Routes,
-    (labels, bands, free, partners): Given,
+    given: Given,
     rank: usize,
 ) -> (Joined, (usize, usize)) {
     let trunks = trunks(net, steps, &routes.from, &routes.into);
-    let glued = beside_lanes(&trunks, routes, partners);
-    let tracks = tracks(&trunks, &routes.into, free, &glued);
+    let glued = beside_lanes(&trunks, routes, given.3);
+    let tracks = tracks(&trunks, &routes.into, given.2, &glued);
     let used = tracks.iter().map(|track| track + 1).max().unwrap_or(0);
+    let mut spacing = vec![BEND_GAP; used.saturating_sub(1)];
+    let (joined, crossed, (banded, on_track)) = lay_corridor(
+        net,
+        steps,
+        routes,
+        given,
+        rank,
+        (&trunks, &tracks, &spacing),
+    );
+    if crossed.0 == 0 {
+        return (joined, crossed);
+    }
+    for (step, size) in on_track {
+        let Some(trunk) = trunks.iter().position(|trunk| trunk.steps.contains(&step)) else {
+            continue;
+        };
+        // The label of a neighbouring trunk can need the same short line.
+        let other = steps
+            .iter()
+            .filter(|&&other| other != step)
+            .filter_map(|&other| given.0[other])
+            .map(|other| f64::midpoint(size.width, other.width) + LABEL_SPACE);
+        let reach = other.fold(Obstacles::reach(size).0, f64::max);
+        let track = tracks[trunk];
+        for at in [track.checked_sub(1), Some(track)].into_iter().flatten() {
+            if let Some(space) = spacing.get_mut(at) {
+                *space = space.max(reach);
+            }
+        }
+    }
+    if spacing.iter().all(|&space| space - BEND_GAP == 0.0) {
+        return (joined, crossed);
+    }
+    let before = (
+        steps
+            .iter()
+            .map(|&step| routes.track[step])
+            .collect::<Vec<_>>(),
+        steps
+            .iter()
+            .map(|&step| routes.labels[step])
+            .collect::<Vec<_>>(),
+        routes.gaps[rank],
+    );
+    let wide = lay_corridor(
+        net,
+        steps,
+        routes,
+        given,
+        rank,
+        (&trunks, &tracks, &spacing),
+    );
+    if (wide.2.0, wide.1.0) < (banded, crossed.0) {
+        return (wide.0, wide.1);
+    }
+    for (i, &step) in steps.iter().enumerate() {
+        routes.track[step] = before.0[i];
+        routes.labels[step] = before.1[i];
+    }
+    routes.gaps[rank] = before.2;
+    (joined, crossed)
+}
+
+/// The count of the labels that lie in a band of a border, and each step of
+/// a label that a line crosses where the label is centred on the track of
+/// the step, with the size of the label.
+type Misplaced = (usize, Vec<(usize, Size)>);
+
+/// Places the trunks of a corridor on their tracks, `spacing` apart, and
+/// places each label of the corridor, as [`corridor`] describes.
+fn lay_corridor(
+    net: &Net,
+    steps: &[usize],
+    routes: &mut Routes,
+    (labels, bands, _, _): Given,
+    rank: usize,
+    (trunks, tracks, spacing): (&[Trunk], &[usize], &[f64]),
+) -> (Joined, (usize, usize), Misplaced) {
+    let mut across = vec![0.0];
+    for &space in spacing {
+        across.push(across[across.len() - 1] + space);
+    }
+    let spread = across[across.len() - 1];
     for &step in steps {
         routes.track[step] = None;
     }
-    for (trunk, &track) in trunks.iter().zip(&tracks) {
-        let offset = (real(track) - real(used - 1) / 2.0) * BEND_GAP;
+    for (trunk, &track) in trunks.iter().zip(tracks) {
+        let offset = across[track] - spread / 2.0;
         for &step in &trunk.steps {
             routes.track[step] = Some(offset);
         }
@@ -366,14 +462,15 @@ fn corridor(
         .map(|size| size.width)
         .fold(0.0, f64::max);
     let label_room = if widest > 0.0 {
-        widest + 2.0 * LABEL_PAD + real(used.saturating_sub(1)) * BEND_GAP
+        widest + 2.0 * LABEL_PAD + spread
     } else {
         0.0
     };
-    let mut gap = RANK_GAP.max(real(used + 1) * BEND_GAP).max(label_room);
+    let mut gap = RANK_GAP.max(spread + 2.0 * BEND_GAP).max(label_room);
     let mut placed: Vec<(Point, Size)> = Vec::new();
     let mut joined = Vec::new();
     let mut crossed = (0, 0);
+    let mut misplaced = (0, Vec::new());
     let at = |step: usize| (routes.from[step], routes.into[step], routes.track[step]);
     for &step in steps {
         let Some(size) = labels[step] else { continue };
@@ -386,11 +483,19 @@ fn corridor(
         gap = gap.max(2.0 * (centre.x.abs() + size.width / 2.0 + LABEL_PAD));
         placed.push((centre, size));
         routes.labels[step] = Some(centre);
+        let half = size.height / 2.0;
+        let mut borders = bands[step].borders.iter().chain(&bands[step].cut);
+        let banded =
+            borders.any(|&(top, bottom)| top - half < centre.y && centre.y < bottom + half);
+        misplaced.0 += usize::from(banded);
         if cost == (0, 0) {
             continue;
         }
         crossed.0 += usize::from(cost.0 > 0);
         crossed.1 += usize::from(cost.0 == 0);
+        if cost.0 > 0 && routes.track[step] == Some(centre.x) {
+            misplaced.1.push((step, size));
+        }
         // The line of the label from its track to the item is the place
         // that a joining step takes from it.
         let into = routes.into[step];
@@ -409,7 +514,7 @@ fn corridor(
         );
     }
     routes.gaps[rank] = gap;
-    (joined, crossed)
+    (joined, crossed, misplaced)
 }
 
 /// Each trunk that holds a step of a lane, the trunk of the step of the
@@ -621,9 +726,19 @@ fn place_label(
     gap: f64,
 ) -> (Point, (usize, usize)) {
     let (from, into, track) = step;
+    // The middle of the part of the upright line that is drawn.
+    let (mut top, mut bottom) = (from.min(into), from.max(into));
+    for &(low, high) in &bands.cut {
+        if (low..=high).contains(&top) {
+            top = top.max(high);
+        }
+        if (low..=high).contains(&bottom) {
+            bottom = bottom.min(low);
+        }
+    }
     let first = Point {
         x: track.unwrap_or(0.0),
-        y: f64::midpoint(from, into),
+        y: f64::midpoint(top, bottom),
     };
     // Every place that the label can take is on its own path, so a line that
     // stays out of reach of the path can never cross the label. Most lines of
@@ -650,7 +765,10 @@ fn place_label(
         let mut bands = bands.iter();
         bands.any(|&(top, bottom)| top - half < at.y && at.y < bottom + half)
     };
-    let in_bands = |at: &Point| (within(&bands.borders, at), within(&bands.others, at));
+    let in_bands = |at: &Point| {
+        let across = within(&bands.borders, at) || within(&bands.cut, at);
+        (across, within(&bands.others, at))
+    };
     if obstacles.clear(&first) && in_bands(&first) == (false, false) {
         let cost = obstacles.cost(&first, 1);
         if cost == (0, 0) {
@@ -872,7 +990,7 @@ fn heights(size: Size, placed: &[(Point, Size)], others: &[Line], bands: &Bands)
         let reach = f64::midpoint(size.height, other_size.height) + LABEL_SPACE;
         ys.extend([other.y - reach, other.y + reach]);
     }
-    for &(top, bottom) in bands.borders.iter().chain(&bands.others) {
+    for &(top, bottom) in bands.borders.iter().chain(&bands.others).chain(&bands.cut) {
         ys.extend([top - half - LABEL_CLEAR, bottom + half + LABEL_CLEAR]);
     }
     let reach = half + LINE_SPACE;

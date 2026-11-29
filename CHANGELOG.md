@@ -123,6 +123,13 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A link to a group whose things other links put on both sides of the other
+  end, as in `Orders -> Audit`, `Audit -> Payments` and `Audit -> Services`
+  with `Services { Orders, Payments }`, ends on the top or the bottom border of
+  the group box. Before, the arrow ended inside the box. Its label stays on the
+  part of the line outside the box. When a label on a short upright line has no
+  place that another line does not cross, the tracks beside it stand further
+  apart.
 - The SVG of a fan of 400 labelled links out of one thing and 400 into another
   is 363,408 bytes, not 2.2 MB. A label on a line that many links share no
   longer cuts the line of each of them. A test holds the size at 400,000 bytes

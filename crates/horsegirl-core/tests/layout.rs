@@ -324,17 +324,17 @@ fn faults(graph: &Graph, picture: &Layout) -> Vec<String> {
     for (link, &(from_end, to_end)) in graph.links.iter().enumerate() {
         let (from, to) = (name(from_end), name(to_end));
         let path = &picture.paths[link];
-        let (Some(start), Some(end)) = (path.first(), path.last()) else {
+        if path.is_empty() {
             faults.push(format!("link {from} -> {to} has no path"));
             continue;
-        };
+        }
         if path
             .windows(2)
             .any(|pair| (pair[0].x - pair[1].x) * (pair[0].y - pair[1].y) != 0.0)
         {
             faults.push(format!("link {from} -> {to} has a slanted part: {path:?}"));
         }
-        if !joins(graph, picture, (from_end, to_end), (start, end)) {
+        if !joins(picture, (from_end, to_end), path) {
             faults.push(format!(
                 "link {from} -> {to} does not join its boxes: {path:?}"
             ));
@@ -349,36 +349,35 @@ fn faults(graph: &Graph, picture: &Layout) -> Vec<String> {
 
 /// Both ends of a path are on the boxes of the two ends of its link.
 ///
-/// A group with nodes on both sides of the other end has no rank where the
-/// link can meet its border, so the link may end inside the group box.
-fn joins(graph: &Graph, picture: &Layout, ends: (End, End), points: (&Point, &Point)) -> bool {
-    let rect = |end: End| match end {
-        End::Node(node) => picture.nodes[node],
-        End::Group(group) => picture.groups[group].unwrap(),
+/// A node end is on the left or the right side of its box. A group end is on
+/// any side of the group box, and no point of the path is inside the box: a
+/// group with nodes on both sides of the other end meets the link at its top
+/// or its bottom (ADR-191).
+fn joins(picture: &Layout, ends: (End, End), path: &[Point]) -> bool {
+    let meets = |point: &Point, end: End| match end {
+        End::Node(node) => on_border(point, &picture.nodes[node]),
+        End::Group(group) => {
+            let r = picture.groups[group].unwrap();
+            on_edge(point, &r) && path.iter().all(|point| !within(point, &r))
+        }
     };
-    let held = |end: End| -> Vec<usize> {
-        let inside = |node: &usize| match end {
-            End::Node(n) => *node == n,
-            End::Group(g) => around(graph, graph.nodes[*node].group).contains(&g),
-        };
-        (0..graph.nodes.len()).filter(inside).collect()
+    let (Some(start), Some(end)) = (path.first(), path.last()) else {
+        return false;
     };
-    let span = |end: End| {
-        let ranks = held(end).into_iter().map(|node| picture.ranks[node]);
-        ranks.fold((usize::MAX, 0), |(low, high), r| (low.min(r), high.max(r)))
-    };
-    let ((a_low, a_high), (b_low, b_high)) = (span(ends.0), span(ends.1));
-    let apart = a_high < b_low || b_high < a_low;
-    let meets = |point: &Point, end: End| {
-        on_border(point, &rect(end)) || !apart && within(point, &rect(end))
-    };
-    meets(points.0, ends.0) && meets(points.1, ends.1)
+    meets(start, ends.0) && meets(end, ends.1)
 }
 
 /// A point is on the left or the right side of a box.
 fn on_border(point: &Point, r: &Rect) -> bool {
     let on_side = (point.x - r.x).abs() < 1e-6 || (point.x - r.x - r.width).abs() < 1e-6;
     on_side && r.y < point.y && point.y < r.y + r.height
+}
+
+/// A point is on a side of a box, and not at a corner.
+fn on_edge(point: &Point, r: &Rect) -> bool {
+    let on_top = (point.y - r.y).abs() < 1e-6 || (point.y - r.y - r.height).abs() < 1e-6;
+    let across = r.x < point.x && point.x < r.x + r.width;
+    on_border(point, r) || on_top && across
 }
 
 fn rank_of(flow: &Flow, picture: &Layout, name: &str) -> usize {
@@ -1709,6 +1708,38 @@ fn a_link_from_a_group_starts_at_the_border_of_the_group_box() {
     assert!(collisions.is_empty(), "{collisions:#?}");
 }
 
+// `Orders -> Audit` and `Audit -> Payments` rank `Audit` between the two
+// things of `Services`, so no rank of the group faces `Audit`. ADR-191: the
+// link still ends on the side of the group box that faces `Audit`, here its
+// top, and never enters the box.
+#[test]
+fn a_link_to_a_group_that_other_links_split_ends_on_the_side_that_faces_it() {
+    let source = "Orders -> Audit\nAudit -> Payments\nAudit -> Services\n\
+                  Services {\n  Orders, Payments\n}\n";
+    for labelled in [false, true] {
+        let source = if labelled {
+            source.replace("Audit -> Services", "Audit -> Services: logs")
+        } else {
+            source.to_owned()
+        };
+        let flow = flow(&source);
+        let picture = layout(&flow.graph, None);
+        assert_eq!(flow.graph.links[2], (End::Node(1), End::Group(0)));
+        let group = group_box(&flow, &picture, "Services");
+        let audit = picture.nodes[1];
+        assert!(audit.y + audit.height < group.y, "{audit:?} {group:?}");
+        let path = &picture.paths[2];
+        let end = path.last().unwrap();
+        assert_eq!(end.y, group.y, "{path:?}");
+        assert!(group.x < end.x && end.x < group.x + group.width, "{path:?}");
+        assert!(path.iter().all(|point| !within(point, &group)), "{path:?}");
+        let faults = faults(&flow.graph, &picture);
+        assert!(faults.is_empty(), "{faults:#?}");
+        let collisions = collisions(&flow, &picture, &[]);
+        assert!(collisions.is_empty(), "{collisions:#?}");
+    }
+}
+
 // `Web -> Services` closes a loop through `Orders -> Web`, so the link turns
 // and starts at the right side of `Services`. A link between two groups and
 // a link to a group inside a group meet only the borders of their ends.
@@ -1804,7 +1835,9 @@ fn no_generated_graph_with_links_to_groups_has_a_fault() {
         let collisions = collisions(&flow, &picture, &allowed);
         assert!(collisions.is_empty(), "graph {round}: {collisions:#?}");
     }
-    // The causes of `no_generated_graph_has_a_fault`.
+    // The causes of `no_generated_graph_has_a_fault`. A link to a group that
+    // other links split stops at the border of the group box (ADR-191), so
+    // its label has less of its line to sit on: the count rose from 10.
     assert_eq!(opposite, 0, "labels on a line of a link back");
-    assert!(trunks <= 10, "{trunks} labels on a line of a trunk");
+    assert!(trunks <= 17, "{trunks} labels on a line of a trunk");
 }
