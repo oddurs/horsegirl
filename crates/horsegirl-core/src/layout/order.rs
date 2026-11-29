@@ -20,8 +20,9 @@ use super::{Group, Item, Net, real};
 
 const ROUNDS: usize = 24;
 
-/// The result is the work of the pass search.
-pub(super) fn order(net: &mut Net, groups: &[Group]) -> usize {
+/// The result is the work of the pass search, and the best order of the
+/// sweeps, before the exchange of neighbours and the pass search.
+pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>) {
     let count = net.items.len();
     let mut before = vec![Vec::new(); count];
     let mut after = vec![Vec::new(); count];
@@ -85,12 +86,12 @@ pub(super) fn order(net: &mut Net, groups: &[Group]) -> usize {
             best_keys.clone_from(&keys);
         }
     }
-    net.layers = best;
+    net.layers.clone_from(&best);
     // Once, on the best order only. A round that sweeps from untangled ranks
     // takes another path, and the best of those can have more crossings than
     // the best of plain sweeps.
     untangle(net, &before, &after);
-    keep_out(net, groups, &best_keys)
+    (keep_out(net, groups, &best_keys), best)
 }
 
 /// Exchanges two neighbouring entries of a rank where that leaves fewer
