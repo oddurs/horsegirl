@@ -1,0 +1,12 @@
+flowchart LR
+    subgraph Frontend
+        Web
+        Mobile
+    end
+    subgraph Backend
+        API
+        Jobs
+    end
+    Web --> API
+    Mobile --> API
+    API --> Jobs

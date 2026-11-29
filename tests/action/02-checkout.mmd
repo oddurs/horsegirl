@@ -1,0 +1,5 @@
+graph TD
+    Cart --> Checkout
+    Checkout --> Payments
+    Payments -->|charge| Bank
+    Checkout --> Orders

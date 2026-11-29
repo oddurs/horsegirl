@@ -102,6 +102,46 @@ jobs:
           node-version-file: site/.node-version
       - run: scripts/task test:core
 
+  # The GitHub Action in action.yml, run as a user runs it, on the binary of
+  # this checkout: the latest release may predate what the action needs.
+  action:
+    runs-on: ubuntu-latest
+    # actions: read lets the job download its own artifact by id.
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo build --locked -p horsegirl
+      - id: horsegirl
+        uses: ./
+        with:
+          path: tests/action
+          horsegirl: target/debug/horsegirl
+      # By id, not by name: a lookup by name lists the artifacts of the run,
+      # and that list can lag behind an upload of the same job.
+      - name: The artifact holds one picture for each file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ steps.horsegirl.outputs.artifact-id }}
+          PICTURES: ${{ steps.horsegirl.outputs.pictures }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" >pictures.zip
+          files=$(find tests/action -name '*.mmd' -o -name '*.horse' | wc -l)
+          svgs=$(unzip -Z1 pictures.zip | grep -c '\.svg$')
+          echo "$files files, $svgs pictures in the artifact, $PICTURES by the action"
+          test "$files" -eq 10 && test "$svgs" -eq 10 && test "$PICTURES" -eq 10
+
   # Not in `required`: a pull request skips it. The check job already builds
   # the site, so `required` covers the build.
   deploy:
@@ -153,7 +193,7 @@ jobs:
 
   required:
     if: always()
-    needs: [check, core-macos, pr-title, changelog]
+    needs: [check, core-macos, action, pr-title, changelog]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed

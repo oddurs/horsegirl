@@ -1,0 +1,6 @@
+flowchart LR
+    API --> Queue
+    Queue --> Worker
+    Worker --> Database
+    Worker -->|on failure| Retry[Retry queue]
+    Retry --> Worker

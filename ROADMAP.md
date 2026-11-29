@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 41 done
+`··········` 0% · 0 of 44 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -56,11 +56,14 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`0217`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0217-convert-is-an-mcp-tool-and-a-function-of-the-npm-package.md) convert is an MCP tool and a function of the npm package <sup>feature · p2 · interop</sup>
 - [ ] [`BUG-222`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-222-a-command-whose-reader-closes-the-pipe-exits-quietly.md) A command whose reader closes the pipe exits quietly <sup>bug · p2 · cli</sup>
 - [ ] [`0223`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0223-the-mcp-draw-tool-and-the-npm-package-write-mermaid.md) The MCP draw tool and the npm package write Mermaid <sup>feature · p2 · interop</sup>
+- [ ] [`0225`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0225-draw-names-a-line-of-the-mermaid-file-for-each-diagnostic-of-a-mmd-file.md) draw names a line of the Mermaid file for each diagnostic of a .mmd file <sup>feature · p2 · interop</sup>
+- [ ] [`0226`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0226-the-github-action-commits-the-pictures-back-to-the-branch.md) The GitHub Action commits the pictures back to the branch <sup>feature · p2 · workflow</sup>
 - [ ] [`BUG-227`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-227-a-report-of-many-diagnostics-on-one-long-line-stays-small.md) A report of many diagnostics on one long line stays small <sup>bug · p2 · cli</sup>
+- [ ] [`0229`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0229-a-release-moves-the-tag-v0-minor-so-a-workflow-can-pin-the-action-to-a-minor-version.md) A release moves the tag v0.<minor> so a workflow can pin the action to a minor version <sup>chore · p2 · release</sup>
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 20 done · due 2027-03-31
+`··········` 0% · 0 of 19 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -71,7 +74,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0063`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0063-a-text-backend-for-terminals.md) A text backend for terminals <sup>feature · p1 · render</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 - [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>
-- [ ] [`0071`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0071-a-github-action-that-checks-and-draws-every-file.md) A GitHub Action that checks and draws every file <sup>feature · p0 · workflow</sup>
 - [ ] [`0074`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0074-a-reference-page-for-every-lens.md) A reference page for every lens <sup>docs · p1 · site</sup>
 - [ ] [`0121`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0121-convert-mermaid-labels-that-a-bare-name-cannot-hold.md) Convert Mermaid labels that a bare name cannot hold <sup>feature · p2 · interop</sup>
 - [ ] [`0185`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0185-show-of-names-a-story-that-exists-and-a-story-keeps-the-right-fix-for-a-colon.md) show of names a story that exists, and a story keeps the right fix for a colon <sup>feature · p0 · model</sup>

@@ -7,6 +7,14 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A GitHub Action at the root of the repository checks every `.horse` and
+  `.mmd` file and uploads the SVG pictures as the artifact
+  `horsegirl-pictures`. A workflow uses it with
+  `uses: oddurs/horsegirl@v0.2.0`. Each error and warning becomes an
+  annotation on its line, and a file with an error fails the job. Two files
+  that give one picture path fail the job. The inputs `path`, `version`, `horsegirl` and `artifact`
+  choose the directory, the release, a binary built before and the artifact
+  name. `docs/action.md` states the action.
 - `horsegirl draw --to mermaid` writes a Mermaid block for a host that renders
   Mermaid and not horsegirl, such as a README on GitHub. The flow lens becomes a
   `flowchart LR`, and `show sequence of S` becomes a `sequenceDiagram`. Each

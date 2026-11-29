@@ -1,0 +1,142 @@
+#!/bin/sh
+# The work of the GitHub Action in action.yml: checks and draws every .horse
+# and .mmd file under a directory, and writes the SVG pictures to a second
+# directory at the same relative paths. Each diagnostic becomes a workflow
+# command, so GitHub shows it as an annotation on its line.
+#
+#   scripts/action-draw HORSEGIRL SOURCE OUT
+#
+# HORSEGIRL is the binary, SOURCE the directory to search and OUT the
+# directory for the pictures. Exits 1 when a file has an error or does not
+# draw, after it has drawn every other file. jq reads the JSON diagnostics.
+set -eu
+
+[ $# -eq 3 ] || {
+  echo "usage: scripts/action-draw HORSEGIRL SOURCE OUT" >&2
+  exit 2
+}
+horsegirl=$1
+source=${2%/}
+out=${3%/}
+
+command -v jq >/dev/null 2>&1 || {
+  echo "::error::The horsegirl action needs jq to read the diagnostics. Install jq before this step."
+  exit 1
+}
+
+version=$("$horsegirl" --version)
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# A sorted list, so the log and the annotations come in the same order on
+# every run.
+find "$source" -type d \( -name .git -o -name node_modules -o -name target \) -prune \
+  -o -type f \( -name '*.horse' -o -name '*.mmd' \) -print | LC_ALL=C sort >"$tmp/files"
+if [ ! -s "$tmp/files" ]; then
+  echo "::warning::No .horse or .mmd file is under $source. Set the path input to the directory that holds them."
+  exit 0
+fi
+
+# horsegirl 0.1.0 has no convert, so it cannot read a .mmd file.
+if grep -q '\.mmd$' "$tmp/files" && ! "$horsegirl" convert --help >/dev/null 2>&1; then
+  echo "::error::A .mmd file needs horsegirl 0.2.0 or later, which reads Mermaid, and this is $version. Set the version input to v0.2.0 or later."
+  exit 1
+fi
+
+# Prints each JSON diagnostic on standard input as a workflow command. An
+# error and a warning become annotations, and a note is a line of the log.
+# With a prefix, a diagnostic names a line of text that the file is not, so
+# the annotation names the file and the prefix names the line. A line that is
+# not JSON passes through.
+annotate() {
+  jq -Rr --arg file "$1" --arg prefix "${2:-}" '
+    def data: gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A");
+    def property: data | gsub(":"; "%3A") | gsub(","; "%2C");
+    . as $raw
+    | (try fromjson catch null) as $d
+    | if ($d | type) != "object" or ($d.code | type) != "string" then $raw
+      else
+        ($d.span.start) as $s | ($d.span.end) as $e
+        | (if $prefix == "" then
+             "file=\($file | property),line=\($s.line),col=\($s.column),endLine=\($e.line),endColumn=\($e.column),title=\($d.code)"
+           else "file=\($file | property),title=\($d.code)" end) as $where
+        | (if $prefix == "" then $d.message else "\($prefix) \($s.line): \($d.message)" end) as $message
+        | if $d.severity == "error" then "::error \($where)::\($message | data)"
+          elif $d.severity == "warning" then "::warning \($where)::\($message | data)"
+          elif $prefix == "" then "\($file):\($s.line):\($s.column): note[\($d.code)]: \($message)"
+          else "\($file): note[\($d.code)]: \($message)" end
+      end'
+}
+
+# A path in a workflow command escapes the characters that end a property.
+property() {
+  printf '%s' "$1" | sed 's/%/%25/g; s/:/%3A/g; s/,/%2C/g'
+}
+
+failed=0
+# Each picture path in OUT, a tab and the file that gave it. a.horse and a.mmd
+# both give a.svg, and the second picture must not replace the first.
+: >"$tmp/pictures"
+work=$tmp/work
+while IFS= read -r file; do
+  rel=${file#"$source"/}
+  stem=${rel%.*}
+  dir=$(dirname "$rel")
+  dest=$out
+  [ "$dir" = . ] || dest=$out/$dir
+  mkdir -p "$dest" "$work"
+  # draw writes the picture beside its input, as <stem>.svg or, for several
+  # `show` lines, <stem>-<lens>.svg. The input goes into an empty directory
+  # for the draw, so each picture it gives can be checked before it moves to
+  # the relative path of its file in OUT.
+  copy="$work/$(basename "$stem").horse"
+  status=0
+  clash=0
+  case $file in
+  *.mmd)
+    # convert names lines of the Mermaid file, and draw names lines of the
+    # converted text, so the two run apart.
+    "$horsegirl" convert --json -o "$copy" "$file" </dev/null 2>"$tmp/convert" || status=$?
+    annotate "$file" <"$tmp/convert"
+    if [ "$status" -eq 0 ]; then
+      "$horsegirl" draw --json "$copy" </dev/null 2>"$tmp/draw" || status=$?
+      annotate "$file" "Line of the converted text" <"$tmp/draw"
+    fi
+    ;;
+  *)
+    cp "$file" "$copy"
+    "$horsegirl" draw --json "$copy" </dev/null 2>"$tmp/draw" || status=$?
+    annotate "$file" <"$tmp/draw"
+    ;;
+  esac
+  rm -f "$copy"
+  find "$work" -type f -name '*.svg' | LC_ALL=C sort >"$tmp/drawn"
+  while IFS= read -r picture; do
+    target=$dest/$(basename "$picture")
+    earlier=$(awk -F '\t' -v p="$target" '$1 == p { print $2; exit }' "$tmp/pictures")
+    if [ -n "$earlier" ]; then
+      echo "::error file=$(property "$file")::$file gives the picture $target, which $earlier gives too. Rename one of the two files."
+      clash=1
+    else
+      mv "$picture" "$target"
+      printf '%s\t%s\n' "$target" "$file" >>"$tmp/pictures"
+    fi
+  done <"$tmp/drawn"
+  rm -rf "$work"
+  if [ "$clash" -ne 0 ]; then
+    failed=1
+  elif [ "$status" -ne 0 ]; then
+    echo "::error file=$(property "$file")::$file did not draw. Fix each error above."
+    failed=1
+  else
+    echo "drew $file"
+  fi
+done <"$tmp/files"
+
+count=$(find "$out" -type f -name '*.svg' | wc -l | tr -d ' ')
+echo "horsegirl-action: $count pictures in $out"
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  echo "pictures=$count" >>"$GITHUB_OUTPUT"
+fi
+exit "$failed"
