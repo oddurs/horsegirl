@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 40 done
+`··········` 0% · 0 of 41 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -56,10 +56,11 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`0216`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0216-the-grid-solver-a-cell-for-each-pair-of-things.md) The grid solver: a cell for each pair of things <sup>feature · p2 · layout</sup>
 - [ ] [`0217`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0217-convert-is-an-mcp-tool-and-a-function-of-the-npm-package.md) convert is an MCP tool and a function of the npm package <sup>feature · p2 · interop</sup>
 - [ ] [`BUG-222`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-222-a-command-whose-reader-closes-the-pipe-exits-quietly.md) A command whose reader closes the pipe exits quietly <sup>bug · p2 · cli</sup>
+- [ ] [`0223`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0223-the-mcp-draw-tool-and-the-npm-package-write-mermaid.md) The MCP draw tool and the npm package write Mermaid <sup>feature · p2 · interop</sup>
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 28 done · due 2027-03-31
+`··········` 0% · 0 of 27 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -74,7 +75,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
 - [ ] [`LENS-58`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-58-lanes.md) lanes <sup>lens · p0 · lens</sup>
 - [ ] [`0063`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0063-a-text-backend-for-terminals.md) A text backend for terminals <sup>feature · p1 · render</sup>
-- [ ] [`0065`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0065-write-mermaid-for-hosts-that-do-not-know-horsegirl.md) Write Mermaid for hosts that do not know horsegirl <sup>feature · p0 · interop</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 - [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>
 - [ ] [`0071`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0071-a-github-action-that-checks-and-draws-every-file.md) A GitHub Action that checks and draws every file <sup>feature · p0 · workflow</sup>
