@@ -236,6 +236,7 @@ pub fn bind(model: &Model, lens: &Lens, style: Style) -> Bound {
             .collect(),
         labels: links.iter().map(label).collect(),
         links: links.iter().map(|&(_, ends)| ends).collect(),
+        pin: None,
     };
     Bound {
         graph,
