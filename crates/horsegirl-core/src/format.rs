@@ -151,7 +151,18 @@ fn link(node: &Node<'_>) -> String {
                 text.push(' ');
                 text.push_str(&label(inner));
             }
-            Element::Token(token) if token.kind == TokenKind::Arrow => text.push_str(" -> "),
+            // An arrow with no horsegirl form stays as written: " -> " would
+            // state a link that the author did not write, and drop W0112.
+            Element::Token(token) if token.kind == TokenKind::Arrow => {
+                let arrow = if crate::syntax::foreign(token.text).is_some() {
+                    token.text
+                } else {
+                    "->"
+                };
+                text.push(' ');
+                text.push_str(arrow);
+                text.push(' ');
+            }
             Element::Token(token) if token.kind == TokenKind::Cross => text.push_str(" -x "),
             _ => {}
         }

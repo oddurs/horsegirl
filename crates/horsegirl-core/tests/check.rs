@@ -857,3 +857,109 @@ fn a_mermaid_label_in_a_chain_does_not_split_the_name() {
         );
     }
 }
+
+/// The one W0112 of `source`, and the codes of the whole check.
+fn foreign(source: &str) -> (Diagnostic, Vec<&'static str>) {
+    let diagnostics = check(source);
+    let found = codes(&diagnostics);
+    let warning = diagnostics
+        .into_iter()
+        .find(|d| d.code == "W0112")
+        .unwrap_or_else(|| panic!("no W0112 for {source:?}: {found:?}"));
+    (warning, found)
+}
+
+#[test]
+fn a_mermaid_arrow_with_no_form_gives_w0112_and_no_lone_thing() {
+    for arrow in [
+        "<->", "<-->", "-.->", "-..->", "==>", "===>", "---", "----", "--x", "--o", "~~~",
+    ] {
+        let source = format!("A {arrow} B\n");
+        let (_, found) = foreign(&source);
+        assert_eq!(found, ["W0112"], "{arrow}");
+        let model = lower(&parse(&source).tree);
+        assert_eq!(model.things.len(), 2, "{arrow}");
+        assert_eq!(model.links.len(), 1, "{arrow}");
+        assert_eq!(model.rules.len(), 0, "{arrow} states a rule");
+    }
+}
+
+#[test]
+fn a_two_way_arrow_gets_a_suggested_fix_with_two_links() {
+    for source in ["A <-> B\n", "A <--> B\n"] {
+        let (warning, _) = foreign(source);
+        let fix = warning.fix.expect("a fix");
+        assert_eq!(fix.confidence, Confidence::Suggested);
+        assert_eq!(fix.apply(source), "A -> B\nB -> A\n");
+    }
+    let (warning, _) = foreign("  Web, App <-> \"API gateway\" : sync;\n");
+    assert_eq!(
+        warning
+            .fix
+            .expect("a fix")
+            .apply("  Web, App <-> \"API gateway\" : sync;\n"),
+        "  Web, App -> \"API gateway\": sync\n  \"API gateway\" -> Web, App: sync;\n"
+    );
+}
+
+#[test]
+fn a_two_way_arrow_that_cannot_split_cleanly_has_no_fix() {
+    for source in ["A <-> B ?\n", "A <-> B @ a.md:3\n", "G { A <-> B }\n"] {
+        let (warning, _) = foreign(source);
+        assert!(warning.fix.is_none(), "{source:?}");
+    }
+}
+
+#[test]
+fn a_dotted_or_thick_arrow_gets_a_suggested_fix_that_writes_the_arrow() {
+    for (source, fixed) in [
+        ("A -.-> B\n", "A -> B\n"),
+        ("A ==> B: pay\n", "A -> B: pay\n"),
+        ("A -.->|yes| B\n", "A -> B: yes\n"),
+        ("A ==>|yes| B\n", "A -> B: yes\n"),
+        ("A -.-> B;\n", "A -> B\n"),
+    ] {
+        let (warning, found) = foreign(source);
+        assert_eq!(found, ["W0112"], "{source:?}");
+        let fix = warning.fix.expect("a fix");
+        assert_eq!(fix.confidence, Confidence::Suggested);
+        assert_eq!(fix.apply(source), fixed);
+        assert_eq!(codes(&check(fixed)), [] as [&str; 0]);
+    }
+}
+
+#[test]
+fn an_arrow_with_no_arrowhead_says_so_and_has_no_fix() {
+    for arrow in ["---", "--o", "~~~"] {
+        let (warning, _) = foreign(&format!("A {arrow} B\n"));
+        assert!(warning.fix.is_none(), "{arrow}");
+        assert!(warning.message.contains(arrow));
+    }
+    let (warning, _) = foreign("A --- B\n");
+    assert!(warning.message.contains("no arrowhead"));
+}
+
+#[test]
+fn a_cross_arrow_is_not_the_cross_rule() {
+    let source = "A --x B\nC -x D\n";
+    let model = lower(&parse(source).tree);
+    assert_eq!(model.links.len(), 1);
+    assert_eq!(model.rules.len(), 1);
+    assert_eq!(codes(&check(source)), ["W0112"]);
+}
+
+#[test]
+fn a_name_that_holds_a_mermaid_arrow_stays_a_name() {
+    for source in ["A--xB -> C\n", "A -> x--o\n", "A -> --xB\n"] {
+        assert_eq!(codes(&check(source)), [] as [&str; 0], "{source:?}");
+    }
+}
+
+#[test]
+fn the_formatter_keeps_an_arrow_with_no_form() {
+    let source = "A   <->   B\n";
+    assert_eq!(
+        horsegirl_core::format::format(source),
+        Ok("A <-> B\n".to_owned())
+    );
+}

@@ -5,7 +5,7 @@
 
 use std::ops::Range;
 
-use super::lexer::lex;
+use super::lexer::{Foreign, foreign, lex};
 use super::{Confidence, Diagnostic, Edit, Element, Fix, Node, NodeKind, Parse, Token, TokenKind};
 use crate::check::{LENSES, near_lens};
 
@@ -36,6 +36,7 @@ pub(super) fn parse(source: &str) -> Parse<'_> {
         habits: Vec::new(),
         pending: None,
         glued: Vec::new(),
+        foreign: None,
         diagnostics: Vec::new(),
         show: None,
     };
@@ -242,6 +243,19 @@ impl Text {
     }
 }
 
+/// A Mermaid arrow that horsegirl has no form for, and what W0112 needs to
+/// say what to write instead.
+struct ForeignArrow {
+    kind: Foreign,
+    /// The arrow token.
+    arrow: Range<usize>,
+    /// The change from `-.->` or `==>` to `->`.
+    edit: Option<Edit>,
+    /// For `<->`: the names before the arrow, the names after it, and the end
+    /// of the line's text. None when the line cannot be split in two safely.
+    two_way: Option<(Range<usize>, Range<usize>, usize)>,
+}
+
 struct Parser<'s> {
     source: &'s str,
     tokens: Vec<Token<'s>>,
@@ -260,6 +274,8 @@ struct Parser<'s> {
     /// The W0111 warnings of the current fact. A line that fails to read
     /// states nothing, so they are kept only when it reads.
     glued: Vec<Diagnostic>,
+    /// The Mermaid arrow with no horsegirl form in the current fact.
+    foreign: Option<ForeignArrow>,
     diagnostics: Vec<Diagnostic>,
     /// The state of the `show` line that is being read. See `ends_show_text`.
     show: Option<ShowText>,
@@ -420,6 +436,7 @@ impl<'s> Parser<'s> {
         let start = self.pos;
         let outer = std::mem::take(&mut self.habits);
         let outer_glued = std::mem::take(&mut self.glued);
+        let outer_foreign = self.foreign.take();
         let mut habits = None;
         let fact = self.fact(depth, &mut children);
         // Taken before the recovery below reads lines of its own.
@@ -464,13 +481,25 @@ impl<'s> Parser<'s> {
         };
         let edits = std::mem::replace(&mut self.habits, outer);
         let glued = std::mem::replace(&mut self.glued, outer_glued);
+        let foreign = std::mem::replace(&mut self.foreign, outer_foreign);
         // A line that failed to read states nothing, so it has no canonical form.
         if let Some(kind) = habits {
             // Only a link or a rule can be a guess.
             if matches!(kind, NodeKind::Link | NodeKind::Rule) {
                 self.diagnostics.extend(glued);
             }
-            self.note_habits(start, kind, edits);
+            if let Some(arrow) = foreign {
+                let warning = self.foreign_arrow(arrow, &edits);
+                // The fix of the warning holds the other edits too, so a note
+                // would offer a safe fix that overlaps it.
+                let fixed = warning.fix.is_some();
+                self.diagnostics.push(warning);
+                if !fixed {
+                    self.note_habits(start, kind, edits);
+                }
+            } else {
+                self.note_habits(start, kind, edits);
+            }
         }
         into.push(Element::Node(Node { kind, children }));
     }
@@ -483,12 +512,20 @@ impl<'s> Parser<'s> {
             self.story(depth, into)?
         } else {
             let kind = self.names_or_link(depth, into)?;
+            let mut marked = false;
             if self.is_guess(self.skip(self.pos)) {
+                marked = true;
                 self.spaces(into);
                 self.bump_as(Some(TokenKind::Guess), into);
             }
             if self.next() == Some(TokenKind::At) {
+                marked = true;
                 self.cite(into)?;
+            }
+            // A guess or a citation belongs to the line. Two lines from `<->`
+            // would need to give it to both, and the split does not.
+            if marked && let Some(arrow) = &mut self.foreign {
+                arrow.two_way = None;
             }
             kind
         };
@@ -557,9 +594,10 @@ impl<'s> Parser<'s> {
                 self.spaces(into);
                 let at = self.pos;
                 let mermaid = arrow == TokenKind::Arrow && self.tokens[at].text != "->";
+                let foreign = foreign(self.tokens[at].text);
                 // `A -- yes --> B` reads as a link from a thing named
                 // `A -- yes`. The fix moves the text to a label.
-                let dashed = if mermaid {
+                let dashed = if mermaid && foreign.is_none() {
                     entries
                         .last()
                         .and_then(|entry| self.dashed_label(entry.start, at))
@@ -573,7 +611,7 @@ impl<'s> Parser<'s> {
                         text: String::new(),
                     });
                 }
-                if mermaid {
+                if mermaid && foreign.is_none() {
                     self.habits.push(Edit {
                         span: self.tokens[at].span(),
                         text: "->".to_owned(),
@@ -585,6 +623,7 @@ impl<'s> Parser<'s> {
                 let from = into.len();
                 self.list(false, into)?;
                 wrap(into, from, NodeKind::Names);
+                let names_end = self.span_at(self.last_token(self.pos)).end;
                 let colon = self.next() == Some(TokenKind::Colon);
                 // A line with a label already has no second one to write.
                 // A chain is split later, from the names as written. An edit to
@@ -626,15 +665,12 @@ impl<'s> Parser<'s> {
                     });
                 }
                 if colon {
-                    if self.kind() == Some(TokenKind::Space) {
-                        self.habits.push(Edit {
-                            span: self.tokens[self.pos].span(),
-                            text: String::new(),
-                        });
-                    }
-                    self.spaces(into);
-                    self.bump(into);
-                    self.label(into)?;
+                    self.colon_label(into)?;
+                }
+                if let Some(kind) = foreign {
+                    let names = (entries.first().map_or(0, |entry| entry.start), at);
+                    self.foreign =
+                        Some(self.foreign_at(kind, names, (first, names_end), pipe_names));
                 }
                 Ok(if arrow == TokenKind::Arrow {
                     NodeKind::Link
@@ -653,6 +689,45 @@ impl<'s> Parser<'s> {
                 wrap(into, 0, NodeKind::Names);
                 Ok(NodeKind::Things)
             }
+        }
+    }
+
+    /// Reads the colon and the label of a link. A space before the colon is a
+    /// Mermaid habit.
+    fn colon_label(&mut self, into: &mut Children<'s>) -> Result<(), Diagnostic> {
+        if self.kind() == Some(TokenKind::Space) {
+            self.habits.push(Edit {
+                span: self.tokens[self.pos].span(),
+                text: String::new(),
+            });
+        }
+        self.spaces(into);
+        self.bump(into);
+        self.label(into)
+    }
+
+    /// The Mermaid arrow with no horsegirl form at token `at`. `left` is the
+    /// first token of the names before the arrow and the arrow, `right` is the
+    /// first token of the names after it and the end of those names.
+    fn foreign_at(
+        &self,
+        kind: Foreign,
+        (left, at): (usize, usize),
+        (right, names_end): (usize, usize),
+        piped: bool,
+    ) -> ForeignArrow {
+        // Two links would both copy a label in pipes.
+        let split = kind == Foreign::TwoWay && !piped;
+        let line_end = self.span_at(self.last_token(self.pos)).end;
+        let left = self.span_at(left).start..self.span_at(self.last_token(at)).end;
+        ForeignArrow {
+            kind,
+            arrow: self.tokens[at].span(),
+            edit: matches!(kind, Foreign::Dotted | Foreign::Thick).then(|| Edit {
+                span: self.tokens[at].span(),
+                text: "->".to_owned(),
+            }),
+            two_way: split.then(|| (left, self.span_at(right).start..names_end, line_end)),
         }
     }
 
@@ -2088,6 +2163,85 @@ impl<'s> Parser<'s> {
             .rev()
             .take_while(|token| !matches!(token.kind, TokenKind::Newline | TokenKind::Open))
             .any(|token| matches!(token.kind, TokenKind::Arrow | TokenKind::Cross))
+    }
+
+    /// W0112: the arrow is Mermaid's, and horsegirl has no form for it. The
+    /// line is read as a link, so the warning says what the picture shows and
+    /// what to write. `edits` are the habit edits of the line.
+    fn foreign_arrow(&self, arrow: ForeignArrow, edits: &[Edit]) -> Diagnostic {
+        let text = &self.source[arrow.arrow.clone()];
+        let (message, fix) = match arrow.kind {
+            Foreign::TwoWay => {
+                let message = format!(
+                    "`{text}` draws an arrowhead at both ends. A horsegirl link has one direction, so the line states only the link from the names before the arrow to the names after it. Write one link for each direction: `A -> B` and `B -> A`."
+                );
+                // A line that shares its text with a `{` cannot take a second
+                // line without breaking its block.
+                let fix = arrow.two_way.filter(|(left, ..)| self.indent(left.start).trim().is_empty()).map(|(left, right, end)| {
+                    let (left_text, right_text) =
+                        (&self.source[left.clone()], &self.source[right.clone()]);
+                    let tail = self.source[right.end..end].trim_start_matches(' ');
+                    let indent = self.indent(left.start);
+                    let text = format!(
+                        "{left_text} -> {right_text}{tail}\n{indent}{right_text} -> {left_text}{tail}"
+                    );
+                    ("Write one link for each direction.", vec![Edit { span: left.start..end, text }])
+                });
+                (message, fix)
+            }
+            Foreign::Dotted | Foreign::Thick => {
+                let what = if arrow.kind == Foreign::Dotted {
+                    "dotted"
+                } else {
+                    "thick"
+                };
+                let message = format!(
+                    "`{text}` is Mermaid's {what} arrow. horsegirl draws no {what} link, so the line states a plain link. Write `->`."
+                );
+                let mut all = edits.to_vec();
+                all.extend(arrow.edit);
+                all.sort_by_key(|edit| edit.span.start);
+                (message, Some(("Write `->`.", all)))
+            }
+            Foreign::Open => (
+                format!(
+                    "`{text}` is a Mermaid line with no arrowhead. horsegirl has no form for it: every link has a direction. The line states a link from the names before it to the names after it, and that direction is a guess. Write `->` when the left names send to the right names, or remove the line."
+                ),
+                None,
+            ),
+            Foreign::Cross => (
+                format!(
+                    "`{text}` is a Mermaid line that ends in a cross. The line states a link, not a rule. In horsegirl `-x` is a rule, which forbids a link in that direction, so do not write `-x` for the cross. Write `->` for a link, or remove the line."
+                ),
+                None,
+            ),
+            Foreign::Circle => (
+                format!(
+                    "`{text}` is a Mermaid line that ends in a circle, not an arrowhead. horsegirl has no form for it. The line states a link from the names before it to the names after it. Write `->` when that direction is true, or remove the line."
+                ),
+                None,
+            ),
+            Foreign::Invisible => (
+                format!(
+                    "`{text}` is a Mermaid line with no arrowhead that the picture does not draw. horsegirl has no form for it. The line states a link, and the picture draws an arrow. Remove the line, or write `->` when you want the link."
+                ),
+                None,
+            ),
+        };
+        Diagnostic {
+            fix: fix.map(|(description, edits)| Fix {
+                confidence: Confidence::Suggested,
+                description: description.to_owned(),
+                edits,
+            }),
+            ..diagnostic("W0112", arrow.arrow, message)
+        }
+    }
+
+    /// The white space between the start of the line and `at`.
+    fn indent(&self, at: usize) -> &str {
+        let line = self.source[..at].rfind('\n').map_or(0, |index| index + 1);
+        &self.source[line..at]
     }
 
     /// Says that a fact is written in a habit of Mermaid, and what the canonical

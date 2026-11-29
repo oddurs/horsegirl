@@ -48,6 +48,9 @@ fn token(source: &str, start: usize, first: char, line_start: bool) -> (TokenKin
         '}' => (TokenKind::Close, 1),
         '@' => (TokenKind::At, 1),
         '-' if arrow(rest).is_some() => (TokenKind::Arrow, arrow(rest).unwrap_or(2)),
+        '-' | '<' | '=' | '~' if foreign_at(source, start).is_some() => {
+            (TokenKind::Arrow, foreign_at(source, start).unwrap_or(1))
+        }
         ';' if ends_line(&rest[1..]) && !follows_semi(&source[..start]) => (TokenKind::Semi, 1),
         // The scan stops at the closing quote. A scan to the end of the line
         // for every quote makes a long line of quoted names quadratic.
@@ -88,6 +91,70 @@ fn follows_semi(before: &str) -> bool {
 fn arrow(rest: &str) -> Option<usize> {
     let dashes = rest.bytes().take_while(|&byte| byte == b'-').count();
     (dashes > 0 && rest[dashes..].starts_with('>')).then_some(dashes + 1)
+}
+
+/// A Mermaid arrow that horsegirl has no form for. Each one lexes as an arrow,
+/// so the line still states a link, and the parser gives W0112 for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Foreign {
+    /// `<->` and `<-->`: an arrowhead at both ends.
+    TwoWay,
+    /// `-.->`: a dotted arrow.
+    Dotted,
+    /// `==>`: a thick arrow.
+    Thick,
+    /// `---`: a line with no arrowhead.
+    Open,
+    /// `--x`: a line that ends in a cross.
+    Cross,
+    /// `--o`: a line that ends in a circle.
+    Circle,
+    /// `~~~`: an invisible line.
+    Invisible,
+}
+
+/// What a Mermaid arrow with no horsegirl form is, from its text.
+pub(crate) fn foreign(text: &str) -> Option<Foreign> {
+    let count = |c: char| text.chars().take_while(|&x| x == c).count();
+    let tail = |from: usize| &text[from..];
+    if let Some(rest) = text.strip_prefix('<') {
+        let dashes = rest.strip_suffix('>')?;
+        return (!dashes.is_empty() && dashes.bytes().all(|b| b == b'-'))
+            .then_some(Foreign::TwoWay);
+    }
+    if let Some(rest) = text.strip_prefix("-.") {
+        let rest = rest.trim_start_matches('.');
+        return (rest == "->").then_some(Foreign::Dotted);
+    }
+    let equals = count('=');
+    if equals >= 2 && tail(equals) == ">" {
+        return Some(Foreign::Thick);
+    }
+    let tildes = count('~');
+    if tildes >= 3 && tildes == text.len() {
+        return Some(Foreign::Invisible);
+    }
+    let dashes = count('-');
+    match tail(dashes) {
+        "" if dashes >= 3 => Some(Foreign::Open),
+        "x" if dashes >= 2 => Some(Foreign::Cross),
+        "o" if dashes >= 2 => Some(Foreign::Circle),
+        _ => None,
+    }
+}
+
+/// The length of the Mermaid arrow with no horsegirl form at `start`. It is a
+/// whole word: a space or the start of the line comes before it, and a space,
+/// the end or the `|` of a Mermaid label after it. `A--xB` stays a name.
+fn foreign_at(source: &str, start: usize) -> Option<usize> {
+    if !source[..start].chars().next_back().is_none_or(is_space) {
+        return None;
+    }
+    let rest = &source[start..];
+    let len = rest
+        .find(|c: char| is_space(c) || c == '|')
+        .unwrap_or(rest.len());
+    foreign(&rest[..len]).map(|_| len)
 }
 
 /// Whether only spaces are left on the line, or a `}` closes the block. A lone

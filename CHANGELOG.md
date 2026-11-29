@@ -25,6 +25,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `where <field> is <value>` is read into `Show::select`, and selects nothing
   yet. The new warning `W0300` says so on each `show` line with the clause,
   because the picture draws every thing.
+- `W0112` names a Mermaid arrow that horsegirl has no form for: `<->`, `<-->`,
+  `-.->`, `==>`, `---`, `--x`, `--o` and `~~~`. Each reads as a link, as `-->`
+  does, and the message says what to write. The suggested fix writes two links
+  for `<->` and `<-->`, and `->` for `-.->` and `==>`, with a label in pipes
+  after the target moved to a label. A line with no arrowhead has no fix, and
+  `--x` is never a `-x` rule. `fmt` keeps these arrows as written.
 - `horsegirl fmt --write FILE` replaces the file with its canonical form. It
   writes only when the text changes, and it leaves a file with an error as it
   was and exits 1. It needs a file and cannot join `--check`.

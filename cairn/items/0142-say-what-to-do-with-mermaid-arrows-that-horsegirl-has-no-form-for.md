@@ -3,8 +3,10 @@ id: 142
 uid: 2ae301a9-5240-4d93-8b9d-b6aa9eda286e
 title: Say what to do with Mermaid arrows that horsegirl has no form for
 type: feature
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 created: 2026-11-25
 updated: 2026-11-29
 priority: p2
