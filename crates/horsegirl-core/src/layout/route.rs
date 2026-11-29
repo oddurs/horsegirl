@@ -576,6 +576,8 @@ fn trunks(net: &Net, steps: &[usize], from: &[f64], into: &[f64]) -> Vec<Trunk> 
 /// stood first, that step would lie on the line of `first`, and the picture
 /// would show a link from the item of `first` to the end of the step.
 fn before(first: &Trunk, second: &Trunk, into: &[f64], free: &[bool]) -> Option<usize> {
+    #[cfg(test)]
+    tests::count_comparison();
     let on_line = |&step: &usize| !free[step] && (into[step] - first.y).abs() < CLOSE;
     second.steps.iter().copied().find(on_line)
 }
@@ -586,75 +588,97 @@ fn before(first: &Trunk, second: &Trunk, into: &[f64], free: &[bool]) -> Option<
 /// no order keeps both lines apart. One step of such a loop then arrives a
 /// few pixels from the middle of its box, at a height that no trunk leaves
 /// from. A step that was moved, or that has no such height, is `free`: it
-/// orders no trunk, so each round ends one loop and the rounds end.
+/// orders no trunk, so each loop ends.
+///
+/// One depth-first search finds the loops. A moved step lands clear of every
+/// trunk, so freeing it only takes an order away. A trunk that the search
+/// finished therefore reaches no loop later, and the search goes on from the
+/// step that it freed instead of starting again: the work is quadratic in the
+/// trunks, not cubic.
 fn untie(net: &Net, steps: &[usize], from: &[f64], into: &mut [f64], free: &mut [bool]) {
-    loop {
-        let trunks = trunks(net, steps, from, into);
-        let Some(step) = tied(&trunks, into, free) else {
-            return;
-        };
-        free[step] = true;
-        let item = &net.items[net.steps[step].1];
-        // An arrival stays inside its box, and a bend stays clear of the
-        // bend beside it.
-        let (unit, reach) = match item.kind {
-            Kind::Node => (BEND_GAP / 2.0, item.height / 2.0 - CLOSE),
-            Kind::Bend | Kind::Marker => (BEND_GAP / 2.0 - 1.0, BEND_GAP / 2.0 - 1.0),
-        };
-        // The side that the step comes from is the first choice.
-        let side = if from[step] < into[step] { -1.0 } else { 1.0 };
-        let clear = |y: &f64| trunks.iter().all(|trunk| (trunk.y - y).abs() >= CLOSE);
-        let moved = [1.0, -1.0, 2.0, -2.0]
-            .iter()
-            .map(|times| times * side * unit)
-            .filter(|by| by.abs() <= reach)
-            .map(|by| into[step] + by)
-            .find(clear);
-        if let Some(y) = moved {
-            into[step] = y;
-        }
-    }
-}
-
-/// A step on a loop of [`before`], if the trunks have one.
-fn tied(trunks: &[Trunk], into: &[f64], free: &[bool]) -> Option<usize> {
     #[derive(Clone, Copy, PartialEq)]
     enum State {
         New,
         Open,
         Done,
     }
-    fn visit(
-        first: usize,
-        trunks: &[Trunk],
-        into: &[f64],
-        free: &[bool],
-        state: &mut [State],
-    ) -> Option<usize> {
-        state[first] = State::Open;
-        for second in (0..trunks.len()).filter(|&second| second != first) {
-            let Some(step) = before(&trunks[first], &trunks[second], into, free) else {
-                continue;
-            };
-            match state[second] {
-                State::Open => return Some(step),
-                State::New => {
-                    if let Some(step) = visit(second, trunks, into, free, state) {
-                        return Some(step);
+    struct Search<'a> {
+        net: &'a Net,
+        from: &'a [f64],
+        into: &'a mut [f64],
+        free: &'a mut [bool],
+        trunks: Vec<Trunk>,
+        state: Vec<State>,
+    }
+    impl Search<'_> {
+        fn visit(&mut self, first: usize) {
+            self.state[first] = State::Open;
+            for second in (0..self.trunks.len()).filter(|&second| second != first) {
+                // A freed step can leave another step that orders the pair.
+                while let Some(step) = before(
+                    &self.trunks[first],
+                    &self.trunks[second],
+                    self.into,
+                    self.free,
+                ) {
+                    match self.state[second] {
+                        State::Open => self.release(step),
+                        State::New => {
+                            self.visit(second);
+                            break;
+                        }
+                        State::Done => break,
                     }
                 }
-                State::Done => {}
+            }
+            self.state[first] = State::Done;
+        }
+
+        fn release(&mut self, step: usize) {
+            self.free[step] = true;
+            let item = &self.net.items[self.net.steps[step].1];
+            // An arrival stays inside its box, and a bend stays clear of the
+            // bend beside it.
+            let (unit, reach) = match item.kind {
+                Kind::Node => (BEND_GAP / 2.0, item.height / 2.0 - CLOSE),
+                Kind::Bend | Kind::Marker => (BEND_GAP / 2.0 - 1.0, BEND_GAP / 2.0 - 1.0),
+            };
+            // The side that the step comes from is the first choice.
+            let side = if self.from[step] < self.into[step] {
+                -1.0
+            } else {
+                1.0
+            };
+            let trunks = &self.trunks;
+            let clear = |y: &f64| trunks.iter().all(|trunk| (trunk.y - y).abs() >= CLOSE);
+            let moved = [1.0, -1.0, 2.0, -2.0]
+                .iter()
+                .map(|times| times * side * unit)
+                .filter(|by| by.abs() <= reach)
+                .map(|by| self.into[step] + by)
+                .find(clear);
+            if let Some(y) = moved {
+                self.into[step] = y;
             }
         }
-        state[first] = State::Done;
-        None
     }
-    let mut state = vec![State::New; trunks.len()];
-    (0..trunks.len()).find_map(|trunk| {
-        (state[trunk] == State::New)
-            .then(|| visit(trunk, trunks, into, free, &mut state))
-            .flatten()
-    })
+    // A move changes where a step ends, not which trunks there are or where
+    // they leave, and `before` reads only that.
+    let trunks = trunks(net, steps, from, into);
+    let state = vec![State::New; trunks.len()];
+    let mut search = Search {
+        net,
+        from,
+        into,
+        free,
+        trunks,
+        state,
+    };
+    for trunk in 0..search.trunks.len() {
+        if search.state[trunk] == State::New {
+            search.visit(trunk);
+        }
+    }
 }
 
 /// The track of each trunk, counted from the rank that the trunks leave.
@@ -671,37 +695,51 @@ fn tracks(trunks: &[Trunk], into: &[f64], free: &[bool]) -> Vec<usize> {
     // an end crosses `right`.
     let crossings = |left: &Trunk, right: &Trunk| {
         let ends = left.steps.iter().filter(|&&step| within(into[step], right));
-        real(usize::from(within(right.y, left)) + ends.count())
+        usize::from(within(right.y, left)) + ends.count()
     };
     let beside = |a: &Trunk, b: &Trunk| a.top - BEND_GAP < b.bottom && b.top - BEND_GAP < a.bottom;
+    let holds = |other: usize, trunk: usize| {
+        usize::from(before(&trunks[other], &trunks[trunk], into, free).is_some())
+    };
+    // The crossings that `trunk` adds when it stands before `other`, less
+    // those it saves. Counts are whole numbers, so the sums are exact.
+    let cost = |trunk: usize, other: usize| {
+        let (a, b) = (&trunks[trunk], &trunks[other]);
+        crossings(a, b).cast_signed() - crossings(b, a).cast_signed()
+    };
 
+    // The key of each waiting trunk against every other waiting trunk. A
+    // trunk that leaves the row takes its part out of each key, so a key is
+    // not counted again for each place of the row.
+    let count = trunks.len();
+    let mut held = vec![0; count];
+    let mut costs = vec![0_isize; count];
+    for trunk in 0..count {
+        for other in (0..count).filter(|&other| other != trunk) {
+            held[trunk] += holds(other, trunk);
+            costs[trunk] += cost(trunk, other);
+        }
+    }
     let mut row: Vec<usize> = Vec::new();
-    let mut waiting: Vec<usize> = (0..trunks.len()).collect();
+    let mut waiting: Vec<usize> = (0..count).collect();
     while !waiting.is_empty() {
-        let key = |&trunk: &usize| {
-            let rest = || waiting.iter().filter(move |&&other| other != trunk);
-            let held = rest()
-                .filter(|&&other| before(&trunks[other], &trunks[trunk], into, free).is_some())
-                .count();
-            let cost: f64 = rest()
-                .map(|&other| {
-                    crossings(&trunks[trunk], &trunks[other])
-                        - crossings(&trunks[other], &trunks[trunk])
-                })
-                .sum();
-            (held, cost, trunks[trunk].y)
-        };
-        let keys: Vec<(usize, f64, f64)> = waiting.iter().map(key).collect();
+        let key = |&trunk: &usize| (held[trunk], costs[trunk], trunks[trunk].y);
         let next = (0..waiting.len())
             .min_by(|&a, &b| {
-                let ((held_a, cost_a, y_a), (held_b, cost_b, y_b)) = (keys[a], keys[b]);
+                let ((held_a, cost_a, y_a), (held_b, cost_b, y_b)) =
+                    (key(&waiting[a]), key(&waiting[b]));
                 held_a
                     .cmp(&held_b)
-                    .then(cost_a.total_cmp(&cost_b))
+                    .then(cost_a.cmp(&cost_b))
                     .then(y_a.total_cmp(&y_b))
             })
             .expect("a trunk is waiting");
-        row.push(waiting.remove(next));
+        let placed = waiting.remove(next);
+        for &trunk in &waiting {
+            held[trunk] -= holds(placed, trunk);
+            costs[trunk] -= cost(trunk, placed);
+        }
+        row.push(placed);
     }
     // The choice above weighs a trunk against every waiting trunk at once,
     // so two neighbours of the row can stand the wrong way round. They
@@ -751,6 +789,58 @@ mod tests {
 
     pub(super) fn count_test() {
         TESTS.with(|tests| tests.set(tests.get() + 1));
+    }
+
+    thread_local! {
+        /// How often one trunk was compared with another to find their order.
+        static COMPARISONS: Cell<usize> = const { Cell::new(0) };
+    }
+
+    pub(super) fn count_comparison() {
+        COMPARISONS.with(|comparisons| comparisons.set(comparisons.get() + 1));
+    }
+
+    /// The comparisons of trunks to lay out two ranks of `count` things,
+    /// with links `from i -> to i, to (next i)`. The corridor between the
+    /// ranks holds a trunk from each thing of the first rank.
+    fn comparisons_for_corridor(count: usize, next: fn(usize, usize) -> usize) -> usize {
+        let mut source = String::new();
+        for i in 0..count {
+            let next = next(i, count);
+            writeln!(source, "from {i} -> to {i}, to {next}").expect("a String takes any write");
+        }
+        let model = lower(&parse(&source).tree);
+        let bound = lens::bind(&model, &FLOW, Style { size: 14.0 });
+        COMPARISONS.with(|comparisons| comparisons.set(0));
+        let picture = crate::layout::layout(&bound.graph, None);
+        assert_eq!(picture.nodes.len(), 2 * count);
+        COMPARISONS.with(Cell::get)
+    }
+
+    // The order of the trunks once counted the key of every waiting trunk
+    // again for each trunk that it put in the row, so the work grew with the
+    // cube of the trunks: 3.2 million comparisons for a corridor of 200, and
+    // 9 s for a corridor of 1600. The test counts that work, not a clock, so
+    // a slow runner cannot fail it.
+    #[test]
+    fn a_wide_corridor_orders_its_trunks_in_little_work() {
+        let comparisons = comparisons_for_corridor(200, |i, count| (i + 1) % count);
+        assert!(
+            comparisons < 20 * 200 * 200,
+            "a corridor of 200 took {comparisons} comparisons"
+        );
+    }
+
+    // Links `i -> i xor 1` tie the trunks in pairs, `count / 2` loops. The
+    // search for loops once started again from the first trunk after it
+    // freed each loop, so the work grew with the cube of the trunks here too.
+    #[test]
+    fn a_corridor_of_tied_pairs_unties_them_in_little_work() {
+        let comparisons = comparisons_for_corridor(200, |i, _| i ^ 1);
+        assert!(
+            comparisons < 20 * 200 * 200,
+            "a corridor of 200 took {comparisons} comparisons"
+        );
     }
 
     /// The tests to place the labels of a fan of `count` labelled links out
