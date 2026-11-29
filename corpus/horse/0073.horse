@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0073.mmd by corpus/convert.py.
 discojs-node -> discojs: extends
 discojs-web -> discojs: extends
 webapp -> discojs-web: uses

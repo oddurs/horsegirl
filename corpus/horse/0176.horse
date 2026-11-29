@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0176.mmd by corpus/convert.py.
 .env per DB -> telegraf db1..db4
 telegraf db1..db4 -> PostgreSQL 17
 telegraf db1..db4 -> InfluxDB 1.8

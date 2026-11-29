@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0139.mmd by corpus/convert.py.
 Request from a grantee -> "Owner-only?"
 "Owner-only?" -> "Refused: only the owner": yes
 "Owner-only?" -> Size and hourly limit: no

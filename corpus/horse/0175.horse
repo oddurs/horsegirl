@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0175.mmd by corpus/convert.py.
 assemble -> "enabled?"
 "enabled?" -> disabled: no
 "enabled?" -> append one section: yes

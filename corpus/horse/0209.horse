@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0209.mmd by corpus/convert.py.
 Create feature branch -> Write tests first
 Write tests first -> Implement changes
 Implement changes -> Run lint & deadcode

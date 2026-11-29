@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0232.mmd by corpus/convert.py.
 用户操作 -> 主题模式
 主题模式 -> 系统偏好: 自动
 主题模式 -> toggleCssDarkMode(false): 亮色

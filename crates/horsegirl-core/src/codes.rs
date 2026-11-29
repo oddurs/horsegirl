@@ -97,6 +97,10 @@ pub const CATALOGUE: &[Code] = &[
         summary: "A link breaks a `-x` rule in the same direction.",
     },
     Code {
+        code: "E0600",
+        summary: "`convert` was given a file that is no Mermaid flowchart: its first line is not `flowchart` or `graph`. The message names the kind of diagram and lists what `convert` reads: `flowchart` and `graph`, and not yet `sequenceDiagram`. Nothing is written.",
+    },
+    Code {
         code: "N0101",
         summary: "A line is written the way Mermaid writes it: `-->`, quotes that a name does not need, a space before the colon of a label, or a `;` at the end, or a first line `graph` or `flowchart` with an optional direction. The fix writes the canonical form, or removes the header line.",
     },
@@ -143,6 +147,14 @@ pub const CATALOGUE: &[Code] = &[
     Code {
         code: "W0300",
         summary: "A `show` line has a `where` clause, and this version parses it and does not select by it, so the picture draws every thing.",
+    },
+    Code {
+        code: "W0600",
+        summary: "`convert` does not understand a line of a Mermaid flowchart, so it leaves out the facts of that line. The message quotes the line.",
+    },
+    Code {
+        code: "W0601",
+        summary: "A Mermaid arrow states something that a horsegirl link cannot. `convert` writes `---` (no arrowhead), `--x` (a cross) and `--o` (a circle) as `->` from the names before it to the names after it, so the direction is a guess, and never as a `-x` rule. It writes no link for `~~~` (invisible). `<-->`, `-.->` and `==>` convert with no warning: two links, and a plain link.",
     },
 ];
 

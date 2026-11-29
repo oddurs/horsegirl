@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0123.mmd by corpus/convert.py.
 Receipt CSV -> core.read_csv
 core.read_csv -> core.validate_rows
 core.validate_rows -> ledger.import_csv

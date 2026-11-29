@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 39 done
+`··········` 0% · 0 of 40 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -54,11 +54,12 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`BUG-212`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-212-a-flow-of-10-000-links-draws-in-under-one-second.md) A flow of 10,000 links draws in under one second <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-213`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-213-links-between-the-same-two-things-keep-apart-at-a-node-with-loops.md) Links between the same two things keep apart at a node with loops <sup>bug · p2 · layout</sup>
 - [ ] [`0216`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0216-the-grid-solver-a-cell-for-each-pair-of-things.md) The grid solver: a cell for each pair of things <sup>feature · p2 · layout</sup>
+- [ ] [`0217`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0217-convert-is-an-mcp-tool-and-a-function-of-the-npm-package.md) convert is an MCP tool and a function of the npm package <sup>feature · p2 · interop</sup>
 - [ ] [`BUG-222`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-222-a-command-whose-reader-closes-the-pipe-exits-quietly.md) A command whose reader closes the pipe exits quietly <sup>bug · p2 · cli</sup>
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 26 done · due 2027-03-31
+`··········` 0% · 0 of 28 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -67,11 +68,12 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0215`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0215-the-layered-layout-takes-pinned-ranks-and-lanes.md) The layered layout takes pinned ranks and lanes <sup>feature · p2 · layout</sup>
 - [ ] [`BUG-218`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-218-the-svg-draws-a-shared-part-of-a-line-once-when-a-label-cuts-it.md) The SVG draws a shared part of a line once when a label cuts it <sup>bug · p2 · render</sup>
 - [ ] [`0219`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0219-a-lanes-picture-of-a-long-story-stays-within-a-width-budget.md) A lanes picture of a long story stays within a width budget <sup>feature · p2 · lens</sup>
+- [ ] [`BUG-220`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-220-the-mermaid-reader-drops-or-misreads-seven-kinds-of-input.md) The Mermaid reader drops or misreads seven kinds of input <sup>bug · p1 · interop</sup>
+- [ ] [`BUG-221`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-221-convert-o-writes-over-its-input-through-a-hard-link.md) convert -o writes over its input through a hard link <sup>bug · p1 · cli</sup>
 - [ ] [`0056`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0056-the-sequence-solver-a-column-for-each-thing-and-a-row-for-each-step.md) The sequence solver: a column for each thing and a row for each step <sup>feature · p0 · layout</sup>
 - [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
 - [ ] [`LENS-58`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-58-lanes.md) lanes <sup>lens · p0 · lens</sup>
 - [ ] [`0063`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0063-a-text-backend-for-terminals.md) A text backend for terminals <sup>feature · p1 · render</sup>
-- [ ] [`0064`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0064-read-mermaid-flowcharts.md) Read Mermaid flowcharts <sup>feature · p0 · interop</sup>
 - [ ] [`0065`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0065-write-mermaid-for-hosts-that-do-not-know-horsegirl.md) Write Mermaid for hosts that do not know horsegirl <sup>feature · p0 · interop</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 - [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>
@@ -88,6 +90,7 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`BUG-200`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-200-two-pictures-on-one-page-each-draw-their-own-arrow-heads.md) Two pictures on one page each draw their own arrow heads <sup>bug · p2 · render</sup>
 - [ ] [`0203`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0203-the-layered-layout-ranks-top-to-bottom-on-a-grid-of-whole-cells.md) The layered layout ranks top to bottom on a grid of whole cells <sup>feature · p1 · layout</sup>
 - [ ] [`BUG-211`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-211-a-label-finds-a-part-of-its-own-line-when-the-steps-of-a-trunk-share-theirs.md) A label finds a part of its own line when the steps of a trunk share theirs <sup>bug · p2 · layout</sup>
+- [ ] [`0064`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0064-read-mermaid-flowcharts.md) Read Mermaid flowcharts <sup>feature · p0 · interop</sup>
 
 ## v0.3 — Canter
 

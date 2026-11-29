@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0016.mmd by corpus/convert.py.
 访问主页 -> 显示加载屏幕
 显示加载屏幕 -> 初始化AI核心
 初始化AI核心 -> 加载Whisper ASR模型

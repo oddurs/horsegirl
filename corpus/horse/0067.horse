@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0067.mmd by corpus/convert.py.
 module-completion.md -> graduation.md: offer after export
 export-results -> graduation.md: include graduation report
 bootcamp_preferences.yaml -> graduation.md: "language, track, platform"

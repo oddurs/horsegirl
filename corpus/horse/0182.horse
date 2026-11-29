@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0182.mmd by corpus/convert.py.
 clap Parser -> Command Router
 Command Router -> init.rs
 Command Router -> check.rs

@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0189.mmd by corpus/convert.py.
 PlannedAction spawn_engineer -> identity/read-only rails
 identity/read-only rails -> assigned/live engineer checks
 assigned/live engineer checks -> resolve target repo

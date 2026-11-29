@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0099.mmd by corpus/convert.py.
 CLI Entry -> Default Orchestrator
 CLI Entry -> LangGraph Runtime
 CLI Entry -> CrewAI Runtime

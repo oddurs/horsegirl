@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0145.mmd by corpus/convert.py.
 web/index.html -> web/app.js: loads
 web/index.html -> web/app.css: loads
 web/index.html -> web/assets/agenticai-logo.png: references

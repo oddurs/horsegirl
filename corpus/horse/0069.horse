@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0069.mmd by corpus/convert.py.
 低分辨率相机流 -> YOLO26n 检测
 YOLO26n 检测 -> 跟踪与通行计数
 跟踪与通行计数 -> "关联到可靠耳标?"

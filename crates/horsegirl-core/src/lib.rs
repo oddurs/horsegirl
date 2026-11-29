@@ -10,8 +10,9 @@
 //! facts to the channels of a picture, the scene of positioned
 //! shapes that every backend draws, the overlap detector that reads a scene,
 //! the read-back that states a scene as text, the SVG backend that draws
-//! it, the pictures of a file, one for each `show` line, and the questions
-//! about paths and owners that a file answers.
+//! it, the pictures of a file, one for each `show` line, the questions
+//! about paths and owners that a file answers, and the reader that
+//! converts a Mermaid flowchart.
 
 pub mod add;
 pub mod check;
@@ -21,6 +22,7 @@ pub mod diagnostic;
 pub mod format;
 pub mod layout;
 pub mod lens;
+pub mod mermaid;
 pub mod model;
 pub mod overlap;
 pub mod picture;

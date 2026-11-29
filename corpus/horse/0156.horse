@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0156.mmd by corpus/convert.py.
 Feature PR opened -> Squash-merge to master: "CI: full run"
 Squash-merge to master -> Versioning opens/updates Release PR: "CI: full run, live acceptance skipped if the PR already passed it on this exact tree"
 Versioning opens/updates Release PR -> Maintainer merges Release PR: "CI: gate skips all test jobs"

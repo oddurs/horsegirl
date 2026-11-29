@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0120.mmd by corpus/convert.py.
 shijian-renshilun -> maodun-fenxi: depends-on
 maodun-fenxi -> maodun-techuxing: depends-on
 maodun-fenxi -> neiyin-juedinglun: depends-on

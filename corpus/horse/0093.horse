@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0093.mmd by corpus/convert.py.
 Raw Dataset -> prepare_dataset.py
 prepare_dataset.py -> Train split 90%
 Train split 90% -> Load base model

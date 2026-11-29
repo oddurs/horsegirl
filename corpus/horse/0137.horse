@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0137.mmd by corpus/convert.py.
 Client (User A) -> Server (User B): Send RSA Public Key
 Server (User B) -> Client (User A): Send RSA Public Key
 Server (User B) -> Server (User B): Generate Kyber keypair
@@ -25,7 +24,7 @@ AES-GCM Encrypt Message -> Send Encrypted Message
 Send Encrypted Message -> Server Receives Message
 Server Receives Message -> Decrypt AES Key (RSA)
 Decrypt AES Key (RSA) -> Decapsulate Kyber / Derive Shared Secret
-Decapsulate Kyber / Derive Shared Secret -> Derive final AES Key (SHA256)
-Derive final AES Key (SHA256) -> AES-GCM Decrypt Message
+Decapsulate Kyber / Derive Shared Secret -> Derive final AES Key (SHA256) derive_aes_srv
+Derive final AES Key (SHA256) derive_aes_srv -> AES-GCM Decrypt Message
 AES-GCM Decrypt Message -> Optional Reply with AES-GCM
 Optional Reply with AES-GCM -> End

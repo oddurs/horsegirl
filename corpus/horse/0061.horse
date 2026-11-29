@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0061.mmd by corpus/convert.py.
 Chat UI -> REST + SSE Router: POST /messages
 useSSE Hook -> REST + SSE Router: GET /events?after=N
 REST + SSE Router -> SessionManager

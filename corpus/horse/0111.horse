@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0111.mmd by corpus/convert.py.
 学生 / 演示用户 -> Streamlit 页面
 Streamlit 页面 -> FastAPI 服务: AgentClient HTTP
 FastAPI 服务 -> LangGraph 工程版 Agent

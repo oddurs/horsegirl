@@ -9,7 +9,7 @@ use horsegirl_core::model::lower;
 use horsegirl_core::picture::{Picture, pictures};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::theme::{self, Theme};
-use horsegirl_core::{describe, format, model, query, suggest as lenses, syntax};
+use horsegirl_core::{describe, format, mermaid, model, query, suggest as lenses, syntax};
 
 mod mcp;
 
@@ -31,6 +31,7 @@ Commands:
   fmt        Print a file in its one canonical form
   add        Append a fact to a file and change no other byte
   draw       Draw a file as SVG
+  convert    Write a Mermaid flowchart in horsegirl
   describe   Print what each picture of a file shows, and its faults
   query      Answer a question about the paths and the owners of a file
   suggest    Print which lenses the facts of a file support
@@ -87,10 +88,13 @@ It exits 1, and leaves FILE as it is, when FILE has an error, when the fact
 has one, or when the fact gives a key a second value.";
 
 const DRAW_USAGE: &str = "\
-Usage: horsegirl draw [--to svg] [-o OUT] [--theme THEME] [--json] [FILE]
+Usage: horsegirl draw [--to svg] [-o OUT] [--theme THEME] [--from mermaid]
+                      [--json] [FILE]
 
 Draws FILE through the lens of each `show` line, or through flow when it has
-none. Writes the picture beside FILE with the extension .svg, or to OUT.
+none. A FILE that ends in .mmd, or any FILE with --from mermaid, is a Mermaid
+flowchart: draw converts it as convert does, then draws the result.
+Writes the picture beside FILE with the extension .svg, or to OUT.
 `-o -`, or standard input with no -o, prints the picture. A file with several
 `show` lines gives one picture each, named <stem>-<lens>.svg, and OUT is then
 a directory.
@@ -100,6 +104,7 @@ A file with an error gives no picture: draw names each error and exits 1.
   -o OUT         The path to write the picture to.
   --theme THEME  plain (the default), rosette, blueprint, ink, or a theme
                  file. A theme changes colours and the font, never a place.
+  --from mermaid Read FILE as a Mermaid flowchart.
   --json         Print each diagnostic as one JSON object on one line.";
 
 const SUGGEST_USAGE: &str = "\
@@ -112,6 +117,20 @@ on a file that is not finished. Exits 0.
 
   --json  Print one JSON object on one line for each lens, with `state` as
           drawn, missing or not-drawn, and the missing facts as `missing`.";
+const CONVERT_USAGE: &str = "\
+Usage: horsegirl convert [--from mermaid] [-o OUT] [--json] [FILE]
+
+Reads a Mermaid flowchart, `flowchart` or `graph`, and prints the same things,
+links, labels and subgraphs in horsegirl, or writes them to OUT. A node label
+becomes a name, and two nodes that share a label become two things. Styles,
+shapes and the look of an arrow are dropped. Each line that cannot be
+converted gives a warning that names it, on standard error.
+convert reads FILE as Mermaid when it ends in .mmd, or with --from mermaid.
+Exits 0 when the file converts, and 1 when it is no flowchart.
+
+  --from mermaid  Read FILE, or standard input, as a Mermaid flowchart.
+  -o OUT          The path to write the horsegirl file to.
+  --json          Print each warning as one JSON object on one line.";
 
 const THEME_USAGE: &str = "\
 Usage: horsegirl theme check THEME
@@ -175,9 +194,16 @@ fn main() -> ExitCode {
         Some("draw") => run(
             "draw",
             DRAW_USAGE,
-            &["--to", "-o", "--theme"],
+            &["--to", "-o", "--theme", "--from"],
             rest,
-            |options| draw(&options),
+            draw,
+        ),
+        Some("convert") => run(
+            "convert",
+            CONVERT_USAGE,
+            &["-o", "--from"],
+            rest,
+            |options| convert(&options),
         ),
         Some("describe") => run("describe", DESCRIBE_USAGE, &[], rest, |options| {
             describe(&options)
@@ -294,6 +320,11 @@ fn run(
                 if key == "--to" && value != "svg" {
                     return usage_error(format!(
                         "`--to {value}` is not a format; svg is the only one"
+                    ));
+                }
+                if key == "--from" && value != "mermaid" {
+                    return usage_error(format!(
+                        "`--from {value}` is not a format; mermaid is the only one"
                     ));
                 }
                 values.push((key, value));
@@ -657,7 +688,88 @@ fn suggest(options: &Options) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn draw(options: &Options) -> ExitCode {
+/// Whether the input is a Mermaid flowchart: by `--from mermaid`, or by the
+/// extension `.mmd`. The text alone decides nothing, so a horsegirl file is
+/// never read as Mermaid.
+fn is_mermaid(options: &Options) -> bool {
+    options.value("--from").is_some()
+        || options
+            .input
+            .path
+            .as_deref()
+            .and_then(Path::extension)
+            .is_some_and(|ext| ext == "mmd")
+}
+
+/// The Mermaid input of `command` in horsegirl. The warnings go to standard
+/// error with the lines of the Mermaid file.
+fn converted(command: &str, options: &Options) -> Result<String, ExitCode> {
+    let input = &options.input;
+    match mermaid::convert(&input.source) {
+        Ok(converted) => {
+            eprint!("{}", report(input, &converted.diagnostics, options.json));
+            if !options.json && !converted.diagnostics.is_empty() {
+                eprintln!();
+            }
+            Ok(converted.text)
+        }
+        Err(diagnostic) => {
+            eprint!("{}", report(input, &[diagnostic], options.json));
+            if !options.json {
+                eprintln!(
+                    "\nhorsegirl {command}: {} is no Mermaid flowchart, so nothing was written.",
+                    input.label
+                );
+            }
+            Err(ExitCode::FAILURE)
+        }
+    }
+}
+
+fn convert(options: &Options) -> ExitCode {
+    let input = &options.input;
+    if !is_mermaid(options) {
+        eprintln!(
+            "horsegirl convert: convert reads Mermaid, and {} does not end in .mmd. Name a .mmd file, or pass --from mermaid.\n\n{CONVERT_USAGE}",
+            input.label
+        );
+        return ExitCode::from(2);
+    }
+    let text = match converted("convert", options) {
+        Ok(text) => text,
+        Err(code) => return code,
+    };
+    match options.value("-o") {
+        None | Some("-") => print!("{text}"),
+        Some(out) => {
+            if is_input(input, Path::new(out)) {
+                eprintln!(
+                    "horsegirl convert: the result would overwrite {}; name another path with -o",
+                    input.label
+                );
+                return ExitCode::from(2);
+            }
+            if let Err(error) = std::fs::write(out, &text) {
+                eprintln!("horsegirl convert: cannot write {out}: {error}");
+                return ExitCode::from(2);
+            }
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+fn draw(mut options: Options) -> ExitCode {
+    if is_mermaid(&options) {
+        let source = match converted("draw", &options) {
+            Ok(text) => text,
+            Err(code) => return code,
+        };
+        // The diagnostics of check name lines of the converted text, so they
+        // name that text, not the Mermaid file.
+        options.input.label = format!("{} (converted)", options.input.label);
+        options.input.source = source;
+    }
+    let options = &options;
     let input = &options.input;
     let (title, pictures) = match drawn("draw", options) {
         Ok(drawn) => drawn,
@@ -709,9 +821,21 @@ fn draw(options: &Options) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Whether `out` is the input file. Two paths such as `in.mmd` and
+/// `./in.mmd` name one file, so the test compares the files when both exist.
+fn is_input(input: &Input, out: &Path) -> bool {
+    let Some(path) = input.path.as_deref() else {
+        return false;
+    };
+    match (std::fs::canonicalize(path), std::fs::canonicalize(out)) {
+        (Ok(path), Ok(out)) => path == out,
+        _ => path == out,
+    }
+}
+
 /// Writes one picture to `out`, and says so unless `--json` holds the stream.
 fn write_picture(input: &Input, out: &Path, picture: &str, json: bool) -> ExitCode {
-    if input.path.as_deref() == Some(out) {
+    if is_input(input, out) {
         eprintln!(
             "horsegirl draw: the picture would overwrite {}; name another path with -o",
             input.label

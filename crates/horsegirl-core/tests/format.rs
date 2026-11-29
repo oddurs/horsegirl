@@ -187,6 +187,29 @@ fn quotes_stay_only_where_a_name_needs_them() {
 }
 
 #[test]
+fn a_name_that_holds_a_mermaid_arrow_keeps_its_quotes() {
+    // Bare, each arrow is a second arrow on the line, and check gives E0010.
+    let names = [
+        "x ==> y", "a --- b", "a ~~~ b", "a --x b", "a --o b", "p ---|q", "p --x|q", "p ==>|q",
+    ];
+    for name in names {
+        let source = format!("\"{name}\" -> B\n");
+        assert_eq!(format(&source).unwrap(), source, "{name:?}");
+        let notes = parse(&source).diagnostics;
+        assert!(notes.is_empty(), "{name:?}: {notes:?}");
+    }
+}
+
+#[test]
+fn a_name_that_ends_in_a_semicolon_keeps_its_quotes() {
+    for source in ["A -> \";\"\n", "A -> \"b;\"\n", "A -> B: \"x ;\"\n"] {
+        assert_eq!(format(source).unwrap(), source, "{source:?}");
+        let notes = parse(source).diagnostics;
+        assert!(notes.is_empty(), "{source:?}: {notes:?}");
+    }
+}
+
+#[test]
 fn a_file_with_an_error_is_refused() {
     let errors = format("A -> -> B\n").unwrap_err();
     assert_eq!(errors[0].code, "E0006");

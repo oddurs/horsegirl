@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0128.mmd by corpus/convert.py.
 ランタイムでタスクを進める -> ChatRequest
 ChatRequest -> OpenAI Adapter
 ChatRequest -> Anthropic Adapter

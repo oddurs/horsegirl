@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0168.mmd by corpus/convert.py.
 ServoController构造函数 -> Initialize初始化
 Initialize初始化 -> WriteAngle写入角度
 Initialize初始化 -> InitializeTools注册MCP工具

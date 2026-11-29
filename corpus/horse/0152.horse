@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0152.mmd by corpus/convert.py.
 Маршрутный лист -> Delivery Management System — внешняя: API / XML-обмен
 Delivery Management System — внешняя -> Получение статусов: Статусы доставки
 Диспетчеризация -> Мобильное приложение курьера

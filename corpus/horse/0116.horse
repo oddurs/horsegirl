@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0116.mmd by corpus/convert.py.
 User -> Client: WhatsApp / Postman / curl
 Client -> Local VoiceMonkey Proxy: "POST to 127.0.0.1:18793 X-Proxy-Key"
 Local VoiceMonkey Proxy -> VoiceMonkey Trigger API: GET /trigger

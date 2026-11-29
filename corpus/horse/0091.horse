@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0091.mmd by corpus/convert.py.
 monthy data -> most_recent_only
 most_recent_only -> stations_snapshot
 stations_snapshot -> fct_stations

@@ -1,20 +1,19 @@
-# Converted from corpus/flowcharts/0012.mmd by corpus/convert.py.
 Entry Block 0 -> "Branch Gate: condition"
 "Branch Gate: condition" -> Then Block 1: true branch
 "Branch Gate: condition" -> Else/Merge Block 2: false branch
 Then Block 1 -> Else/Merge Block 2
 Else/Merge Block 2 -> Exit Return Block 3
-Entry Block 0 -> "Branch Gate: condition"
-"Branch Gate: condition" -> Then Block 1: true branch
-"Branch Gate: condition" -> Else/Merge Block 2: false branch
-Then Block 1 -> Else/Merge Block 2
-Else/Merge Block 2 -> Exit Return Block 3
-Entry Block 0 -> "Branch Gate: condition"
-"Branch Gate: condition" -> Then Block 1: true branch
-"Branch Gate: condition" -> Else/Merge Block 2: false branch
-Then Block 1 -> Else/Merge Block 2
-Else/Merge Block 2 -> Exit Return Block 3
+Entry Block 0 BB0_this -> "Branch Gate: condition Gate1_this"
+"Branch Gate: condition Gate1_this" -> Then Block 1 BB1_this: true branch
+"Branch Gate: condition Gate1_this" -> Else/Merge Block 2 BB2_this: false branch
+Then Block 1 BB1_this -> Else/Merge Block 2 BB2_this
+Else/Merge Block 2 BB2_this -> Exit Return Block 3 BB3_this
+Entry Block 0 BB0_path -> "Branch Gate: condition Gate1_path"
+"Branch Gate: condition Gate1_path" -> Then Block 1 BB1_path: true branch
+"Branch Gate: condition Gate1_path" -> Else/Merge Block 2 BB2_path: false branch
+Then Block 1 BB1_path -> Else/Merge Block 2 BB2_path
+Else/Merge Block 2 BB2_path -> Exit Return Block 3 BB3_path
 
 "Function CFG: state()" { Entry Block 0, "Branch Gate: condition", Then Block 1, Else/Merge Block 2, Exit Return Block 3 }
-"Function CFG: this()" { Entry Block 0, "Branch Gate: condition", Then Block 1, Else/Merge Block 2, Exit Return Block 3 }
-"Function CFG: path()" { Entry Block 0, "Branch Gate: condition", Then Block 1, Else/Merge Block 2, Exit Return Block 3 }
+"Function CFG: this()" { Entry Block 0 BB0_this, "Branch Gate: condition Gate1_this", Then Block 1 BB1_this, Else/Merge Block 2 BB2_this, Exit Return Block 3 BB3_this }
+"Function CFG: path()" { Entry Block 0 BB0_path, "Branch Gate: condition Gate1_path", Then Block 1 BB1_path, Else/Merge Block 2 BB2_path, Exit Return Block 3 BB3_path }

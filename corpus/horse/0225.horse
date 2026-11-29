@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0225.mmd by corpus/convert.py.
 Request -> P0 Triage
 P0 Triage -> Direct edit + existing rails: trivial
 P0 Triage -> P3 Rail: bounded bug

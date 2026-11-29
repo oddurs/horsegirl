@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0066.mmd by corpus/convert.py.
 Track Completion -> skip_graduation
 Manual trigger -> Load steering/graduation.md
 skip_graduation -> Skip — no offer: yes

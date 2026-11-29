@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0019.mmd by corpus/convert.py.
 ISIC4Classifier -> BaseISIC4
 ISIC4Classifier -> ISICSearchMixin
 ISIC4Classifier -> ISICLoaderMixin

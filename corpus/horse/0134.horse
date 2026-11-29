@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0134.mmd by corpus/convert.py.
 Start -> generate_random_solution(rng)
 generate_random_solution(rng) -> "Initial solution provided?"
 "Initial solution provided?" -> "preprocess_solution(solution, score)": Yes (caller provided)

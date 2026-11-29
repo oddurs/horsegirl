@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0103.mmd by corpus/convert.py.
 AI Agent -> MCP Client: JSON-RPC 2.0
 MCP Client -> SSE Transport: HTTP / SSE
 MCP Client -> stdio Transport: stdin / stdout

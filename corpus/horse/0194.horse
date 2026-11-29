@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0194.mmd by corpus/convert.py.
 🌐 Browser / PWA -> Next.js 16 App Router
 Next.js 16 App Router -> Spring Cloud Gateway: REST API
 Spring Cloud Gateway -> 🔐 auth-service

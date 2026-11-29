@@ -23,7 +23,7 @@
 //! that states the same things. The formatter returns that file as it is, and
 //! [`unquotable_name`] gives the name.
 
-use crate::syntax::{Diagnostic, Element, Node, NodeKind, Token, TokenKind, parse};
+use crate::syntax::{Diagnostic, Element, Node, NodeKind, Token, TokenKind, foreign, parse};
 
 /// Prints `source` in its canonical form.
 ///
@@ -398,14 +398,27 @@ pub(crate) fn bare(text: &str) -> bool {
     !text.is_empty()
         && !text.contains(['"', ',', ':', '{', '}', '@'])
         && !text.contains("->")
+        // The reader reads U+FEFF as space, so a name that holds one needs quotes.
+        && !text.contains('\u{feff}')
         // `#` starts a comment at the start of a line.
         && !text.starts_with('#')
         // A bare name that ends in `?` at the end of a line gives W0111.
         && !text.ends_with('?')
+        // A `;` at the end of a line is a mark, not part of the name.
+        && !text.ends_with(';')
         && !words.iter().any(|word| word.is_empty() || ["-x", "?"].contains(word))
+        // A Mermaid arrow such as `==>`, `---` or `~~~` reads as a second
+        // arrow. The reader ends that arrow at a `|`, as in `---|q`.
+        && !words.iter().any(|word| foreign(arrow_part(word)).is_some())
         // `show` and `story` start a line of their own.
         && !["show", "story"].contains(&words[0])
         && !header_text(text)
+}
+
+/// The part of a word that the reader tests for a Mermaid arrow: the part
+/// before the first `|`.
+pub(crate) fn arrow_part(word: &str) -> &str {
+    word.split('|').next().unwrap_or(word)
 }
 
 /// A label. A label of one quoted text keeps that text exactly, as the model

@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0188.mmd by corpus/convert.py.
 Configuration File -> Config Loader
 Config Loader -> Directory Scanner
 Source Directories -> Directory Scanner

@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0089.mmd by corpus/convert.py.
 Level Start -> Scroll World
 Scroll World -> Spawn System
 Spawn System -> Input System

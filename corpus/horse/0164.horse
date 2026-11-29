@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0164.mmd by corpus/convert.py.
 Publisher 1 -> "Topic: orders"
 Publisher 2 -> "Topic: orders"
 Publisher 3 -> "Topic: notifications"

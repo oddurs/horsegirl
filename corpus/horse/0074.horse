@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0074.mmd by corpus/convert.py.
 OpenClaw Agent -> "@epsilla/clawtrace plugin"
 "@epsilla/clawtrace plugin" -> Ingest Service: POST /v1/traces/events
 Ingest Service -> Raw JSON Events

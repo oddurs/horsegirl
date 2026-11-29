@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0155.mmd by corpus/convert.py.
 Автор -> WordRibbonBar.vue: "Клик по кнопке 'Ориентация: Альбомная'"
 WordRibbonBar.vue -> RkWordEditor.vue: setOrientation('landscape')
 RkWordEditor.vue -> PageLayout & Section Extensions: WordEditor.setPageLayout(landscape)

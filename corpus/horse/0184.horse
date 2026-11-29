@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0184.mmd by corpus/convert.py.
 12-Tool Registry -> Episode Runner
 Tool-call Parser -> Episode Runner
 Claude-generated Tasks -> BFS Solver

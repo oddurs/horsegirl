@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0021.mmd by corpus/convert.py.
 pages/ (routes) -> "components/ ui, forms, layout, domain, data"
 pages/ (routes) -> "composables/ useApiData, useAction, useApi"
 "components/ ui, forms, layout, domain, data" -> "composables/ useApiData, useAction, useApi"

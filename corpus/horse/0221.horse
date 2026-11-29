@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0221.mmd by corpus/convert.py.
 Start -> "Nachricht ausgewählt?"
 "Nachricht ausgewählt?" -> Nachricht zitieren: Ja
 "Nachricht ausgewählt?" -> Nachricht auswählen: Nein

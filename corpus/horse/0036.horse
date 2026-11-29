@@ -1,9 +1,8 @@
-# Converted from corpus/flowcharts/0036.mmd by corpus/convert.py.
-.jupk -> .jupk
-InstallAppLog.f -> InstallAppLog.f
-.jspk -> .jspk
-MainIndex.json -> MainIndex.json
+.jupk -> .jupk P1
+InstallAppLog.f -> InstallAppLog.f P1F
+.jspk -> .jspk PS1
+MainIndex.json -> MainIndex.json PSF
 
 OpenJuOS { .jupk, InstallAppLog.f }
-ProperOS { .jupk, .jspk, InstallAppLog.f, MainIndex.json }
-ProperOS2 { .jspk, .pjspk, MainIndex.json }
+ProperOS { .jupk P1, .jspk, InstallAppLog.f P1F, MainIndex.json }
+ProperOS2 { .jspk PS1, .pjspk PS2, MainIndex.json PSF }

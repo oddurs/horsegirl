@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0082.mmd by corpus/convert.py.
 Register Service -> Fable Instance
 Fable Instance -> _Fable.Meadow
 Fable Instance -> _Fable.Orator

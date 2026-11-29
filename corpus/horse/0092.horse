@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0092.mmd by corpus/convert.py.
 Dealer -> Party 1: key shares (Paillier)
 Dealer -> Party 2: key shares
 Dealer -> Party 3: key shares

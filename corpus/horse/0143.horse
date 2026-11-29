@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0143.mmd by corpus/convert.py.
 Push/Merge to main -> "CI: ShellCheck + Docker Build"
 "CI: ShellCheck + Docker Build" -> "CI Pass?"
 "CI Pass?" -> "CD: Build & Push to GHCR": Yes

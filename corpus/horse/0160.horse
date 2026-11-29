@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0160.mmd by corpus/convert.py.
 "Ruby: Parquet.each_row" -> "FFI: parse arguments"
 "FFI: parse arguments" -> "Adapter: create reader"
 "Adapter: create reader" -> "Core: read batches"

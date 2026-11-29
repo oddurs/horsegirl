@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0162.mmd by corpus/convert.py.
 👁️ observation -> 📡 signal: record_signal
 📡 signal -> 🔬 finding: read
 🔬 finding -> ✅ accepted: decide_finding

@@ -1,12 +1,15 @@
-# Converted from corpus/flowcharts/0053.mmd by corpus/convert.py.
 Interpret -> Plan
 Plan -> Realize
 Realize -> Evaluate
 Evaluate -> Interpret: bounded correction signal
 Interpret -> World State
+World State -> Interpret
 Plan -> World State
+World State -> Plan
 Realize -> World State
+World State -> Realize
 Evaluate -> World State
+World State -> Evaluate
 Table Compiler -> Plan: epoch tables
 Input -> Interpret
 Realize -> Surface Output

@@ -1,22 +1,35 @@
-# Converted from corpus/flowcharts/0096.mmd by corpus/convert.py.
 Relationship Manager -> Gestión de Portafolios
 Relationship Manager -> Gestión de Clientes
 Asesor Financiero -> Gestión de Portafolios
 Cliente HNW/UHNW -> CRM Private Banking
 Gestión de Portafolios -> Motor de Inversiones
+Motor de Inversiones -> Gestión de Portafolios
 Motor de Inversiones -> Gestión de Riesgo
+Gestión de Riesgo -> Motor de Inversiones
 Gestión de Clientes -> Gestión de Portafolios
+Gestión de Portafolios -> Gestión de Clientes
 Motor de Inversiones -> Productos de Inversión
+Productos de Inversión -> Motor de Inversiones
 Gestión de Riesgo -> Productos de Inversión
+Productos de Inversión -> Gestión de Riesgo
 Motor de Inversiones -> Bolsas de Valores
+Bolsas de Valores -> Motor de Inversiones
 Motor de Inversiones -> Brokers
+Brokers -> Motor de Inversiones
 Gestión de Portafolios -> Custodios Globales
+Custodios Globales -> Gestión de Portafolios
 Motor de Inversiones -> Proveedores de Datos
+Proveedores de Datos -> Motor de Inversiones
 Gestión de Clientes -> CRM Private Banking
+CRM Private Banking -> Gestión de Clientes
 Gestión de Portafolios -> Compliance y KYC
+Compliance y KYC -> Gestión de Portafolios
 Gestión de Clientes -> Planificación Fiscal
+Planificación Fiscal -> Gestión de Clientes
 Gestión de Portafolios -> Reportes y Analytics
+Reportes y Analytics -> Gestión de Portafolios
 Gestión de Clientes -> Planificación Patrimonial
+Planificación Patrimonial -> Gestión de Clientes
 
 Clientes y Asesores { Relationship Manager, Cliente HNW/UHNW, Asesor Financiero }
 Core Bancario - Wealth Management { Productos de Inversión, Gestión de Portafolios, Motor de Inversiones, Gestión de Riesgo, Gestión de Clientes }

@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0230.mmd by corpus/convert.py.
 设备 -> IoT Explorer 接入: 协议终结/认证
 IoT Explorer 接入 -> 统一语义: 数据模板归一
 统一语义 -> 规则引擎

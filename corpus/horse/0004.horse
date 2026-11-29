@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0004.mmd by corpus/convert.py.
 🏢 Manufacturer -> 💊 Drug: PRODUCES
 💊 Drug -> 🧪 Ingredient: CONTAINS
 🏢 Manufacturer -> 🚚 Distributor: "SUPPLIES {lead_time_days}"

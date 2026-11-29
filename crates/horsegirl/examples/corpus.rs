@@ -6,8 +6,9 @@
 //! cargo run --locked -p horsegirl --example corpus
 //! ```
 //!
-//! It fails when the count is below [`BASELINE`]. `corpus/convert.py` writes
-//! the files from the Mermaid flowcharts in `corpus/flowcharts`.
+//! It fails when the count is below [`BASELINE`]. `horsegirl convert` writes
+//! the files from the Mermaid flowcharts in `corpus/flowcharts`, and the test
+//! `convert::the_corpus_is_what_convert_writes` holds them to its output.
 
 use std::fs;
 use std::io;
@@ -34,7 +35,9 @@ use horsegirl_core::text::Style;
 /// had one, and the route phase that keeps labels off such lines leaves 20.
 /// It rose to 216 when two links between the same two things took a lane
 /// each, so that a label of one is no longer on the line of the other.
-const BASELINE: usize = 216;
+/// It rose to 229 when `horsegirl convert` replaced the stand-in script: two
+/// nodes that share a label stay two things, so no file gives E0420.
+const BASELINE: usize = 229;
 
 /// The style of `horsegirl draw`, so that the count is of the pictures that
 /// the command line draws.

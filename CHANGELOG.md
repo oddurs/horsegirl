@@ -23,6 +23,16 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   language card: `drawn`, `needs` the facts it lacks, or `not drawn by this
   version`. `sequence` and `lanes` need a story, and the line says to add
   `story <name> { ... }`. A new `lens::Need::Story` names that fact.
+- `horsegirl convert` reads a Mermaid `flowchart` or `graph` and writes
+  horsegirl. A node label becomes a name, two nodes that share a label stay
+  two things, a subgraph becomes a group, and a name that needs quotes gets
+  them. `<-->` becomes two links, and a link label in pipes becomes the label.
+  `---`, `--x` and `--o` become `->` with the new warning `W0601`, and `~~~`
+  becomes no link with the same warning. A line that convert does not
+  understand gives the new warning `W0600`. A file that is no flowchart gives
+  the new error `E0600` and exits 1. `draw` reads a `.mmd` file, or any file
+  with `--from mermaid`, through the same converter. The reader is
+  `horsegirl_core::mermaid`, so the WebAssembly build can use it.
 - A first line `graph TD`, `flowchart LR` or `graph` alone, with any direction
   (`TD`, `TB`, `BT`, `LR`, `RL`), is a Mermaid header. It gives `N0101` with a safe
   fix that removes the line, and no `W0107`. The same words on a later line, or in
@@ -117,6 +127,15 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   is 363,408 bytes, not 2.2 MB. A label on a line that many links share no
   longer cuts the line of each of them. A test holds the size at 400,000 bytes
   or less.
+- `fmt` and the `N0101` fix keep the quotes on a name that holds a Mermaid
+  arrow word such as `==>`, `---`, `~~~`, `--x` or `--o`, as in
+  `"x ==> y" -> B`. Before, they removed the quotes, and check then refused
+  the line with E0010. A word such as `---|q` holds an arrow too, because the
+  reader ends the arrow at the `|`.
+- `fmt` keeps the quotes on a name or a label that ends in `;`, as in
+  `A -> "b;"`. Before, `fmt` wrote `A -> b;`, which reads as `b`.
+- `horsegirl draw -o` refuses a path that names the input file in another
+  spelling, such as `./shop.horse`. Before, it replaced the input.
 - An arrow after a group, as in `Services { Orders } -> Postgres`, gives an E0001
   message that says a link cannot hold a group and to write the group on its own
   line. Before, the message said only that it could not read the arrow.
