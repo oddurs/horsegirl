@@ -996,3 +996,16 @@ fn suggest_json_gives_one_object_for_each_lens() {
         )
     );
 }
+
+#[test]
+fn the_reference_page_shows_what_suggest_prints_for_its_example() {
+    let got = suggested(
+        &[],
+        include_str!("../../horsegirl-core/tests/golden/suggest.horse"),
+    );
+    let page = include_str!("../../../docs/reference.md");
+    assert!(
+        page.contains(&format!("$ horsegirl suggest shop.horse\n{got}```")),
+        "docs/reference.md does not show this output of `suggest`:\n{got}"
+    );
+}
