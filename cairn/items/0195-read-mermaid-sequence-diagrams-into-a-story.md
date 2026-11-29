@@ -3,16 +3,16 @@ id: 195
 uid: 6acdd63e-be80-489f-b8bc-4942942672bc
 title: Read Mermaid sequence diagrams into a story
 type: feature
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 depends_on:
 - 55
 - 64
 - 194
 created: 2026-11-28
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: medium
 surface: cli
