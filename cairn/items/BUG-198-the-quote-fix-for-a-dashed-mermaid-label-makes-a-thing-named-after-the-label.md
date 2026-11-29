@@ -3,12 +3,12 @@ id: 198
 uid: eed305db-1251-4c80-94b9-5d5eb1d7551a
 title: The quote fix for a dashed Mermaid label makes a thing named after the label
 type: bug
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 created: 2026-11-29
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: low
 surface: none
