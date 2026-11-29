@@ -15,7 +15,9 @@
 //! node that links to it. The link then runs to a port: a point of the group
 //! in its rank that is nearest to the other end, outside every group inside
 //! it. The path ends where it meets the border of the group, so it enters no
-//! box inside the group.
+//! box inside the group. When other links put nodes of the group on both
+//! sides of the other end, the port is in a middle rank, inside the group
+//! box, and the path stops where it meets the border on its way to the port.
 //!
 //! The phases use sums, differences, halves and means only, and they iterate
 //! no hash map, so the same graph gives the same bits on every machine.
@@ -473,10 +475,45 @@ fn loops(graph: &Graph) -> (Vec<f64>, Vec<Option<Turn>>) {
     (rooms, turns)
 }
 
-/// The step of a link that holds its label: the middle step.
+/// The step of a link that holds its label: the middle step. A link with
+/// one end at a port inside its group box leaves out what is inside the box
+/// (ADR-191), and only the step at its other end meets the border, so that
+/// step holds the label.
 fn label_step(net: &Net, link: usize) -> Option<usize> {
-    let steps = net.paths[link].len().checked_sub(1)?;
-    Some(net.first_steps[link] + (steps - 1) / 2)
+    let path = &net.paths[link];
+    let steps = path.len().checked_sub(1)?;
+    let first = net.first_steps[link];
+    let ends = (inner_port(net, path, true), inner_port(net, path, false));
+    Some(match ends {
+        (Some(_), None) => first + steps - 1,
+        (None, Some(_)) => first,
+        _ => first + (steps - 1) / 2,
+    })
+}
+
+/// The group of the port at the start or at the end of a path, when the
+/// port is inside the group box: in a rank of the group that is not the
+/// last one, for a start, or not the first one, for an end.
+fn inner_port(net: &Net, path: &[usize], start: bool) -> Option<usize> {
+    let &end = if start { path.first() } else { path.last() }?;
+    let item = &net.items[end];
+    if item.kind != Kind::Bend {
+        return None;
+    }
+    let &g = item.chain.last()?;
+    let (low, high) = net.spans[g]?;
+    let side = if start { high } else { low };
+    (item.rank != side).then_some(g)
+}
+
+/// Whether `step` is the last step of a link that ends at a port inside its
+/// group box.
+fn enters_box(net: &Net, step: usize) -> bool {
+    // A link from a node to itself has no step, so the last link that starts
+    // at or before `step` holds it.
+    let link = net.first_steps.partition_point(|&first| first <= step) - 1;
+    let path = &net.paths[link];
+    step + 2 == net.first_steps[link] + path.len() && inner_port(net, path, false).is_some()
 }
 
 /// For each step, the size of the label that sits on it.
@@ -520,6 +557,11 @@ fn label_bands(
             continue;
         };
         let rank = net.items[net.steps[step].0].rank;
+        // The part of the path inside the box of a port is not drawn.
+        let path = &net.paths[link];
+        for g in [true, false].map(|start| inner_port(net, path, start)) {
+            bands[step].cut.extend(g.map(|g| edges[g]));
+        }
         let around = around_link(graph, chains, link);
         let spanning = net
             .spans
@@ -656,8 +698,8 @@ fn build(
         // group is in the last rank of the group, so the link leaves through
         // the border and crosses no box inside the group. A link that ends at
         // a group arrives at a port in its first rank. A group with nodes on
-        // both sides of the other end has a port in a middle rank, and the
-        // link starts or ends at the port, inside the group box.
+        // both sides of the other end has a port in a middle rank, inside the
+        // group box, and `paths` cuts the path at the border of the box.
         let mut port = |end: End, node: usize| match end {
             End::Group(g) => {
                 items.push(Item {
@@ -962,7 +1004,19 @@ fn paths(
             x: sides(last).0,
             y: routes.into[start + path.len() - 2],
         });
-        paths.push(points);
+        // A port in a middle rank of its group is inside the group box. The
+        // link stops where it meets the border on the way there (ADR-191).
+        for start in [true, false] {
+            if let Some(r) = inner_port(net, path, start).and_then(|g| groups[g]) {
+                if !start {
+                    points.reverse();
+                }
+                points = from_border(points, &r);
+                if !start {
+                    points.reverse();
+                }
+            }
+        }
         let centre = label_step(net, link).and_then(|step| {
             let rank = net.items[net.steps[step].0].rank;
             routes.labels[step].map(|at| Point {
@@ -971,8 +1025,34 @@ fn paths(
             })
         });
         labels.push(centre);
+        paths.push(points);
     }
     (paths, labels)
+}
+
+/// The path from the point where it leaves `r` for the last time when it
+/// starts inside `r`, and the whole path otherwise. Each part of the path
+/// is level or upright, so the point where a part leaves the box is its
+/// outer end moved onto the border.
+fn from_border(points: Vec<Point>, r: &Rect) -> Vec<Point> {
+    let inside = |p: &Point| r.x < p.x && p.x < r.x + r.width && r.y < p.y && p.y < r.y + r.height;
+    if !points.first().is_some_and(inside) {
+        return points;
+    }
+    let out = points.iter().rposition(inside).map_or(0, |last| last + 1);
+    let Some(&outer) = points.get(out) else {
+        return points;
+    };
+    let border = Point {
+        x: outer.x.clamp(r.x, r.x + r.width),
+        y: outer.y.clamp(r.y, r.y + r.height),
+    };
+    let mut kept = Vec::with_capacity(points.len() - out + 1);
+    if border != outer {
+        kept.push(border);
+    }
+    kept.extend_from_slice(&points[out..]);
+    kept
 }
 
 /// The height of a label that lies across no border of a group.
