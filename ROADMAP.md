@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 44 done
+`··········` 0% · 0 of 45 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -60,10 +60,11 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`0226`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0226-the-github-action-commits-the-pictures-back-to-the-branch.md) The GitHub Action commits the pictures back to the branch <sup>feature · p2 · workflow</sup>
 - [ ] [`BUG-227`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-227-a-report-of-many-diagnostics-on-one-long-line-stays-small.md) A report of many diagnostics on one long line stays small <sup>bug · p2 · cli</sup>
 - [ ] [`0229`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0229-a-release-moves-the-tag-v0-minor-so-a-workflow-can-pin-the-action-to-a-minor-version.md) A release moves the tag v0.<minor> so a workflow can pin the action to a minor version <sup>chore · p2 · release</sup>
+- [ ] [`BUG-230`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-230-the-sequence-reader-reads-a-front-matter-title-and-a-semicolon-as-mermaid-does.md) The sequence reader reads a front-matter title and a semicolon as Mermaid does <sup>bug · p2 · interop</sup>
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 13 done · due 2027-03-31
+`··········` 0% · 0 of 12 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -75,7 +76,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 - [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>
 - [ ] [`0074`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0074-a-reference-page-for-every-lens.md) A reference page for every lens <sup>docs · p1 · site</sup>
-- [ ] [`0195`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0195-read-mermaid-sequence-diagrams-into-a-story.md) Read Mermaid sequence diagrams into a story <sup>feature · p1 · interop</sup>
 - [ ] [`0203`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0203-the-layered-layout-ranks-top-to-bottom-on-a-grid-of-whole-cells.md) The layered layout ranks top to bottom on a grid of whole cells <sup>feature · p1 · layout</sup>
 - [ ] [`0214`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0214-the-scene-holds-a-link-for-each-step-lifelines-activation-bars-and-lanes.md) The scene holds a link for each step, lifelines, activation bars and lanes <sup>feature · p0 · render</sup>
 - [ ] [`0215`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0215-the-layered-layout-takes-pinned-ranks-and-lanes.md) The layered layout takes pinned ranks and lanes <sup>feature · p0 · layout</sup>

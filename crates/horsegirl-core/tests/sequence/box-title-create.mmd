@@ -1,0 +1,14 @@
+sequenceDiagram
+    title Sign in
+    box Aqua Front end
+        participant W as Web app
+        actor U as User
+    end
+    participant API
+    U->>W: open
+    Note over W,API: over TLS
+    W->>+API: POST /login
+    create participant DB as Store
+    API->>DB: find user
+    links API: {"Docs": "https://example.com/api"}
+    API-->>-W: token

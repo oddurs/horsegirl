@@ -1,5 +1,5 @@
-//! Reads a Mermaid flowchart and writes the same facts in horsegirl, and
-//! writes a horsegirl file as Mermaid ([`blocks`]).
+//! Reads a Mermaid flowchart or sequence diagram and writes the same facts in
+//! horsegirl, and writes a horsegirl file as Mermaid ([`blocks`]).
 //!
 //! The reader is the line parser of `corpus/measure.py`, which reads all 239
 //! flowcharts of the corpus with no line it does not understand. It keeps the
@@ -15,9 +15,10 @@ use crate::diagnostic::Diagnostic;
 use crate::format::bare;
 
 mod block;
+mod sequence;
 pub use block::{Block, Blocks, blocks};
 
-/// A Mermaid flowchart in horsegirl, and what was lost on the way.
+/// A Mermaid diagram in horsegirl, and what was lost on the way.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Converted {
     /// The horsegirl file.
@@ -26,13 +27,15 @@ pub struct Converted {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// `source`, a Mermaid flowchart, written in horsegirl.
+/// `source`, a Mermaid flowchart or sequence diagram, written in horsegirl.
+/// A sequence diagram becomes one story, named by its `title` or else by
+/// `name`, which is the name of the file.
 ///
 /// # Errors
 ///
 /// `E0600` when the first line of `source` is not `flowchart`,
-/// `flowchart-elk` or `graph`.
-pub fn convert(source: &str) -> Result<Converted, Diagnostic> {
+/// `flowchart-elk`, `graph` or `sequenceDiagram`.
+pub fn convert(source: &str, name: &str) -> Result<Converted, Diagnostic> {
     // A `\r` before a line end is space to Mermaid. A space of the same
     // length keeps each span on the bytes of `source`. A `\r` that is left,
     // as at the end of a file with no final line feed, is space to the reader.
@@ -43,9 +46,13 @@ pub fn convert(source: &str) -> Result<Converted, Diagnostic> {
     }
     let source = &source;
     let header = header(source)?;
+    if header.sequence {
+        return Ok(sequence::convert(&blank(source, &header), name));
+    }
     let mut chart = Chart::new(blank(source, &header));
     chart.parse();
-    let text = write(&chart, &distinct(&chart));
+    let levels = distinct(|levels| (write(&chart, levels), names(chart.items(), levels)));
+    let text = write(&chart, &levels);
     Ok(Converted {
         text,
         diagnostics: chart.diagnostics,
@@ -56,12 +63,15 @@ pub fn convert(source: &str) -> Result<Converted, Diagnostic> {
 struct Header {
     /// The bytes of the line.
     line: Range<usize>,
-    /// The bytes of `flowchart` or `graph` and the direction after it, which
-    /// the reader skips.
+    /// The bytes of `flowchart` or `graph` and the direction after it, or of
+    /// `sequenceDiagram`, which the reader skips.
     words: Range<usize>,
+    /// Whether the diagram is a `sequenceDiagram`.
+    sequence: bool,
 }
 
-/// Finds the header line, and refuses a file that is no flowchart.
+/// Finds the header line, and refuses a file that is no flowchart and no
+/// sequence diagram.
 fn header(source: &str) -> Result<Header, Diagnostic> {
     let mut front = false;
     let mut at = 0;
@@ -86,6 +96,13 @@ fn header(source: &str) -> Result<Header, Diagnostic> {
             .unwrap_or(line.len() - lead);
         let word = &line[lead..lead + word_len];
         let span = start + lead..start + lead + word_len;
+        if word == "sequenceDiagram" {
+            return Ok(Header {
+                line: start..start + line.len(),
+                words: span,
+                sequence: true,
+            });
+        }
         // `flowchart-elk` is a flowchart that Mermaid lays out with ELK.
         if ["flowchart", "graph", "flowchart-elk"]
             .iter()
@@ -94,6 +111,7 @@ fn header(source: &str) -> Result<Header, Diagnostic> {
             return Ok(Header {
                 line: start..start + line.len(),
                 words: start + lead..start + lead + header_len(&line[lead..], word_len),
+                sequence: false,
             });
         }
         return Err(not_a_flowchart(word, span));
@@ -120,13 +138,11 @@ fn header_len(line: &str, word: usize) -> usize {
 }
 
 fn not_a_flowchart(word: &str, span: Range<usize>) -> Diagnostic {
-    let message = if word == "sequenceDiagram" {
-        "This file is a Mermaid `sequenceDiagram`, and convert does not read one yet. convert reads a Mermaid `flowchart` or `graph`. Write the messages as links in a story by hand, as `story Checkout { Web -> Orders: place }`.".to_owned()
-    } else if word.is_empty() {
-        "The file has no Mermaid header. convert reads a Mermaid `flowchart` or `graph`, and does not read a `sequenceDiagram` yet. Start the file with a line such as `flowchart TD`.".to_owned()
+    let message = if word.is_empty() {
+        "The file has no Mermaid header. convert reads a Mermaid `flowchart`, `graph` or `sequenceDiagram`. Start the file with a line such as `flowchart TD`.".to_owned()
     } else {
         format!(
-            "`{word}` is a Mermaid diagram that convert cannot read. convert reads a Mermaid `flowchart` or `graph`, and does not read a `sequenceDiagram` yet. Write the facts of this diagram in horsegirl by hand."
+            "`{word}` is a Mermaid diagram that convert cannot read. convert reads a Mermaid `flowchart`, `graph` or `sequenceDiagram`. Write the facts of this diagram in horsegirl by hand."
         )
     };
     Diagnostic {
@@ -1186,38 +1202,38 @@ fn quoted(text: &str) -> String {
     }
 }
 
-/// The horsegirl name of each node and subgraph id.
+/// The horsegirl name of each id, from its raw Mermaid label, in the order
+/// that `items` gives them: each as (id, raw label, tag).
 ///
 /// Mermaid keeps two nodes apart by id, and horsegirl by name, so two nodes
-/// that share a label get two names: the second has its id after it. A
-/// subgraph is named first, so a node that shares the name of its subgraph
-/// gets its id too. `levels` holds the ids whose names must differ more, as
-/// `distinct` finds them.
-fn names<'c>(chart: &'c Chart, levels: &BTreeMap<&str, usize>) -> BTreeMap<&'c str, String> {
+/// that share a label get two names: the second has its tag after it, which
+/// is its id for a node. A subgraph is named first, so a node that shares
+/// the name of its subgraph gets its id too. `levels` holds the ids whose
+/// names must differ more, as `distinct` finds them.
+fn names<'c>(
+    items: impl Iterator<Item = (&'c str, Option<&'c str>, &'c str)>,
+    levels: &BTreeMap<&str, usize>,
+) -> BTreeMap<&'c str, String> {
     let mut names = BTreeMap::new();
     let mut taken = BTreeSet::new();
-    let subgraphs = chart
-        .subgraphs
-        .iter()
-        .map(|(id, title)| (id.as_str(), Some(title.as_str())));
-    let nodes = chart
-        .order
-        .iter()
-        .map(|(id, label)| (id.as_str(), label.as_deref()));
-    for (id, raw) in subgraphs.chain(nodes) {
+    for (id, raw, tag) in items {
         if names.contains_key(id) {
             continue;
         }
         // The file writes a `"` as `'` (ADR-119), so two names are kept
         // apart in that form, or two nodes could be written as one.
         let name = raw.map_or_else(String::new, |raw| plain(raw, true));
-        let name = if name.is_empty() { id.to_owned() } else { name };
+        let name = if name.is_empty() {
+            tag.to_owned()
+        } else {
+            name
+        };
         let name = name.replace('"', "'");
         let mut level = levels.get(id).copied().unwrap_or(0);
-        let mut unique = suffixed(&name, id, level);
+        let mut unique = suffixed(&name, tag, level);
         while taken.contains(&unique) {
             level += 1;
-            unique = suffixed(&name, id, level);
+            unique = suffixed(&name, tag, level);
         }
         taken.insert(unique.clone());
         names.insert(id, unique);
@@ -1225,30 +1241,32 @@ fn names<'c>(chart: &'c Chart, levels: &BTreeMap<&str, usize>) -> BTreeMap<&'c s
     names
 }
 
-/// The name of `id` at `level`: the name alone, then the name with the id
-/// after it, then with a number after that. A name that is the id itself
-/// also gets the id, so that the name changes at each level.
-fn suffixed(name: &str, id: &str, level: usize) -> String {
+/// The name of an id at `level`: the name alone, then the name with the tag
+/// after it, then with a number after that. A name that is the tag itself
+/// also gets the tag, so that the name changes at each level.
+fn suffixed(name: &str, tag: &str, level: usize) -> String {
     match level {
         0 => name.to_owned(),
-        1 => format!("{name} {id}"),
-        _ => format!("{name} {id} {level}"),
+        1 => format!("{name} {tag}"),
+        _ => format!("{name} {tag} {level}"),
     }
 }
 
 /// How far the name of each id must differ, so that `check` reads no name
-/// as a typo of another.
+/// as a typo of another. `draft` writes the file and the names at the levels
+/// it is given.
 ///
 /// E0412 reads a name written once that is one edit from a name written more
 /// often as a typo. Mermaid keeps two nodes apart by id, so two such names
 /// are two things, and a longer name for the rarer one makes them differ by
 /// more. Only a name written once is raised, and each round makes one longer,
 /// so it soon differs from every name written more often and the loop ends.
-fn distinct(chart: &Chart) -> BTreeMap<&str, usize> {
+fn distinct<'c>(
+    draft: impl Fn(&BTreeMap<&'c str, usize>) -> (String, BTreeMap<&'c str, String>),
+) -> BTreeMap<&'c str, usize> {
     let mut levels = BTreeMap::new();
     loop {
-        let text = write(chart, &levels);
-        let names = names(chart, &levels);
+        let (text, names) = draft(&levels);
         let mut raised = false;
         for diagnostic in crate::check::check(&text) {
             if diagnostic.code != "E0412" {
@@ -1266,10 +1284,25 @@ fn distinct(chart: &Chart) -> BTreeMap<&str, usize> {
     }
 }
 
+impl Chart {
+    /// Each subgraph, then each node, as [`names`] reads them.
+    fn items(&self) -> impl Iterator<Item = (&str, Option<&str>, &str)> {
+        let subgraphs = self
+            .subgraphs
+            .iter()
+            .map(|(id, title)| (id.as_str(), Some(title.as_str()), id.as_str()));
+        let nodes = self
+            .order
+            .iter()
+            .map(|(id, label)| (id.as_str(), label.as_deref(), id.as_str()));
+        subgraphs.chain(nodes)
+    }
+}
+
 /// The horsegirl file: the links, then each thing with no link and no group,
 /// then the groups.
 fn write(chart: &Chart, levels: &BTreeMap<&str, usize>) -> String {
-    let names = names(chart, levels);
+    let names = names(chart.items(), levels);
     let name = |id: &str| quoted(&names[id]);
     let mut lines = Vec::new();
     let mut linked = BTreeSet::new();
@@ -1362,13 +1395,13 @@ mod tests {
     use crate::syntax::parse;
 
     fn text(source: &str) -> String {
-        convert(source).unwrap().text
+        convert(source, "S").unwrap().text
     }
 
     /// The code and the line of each warning.
     fn warnings(source: &str) -> Vec<(&'static str, usize)> {
         let lines = LineIndex::new(source);
-        let converted = convert(source).unwrap();
+        let converted = convert(source, "S").unwrap();
         let found = converted.diagnostics.iter();
         found
             .map(|d| (d.code, lines.position(d.span.start).line))
@@ -1663,7 +1696,7 @@ mod tests {
         let source = "graph TD\nA --> B\n--> C junk [\n";
         assert_eq!(text(source), "A -> B\n");
         assert_eq!(warnings(source), [("W0600", 3)]);
-        let converted = convert(source).unwrap();
+        let converted = convert(source, "S").unwrap();
         let span = converted.diagnostics[0].span.clone();
         assert_eq!(&source[span], "--> C junk [");
         // A label that the line before sets stays.
@@ -1727,7 +1760,7 @@ mod tests {
         assert_eq!(text(source), "A -> B\n");
         assert_eq!(warnings(source), []);
         let source = "\u{feff}graph TD\nA --> B junk [\n";
-        let converted = convert(source).unwrap();
+        let converted = convert(source, "S").unwrap();
         assert_eq!(
             &source[converted.diagnostics[0].span.clone()],
             "A --> B junk ["
@@ -1767,14 +1800,14 @@ mod tests {
             " ".repeat(10_000),
             "A--".repeat(3_333)
         );
-        assert_eq!(convert(&long).unwrap().diagnostics.len(), 3_333);
+        assert_eq!(convert(&long, "S").unwrap().diagnostics.len(), 3_333);
     }
 
     #[test]
     fn flowchart_elk_is_a_flowchart() {
         assert_eq!(text("flowchart-elk TD\nA --> B\n"), "A -> B\n");
         assert_eq!(text("flowchart-elk\nA --> B\n"), "A -> B\n");
-        assert!(convert("flowchart-x TD\nA --> B\n").is_err());
+        assert!(convert("flowchart-x TD\nA --> B\n", "S").is_err());
     }
 
     #[test]
@@ -1818,10 +1851,10 @@ mod tests {
     fn a_diagram_that_is_no_flowchart_is_refused() {
         for (source, word) in [
             ("pie title Pets\n\"Dogs\" : 3\n", "`pie`"),
-            ("sequenceDiagram\nA->>B: hi\n", "`sequenceDiagram`"),
+            ("classDiagram\nA <|-- B\n", "`classDiagram`"),
             ("", "no Mermaid header"),
         ] {
-            let error = convert(source).unwrap_err();
+            let error = convert(source, "S").unwrap_err();
             assert_eq!(error.code, "E0600");
             for name in [word, "`flowchart`", "`graph`", "`sequenceDiagram`"] {
                 assert!(error.message.contains(name), "{name}: {}", error.message);

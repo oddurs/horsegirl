@@ -588,7 +588,7 @@ mod tests {
             "a: b",
         ] {
             let source = format!("{} -> B\n", crate::mermaid::quoted(name));
-            let back = convert(&flow(&source)).unwrap();
+            let back = convert(&flow(&source), "S").unwrap();
             assert_eq!(back.text, source, "{name:?}");
             assert!(back.diagnostics.is_empty(), "{name:?}");
         }
@@ -618,7 +618,7 @@ mod tests {
         assert_eq!(warnings(source), []);
         let text = flow(source);
         assert!(text.contains("n1[\"api<br/>django :8000\"]"), "{text}");
-        assert_eq!(convert(&text).unwrap().text, source);
+        assert_eq!(convert(&text, "S").unwrap().text, source);
     }
 
     #[test]
