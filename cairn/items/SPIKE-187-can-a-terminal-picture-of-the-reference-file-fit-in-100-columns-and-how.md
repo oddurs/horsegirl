@@ -3,12 +3,12 @@ id: 187
 uid: 3b47e6f7-3bc8-44a5-b49a-2974dd5e7dd7
 title: Can a terminal picture of the reference file fit in 100 columns, and how?
 type: spike
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 created: 2026-11-28
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: medium
 surface: none
@@ -63,5 +63,13 @@ Follow-ups: 0203 (the layout ranks top to bottom on whole cells, which 0063 now 
 
 ## Acceptance criteria
 
-- [ ] The Answer section states a conclusion and the evidence for it, with the column count each option gives for `examples/checkout.horse`.
-- [ ] Follow-up items exist for the work the answer implies, and 0063 is rewritten to match.
+- [x] The Answer section states a conclusion and the evidence for it, with the column count each option gives for `examples/checkout.horse`.
+- [x] Follow-up items exist for the work the answer implies, and 0063 is rewritten to match.
+
+## 2026-11-29
+
+Ran cd spikes/terminal && cargo run --release on examples/checkout.horse (main adfaa7f): pixel scene 1194 x 170 px, 7 ranks; widest boxes 89 columns. Scale: 100 columns overflows 16 of 16 labels, 143 columns at 8.4 px overflows 12, every label fits at 189. Across in cells: 157 to 178 columns. Down in cells: 35 columns x 55 rows (down-12). Two runs gave identical bytes in pictures/ and results.txt (md5 diff empty). Corpus of spikes/layered-layout: down 35-94 columns for 9 files, 224 for 10-platform; across 113-330.
+
+## 2026-11-29
+
+Filed 0203 (layout ranks top to bottom on whole cells; proposed priority p1 and risk medium) and 0204 (a wide character takes two cells, milestone later). Rewrote 0063: proposal and six criteria from the answer, depends_on now includes 0203. cairn check: ok, 197 items, 0 warnings. scripts/task check exited 0.
