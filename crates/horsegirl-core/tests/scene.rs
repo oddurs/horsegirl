@@ -11,7 +11,9 @@
 
 mod support;
 
-use horsegirl_core::scene::{Placement, Point, Rect, Role, Scene, build};
+use horsegirl_core::scene::{
+    Activation, Band, Occurrence, Placement, Point, Rect, Role, Routed, Scene, StepOf, build,
+};
 use support::{STYLE, model, scene};
 
 const CHECKOUT: &str = include_str!("../../../examples/checkout.horse");
@@ -37,11 +39,11 @@ fn draw(scene: &Scene) -> String {
         let class = class.join(" ");
         let r = shape.rect;
         lines.push(match shape.role {
-            Role::Group | Role::Thing => format!(
+            Role::Group | Role::Thing | Role::Lane | Role::Activation => format!(
                 "<rect class=\"{class}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/>\n",
                 r.x, r.y, r.width, r.height
             ),
-            Role::Link => {
+            Role::Link | Role::Lifeline => {
                 let points: Vec<String> = shape
                     .points
                     .iter()
@@ -179,6 +181,7 @@ fn an_unplaced_thing_or_link_is_not_drawn() {
         ],
         links: vec![vec![Point { x: 10.0, y: 5.0 }]],
         labels: vec![Some(Point { x: 20.0, y: 5.0 })],
+        ..Placement::default()
     };
     let scene = build(&model, &placement, STYLE);
     let roles: Vec<Role> = scene.shapes.iter().map(|s| s.role).collect();
@@ -232,6 +235,7 @@ fn a_link_stated_with_two_labels_shows_both() {
         things: vec![Some(unit(0.0)), Some(unit(40.0))],
         links: vec![vec![Point { x: 10.0, y: 5.0 }, Point { x: 40.0, y: 5.0 }]],
         labels: vec![Some(Point { x: 25.0, y: 5.0 })],
+        ..Placement::default()
     };
     let scene = build(&model, &placement, STYLE);
     let label = scene
@@ -240,4 +244,207 @@ fn a_link_stated_with_two_labels_shows_both() {
         .find(|s| s.role == Role::Label && s.of == ["A", "B"])
         .unwrap();
     assert_eq!(label.text, "one, two");
+}
+
+/// A story that states the link `A -> B` twice, then answers.
+const TWICE: &str = "story s {\n  A -> B: one\n  A -> B: two\n  B -> A: back\n}\n";
+
+fn at(x: f64, y: f64) -> Point {
+    Point { x, y }
+}
+
+fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
+    Rect {
+        x,
+        y,
+        width,
+        height,
+    }
+}
+
+fn step(y: f64, label: f64, reply: bool) -> Routed {
+    let (from, to) = if reply { (100.0, 0.0) } else { (0.0, 100.0) };
+    Routed {
+        points: vec![at(from, y), at(to, y)],
+        label: Some(at(50.0, label)),
+        reply,
+    }
+}
+
+/// A sequence of `TWICE`: two boxes, their lifelines, a bar on B from step 1
+/// to the reply, and an arrow for each step.
+fn sequence() -> Placement {
+    Placement {
+        things: vec![
+            Some(rect(-20.0, 0.0, 40.0, 20.0)),
+            Some(rect(80.0, 0.0, 40.0, 20.0)),
+        ],
+        story: Some(0),
+        steps: vec![
+            step(40.0, 30.0, false),
+            step(60.0, 50.0, false),
+            step(80.0, 70.0, true),
+        ],
+        lifelines: vec![
+            Some([at(0.0, 20.0), at(0.0, 100.0)]),
+            Some([at(100.0, 20.0), at(100.0, 100.0)]),
+        ],
+        activations: vec![Activation {
+            thing: 1,
+            call: 0,
+            reply: 2,
+            rect: rect(96.0, 40.0, 8.0, 40.0),
+        }],
+        ..Placement::default()
+    }
+}
+
+fn kinds(scene: &Scene) -> Vec<(Role, Option<usize>)> {
+    let kind = |s: &horsegirl_core::scene::Shape| (s.role, s.step.map(|step| step.number));
+    scene.shapes.iter().map(kind).collect()
+}
+
+#[test]
+fn each_step_of_a_link_is_its_own_link_and_its_label_has_its_step() {
+    let model = model(TWICE);
+    assert_eq!(model.links.len(), 2, "A -> B and B -> A");
+    let scene = build(&model, &sequence(), STYLE);
+    let of = |role: Role| -> Vec<(Vec<String>, Option<StepOf>, String)> {
+        let shapes = scene.shapes.iter().filter(|s| s.role == role);
+        shapes
+            .map(|s| (s.of.clone(), s.step, s.text.clone()))
+            .collect()
+    };
+    let ends = |a: &str, b: &str| vec![a.to_owned(), b.to_owned()];
+    let mark = |number: usize, reply: bool| Some(StepOf { number, reply });
+    assert_eq!(
+        of(Role::Link),
+        [
+            (ends("A", "B"), mark(1, false), String::new()),
+            (ends("A", "B"), mark(2, false), String::new()),
+            (ends("B", "A"), mark(3, true), String::new()),
+        ]
+    );
+    let labels: Vec<_> = of(Role::Label)
+        .into_iter()
+        .filter(|l| l.0.len() == 2)
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            (ends("A", "B"), mark(1, false), "one".to_owned()),
+            (ends("A", "B"), mark(2, false), "two".to_owned()),
+            (ends("B", "A"), mark(3, true), "back".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn a_sequence_draws_lifelines_and_bars_behind_its_arrows() {
+    let scene = build(&model(TWICE), &sequence(), STYLE);
+    assert_eq!(
+        kinds(&scene),
+        [
+            (Role::Lifeline, None),
+            (Role::Lifeline, None),
+            (Role::Activation, Some(1)),
+            (Role::Link, Some(1)),
+            (Role::Link, Some(2)),
+            (Role::Link, Some(3)),
+            (Role::Thing, None),
+            (Role::Thing, None),
+            (Role::Label, None),
+            (Role::Label, None),
+            (Role::Label, Some(1)),
+            (Role::Label, Some(2)),
+            (Role::Label, Some(3)),
+        ]
+    );
+    let line = &scene.shapes[0];
+    assert_eq!(line.of, ["A"]);
+    // The scene starts at the left of the box of A.
+    assert_eq!(line.points, [at(20.0, 20.0), at(20.0, 100.0)]);
+    assert_eq!(scene.shapes[2].of, ["B"]);
+}
+
+#[test]
+fn only_a_shape_with_a_step_writes_its_step_to_json() {
+    let json = build(&model(TWICE), &sequence(), STYLE).to_json();
+    let shapes: Vec<&str> = json.split("    {\n").skip(1).collect();
+    assert_eq!(shapes.len(), 13);
+    for shape in shapes {
+        let stepped = shape.contains("\"role\": \"link\"")
+            || shape.contains("\"role\": \"activation\"")
+            || shape.contains("\"text\": \"one\"")
+            || shape.contains("\"text\": \"back\"")
+            || shape.contains("\"text\": \"two\"");
+        assert_eq!(shape.contains("\"step\": "), stepped, "{shape}");
+        assert_eq!(shape.contains("\"reply\": "), stepped, "{shape}");
+    }
+    assert!(
+        json.contains("\"step\": 3,\n      \"reply\": true\n"),
+        "{json}"
+    );
+    assert!(json.contains("\"role\": \"lifeline\",\n      \"of\": [\"A\"],\n      \"rect\": [20, 20, 0, 80],\n      \"points\": [[20, 20], [20, 100]]"), "{json}");
+}
+
+#[test]
+fn lanes_draw_behind_every_shape_and_a_box_for_each_step() {
+    let model = model("A { owner: X }\nB { owner: Y }\nstory s {\n  A -> B: go\n}\n");
+    let placement = Placement {
+        story: Some(0),
+        steps: vec![Routed {
+            points: vec![at(40.0, 20.0), at(100.0, 80.0)],
+            label: Some(at(70.0, 50.0)),
+            reply: false,
+        }],
+        lanes: vec![
+            Band {
+                owner: "X".to_owned(),
+                rect: rect(0.0, 0.0, 200.0, 50.0),
+            },
+            Band {
+                owner: "Y".to_owned(),
+                rect: rect(0.0, 50.0, 200.0, 50.0),
+            },
+        ],
+        occurrences: vec![
+            Occurrence {
+                thing: 0,
+                step: None,
+                rect: rect(10.0, 10.0, 30.0, 20.0),
+            },
+            Occurrence {
+                thing: 1,
+                step: Some(0),
+                rect: rect(100.0, 70.0, 30.0, 20.0),
+            },
+        ],
+        ..Placement::default()
+    };
+    let scene = build(&model, &placement, STYLE);
+    assert_eq!(
+        kinds(&scene),
+        [
+            (Role::Lane, None),
+            (Role::Lane, None),
+            (Role::Link, Some(1)),
+            (Role::Thing, None),
+            (Role::Thing, Some(1)),
+            (Role::Label, None),
+            (Role::Label, None),
+            (Role::Label, None),
+            (Role::Label, None),
+            (Role::Label, Some(1)),
+        ]
+    );
+    let lane = &scene.shapes[1];
+    assert_eq!(lane.of, ["Y"]);
+    assert_eq!(
+        (lane.facts[0].key.as_str(), lane.facts[0].value.as_str()),
+        ("owner", "Y")
+    );
+    let texts: Vec<&str> = scene.shapes[5..].iter().map(|s| s.text.as_str()).collect();
+    assert_eq!(texts, ["X", "Y", "A", "B", "go"]);
+    assert_eq!(scene.shapes[4].of, ["B"]);
 }

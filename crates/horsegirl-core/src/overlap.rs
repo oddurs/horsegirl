@@ -3,10 +3,16 @@
 //! A picture is wrong when one shape covers another. The detector reads a
 //! scene, as a backend does, and reports each pair of shapes that collide.
 //! It knows no layout, so it holds every lens and every solver to one rule.
+//!
+//! A lane is a box behind the things of its owner. A link that passes through
+//! a lane is no collision: a handoff between two lanes that are not
+//! neighbours must cross the lanes between them. A lifeline is held to the
+//! boxes of things as a link is. An activation bar sits on its lifeline, so
+//! the detector does not read it.
 
 use std::collections::BTreeMap;
 
-use crate::scene::{Point, Rect, Role, Scene, Shape};
+use crate::scene::{LABEL_CUT, Point, Rect, Role, Scene, Shape};
 
 /// Two shapes collide when they share more than this many pixels. A path
 /// ends on the border of a box, and a sum of sizes can lose its last bits, so
@@ -16,9 +22,12 @@ const SLACK: f64 = 0.01;
 /// How two shapes collide.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// Two boxes overlap, and neither is a group that holds the other.
+    /// Two boxes overlap, and neither is a group that holds the other. A lane
+    /// is a box too: it holds the things in it, and two lanes overlap when
+    /// they share room.
     Boxes,
-    /// A link crosses the box of a thing.
+    /// A link crosses the box of a thing, or a lifeline crosses the box of
+    /// another thing.
     LinkOnThing,
     /// A link crosses a group that holds neither of its ends.
     LinkThroughGroup,
@@ -36,7 +45,11 @@ pub enum Kind {
     /// A label lies across the border of a group. A label inside a group is
     /// no collision, and the name of a group is not held to its own border.
     LabelOnGroup,
-    /// The centre of the label of a link is not on its link.
+    /// The label of a link is not on its link. A flow label is on its link
+    /// when its centre is. The label of a step is on its link when its box,
+    /// grown by [`LABEL_CUT`] on each side, meets the link: a sequence puts a
+    /// label above its arrow and a loop label beside its loop, that far
+    /// from the line.
     LabelOffLink,
     /// Two labels overlap.
     Labels,
@@ -91,9 +104,18 @@ pub fn overlaps(scene: &Scene) -> Vec<Overlap> {
         let shapes = scene.shapes.iter().enumerate();
         shapes.filter(move |(_, shape)| shape.role == role)
     };
-    let boxes: Vec<(usize, &Shape)> = of_role(Role::Group).chain(of_role(Role::Thing)).collect();
+    let boxes: Vec<(usize, &Shape)> = of_role(Role::Group)
+        .chain(of_role(Role::Thing))
+        .chain(of_role(Role::Lane))
+        .collect();
     let things: Vec<(usize, &Shape)> = of_role(Role::Thing).collect();
     let links: Vec<(usize, &Shape)> = of_role(Role::Link).collect();
+    let strokes: Vec<(usize, &Shape)> = scene
+        .shapes
+        .iter()
+        .enumerate()
+        .filter(|(_, shape)| matches!(shape.role, Role::Link | Role::Lifeline))
+        .collect();
     let labels: Vec<(usize, &Shape)> = of_role(Role::Label).collect();
 
     let mut found = Vec::new();
@@ -105,19 +127,14 @@ pub fn overlaps(scene: &Scene) -> Vec<Overlap> {
     };
     for (index, &(i, a)) in boxes.iter().enumerate() {
         for &(j, b) in &boxes[index + 1..] {
-            let nested = a.role == Role::Group && holds(&a.rect, &b.rect)
-                || b.role == Role::Group && holds(&b.rect, &a.rect);
+            let nested = contains(a, b) || contains(b, a);
             if share(&a.rect, &b.rect) && !nested {
                 report(Kind::Boxes, i, j);
             }
         }
     }
-    for &(i, link) in &links {
-        for &(j, thing) in &things {
-            if parts(&link.points).any(|(a, b)| inside(a, b, &thing.rect).is_some()) {
-                report(Kind::LinkOnThing, i, j);
-            }
-        }
+    for (i, j) in on_things(&strokes, &things) {
+        report(Kind::LinkOnThing, i, j);
     }
     for kind in [Kind::LinkThroughGroup, Kind::LinkOnGroup] {
         for &(i, link) in &links {
@@ -164,14 +181,9 @@ pub fn overlaps(scene: &Scene) -> Vec<Overlap> {
         let own: Vec<(usize, &Shape)> = links
             .iter()
             .copied()
-            .filter(|(_, link)| link.of == label.of)
+            .filter(|(_, link)| names(link, label))
             .collect();
-        let centre = Point {
-            x: label.rect.x + label.rect.width / 2.0,
-            y: label.rect.y + label.rect.height / 2.0,
-        };
-        let on = |link: &Shape| parts(&link.points).any(|(a, b)| distance(centre, a, b) <= SLACK);
-        if !own.iter().any(|(_, link)| on(link)) {
+        if !own.iter().any(|(_, link)| on_link(label, link)) {
             report(Kind::LabelOffLink, i, own.first().map_or(i, |&(j, _)| j));
         }
     }
@@ -239,6 +251,24 @@ fn cross(p: (Point, Point), q: (Point, Point)) -> bool {
 /// Two indices in [`Scene::shapes`] for each collision of one kind.
 type Pairs = Vec<(usize, usize)>;
 
+/// Each link or lifeline and the box of a thing that it crosses, as
+/// [`Kind::LinkOnThing`] reports them. A lifeline starts at the box of its
+/// own thing, so it is held only to the boxes of other things.
+fn on_things(strokes: &[(usize, &Shape)], things: &[(usize, &Shape)]) -> Pairs {
+    let mut found = Vec::new();
+    for &(i, line) in strokes {
+        let others = things
+            .iter()
+            .filter(|(_, thing)| line.role == Role::Link || thing.of != line.of);
+        for &(j, thing) in others {
+            if parts(&line.points).any(|(a, b)| inside(a, b, &thing.rect).is_some()) {
+                found.push((i, j));
+            }
+        }
+    }
+    found
+}
+
 /// Each link and label of another link that the link crosses, as two
 /// indices in [`Scene::shapes`], and each label and link of another link that
 /// lies on the line of the label there, label first, as
@@ -248,7 +278,7 @@ fn links_on_labels(links: &[(usize, &Shape)], labels: &[(usize, &Shape)]) -> (Pa
     let (mut across, mut along) = (Vec::new(), Vec::new());
     for &(i, link) in links {
         for &(j, label) in labels.iter().filter(|(_, label)| label.of.len() == 2) {
-            if label.of == link.of {
+            if names(link, label) {
                 continue;
             }
             match meet(link, label, &by_ends) {
@@ -282,11 +312,7 @@ pub(crate) enum Meet {
 /// links of the scene, from [`parts_by_ends`]. The detector and the SVG
 /// backend both decide with this one function, so a line that the backend
 /// draws through the text of a label is always a collision.
-pub(crate) fn meet(
-    link: &Shape,
-    label: &Shape,
-    by_ends: &BTreeMap<&[String], Vec<(Point, Point)>>,
-) -> Meet {
+pub(crate) fn meet(link: &Shape, label: &Shape, by_ends: &ByEnds) -> Meet {
     let mut meet = Meet::Apart;
     let mut own: Option<&[(Point, Point)]> = None;
     for (a, b) in parts(&link.points) {
@@ -295,11 +321,8 @@ pub(crate) fn meet(
         };
         // Most links miss most labels, so the link of the label is looked up
         // only for a link that enters the box.
-        let own = *own.get_or_insert_with(|| {
-            by_ends
-                .get(label.of.as_slice())
-                .map_or(&[][..], Vec::as_slice)
-        });
+        let own =
+            *own.get_or_insert_with(|| by_ends.get(&key(label)).map_or(&[][..], Vec::as_slice));
         let at = |t: f64| Point {
             x: a.x + t * (b.x - a.x),
             y: a.y + t * (b.y - a.y),
@@ -315,18 +338,94 @@ pub(crate) fn meet(
     meet
 }
 
-/// The parts of the links between each two ends, by the names of the ends.
-pub(crate) fn parts_by_ends<'a>(
-    links: impl Iterator<Item = &'a Shape>,
-) -> BTreeMap<&'a [String], Vec<(Point, Point)>> {
-    let mut by_ends: BTreeMap<&[String], Vec<(Point, Point)>> = BTreeMap::new();
+/// The parts of the links of a scene, by the names of their ends and the
+/// number of their step.
+pub(crate) type ByEnds<'a> = BTreeMap<(&'a [String], Option<usize>), Vec<(Point, Point)>>;
+
+/// The names of the ends of a link or of its label, and the number of its
+/// step. Two steps of one link are two lines, so each has its own key.
+fn key(shape: &Shape) -> (&[String], Option<usize>) {
+    (shape.of.as_slice(), shape.step.map(|step| step.number))
+}
+
+/// `label` is the label of `link`: it names the same two ends and the same
+/// step. Every shape of a flow has no step, so a flow label names each link
+/// between its two ends.
+pub(crate) fn names(link: &Shape, label: &Shape) -> bool {
+    link.of == label.of && link.step == label.step
+}
+
+/// The parts of the links between each two ends, by [`key`].
+pub(crate) fn parts_by_ends<'a>(links: impl Iterator<Item = &'a Shape>) -> ByEnds<'a> {
+    let mut by_ends: ByEnds = BTreeMap::new();
     for link in links {
         by_ends
-            .entry(link.of.as_slice())
+            .entry(key(link))
             .or_default()
             .extend(parts(&link.points));
     }
     by_ends
+}
+
+/// `label` is on `link`, as [`Kind::LabelOffLink`] reads it. The rule
+/// compares with [`meets`], so a label that sits exactly `LABEL_CUT` from its
+/// line is on it.
+fn on_link(label: &Shape, link: &Shape) -> bool {
+    let centre = Point {
+        x: label.rect.x + label.rect.width / 2.0,
+        y: label.rect.y + label.rect.height / 2.0,
+    };
+    let grown = grow(&label.rect, LABEL_CUT + SLACK);
+    parts(&link.points).any(|(a, b)| {
+        if label.step.is_some() {
+            meets(a, b, &grown)
+        } else {
+            distance(centre, a, b) <= SLACK
+        }
+    })
+}
+
+/// `outer` holds `inner` as a group holds its parts or a lane its things.
+/// Two lanes never hold each other: each is its own band.
+fn contains(outer: &Shape, inner: &Shape) -> bool {
+    let holder = match outer.role {
+        Role::Group => true,
+        Role::Lane => inner.role != Role::Lane,
+        _ => false,
+    };
+    holder && holds(&outer.rect, &inner.rect)
+}
+
+/// `r` with `by` more room on each side.
+fn grow(r: &Rect, by: f64) -> Rect {
+    Rect {
+        x: r.x - by,
+        y: r.y - by,
+        width: r.width + 2.0 * by,
+        height: r.height + 2.0 * by,
+    }
+}
+
+/// The line from `a` to `b` meets `r`: a line that only touches its border
+/// meets it too, unlike [`inside`].
+fn meets(a: Point, b: Point, r: &Rect) -> bool {
+    let (mut first, mut last) = (0.0_f64, 1.0_f64);
+    let axes = [
+        (a.x, b.x - a.x, r.x, r.x + r.width),
+        (a.y, b.y - a.y, r.y, r.y + r.height),
+    ];
+    for (start, length, low, high) in axes {
+        if length == 0.0 {
+            if start < low || start > high {
+                return false;
+            }
+        } else {
+            let (one, other) = ((low - start) / length, (high - start) / length);
+            first = first.max(one.min(other));
+            last = last.min(one.max(other));
+        }
+    }
+    first <= last
 }
 
 /// Two boxes share room on both axes.

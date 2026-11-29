@@ -3,8 +3,10 @@ id: 214
 uid: f59577dc-9e12-4018-aaf7-134e376a06cc
 title: The scene holds a link for each step, lifelines, activation bars and lanes
 type: feature
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 depends_on:
 - 31
 - 55
@@ -55,3 +57,7 @@ Proposed by Oddur Sigurdsson on 2026-11-29.
 ## Accepted priority: p0 (Oddur Sigurdsson, 2026-11-29)
 
 Proposed by Oddur Sigurdsson on 2026-11-29.
+
+## 2026-11-29
+
+Implementation is in the worktree, not yet committed. Tests pass (cargo test --workspace), clippy -D warnings is clean, and the golden files are unchanged. The spike placements drawn through the crate give no overlaps except fan-lanes Links 6. Next steps: wait for scripts/task check to pass, commit, tick the criteria, then open a PR with the body in .scratch/214/pr.md. Criterion 6 conflicts with the flow test the_label_of_a_link_has_its_centre_on_the_link, so the grown-box rule applies to step labels only.

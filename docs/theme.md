@@ -103,7 +103,8 @@ that their things appear in the picture. The first owner gets `--hg-c1` and
 the accent stroke, the second gets `--hg-c2` and `--hg-s2`, and the third gets
 `--hg-c3` and `--hg-s3`. A fourth owner starts again at the first. A thing
 with no owner keeps `--hg-paper`. The class `slot-1`, `slot-2` or `slot-3`
-on the thing names the slot.
+on the thing names the slot. A lane takes the fill of the slot of its owner
+at half strength, and the lanes take the slots from top to bottom.
 
 ## Contrast and the owner colours
 

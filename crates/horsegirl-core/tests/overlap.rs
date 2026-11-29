@@ -2,7 +2,7 @@
 //! of collision and one for each case that is not a collision.
 
 use horsegirl_core::overlap::{Kind, Overlap, overlaps};
-use horsegirl_core::scene::{Point, Rect, Role, Scene, Shape};
+use horsegirl_core::scene::{LABEL_CUT, Point, Rect, Role, Scene, Shape, StepOf};
 
 fn shape(role: Role, of: &[&str], rect: (f64, f64, f64, f64), points: &[(f64, f64)]) -> Shape {
     Shape {
@@ -17,6 +17,7 @@ fn shape(role: Role, of: &[&str], rect: (f64, f64, f64, f64), points: &[(f64, f6
         points: points.iter().map(|&(x, y)| Point { x, y }).collect(),
         text: String::new(),
         facts: Vec::new(),
+        step: None,
     }
 }
 
@@ -369,5 +370,120 @@ fn a_collision_reads_as_a_sentence_with_both_names() {
     assert_eq!(
         overlaps(&scene)[0].describe(&scene),
         "label `a` lies across the border of group `g`"
+    );
+}
+
+fn lane(owner: &str, rect: (f64, f64, f64, f64)) -> Shape {
+    shape(Role::Lane, &[owner], rect, &[])
+}
+
+fn lifeline(name: &str, points: &[(f64, f64)]) -> Shape {
+    shape(Role::Lifeline, &[name], (0.0, 0.0, 0.0, 0.0), points)
+}
+
+/// `shape` as the shape of step `number` of a story.
+fn step(number: usize, mut shape: Shape) -> Shape {
+    shape.step = Some(StepOf {
+        number,
+        reply: false,
+    });
+    shape
+}
+
+#[test]
+fn a_link_through_a_lane_is_no_collision() {
+    let shapes = vec![
+        lane("X", (0.0, 0.0, 300.0, 50.0)),
+        lane("Y", (0.0, 50.0, 300.0, 50.0)),
+        lane("Z", (0.0, 100.0, 300.0, 50.0)),
+        thing("a", (10.0, 10.0, 60.0, 30.0)),
+        thing("b", (200.0, 110.0, 60.0, 30.0)),
+        step(
+            1,
+            link(
+                "a",
+                "b",
+                &[(70.0, 25.0), (130.0, 25.0), (130.0, 125.0), (200.0, 125.0)],
+            ),
+        ),
+    ];
+    assert_eq!(found(shapes), []);
+}
+
+#[test]
+fn two_lanes_that_share_room_overlap() {
+    let x = lane("X", (0.0, 0.0, 300.0, 60.0));
+    let y = lane("Y", (0.0, 50.0, 300.0, 50.0));
+    assert_eq!(found(vec![x, y.clone()]), [(Kind::Boxes, 0, 1)]);
+    let apart = lane("X", (0.0, 0.0, 300.0, 50.0));
+    assert_eq!(found(vec![apart, y]), []);
+    // A thing across the border of a lane overlaps it.
+    let across = thing("a", (10.0, 40.0, 60.0, 30.0));
+    let x = lane("X", (0.0, 0.0, 300.0, 50.0));
+    assert_eq!(found(vec![x, across]), [(Kind::Boxes, 1, 0)]);
+}
+
+#[test]
+fn a_lifeline_across_the_box_of_another_thing_is_found() {
+    let own = thing("a", A);
+    let other = thing("b", (0.0, 100.0, 60.0, 36.0));
+    let line = lifeline("a", &[(30.0, 36.0), (30.0, 200.0)]);
+    assert_eq!(
+        found(vec![own.clone(), other, line.clone()]),
+        [(Kind::LinkOnThing, 2, 1)]
+    );
+    assert_eq!(found(vec![own, line]), []);
+}
+
+#[test]
+fn a_step_label_is_on_its_link_when_its_box_grown_by_the_cut_meets_it() {
+    // A level arrow, and a label that sits `LABEL_CUT` above it.
+    let arrow = step(1, link("a", "b", &[(60.0, 50.0), (200.0, 50.0)]));
+    let above = |gap: f64| {
+        step(
+            1,
+            label(&["a", "b"], (110.0, 50.0 - gap - 16.0, 40.0, 16.0)),
+        )
+    };
+    assert_eq!(found(vec![arrow.clone(), above(LABEL_CUT)]), []);
+    assert_eq!(
+        found(vec![arrow.clone(), above(LABEL_CUT + 1.0)]),
+        [(Kind::LabelOffLink, 1, 0)]
+    );
+    // A loop from the right side of a box back to it, and a label that
+    // starts `LABEL_CUT` right of the loop.
+    let turn = step(
+        2,
+        link(
+            "a",
+            "a",
+            &[(60.0, 80.0), (90.0, 80.0), (90.0, 100.0), (60.0, 100.0)],
+        ),
+    );
+    let beside = |gap: f64| step(2, label(&["a", "a"], (90.0 + gap, 82.0, 40.0, 16.0)));
+    assert_eq!(found(vec![turn.clone(), beside(LABEL_CUT)]), []);
+    // `LABEL_PAD` in the layout: the arrow head and the cut.
+    assert_eq!(
+        found(vec![turn, beside(12.0)]),
+        [(Kind::LabelOffLink, 1, 0)]
+    );
+}
+
+#[test]
+fn a_step_label_is_held_to_the_line_of_its_own_step() {
+    let first = step(1, link("a", "b", &[(60.0, 50.0), (200.0, 50.0)]));
+    let second = step(2, link("a", "b", &[(60.0, 90.0), (200.0, 90.0)]));
+    // The label of step 1 sits above the arrow of step 2.
+    let text = step(1, label(&["a", "b"], (110.0, 71.0, 40.0, 16.0)));
+    assert_eq!(
+        found(vec![first.clone(), second, text]),
+        [(Kind::LabelOffLink, 2, 0)]
+    );
+    // The arrow of step 2 crosses the label of step 1.
+    let crossing = step(2, link("a", "b", &[(130.0, 0.0), (130.0, 100.0)]));
+    let text = step(1, label(&["a", "b"], (110.0, 31.0, 40.0, 16.0)));
+    assert_eq!(
+        found(vec![first, crossing, text]),
+        [(Kind::LinkOnLabel, 1, 2)]
     );
 }

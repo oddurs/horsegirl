@@ -357,9 +357,9 @@ fn origin(mut scene: Scene) -> Scene {
     scene
 }
 
-/// The scene in the crate's types, for the crate's overlap detector. A lane
-/// becomes a group, and a lifeline and an activation are left out: the
-/// crate has no role for them.
+/// The scene in the crate's types, for the crate's overlap detector, as the
+/// Answer measured it: a lane becomes a group, and a lifeline and an
+/// activation are left out, as the crate had no role for them then.
 pub fn to_core(scene: &Scene) -> horsegirl_core::scene::Scene {
     use horsegirl_core::scene::Role as Core;
     let shapes = scene
@@ -380,6 +380,9 @@ pub fn to_core(scene: &Scene) -> horsegirl_core::scene::Scene {
                 points: s.points.clone(),
                 text: s.text.clone(),
                 facts: s.facts.clone(),
+                // The measurements of the Answer were taken with the rules
+                // for a flow, which a shape with no step keeps.
+                step: None,
             })
         })
         .collect();
