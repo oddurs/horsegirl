@@ -3,12 +3,12 @@ id: 231
 uid: 0eddde7f-094f-490e-acac-4d05dcda2946
 title: Down on cells, no line of a link crosses the name of a group
 type: bug
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 created: 2026-11-29
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p2
 risk: low
 surface: none
