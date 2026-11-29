@@ -3,12 +3,12 @@ id: 167
 uid: c3c7aff8-46d1-4c83-afe2-15c7e875810a
 title: An arrow after a group says that a link cannot hold a group
 type: bug
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 created: 2026-11-25
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p2
 risk: low
 surface: diagnostics
@@ -22,9 +22,13 @@ effort: s
 
 ## Acceptance criteria
 
-- [ ] An arrow after a group gives a message that says a link cannot hold a group, and to write the group on its own line.
-- [ ] A test holds `Services { Orders } -> Postgres` and `G{ A, B } -> C` to that message.
+- [x] An arrow after a group gives a message that says a link cannot hold a group, and to write the group on its own line.
+- [x] A test holds `Services { Orders } -> Postgres` and `G{ A, B } -> C` to that message.
 
 ## 2026-11-28
 
 Checked 2026-11-28: the summary of E0001 already says an arrow after a block. The work is a new message on E0001, not a new code.
+
+## 2026-11-29
+
+scripts/task check passed. cargo test -p horsegirl-core: a_group_or_an_open_block test and the braces_before_an_arrow test now assert the message for 'Services { Orders } -> Postgres' and 'G{ A, B } -> C' ('A link cannot hold a group ... on its own line'). mistakes.txt and mistakes.jsonl snapshots show the new message.
