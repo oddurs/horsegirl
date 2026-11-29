@@ -146,7 +146,9 @@ pub fn draw_with(scene: &Scene, title: &str, theme: &Theme, margin: f64) -> Stri
     writeln!(out, "<desc>{desc}</desc>").expect("a String takes any write");
     let css = style(theme, scene);
     writeln!(out, "<style>\n{css}</style>").expect("a String takes any write");
-    let head = head_id(&format!("{title}\n{margin}\n{css}\n{scene:?}"));
+    // The marker id is written as a placeholder and replaced once the picture
+    // is complete, so the id is a hash of the drawn bytes and of nothing else.
+    let head = HEAD_PLACEHOLDER;
     let (n, half) = (number(HEAD_LENGTH), number(HEAD_LENGTH / 2.0));
     writeln!(
         out,
@@ -178,12 +180,17 @@ pub fn draw_with(scene: &Scene, title: &str, theme: &Theme, margin: f64) -> Stri
             style,
             (colour, &owners),
             &by_ends,
-            &head,
+            head,
         ));
     }
     out.push_str("</svg>\n");
-    out
+    let id = head_id(&out);
+    out.replace(HEAD_PLACEHOLDER, &id)
 }
+
+/// Stands for the marker id until the picture is drawn. It holds a character
+/// that `escape` never lets through, so no title or label can contain it.
+const HEAD_PLACEHOLDER: &str = "hg-head-\u{0}";
 
 /// The id of the arrow head marker of one picture. An id is unique to an HTML
 /// document, not to an SVG, so two pictures inline on one page need two ids or
