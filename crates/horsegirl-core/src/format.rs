@@ -398,6 +398,8 @@ pub(crate) fn bare(text: &str) -> bool {
     !text.is_empty()
         && !text.contains(['"', ',', ':', '{', '}', '@'])
         && !text.contains("->")
+        // The reader reads U+FEFF as space, so a name that holds one needs quotes.
+        && !text.contains('\u{feff}')
         // `#` starts a comment at the start of a line.
         && !text.starts_with('#')
         // A bare name that ends in `?` at the end of a line gives W0111.

@@ -793,7 +793,9 @@ fn decode(text: &str) -> String {
         html.push_str(&rest[..at]);
         let tail = &rest[at + 1..];
         let len = skip_while(tail, 0, is_word);
-        if len > 0 && tail[len..].starts_with(';') {
+        // In `&#35;` the `#` belongs to an HTML reference that unescape reads.
+        let html_form = rest[..at].ends_with('&');
+        if !html_form && len > 0 && tail[len..].starts_with(';') {
             let name = &tail[..len];
             html.push('&');
             if name.bytes().all(|b| b.is_ascii_digit()) {
@@ -1169,6 +1171,14 @@ mod tests {
     }
 
     #[test]
+    fn a_name_with_a_byte_order_mark_stays_apart_from_one_with_a_space() {
+        let converted = text("graph TD\nA[\"a#65279;b\"] --> B[\"a b\"]\n");
+        let model = lower(&parse(&converted).tree);
+        assert_eq!(model.things.len(), 2, "{converted}");
+        assert_eq!(model.links.len(), 1, "{converted}");
+    }
+
+    #[test]
     fn a_node_named_as_its_subgraph_is_another_thing() {
         let source = "graph LR\nsubgraph M [Metrics]\n  m[Metrics] --> c[Collector]\nend\n";
         let converted = text(source);
@@ -1425,6 +1435,9 @@ mod tests {
     #[test]
     fn entities_tags_and_breaks_are_read() {
         assert_eq!(plain("\"a &lt;3 #35;\"", false), "a <3 #");
+        assert_eq!(plain("\"x &#38; y\"", false), "x & y");
+        assert_eq!(plain("\"x &#x26; y\"", false), "x & y");
+        assert_eq!(plain("\"Dataset&#91;Row&#93;\"", false), "Dataset[Row]");
         assert_eq!(plain("Title<br/>more", true), "Title");
         assert_eq!(plain("<b>Bold</b> fa:fa-car x", false), "Bold x");
         assert_eq!(plain("観<br>x", false), "観 x");
