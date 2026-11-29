@@ -82,3 +82,7 @@ Criterion 6: CHANGELOG.md has a new Added entry under Unreleased for show sequen
 ## Result
 
 lens::SEQUENCE (x: thing, y: step, needs story, Solver::Sequence) draws the story that 'of' names through layout::sequence::place; groups are flattened to columns. Scene::story names it, and describe reads it back as 'Sequence of S: N steps between M things.', the columns and the replies. A story lens line with no 'of' gives E0303 with a fix; --to text gives E0302 for a sequence.
+
+## 2026-11-29
+
+Round 2: committed review fixes as 7c9dbfd and pushed (ls-remote shows 7c9dbfd). scripts/task check exit 0: 717 tests run, 717 passed, 1 skipped. check of empty story gives E0301; where clause keeping no step gives E0304; group-to-part link under show sequence gives 0 warnings and draws 3 steps.
