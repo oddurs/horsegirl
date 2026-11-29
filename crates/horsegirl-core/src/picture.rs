@@ -1,14 +1,16 @@
-//! The pictures of a file: one SVG for each `show` line.
+//! The pictures of a file: one SVG, or one text, for each `show` line.
 //!
-//! The command line, the MCP server and the WebAssembly package all draw
-//! through this one function, so the three give the same bytes.
+//! The command line, the MCP server and the WebAssembly package all draw SVG
+//! through [`pictures`], so the three give the same bytes. The command line
+//! draws text through [`texts`].
 
 use crate::diagnostic::Diagnostic;
-use crate::lens;
-use crate::model::{Show, lower};
-use crate::scene::Scene;
+use crate::lens::{self, Lens};
+use crate::model::{Model, Show, lower};
+use crate::scene::{Scene, Unit};
 use crate::svg;
 use crate::syntax::parse;
+use crate::terminal;
 use crate::text::Style;
 use crate::theme::{self, Theme};
 
@@ -33,12 +35,65 @@ pub struct Picture {
 /// message says what to write instead.
 pub fn pictures(source: &str, title: &str, theme: &Theme) -> Result<Vec<Picture>, Diagnostic> {
     let model = lower(&parse(source).tree);
+    let pictures = shows(&model)?.into_iter().map(|(label, show, lens)| {
+        let depth = show.and_then(|show| show.depth);
+        let scene = lens::draw(&lens::shown(&model, show), lens, depth, STYLE);
+        let svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
+        Picture { label, scene, svg }
+    });
+    Ok(pictures.collect())
+}
+
+/// The pictures of `source` for a terminal, as [`pictures`] gives them, each
+/// with its label: the flow drawn down on character cells.
+///
+/// # Errors
+///
+/// E0302, as [`pictures`]. E0306: a picture is wider than `options.width`.
+/// Its message names the width and the limit, and no picture is given.
+pub fn texts(
+    source: &str,
+    options: terminal::Options,
+) -> Result<Vec<(String, String)>, Diagnostic> {
+    let model = lower(&parse(source).tree);
+    let mut texts = Vec::new();
+    for (label, show, lens) in shows(&model)? {
+        let depth = show.and_then(|show| show.depth);
+        let scene = lens::draw_in(&lens::shown(&model, show), lens, depth, Unit::Cell);
+        match terminal::draw(&scene, options) {
+            Ok(text) => texts.push((label, text)),
+            Err(wide) => {
+                let line = show.map_or_else(
+                    || "The flow of the file".to_owned(),
+                    |_| format!("The picture of `show {}`", lens.name),
+                );
+                return Err(Diagnostic {
+                    code: "E0306",
+                    span: show.map_or(0..0, |show| show.span.clone()),
+                    message: format!(
+                        "{line} is {} columns wide, and the limit is {}. Give a larger limit with --width {}, draw it as SVG, or draw a part of it with `at depth` or `where` on its `show` line.",
+                        wide.width, wide.limit, wide.width
+                    ),
+                    fix: None,
+                });
+            }
+        }
+    }
+    Ok(texts)
+}
+
+/// One picture of a file: its label, its `show` line and its lens.
+type Shown<'a> = (String, Option<&'a Show>, &'static Lens);
+
+/// Each picture of `model`, in the order of the lines, or one flow when the
+/// file has no `show` line.
+fn shows(model: &Model) -> Result<Vec<Shown<'_>>, Diagnostic> {
     let shows: Vec<Option<&Show>> = if model.shows.is_empty() {
         vec![None]
     } else {
         model.shows.iter().map(Some).collect()
     };
-    let mut pictures: Vec<Picture> = Vec::new();
+    let mut found: Vec<Shown<'_>> = Vec::new();
     for show in shows {
         let name = show.map_or("flow", |show| show.lens.as_str());
         let span = show.map_or(0..0, |show| show.span.clone());
@@ -57,19 +112,16 @@ pub fn pictures(source: &str, title: &str, theme: &Theme) -> Result<Vec<Picture>
                 fix: None,
             });
         };
-        let same = pictures
+        let same = found
             .iter()
-            .filter(|picture| picture.label.split('-').next() == Some(name))
+            .filter(|(label, _, _)| label.split('-').next() == Some(name))
             .count();
         let label = if same == 0 {
             name.to_owned()
         } else {
             format!("{name}-{}", same + 1)
         };
-        let depth = show.and_then(|show| show.depth);
-        let scene = lens::draw(&lens::shown(&model, show), lens, depth, STYLE);
-        let svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
-        pictures.push(Picture { label, scene, svg });
+        found.push((label, show, lens));
     }
-    Ok(pictures)
+    Ok(found)
 }

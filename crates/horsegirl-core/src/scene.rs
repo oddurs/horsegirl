@@ -1,9 +1,14 @@
 //! The scene: positioned shapes that every backend draws.
 //!
-//! A backend reads the scene and nothing else, so the SVG and the text backend
-//! draw the same picture. The scene holds each box, line and label with its
-//! position, its size, its role and the facts that a theme reads, such as
-//! `owner`. It holds owned text and no reference into the model.
+//! A backend reads the scene and nothing else. The scene holds each box, line
+//! and label with its position, its size, its role and the facts that a theme
+//! reads, such as `owner`. It holds owned text and no reference into the model.
+//!
+//! One model gives two scenes, through the same layout code: one in px for
+//! the SVG backend, across, and one in character cells for the text backend,
+//! down (SPIKE-187). A terminal is too narrow for a flow across, so the two
+//! backends draw the same facts, not the same picture. [`Unit`] says which
+//! scene is which.
 //!
 //! The layout decides where things go and gives a [`Placement`]. [`build`]
 //! joins the placement with the model: it names each shape, copies its facts
@@ -67,14 +72,66 @@ pub const HEAD_LENGTH: f64 = 8.0;
 /// The room between a link label and the line that stops at it, in pixels.
 pub const LABEL_CUT: f64 = 3.0;
 
-/// A position in pixels. `x` grows to the right and `y` grows down.
+/// What one unit of a scene is, and so how a label is measured.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Unit {
+    /// A pixel. A label is as wide as its text in this style.
+    Px(Style),
+    /// A character cell of a terminal. A label is one cell for each `char`
+    /// and one cell high, and every position is a whole number of cells.
+    Cell,
+}
+
+impl Unit {
+    /// The box that one line of `text` fills.
+    #[must_use]
+    pub fn measure(self, text: &str) -> text::Size {
+        match self {
+            Unit::Px(style) => text::measure(text, style),
+            Unit::Cell => text::Size {
+                width: cells(text.chars().count()),
+                height: 1.0,
+            },
+        }
+    }
+
+    /// The font size of a label in this unit: the size of the style, or one
+    /// cell.
+    #[must_use]
+    pub fn font_size(self) -> f64 {
+        match self {
+            Unit::Px(style) => style.size,
+            Unit::Cell => 1.0,
+        }
+    }
+
+    /// The room between the top-left corner of a group and its name. On
+    /// cells, the name takes the row under the top border, after a border
+    /// cell and a space.
+    fn inset(self) -> Point {
+        match self {
+            Unit::Px(_) => Point {
+                x: GROUP_INSET,
+                y: GROUP_INSET,
+            },
+            Unit::Cell => Point { x: 2.0, y: 1.0 },
+        }
+    }
+}
+
+#[expect(clippy::cast_precision_loss, reason = "a count of cells is small")]
+fn cells(count: usize) -> f64 {
+    count as f64
+}
+
+/// A position in pixels, or in cells. `x` grows to the right and `y` grows down.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
     pub x: f64,
     pub y: f64,
 }
 
-/// A box in pixels: its top-left corner and its size.
+/// A box in pixels, or in cells: its top-left corner and its size.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
     pub x: f64,
@@ -124,7 +181,7 @@ pub struct Scene {
     /// corner.
     pub width: f64,
     pub height: f64,
-    /// The font size of every label, in pixels.
+    /// The font size of every label, in pixels. A scene in cells has 1.
     pub font_size: f64,
     /// The key of the fact whose value picks the palette slot of a thing, as
     /// the lens binds `colour`. `None` draws every thing in one colour.
@@ -203,11 +260,20 @@ pub struct Occurrence {
     pub rect: Rect,
 }
 
-/// Joins a placement with the model that it places.
+/// Joins a placement in px with the model that it places.
 ///
 /// The scene is moved so that its top-left shape touches the origin.
 #[must_use]
 pub fn build(model: &Model, placement: &Placement, style: Style) -> Scene {
+    build_in(model, placement, Unit::Px(style))
+}
+
+/// Joins a placement with the model that it places, with each label measured
+/// in `unit`.
+///
+/// The scene is moved so that its top-left shape touches the origin.
+#[must_use]
+pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
     let groups = groups(model, placement);
     let leaves = leaves(model, placement);
     let steps = steps(model, placement);
@@ -253,20 +319,20 @@ pub fn build(model: &Model, placement: &Placement, style: Style) -> Scene {
     for band in &placement.lanes {
         let mut name = lane(band);
         name.role = Role::Label;
-        name.rect = corner(&band.owner, band.rect, style);
+        name.rect = corner(&band.owner, band.rect, unit);
         name.text.clone_from(&band.owner);
         shapes.push(name);
     }
     for &(id, rect) in &groups {
         let name = &model.things[id].name;
-        shapes.push(label(model, id, corner(name, rect, style)));
+        shapes.push(label(model, id, corner(name, rect, unit)));
     }
     for &(id, rect, _) in &leaves {
         let at = Point {
             x: rect.x + rect.width / 2.0,
             y: rect.y + rect.height / 2.0,
         };
-        shapes.push(label(model, id, centred(&model.things[id].name, at, style)));
+        shapes.push(label(model, id, centred(&model.things[id].name, at, unit)));
     }
     for (index, link) in model.links.iter().enumerate() {
         let drawn = placement.links.get(index).is_some_and(|p| p.len() >= 2);
@@ -276,20 +342,20 @@ pub fn build(model: &Model, placement: &Placement, style: Style) -> Scene {
         };
         // A link stated with two labels shows both.
         let text = link.labels.join(", ");
-        shapes.push(link_label(model, index, &text, at, style, None));
+        shapes.push(link_label(model, index, &text, at, unit, None));
     }
     // A step shows the label of its own line of the story, not every label
     // of its link.
     for &(index, routed, text, step) in &steps {
         if let (Some(at), Some(text)) = (routed.label, text) {
-            shapes.push(link_label(model, index, text, at, style, Some(step)));
+            shapes.push(link_label(model, index, text, at, unit, Some(step)));
         }
     }
 
     origin(Scene {
         width: 0.0,
         height: 0.0,
-        font_size: style.size,
+        font_size: unit.font_size(),
         colour: None,
         shapes,
     })
@@ -339,13 +405,14 @@ fn label(model: &Model, id: usize, rect: Rect) -> Shape {
 }
 
 /// The box of the name of a group or a lane: at its top-left corner.
-fn corner(name: &str, rect: Rect, style: Style) -> Rect {
-    let size = text::measure(name, style);
+fn corner(name: &str, rect: Rect, unit: Unit) -> Rect {
+    let size = unit.measure(name);
+    let inset = unit.inset();
     let at = Point {
-        x: rect.x + GROUP_INSET + size.width / 2.0,
-        y: rect.y + GROUP_INSET + size.height / 2.0,
+        x: rect.x + inset.x + size.width / 2.0,
+        y: rect.y + inset.y + size.height / 2.0,
     };
-    centred(name, at, style)
+    centred(name, at, unit)
 }
 
 /// The box of each placed group. A group is drawn before its parts, so an
@@ -434,13 +501,13 @@ fn link_label(
     index: usize,
     text: &str,
     at: Point,
-    style: Style,
+    unit: Unit,
     step: Option<StepOf>,
 ) -> Shape {
     Shape {
         role: Role::Label,
         of: ends(model, index),
-        rect: centred(text, at, style),
+        rect: centred(text, at, unit),
         points: Vec::new(),
         text: text.to_owned(),
         facts: Vec::new(),
@@ -457,11 +524,20 @@ fn ends(model: &Model, link: usize) -> Vec<String> {
 }
 
 /// The box of `text` with its centre at `at`.
-fn centred(text: &str, at: Point, style: Style) -> Rect {
-    let size = text::measure(text, style);
+///
+/// On cells the corner is rounded to a whole cell, half up: a label of an
+/// odd count of characters has its middle character on the centre, and one
+/// of an even count has one more character before the centre than after it.
+/// The name of a box of its name and four cells starts at its third cell.
+fn centred(text: &str, at: Point, unit: Unit) -> Rect {
+    let size = unit.measure(text);
+    let corner = |centre: f64, length: f64| match unit {
+        Unit::Px(_) => centre - length / 2.0,
+        Unit::Cell => (centre - length / 2.0 + 0.5).floor(),
+    };
     Rect {
-        x: at.x - size.width / 2.0,
-        y: at.y - size.height / 2.0,
+        x: corner(at.x, size.width),
+        y: corner(at.y, size.height),
         width: size.width,
         height: size.height,
     }

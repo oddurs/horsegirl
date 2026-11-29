@@ -10,8 +10,8 @@ use std::fmt;
 
 use crate::layout::{self, End, Graph, Group, Layout, Node};
 use crate::model::{Fact, Link, Model, Rule, Show, Step, Story, Thing, ThingId};
-use crate::scene::{self, Placement, Scene};
-use crate::text::{self, Style};
+use crate::scene::{self, Placement, Scene, Unit};
+use crate::text::Style;
 
 /// A property of a picture that a field can set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,6 +115,13 @@ pub const NAME_PAD: f64 = 14.0;
 /// The height of the box of a thing.
 pub const BOX_HEIGHT: f64 = 36.0;
 
+/// The room between the name of a thing and each side of its box, on cells:
+/// a border and a space.
+pub const NAME_PAD_CELLS: f64 = 2.0;
+/// The height of the box of a thing on cells: a border, the name and a
+/// border.
+pub const BOX_HEIGHT_CELLS: f64 = 3.0;
+
 impl Lens {
     /// The field that this lens binds to `channel`.
     #[must_use]
@@ -184,6 +191,20 @@ pub struct Bound {
 /// lenses are constants, and a test binds each one.
 #[must_use]
 pub fn bind(model: &Model, lens: &Lens, style: Style) -> Bound {
+    bind_in(model, lens, Unit::Px(style))
+}
+
+/// [`bind`], with each box and label sized in `unit`.
+///
+/// # Panics
+///
+/// As [`bind`].
+#[must_use]
+pub fn bind_in(model: &Model, lens: &Lens, unit: Unit) -> Bound {
+    let (pad, height) = match unit {
+        Unit::Px(_) => (NAME_PAD, BOX_HEIGHT),
+        Unit::Cell => (NAME_PAD_CELLS, BOX_HEIGHT_CELLS),
+    };
     if let Some(dial) = lens.unshown() {
         panic!("the {} solver cannot show {dial}", lens.solver);
     }
@@ -216,14 +237,14 @@ pub fn bind(model: &Model, lens: &Lens, style: Style) -> Bound {
         .collect();
     let label = |&(id, _): &(usize, _)| {
         let labels = &model.links[id].labels;
-        (!labels.is_empty()).then(|| text::measure(&labels.join(", "), style))
+        (!labels.is_empty()).then(|| unit.measure(&labels.join(", ")))
     };
     let graph = Graph {
         nodes: nodes
             .iter()
             .map(|&thing| Node {
-                width: text::measure(&model.things[thing].name, style).width + 2.0 * NAME_PAD,
-                height: BOX_HEIGHT,
+                width: unit.measure(&model.things[thing].name).width + 2.0 * pad,
+                height,
                 group: parent(thing),
             })
             .collect(),
@@ -231,7 +252,7 @@ pub fn bind(model: &Model, lens: &Lens, style: Style) -> Bound {
             .iter()
             .map(|&thing| Group {
                 parent: parent(thing),
-                width: text::measure(&model.things[thing].name, style).width,
+                width: unit.measure(&model.things[thing].name).width,
             })
             .collect(),
         labels: links.iter().map(label).collect(),
@@ -558,12 +579,25 @@ pub fn shown(model: &Model, show: Option<&Show>) -> Model {
 /// `at depth` on the `show` line.
 #[must_use]
 pub fn draw(model: &Model, lens: &Lens, depth: Option<usize>, style: Style) -> Scene {
+    draw_in(model, lens, depth, Unit::Px(style))
+}
+
+/// The picture of [`draw`] in `unit`. In px it reads across, for the SVG
+/// backend. In cells it reads down with whole positions, for the text
+/// backend, because a terminal is wide enough for the widest rank of a flow
+/// and not for the sum of its ranks (SPIKE-187).
+#[must_use]
+pub fn draw_in(model: &Model, lens: &Lens, depth: Option<usize>, unit: Unit) -> Scene {
     let model = &fold(model, &folds(model, lens, depth).all());
-    let bound = bind(model, lens, style);
-    let picture = match lens.solver {
-        Solver::Layered => layout::layout(&bound.graph, &layout::Options::PIXELS, None),
+    let bound = bind_in(model, lens, unit);
+    let options = match unit {
+        Unit::Px(_) => &layout::Options::PIXELS,
+        Unit::Cell => &layout::Options::CELLS,
     };
-    let mut scene = scene::build(model, &place(model, &bound, &picture), style);
+    let picture = match lens.solver {
+        Solver::Layered => layout::layout(&bound.graph, options, None),
+    };
+    let mut scene = scene::build_in(model, &place(model, &bound, &picture), unit);
     scene.colour = match lens.field(Channel::Colour) {
         Some(Field::Fact(key)) => Some(key.to_owned()),
         _ => None,

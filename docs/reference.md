@@ -333,7 +333,7 @@ shop.horse:42: added Cache -> Postgres
 
 ### draw
 
-`horsegirl draw [--to svg|mermaid] [-o OUT] [--theme THEME] [--from mermaid] [--json] [FILE]` draws the file through the
+`horsegirl draw [--to svg|mermaid|text] [-o OUT] [--theme THEME] [--width N] [--chars ascii|boxes] [--from mermaid] [--json] [FILE]` draws the file through the
 lens of each `show` line. A file with one `show` line, or none, gives one
 picture. It goes beside the file with the extension `.svg`, or to `OUT`. `-o -`,
 or standard input with no `-o`, prints the picture.
@@ -373,6 +373,43 @@ exits 1. `--theme` cannot join `--to mermaid`.
 $ horsegirl draw --to mermaid shop.horse
 horsegirl draw: wrote shop.mmd
 ```
+
+`--to text` draws the flow as text, for a terminal, a commit message or a
+code comment. The ranks run from top to bottom on a grid of character cells,
+because a terminal is wide enough for the widest rank of a flow and not for
+all its ranks side by side. A box is its name with a border and a space at
+each side, and a label is one cell for each character. The layout is the
+flow layout with spacings in whole cells, so the text and the SVG show the
+same facts, not the same picture. The file goes beside the source with the
+extension `.txt`, or `<stem>-<lens>.txt` for each `show` line.
+
+```text
+$ printf 'Web app -> API gateway: POST /checkout\nAPI gateway -> Orders\n' | horsegirl draw --to text
+  +---------+
+  | Web app |
+  +---------+
+       |
+       |
+POST /checkout
+       |
+       v
++-------------+
+| API gateway |
++-------------+
+       |
+       |
+       |
+       v
+  +--------+
+  | Orders |
+  +--------+
+```
+
+The picture is printable ASCII. `--chars boxes` draws it with the
+box-drawing characters of Unicode in place of `+`, `-` and `|`. A picture is
+at most 100 columns wide, or the number after `--width`. A wider picture gives
+`E0306`, which names its width and the limit, and no picture. `--theme`
+cannot join `--to text`, and `--width` and `--chars` need it.
 
 `draw` reads a Mermaid flowchart or sequence diagram when the file ends in
 `.mmd`, or with `--from mermaid`. It converts the file as `convert` does, prints
@@ -594,6 +631,7 @@ from it.
 | `E0303` | Write the name of a story that the file has. The message lists them. |
 | `E0304` | Write a field and a value that a thing in the file states. The message lists them. |
 | `E0305` | Write `at depth 1` or more. The suggested fix writes 1. |
+| `E0306` | Give `draw --to text` a larger `--width`, draw the picture as SVG, or draw a part of it with `at depth` or `where`. |
 | `E0412` | Write the name that you meant. The fix does it when only one name is near. |
 | `E0420` | Keep the thing in one group, and write a part in the braces after one name. The suggested fix removes the later name; apply it only when the two mentions mean one thing. |
 | `E0500` | Remove the link, or remove the rule if it no longer holds. |

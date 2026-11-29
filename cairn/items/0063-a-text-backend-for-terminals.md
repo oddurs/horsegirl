@@ -3,15 +3,17 @@ id: 63
 uid: 370ac248-bc2e-4803-8464-dae807e3f57a
 title: A text backend for terminals
 type: feature
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 depends_on:
 - 31
 - 37
 - 187
 - 203
 created: 2026-11-25
-updated: 2026-11-28
+updated: 2026-11-29
 priority: p1
 risk: high
 surface: cli

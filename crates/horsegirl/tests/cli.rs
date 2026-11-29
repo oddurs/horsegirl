@@ -1388,3 +1388,81 @@ mod convert {
         assert!(!error.contains("W0600"), "{error}");
     }
 }
+
+#[test]
+fn draw_to_text_prints_the_flow_down_in_ascii() {
+    snapshot_matches(&["draw", "--to", "text", "-o", "-"], "checkout.txt");
+}
+
+#[test]
+fn draw_to_text_with_boxes_prints_box_drawing_characters() {
+    snapshot_matches(
+        &["draw", "--to", "text", "--chars", "boxes", "-o", "-"],
+        "checkout.boxes.txt",
+    );
+}
+
+#[test]
+fn draw_to_text_wider_than_its_limit_gives_e0306_and_no_picture() {
+    let out = horsegirl()
+        .args(["draw", "--to", "text", "--width", "30", "-o", "-", CHECKOUT])
+        .output()
+        .expect("the binary runs");
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stdout.is_empty(), "{}", text(&out.stdout));
+    let stderr = text(&out.stderr);
+    assert!(
+        stderr.contains("E0306") && stderr.contains("columns wide, and the limit is 30"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn draw_to_text_writes_a_txt_file_beside_the_input() {
+    let dir = scratch("draw_to_text_writes_a_txt_file_beside_the_input");
+    let path = dir.join("shop.horse");
+    std::fs::write(&path, "A -> B: go\n").unwrap();
+    let out = horsegirl()
+        .args(["draw", "--to", "text"])
+        .arg(&path)
+        .output()
+        .expect("the binary runs");
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let picture = std::fs::read_to_string(dir.join("shop.txt")).unwrap();
+    assert!(
+        picture.contains("| A |") && picture.contains("go"),
+        "{picture}"
+    );
+}
+
+#[test]
+fn draw_names_a_text_option_without_to_text_and_a_bad_value() {
+    for (args, want) in [
+        (
+            &["--width", "80"][..],
+            "`--width` sets a text picture; add `--to text`",
+        ),
+        (&["--chars", "boxes"][..], "`--chars` sets a text picture"),
+        (
+            &["--to", "text", "--width", "0"][..],
+            "`--width 0` is not a number",
+        ),
+        (
+            &["--to", "text", "--chars", "fancy"][..],
+            "the sets are ascii and boxes",
+        ),
+        (
+            &["--to", "text", "--theme", "ink"][..],
+            "a text picture has no colour",
+        ),
+        (
+            &["--to", "png"][..],
+            "the formats are svg, mermaid and text",
+        ),
+    ] {
+        let out = run(&[&["draw"], args].concat(), "A -> B\n");
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        let stderr = text(&out.stderr);
+        assert!(stderr.contains(want), "{args:?}: {stderr}");
+    }
+}

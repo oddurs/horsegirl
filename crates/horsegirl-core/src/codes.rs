@@ -93,6 +93,10 @@ pub const CATALOGUE: &[Code] = &[
         summary: "A `show` line has `at depth 0`, which draws no level. The depth counts the levels of things that a picture draws, from 1. The suggested fix writes 1.",
     },
     Code {
+        code: "E0306",
+        summary: "`draw --to text` gives a picture wider than its width limit: 100 columns, or the number after `--width`. A cut picture would draw a link to nowhere, so `draw` gives no picture. The message names the width and the limit. Give a larger limit, draw the picture as SVG, or draw a part of it with `at depth` or `where`.",
+    },
+    Code {
         code: "E0412",
         summary: "A name is written once and is one edit from a name written more often, so it is likely a typo that makes a new thing. The safe fix writes the other name. When more than one such name is one edit away, the message names each and there is no fix. Two names are not a typo when they differ only in a final word that is a number, one letter or a version such as `v2` (`Service A` and `Service B`, `Billing v1` and `Billing v2`), or when both are shorter than three characters.",
     },

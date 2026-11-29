@@ -10,7 +10,7 @@
 //! facts to the channels of a picture, the scene of positioned
 //! shapes that every backend draws, the overlap detector that reads a scene,
 //! the read-back that states a scene as text, the SVG backend that draws
-//! it, the pictures of a file, one for each `show` line, the questions
+//! it, the text backend that draws a scene in cells for a terminal, the pictures of a file, one for each `show` line, the questions
 //! about paths and owners that a file answers, and the reader that
 //! converts a Mermaid flowchart.
 
@@ -31,6 +31,7 @@ pub mod scene;
 pub mod suggest;
 pub mod svg;
 pub mod syntax;
+pub mod terminal;
 pub mod text;
 pub mod theme;
 
