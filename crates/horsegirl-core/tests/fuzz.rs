@@ -7,8 +7,13 @@
 //! HORSEGIRL_FUZZ_ROUNDS=40000000 cargo test --release -p horsegirl-core --test fuzz
 //! ```
 //!
+//! In a debug build, 300 rounds take about 3.5 seconds, and most of that time
+//! checks the fixes in the seed file. Every push runs the test, so the default
+//! of 900 rounds keeps it near 10 seconds.
+//!
 //! The test of long inputs parses about 100 KB in each round, so it has its
-//! own number: `HORSEGIRL_FUZZ_LONG_ROUNDS`. 300 rounds take about one second.
+//! own number: `HORSEGIRL_FUZZ_LONG_ROUNDS`. Its default of 60 rounds takes
+//! about one second.
 
 use horsegirl_core::diagnostic::LineIndex;
 use horsegirl_core::syntax::{Diagnostic, Element, Node, NodeKind, Token, parse};
@@ -202,12 +207,14 @@ fn exercise(source: &str) {
         else {
             continue;
         };
-        let fixed = fix.apply(source);
+        // One parse of the fixed text serves both checks: a fix check costs a
+        // parse of the whole input, and the seed holds many such fixes.
+        let fixed = parse(&fix.apply(source)).diagnostics;
         let added: usize = fix.edits.iter().map(|edit| edit.text.len()).sum();
         let removed: usize = fix.edits.iter().map(|edit| edit.span.len()).sum();
         let end = fix.span().end;
         let errors = errors_before(&result.diagnostics, end);
-        let after = errors_before(&parse(&fixed).diagnostics, end + added - removed);
+        let after = errors_before(&fixed, end + added - removed);
         assert!(
             after <= errors,
             "the fix {fix:?} takes {source:?} from {errors} errors to {after}"
@@ -216,8 +223,7 @@ fn exercise(source: &str) {
         // starts inside the fixed text. A text around it, as in a value whose
         // braces hold the fixed line, can still need them.
         let place = fix.span().start..end + added - removed;
-        let again = parse(&fixed)
-            .diagnostics
+        let again = fixed
             .into_iter()
             .find(|d| d.code == "E0004" && place.contains(&d.span.start));
         assert!(
@@ -236,7 +242,7 @@ fn errors_before(diagnostics: &[Diagnostic], end: usize) -> usize {
 #[test]
 fn no_input_makes_the_parser_panic_or_lose_a_byte() {
     let rounds =
-        std::env::var("HORSEGIRL_FUZZ_ROUNDS").map_or(3_000, |rounds| rounds.parse().unwrap());
+        std::env::var("HORSEGIRL_FUZZ_ROUNDS").map_or(900, |rounds| rounds.parse().unwrap());
     let mut random = Random(0x9E37_79B9_7F4A_7C15);
     for _ in 0..rounds {
         exercise(&soup(&mut random));
