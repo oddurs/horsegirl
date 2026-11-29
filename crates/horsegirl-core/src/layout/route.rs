@@ -130,8 +130,7 @@ pub(super) fn route(
                     leaves[to] = routes.into[step];
                 }
             }
-            let (joined, crossed) =
-                corridor_of(net, steps, &mut routes, (labels, bands, &free), rank);
+            let (joined, crossed) = corridor(net, steps, &mut routes, (labels, bands, &free), rank);
             let mut kept = false;
             for (step, (line, size)) in joined {
                 if free[step] || !tried.insert(step) {
@@ -150,7 +149,7 @@ pub(super) fn route(
                     continue;
                 };
                 (routes.into[step], free[step]) = (y, true);
-                let (_, after) = corridor_of(net, steps, &mut routes, (labels, bands, &free), rank);
+                let (_, after) = corridor(net, steps, &mut routes, (labels, bands, &free), rank);
                 if after < crossed {
                     kept = true;
                     // A step that was tried before can help now.
@@ -161,7 +160,7 @@ pub(super) fn route(
             }
             if !kept {
                 // A move that was tried and undone left its routes behind.
-                corridor_of(net, steps, &mut routes, (labels, bands, &free), rank);
+                corridor(net, steps, &mut routes, (labels, bands, &free), rank);
                 break;
             }
         }
@@ -172,29 +171,6 @@ pub(super) fn route(
 /// Each step that joins the line of a label that found no place off every
 /// other line, with the height of that line and the size of the label.
 type Joined = Vec<(usize, (f64, Size))>;
-
-/// Routes the corridor after `rank` as [`corridor`] does, first with each
-/// label kept off the lines that other links share with it. When that leaves
-/// more labels across a line than a route that lets a label sit on a shared
-/// line, the corridor takes the second route: a line through the text is
-/// worse than a label on two links.
-fn corridor_of(
-    net: &Net,
-    steps: &[usize],
-    routes: &mut Routes,
-    inputs: (&[Option<Size>], &[Bands], &[bool]),
-    rank: usize,
-) -> (Joined, (usize, usize)) {
-    let strict = corridor(net, steps, routes, inputs, (rank, true));
-    if strict.1.0 == 0 {
-        return strict;
-    }
-    let loose = corridor(net, steps, routes, inputs, (rank, false));
-    if loose.1.0 < strict.1.0 {
-        return loose;
-    }
-    corridor(net, steps, routes, inputs, (rank, true))
-}
 
 /// Gives each trunk of the corridor after `rank` its track, each label of
 /// the corridor its place, and the corridor its width. Returns the count of
@@ -207,7 +183,7 @@ fn corridor(
     steps: &[usize],
     routes: &mut Routes,
     (labels, bands, free): (&[Option<Size>], &[Bands], &[bool]),
-    (rank, strict): (usize, bool),
+    rank: usize,
 ) -> (Joined, (usize, usize)) {
     let trunks = trunks(net, steps, &routes.from, &routes.into);
     let tracks = tracks(&trunks, &routes.into, free);
@@ -245,12 +221,7 @@ fn corridor(
             .filter(|&&other| other != step)
             .flat_map(|&other| lines(at(other)))
             .collect();
-        let (centre, cost) = place_label(
-            at(step),
-            size,
-            (&placed, &others, &bands[step]),
-            (gap, strict),
-        );
+        let (centre, cost) = place_label(at(step), size, (&placed, &others, &bands[step]), gap);
         gap = gap.max(2.0 * (centre.x.abs() + size.width / 2.0 + LABEL_PAD));
         placed.push((centre, size));
         routes.labels[step] = Some(centre);
@@ -451,7 +422,7 @@ fn place_label(
     step: (f64, f64, Option<f64>),
     size: Size,
     (placed, others, bands): (&[(Point, Size)], &[Line], &Bands),
-    (gap, strict): (f64, bool),
+    gap: f64,
 ) -> (Point, (usize, usize)) {
     let (from, into, track) = step;
     let first = Point {
@@ -477,7 +448,7 @@ fn place_label(
         .filter(|line| path.iter().any(|part| line.near(part, reach)))
         .collect();
     let (apart, along) = split(&others, &own);
-    let obstacles = Obstacles::new(size, placed, &apart, (along, strict));
+    let obstacles = Obstacles::new(size, placed, &apart, along);
     let half = size.height / 2.0;
     let within = |bands: &[(f64, f64)], at: &Point| {
         let mut bands = bands.iter();
@@ -486,7 +457,7 @@ fn place_label(
     let in_bands = |at: &Point| (within(&bands.borders, at), within(&bands.others, at));
     if obstacles.clear(&first) && in_bands(&first) == (false, false) {
         let cost = obstacles.cost(&first, 1);
-        if obstacles.key(cost) == (0, 0) {
+        if cost == (0, 0) {
             return (first, cost);
         }
     }
@@ -533,17 +504,14 @@ fn place_label(
         .map(|at| {
             let grows = 2.0 * (at.x.abs() + size.width / 2.0 + LABEL_PAD) - gap;
             let far = (at.x - first.x).abs() + (at.y - first.y).abs();
-            (
-                at,
-                (in_bands(&at), obstacles.on_shared(&at), grows.max(0.0), far),
-            )
+            (at, (in_bands(&at), obstacles.on(&at), grows.max(0.0), far))
         })
         .collect();
     choose(ranked, &obstacles)
 }
 
 /// The bands that a spot is in, whether it is on a line that another link
-/// shares and that counts, how much it widens the corridor and how far it is
+/// shares, how much it widens the corridor and how far it is
 /// from the first choice.
 type Rank = ((bool, bool), bool, f64, f64);
 
@@ -576,7 +544,7 @@ fn choose(mut spots: Vec<(Point, Rank)>, obstacles: &Obstacles) -> (Point, (usiz
     let same_bands = open.take_while(|(_, (bands, ..))| *bands == bands_of_best);
     for at in std::iter::once(best).chain(same_bands.map(|(at, _)| at)) {
         let cost = obstacles.cost(&at, 1);
-        if obstacles.key(cost) == (0, 0) {
+        if cost == (0, 0) {
             return (at, cost);
         }
         crossed.push(at);
@@ -586,7 +554,7 @@ fn choose(mut spots: Vec<(Point, Rank)>, obstacles: &Obstacles) -> (Point, (usiz
     for &at in &crossed[1..] {
         // A count cut at one more than the fewest still loses to it.
         let cost = obstacles.cost(&at, fewest.0 + 1);
-        if obstacles.key(cost) < obstacles.key(fewest) {
+        if cost < fewest {
             (best, fewest) = (at, cost);
         }
     }
@@ -609,17 +577,10 @@ struct Obstacles<'a> {
     upright: Vec<Line>,
     /// The parts of the lines that lie on the path of the label.
     along: Along,
-    /// A place on one of those parts is worse than a place on none.
-    strict: bool,
 }
 
 impl<'a> Obstacles<'a> {
-    fn new(
-        size: Size,
-        placed: &'a [(Point, Size)],
-        lines: &[Line],
-        (along, strict): (Along, bool),
-    ) -> Self {
+    fn new(size: Size, placed: &'a [(Point, Size)], lines: &[Line], along: Along) -> Self {
         let mut labels: Vec<&(Point, Size)> = placed.iter().collect();
         labels.sort_by(|(a, _), (b, _)| a.y.total_cmp(&b.y));
         let tallest = placed.iter().map(|(_, s)| s.height).fold(0.0, f64::max);
@@ -634,7 +595,6 @@ impl<'a> Obstacles<'a> {
             level,
             upright,
             along,
-            strict,
         }
     }
 
@@ -695,20 +655,6 @@ impl<'a> Obstacles<'a> {
         };
         let mut union = self.along.union.iter();
         union.any(|line| line.near(&point, reach))
-    }
-
-    /// A label at `at` is on a part that lies on its path, and such a part
-    /// counts. A spot on one is never the first that [`choose`] takes, so it
-    /// is sorted last among the spots of its bands, and the clear spots
-    /// before it are tested first.
-    fn on_shared(&self, at: &Point) -> bool {
-        self.strict && self.on(at)
-    }
-
-    /// What a place is chosen by: its [`Self::cost`], and the parts on its
-    /// path only when they count.
-    fn key(&self, (across, along): (usize, usize)) -> (usize, usize) {
-        (across, if self.strict { along } else { 0 })
     }
 }
 
