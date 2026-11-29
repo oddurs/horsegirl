@@ -69,7 +69,6 @@ Nothing on a date. Good ideas wait here until a release needs them.
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
 - [ ] [`BUG-228`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-228-the-n0101-fix-for-a-dashed-or-piped-mermaid-label-changes-the-model.md) The N0101 fix for a dashed or piped Mermaid label changes the model <sup>bug · p1 · check</sup>
-- [ ] [`BUG-231`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-231-down-on-cells-no-line-of-a-link-crosses-the-name-of-a-group.md) Down on cells, no line of a link crosses the name of a group <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-232`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-232-down-on-cells-no-label-covers-the-line-of-another-link.md) Down on cells, no label covers the line of another link <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-233`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-233-the-linear-time-parse-tests-hold-under-a-loaded-machine.md) The linear-time parse tests hold under a loaded machine <sup>bug · p2 · language</sup>
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
@@ -84,6 +83,7 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0074`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0074-a-reference-page-for-every-lens.md) A reference page for every lens <sup>docs · p1 · site</sup>
 - [ ] [`0219`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0219-a-lanes-picture-of-a-long-story-stays-within-a-width-budget.md) A lanes picture of a long story stays within a width budget <sup>feature · p2 · lens</sup>
 - [ ] [`BUG-236`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-236-the-action-job-reads-its-own-artifact-with-no-race-against-the-upload.md) The action job reads its own artifact with no race against the upload <sup>bug · p1 · workflow</sup>
+- [ ] [`BUG-231`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-231-down-on-cells-no-line-of-a-link-crosses-the-name-of-a-group.md) Down on cells, no line of a link crosses the name of a group <sup>bug · p2 · layout</sup>
 
 ## v0.3 — Canter
 

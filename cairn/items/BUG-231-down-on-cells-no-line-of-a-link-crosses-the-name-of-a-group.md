@@ -3,8 +3,10 @@ id: 231
 uid: 0eddde7f-094f-490e-acac-4d05dcda2946
 title: Down on cells, no line of a link crosses the name of a group
 type: bug
-status: backlog
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 created: 2026-11-29
 updated: 2026-11-29
 priority: p2
@@ -26,9 +28,17 @@ Down, a line that crosses the top border of a group keeps out of the cells of th
 
 ## Acceptance criteria
 
-- [ ] Top to bottom on cells, no line of a link crosses a cell of the name of a group in `examples/checkout.horse` and in the ten files of `spikes/layered-layout/corpus`, and a test checks each cell.
-- [ ] `crates/horsegirl-core/tests/layout.positions` does not change.
+- [x] Top to bottom on cells, no line of a link crosses a cell of the name of a group in `examples/checkout.horse` and in the ten files of `spikes/layered-layout/corpus`, and a test checks each cell.
+- [x] `crates/horsegirl-core/tests/layout.positions` does not change.
 
 ## 2026-11-29
 
 PR #155 (0063) keeps the row of a group name free of lines down on cells (name_rooms in layout/place.rs, free_start in scene.rs), and tests/terminal.rs checks each cell of every group name in checkout, the ten corpus files and SMALL. BUG-238 holds the case that remains: a step that arrives off the middle of a box without lanes.
+
+## 2026-11-29
+
+Criterion 1: main at 40355fc carries the fix from #155 (name_rooms in layout/place.rs, free_start in scene.rs). cargo test -p horsegirl-core --test terminal printed 10 passed; every_name_is_in_its_box_and_no_label_covers_a_shape_a_head_or_another_line checks each cell of every group name against every line in checkout, the ten corpus files and SMALL. With both name_rooms and free_start disabled, the same test failed with 'checkout: the label "Services" covers the line of another link at (9, 24)' and (16, 24), and the same fault in 01-checkout and 10-platform, so the test catches this bug. horsegirl draw --to text examples/checkout.horse prints the row ': |      | Services :'.
+
+## 2026-11-29
+
+Criterion 2: git log 34eca40..HEAD -- crates/horsegirl-core/tests/layout.positions lists only #122 and #130, both from other items. This item changes no code. cargo test -p horsegirl-core --test layout printed 53 passed, 1 ignored.
