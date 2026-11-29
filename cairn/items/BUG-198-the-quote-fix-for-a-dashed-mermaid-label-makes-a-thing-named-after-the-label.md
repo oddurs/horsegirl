@@ -3,10 +3,12 @@ id: 198
 uid: eed305db-1251-4c80-94b9-5d5eb1d7551a
 title: The quote fix for a dashed Mermaid label makes a thing named after the label
 type: bug
-status: planned
+status: done
 milestone: v0.2
+assignee: Oddur Sigurdsson
 created: 2026-11-29
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: low
 surface: none
@@ -33,5 +35,9 @@ When the text that E0004 would quote holds a bare `--` word and a Mermaid arrow 
 
 ## Acceptance criteria
 
-- [ ] `A -- yes: no --> B` and `A -- x@y --> B` get no safe fix that names a thing holding ` -- `. A test in `crates/horsegirl-core/tests/check.rs` covers both.
-- [ ] `no_safe_fix_makes_a_thing_named_after_a_pipe_label` still passes.
+- [x] `A -- yes: no --> B` and `A -- x@y --> B` get no safe fix that names a thing holding ` -- `. A test in `crates/horsegirl-core/tests/check.rs` covers both.
+- [x] `no_safe_fix_makes_a_thing_named_after_a_pipe_label` still passes.
+
+## 2026-11-29
+
+Ran cargo test -p horsegirl-core --test check: 82 passed, including a_dashed_label_with_a_reserved_character_gets_no_quote_fix and no_safe_fix_makes_a_thing_named_after_a_pipe_label. horsegirl check on A -- x@y --> B now prints E0011 with no fix. scripts/task check ran to the end of the lighthouse step.

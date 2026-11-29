@@ -1128,7 +1128,8 @@ impl<'s> Parser<'s> {
         loop {
             match self.kind_at(index) {
                 Some(TokenKind::Arrow | TokenKind::Cross) => {
-                    return self.needs_quotes(start..end, Text::Name);
+                    let error = self.needs_quotes(start..end, Text::Name);
+                    return self.dashed_label_error(first, &error).unwrap_or(error);
                 }
                 // `a: b{c} -> D`: the braces are characters of the name, so
                 // the quotes go around them too.
@@ -1513,12 +1514,46 @@ impl<'s> Parser<'s> {
         {
             return label;
         }
+        if diagnostic.code == "E0004"
+            && let Some(label) = self.dashed_label_error(first, &diagnostic)
+        {
+            return label;
+        }
         if diagnostic.code == "E0004" && self.source[diagnostic.span.clone()].contains('@') {
             diagnostic.message.push_str(
                 " A citation is a space, `@`, a path and a line number at the end of the line, as in ` @ src/app.ts:17`.",
             );
         }
         diagnostic
+    }
+
+    /// Quotes would make a thing of `A -- yes: no` before a Mermaid arrow, and
+    /// the line states a label. The error says so, with no fix: quotes would
+    /// name a thing after the label.
+    fn dashed_label_error(&self, first: usize, error: &Diagnostic) -> Option<Diagnostic> {
+        let arrow = (first..self.tokens.len()).find(|&index| {
+            self.span_at(index).start >= error.span.end
+                && self.kind_at(index) != Some(TokenKind::Space)
+        })?;
+        if self.kind_at(arrow) != Some(TokenKind::Arrow) || self.tokens[arrow].text == "->" {
+            return None;
+        }
+        let mark = self.text_mark(arrow);
+        let dashes = (first..arrow).any(|index| {
+            self.span_at(index).end <= error.span.end
+                && self.kind_at(index) == Some(TokenKind::Word)
+                && self.tokens[index].text == mark
+        });
+        dashes.then(|| {
+            diagnostic(
+                "E0011",
+                error.span.clone(),
+                format!(
+                    "`{}` reads as a thing named after a Mermaid label, and the line cannot move the label: it holds a character that a bare label cannot hold. horsegirl writes a label after the target, as in `A -> B: \"label\"`. Write the line again with one label, in double quotes, after the colon of the link.",
+                    quote(&self.source[error.span.clone()])
+                ),
+            )
+        })
     }
 
     /// Quotes would make a thing of `|label| B` after a Mermaid arrow, as in
