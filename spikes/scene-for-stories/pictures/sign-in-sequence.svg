@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="543.44" height="477.05" viewBox="-16 -16 543.44 477.05" font-size="14" font-family="Arial,'Liberation Sans',Helvetica,sans-serif">
+<title>sign in, as sequence</title>
+<defs><marker id="head" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1A73E8"/></marker></defs>
+<rect x="-16" y="-16" width="543.44" height="477.05" fill="#FFFFFF"/>
+<path class="lifeline" d="M39.67,36 L39.67,445.05" stroke="#8C959F" stroke-dasharray="4 4" fill="none"/>
+<path class="lifeline" d="M186.64,36 L186.64,445.05" stroke="#8C959F" stroke-dasharray="4 4" fill="none"/>
+<path class="lifeline" d="M361.02,36 L361.02,445.05" stroke="#8C959F" stroke-dasharray="4 4" fill="none"/>
+<path class="lifeline" d="M469.43,36 L469.43,445.05" stroke="#8C959F" stroke-dasharray="4 4" fill="none"/>
+<rect class="activation" data-step="1" x="181.64" y="68.64" width="10" height="211.84" fill="#FFFFFF" stroke="#57606A"/>
+<rect class="activation" data-step="2" x="464.43" y="101.28" width="10" height="32.64" fill="#FFFFFF" stroke="#57606A"/>
+<rect class="activation" data-step="5" x="356.02" y="215.2" width="10" height="32.64" fill="#FFFFFF" stroke="#57606A"/>
+<rect class="activation" data-step="8" x="181.64" y="313.12" width="10" height="97.92" fill="#FFFFFF" stroke="#57606A"/>
+<rect class="activation" data-step="9" x="356.02" y="345.77" width="10" height="32.64" fill="#FFFFFF" stroke="#57606A"/>
+<path class="link" data-step="1" d="M39.67,68.64 L181.64,68.64" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="2" d="M191.64,101.28 L464.43,101.28" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link reply" data-step="3" d="M464.43,133.92 L191.64,133.92" fill="none" stroke="#1F2328" stroke-dasharray="6 4" marker-end="url(#head)"/>
+<path class="link" data-step="4" d="M191.64,166.56 L219.64,166.56 L219.64,182.56 L191.64,182.56" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="5" d="M191.64,215.2 L356.02,215.2" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link reply" data-step="6" d="M356.02,247.84 L191.64,247.84" fill="none" stroke="#1F2328" stroke-dasharray="6 4" marker-end="url(#head)"/>
+<path class="link reply" data-step="7" d="M181.64,280.48 L39.67,280.48" fill="none" stroke="#1F2328" stroke-dasharray="6 4" marker-end="url(#head)"/>
+<path class="link" data-step="8" d="M39.67,313.12 L181.64,313.12" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="9" d="M191.64,345.77 L356.02,345.77" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link reply" data-step="10" d="M356.02,378.41 L191.64,378.41" fill="none" stroke="#1F2328" stroke-dasharray="6 4" marker-end="url(#head)"/>
+<path class="link reply" data-step="11" d="M181.64,411.05 L39.67,411.05" fill="none" stroke="#1F2328" stroke-dasharray="6 4" marker-end="url(#head)"/>
+<rect class="thing" x="0" y="0" width="79.34" height="36" rx="4" fill="#E8F0FE" stroke="#1A73E8"/>
+<rect class="thing" x="158.24" y="0" width="56.8" height="36" rx="4" fill="#FDF0E6" stroke="#C2620A"/>
+<rect class="thing" x="318.61" y="0" width="84.81" height="36" rx="4" fill="#FDF0E6" stroke="#C2620A"/>
+<rect class="thing" x="427.42" y="0" width="84.02" height="36" rx="4" fill="#E9F5EC" stroke="#1E8E3E"/>
+<text class="label" x="39.67" y="22.85" text-anchor="middle" fill="#1F2328" textLength="51.34" lengthAdjust="spacingAndGlyphs">Browser</text>
+<text class="label" x="186.64" y="22.85" text-anchor="middle" fill="#1F2328" textLength="28.8" lengthAdjust="spacingAndGlyphs">Auth</text>
+<text class="label" x="361.02" y="22.85" text-anchor="middle" fill="#1F2328" textLength="56.81" lengthAdjust="spacingAndGlyphs">Sessions</text>
+<text class="label" x="469.43" y="22.85" text-anchor="middle" fill="#1F2328" textLength="56.02" lengthAdjust="spacingAndGlyphs">Users db</text>
+<text class="label" data-step="1" x="110.65" y="62.67" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="75.22" lengthAdjust="spacingAndGlyphs">POST /login</text>
+<text class="label" data-step="2" x="276.33" y="95.31" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="53.7" lengthAdjust="spacingAndGlyphs">find user</text>
+<text class="label" data-step="3" x="276.33" y="127.96" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="27.23" lengthAdjust="spacingAndGlyphs">user</text>
+<text class="label" data-step="4" x="281.83" y="179.42" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="100.38" lengthAdjust="spacingAndGlyphs">check password</text>
+<text class="label" data-step="5" x="273.83" y="209.24" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="38.91" lengthAdjust="spacingAndGlyphs">create</text>
+<text class="label" data-step="6" x="273.83" y="241.88" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="34.25" lengthAdjust="spacingAndGlyphs">token</text>
+<text class="label" data-step="7" x="110.65" y="274.52" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="94.96" lengthAdjust="spacingAndGlyphs">200 and cookie</text>
+<text class="label" data-step="8" x="110.65" y="307.16" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="55.75" lengthAdjust="spacingAndGlyphs">GET /me</text>
+<text class="label" data-step="9" x="273.83" y="339.8" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="36.57" lengthAdjust="spacingAndGlyphs">check</text>
+<text class="label" data-step="10" x="273.83" y="372.44" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="28.79" lengthAdjust="spacingAndGlyphs">valid</text>
+<text class="label" data-step="11" x="110.65" y="405.08" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="23.36" lengthAdjust="spacingAndGlyphs">200</text>
+</svg>

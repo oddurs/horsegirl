@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="926.28" height="330.48" viewBox="-16 -16 926.28 330.48" font-size="14" font-family="Arial,'Liberation Sans',Helvetica,sans-serif">
+<title>checkout, as sequence</title>
+<defs><marker id="head" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1A73E8"/></marker></defs>
+<rect x="-16" y="-16" width="926.28" height="330.48" fill="#FFFFFF"/>
+<path class="lifeline" d="M41.89,36 L41.89,298.48" stroke="#8C959F" stroke-dasharray="4 4" fill="none"/>
+<path class="lifeline" d="M195.57,36 L195.57,298.48" stroke="#8C959F" stroke-dasharray="4 4" fill="none"/>
+<path class="lifeline" d="M317.99,36 L317.99,298.48" stroke="#8C959F" stroke-dasharray="4 4" fill="none"/>
+<path class="lifeline" d="M428.74,36 L428.74,298.48" stroke="#8C959F" stroke-dasharray="4 4" fill="none"/>
+<path class="lifeline" d="M529.76,36 L529.76,298.48" stroke="#8C959F" stroke-dasharray="4 4" fill="none"/>
+<path class="lifeline" d="M621.04,36 L621.04,298.48" stroke="#8C959F" stroke-dasharray="4 4" fill="none"/>
+<path class="lifeline" d="M717.41,36 L717.41,298.48" stroke="#8C959F" stroke-dasharray="4 4" fill="none"/>
+<path class="lifeline" d="M835.55,36 L835.55,298.48" stroke="#8C959F" stroke-dasharray="4 4" fill="none"/>
+<path class="link" data-step="1" d="M41.89,68.64 L195.57,68.64" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="2" d="M195.57,101.28 L529.76,101.28" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="3" d="M529.76,133.92 L317.99,133.92" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="4" d="M529.76,166.56 L428.74,166.56" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="5" d="M317.99,199.2 L621.04,199.2" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="6" d="M621.04,231.84 L717.41,231.84" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="7" d="M717.41,264.48 L835.55,264.48" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<rect class="thing" x="0" y="0" width="83.78" height="36" rx="4" fill="#E8F0FE" stroke="#1A73E8"/>
+<rect class="thing" x="142.27" y="0" width="106.6" height="36" rx="4" fill="#FDF0E6" stroke="#C2620A"/>
+<rect class="thing" x="272.87" y="0" width="90.25" height="36" rx="4" fill="#E9F5EC" stroke="#1E8E3E"/>
+<rect class="thing" x="387.12" y="0" width="83.25" height="36" rx="4" fill="#FDF0E6" stroke="#C2620A"/>
+<rect class="thing" x="494.36" y="0" width="70.79" height="36" rx="4" fill="#E9F5EC" stroke="#1E8E3E"/>
+<rect class="thing" x="589.15" y="0" width="63.79" height="36" rx="4" fill="#E8F0FE" stroke="#1A73E8"/>
+<rect class="thing" x="682.01" y="0" width="70.8" height="36" rx="4" fill="#FDF0E6" stroke="#C2620A"/>
+<rect class="thing" x="776.81" y="0" width="117.48" height="36" rx="4" fill="#FDF0E6" stroke="#C2620A"/>
+<text class="label" x="41.89" y="22.85" text-anchor="middle" fill="#1F2328" textLength="55.78" lengthAdjust="spacingAndGlyphs">Web app</text>
+<text class="label" x="195.57" y="22.85" text-anchor="middle" fill="#1F2328" textLength="78.6" lengthAdjust="spacingAndGlyphs">API gateway</text>
+<text class="label" x="317.99" y="22.85" text-anchor="middle" fill="#1F2328" textLength="62.25" lengthAdjust="spacingAndGlyphs">Payments</text>
+<text class="label" x="428.74" y="22.85" text-anchor="middle" fill="#1F2328" textLength="55.25" lengthAdjust="spacingAndGlyphs">Postgres</text>
+<text class="label" x="529.76" y="22.85" text-anchor="middle" fill="#1F2328" textLength="42.79" lengthAdjust="spacingAndGlyphs">Orders</text>
+<text class="label" x="621.04" y="22.85" text-anchor="middle" fill="#1F2328" textLength="35.79" lengthAdjust="spacingAndGlyphs">Notify</text>
+<text class="label" x="717.41" y="22.85" text-anchor="middle" fill="#1F2328" textLength="42.8" lengthAdjust="spacingAndGlyphs">Events</text>
+<text class="label" x="835.55" y="22.85" text-anchor="middle" fill="#1F2328" textLength="89.48" lengthAdjust="spacingAndGlyphs">Email provider</text>
+<text class="label" data-step="1" x="118.73" y="62.67" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="101.68" lengthAdjust="spacingAndGlyphs">POST /checkout</text>
+<text class="label" data-step="2" x="373.37" y="95.31" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="38.91" lengthAdjust="spacingAndGlyphs">create</text>
+<text class="label" data-step="3" x="373.37" y="127.96" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="42.81" lengthAdjust="spacingAndGlyphs">charge</text>
+<text class="label" data-step="4" x="479.25" y="160.6" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="29.57" lengthAdjust="spacingAndGlyphs">save</text>
+<text class="label" data-step="5" x="479.25" y="193.24" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="26.47" lengthAdjust="spacingAndGlyphs">paid</text>
+<text class="label" data-step="6" x="669.23" y="225.88" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="44.37" lengthAdjust="spacingAndGlyphs">publish</text>
+<text class="label" data-step="7" x="776.48" y="258.52" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="30.36" lengthAdjust="spacingAndGlyphs">send</text>
+</svg>

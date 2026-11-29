@@ -1,0 +1,17 @@
+Browser { owner: Web }
+Auth, Sessions { owner: Identity }
+Users db { owner: Data }
+
+story sign in {
+  Browser -> Auth: POST /login
+  Auth -> Users db: find user
+  Users db -> Auth: user
+  Auth -> Auth: check password
+  Auth -> Sessions: create
+  Sessions -> Auth: token
+  Auth -> Browser: 200 and cookie
+  Browser -> Auth: GET /me
+  Auth -> Sessions: check
+  Sessions -> Auth: valid
+  Auth -> Browser: 200
+}
