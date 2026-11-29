@@ -365,6 +365,7 @@ fn braces_before_an_arrow_are_characters_only_around_one_word() {
         "Services {Orders, Payments} -> Postgres",
         "Services { Orders, Payments } -> Postgres",
         "G{ A } -> C",
+        "G{ A, B } -> C",
         "G {} -> C",
     ] {
         let error = only(source);

@@ -32,3 +32,7 @@ Checked 2026-11-28: the summary of E0001 already says an arrow after a block. Th
 ## 2026-11-29
 
 scripts/task check passed. cargo test -p horsegirl-core: a_group_or_an_open_block test and the braces_before_an_arrow test now assert the message for 'Services { Orders } -> Postgres' and 'G{ A, B } -> C' ('A link cannot hold a group ... on its own line'). mistakes.txt and mistakes.jsonl snapshots show the new message.
+
+## 2026-11-29
+
+Correction to the 2026-11-29 note: a_group_or_an_open_block_is_never_quoted_into_a_name checks the code and the absent fix, not the message. The message test is braces_before_an_arrow_are_characters_only_around_one_word. Review found it lacked 'G{ A, B } -> C'; the case is now in its loop. cargo test -p horsegirl-core --test syntax: 52 passed.
