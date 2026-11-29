@@ -6,7 +6,7 @@ type: feature
 status: planned
 milestone: v0.2
 created: 2026-11-25
-updated: 2026-11-28
+updated: 2026-11-29
 priority: p2
 risk: low
 surface: diagnostics
@@ -32,3 +32,7 @@ Seen on 2026-11-28: `A <-> B` becomes `A < -> B` with no diagnostic. `A -.-> B` 
 - [ ] A test covers `<->`, `<-->`, `-.->`, `==>`, `---`, `--x`, `--o` and `~~~`. Each form gives the new code and no W0107.
 - [ ] `A --x B` states no `-x` rule.
 - [ ] `docs/diagnostics.md` lists the new code.
+
+## 2026-11-29
+
+From the review of BUG-193: `A -.->|yes| B` gets no diagnostic on main and names the thing `|yes| B`. The fix for `-.->` must also move a label in pipes after the target, as N0101 does for `-->`.
