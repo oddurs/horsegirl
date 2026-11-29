@@ -3,14 +3,14 @@ id: 185
 uid: db760ee5-8dba-4ec5-8c6b-0cb5a242c5c4
 title: show of names a story that exists, and a story keeps the right fix for a colon
 type: feature
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 depends_on:
 - 55
 created: 2026-11-28
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p0
 risk: low
 surface: diagnostics
