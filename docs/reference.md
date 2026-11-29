@@ -274,6 +274,40 @@ horsegirl draw: wrote shop.svg
 
 `--json` prints each diagnostic as one JSON object on one line.
 
+### describe
+
+`horsegirl describe [--json] [FILE]` prints what the picture shows, as `draw`
+would draw it. Read it to learn whether the picture is good without seeing it.
+
+- The count of things, groups and links.
+- The deepest path: the longest chain of links with no thing on it twice. A
+  link that closes a loop is left out, as the flow lens turns it. A tie goes to
+  the first chain in sort order.
+- The busiest thing: the thing with the most links. A tie goes to the first
+  name in sort order.
+- Each handoff: a link whose two ends have different `owner` values.
+- The drawn size in pixels, without the margin.
+- The number of overlaps and of crossings. A good picture has 0 overlaps.
+
+A name that needs quotes in a file has them in the text. The `desc` of each
+SVG holds the same text. A file with more than one `show` line gives one block
+for each, headed by its lens. A file with an error gives no picture:
+`describe` names each error and exits 1.
+
+```text
+$ horsegirl describe shop.horse
+6 things, 0 groups and 5 links.
+Deepest path: Mobile app -> API gateway -> Orders -> Postgres, 3 links.
+Busiest thing: API gateway, 4 links.
+0 handoffs.
+Drawn size: 568.58 by 96 pixels.
+0 overlaps and 0 crossings.
+```
+
+`--json` prints each picture as one JSON object on one line, in the order of
+the `show` lines. `picture` names the lens of the picture, and
+`deepest_path`, `busiest` and `handoffs` hold the names.
+
 ## The diagnostics
 
 Every diagnostic has a stable code. `E` is an error, `W` is a warning and `N`

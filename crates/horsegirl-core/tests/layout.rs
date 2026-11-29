@@ -20,7 +20,7 @@ use horsegirl_core::layout::{
 };
 use horsegirl_core::lens;
 use horsegirl_core::model::{Link, Model, Thing, lower};
-use horsegirl_core::overlap::{Kind, overlaps};
+use horsegirl_core::overlap::{self, Kind, overlaps};
 use horsegirl_core::scene::{Point, Rect, Scene, build};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::text::{Style, measure};
@@ -539,6 +539,18 @@ fn the_crossings_of_each_corpus_diagram_do_not_rise() {
     let crossed = corpus_crossings();
     assert_eq!(crossed, [0, 0, 0, 1, 0, 0, 4, 1, 11, 0, 18]);
     assert_eq!(crossed[1..].iter().sum::<usize>(), 35);
+}
+
+// The detector counts crossings from the scene, and must agree with the
+// count from the layout on every diagram of the corpus.
+#[test]
+fn the_detector_counts_the_crossings_that_the_layout_counts() {
+    for (name, source) in DIAGRAMS {
+        let flow = flow(source);
+        let picture = layout(&flow.graph, None);
+        let found = overlap::crossings(&scene(&flow, &picture));
+        assert_eq!(found, crossings(&picture), "{name}");
+    }
 }
 
 // The reference is the scores table of `spikes/layered-layout/README.md`.

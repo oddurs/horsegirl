@@ -13,6 +13,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use crate::describe;
 use crate::overlap::{self, Meet};
 use crate::scene::{HEAD_LENGTH, LABEL_CUT, Point, Rect, Role, Scene, Shape, number};
 use crate::text::{self, Style};
@@ -63,8 +64,8 @@ fn style() -> String {
 /// Draws `scene` as an SVG document.
 ///
 /// `title` names the picture: the document's `title` holds it, and a screen
-/// reader reads it as the name of the image. The `desc` counts what the
-/// picture shows. The picture keeps `theme::MARGIN` clear on each side.
+/// reader reads it as the name of the image. The `desc` holds the text of
+/// [`describe::describe`]. The picture keeps `theme::MARGIN` clear on each side.
 #[must_use]
 pub fn draw(scene: &Scene, title: &str) -> String {
     draw_with_margin(scene, title, theme::MARGIN)
@@ -84,7 +85,8 @@ pub fn draw_with_margin(scene: &Scene, title: &str, margin: f64) -> String {
         number(scene.font_size),
     );
     writeln!(out, "<title>{}</title>", escape(title)).expect("a String takes any write");
-    writeln!(out, "<desc>{}</desc>", describe(scene)).expect("a String takes any write");
+    let desc = escape(&describe::describe(scene).text());
+    writeln!(out, "<desc>{desc}</desc>").expect("a String takes any write");
     writeln!(out, "<style>\n{}</style>", style()).expect("a String takes any write");
     let (n, half) = (number(HEAD_LENGTH), number(HEAD_LENGTH / 2.0));
     writeln!(
@@ -326,18 +328,6 @@ fn owners(scene: &Scene) -> Vec<&str> {
         }
     }
     owners
-}
-
-/// What the picture shows, counted, for the `desc` of the document.
-fn describe(scene: &Scene) -> String {
-    let count = |role: Role| scene.shapes.iter().filter(|s| s.role == role).count();
-    let noun = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
-    format!(
-        "{}, {} and {}.",
-        noun(count(Role::Thing), "thing", "things"),
-        noun(count(Role::Group), "group", "groups"),
-        noun(count(Role::Link), "link", "links"),
-    )
 }
 
 /// Text as XML character data or as the value of a quoted attribute.

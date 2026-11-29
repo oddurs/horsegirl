@@ -9,6 +9,7 @@
 //!
 //! Then open the file in a browser and look at it before you commit it.
 
+use horsegirl_core::describe::describe;
 use horsegirl_core::lens::{self, FLOW};
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::scene::{HEAD_LENGTH, Point, Rect, Role, Scene};
@@ -322,7 +323,13 @@ fn round(v: f64) -> f64 {
 fn the_svg_has_a_title_and_a_desc() {
     let svg = checkout();
     assert!(svg.contains("<title>checkout</title>"));
-    assert!(svg.contains("<desc>9 things, 1 group and 9 links.</desc>"));
+    let desc = describe(&scene(CHECKOUT)).text();
+    let escaped = desc.replace('>', "&gt;");
+    assert!(svg.contains(&format!("<desc>{escaped}</desc>")), "{desc}");
+    assert!(
+        desc.starts_with("9 things, 1 group and 9 links.\n"),
+        "{desc}"
+    );
 }
 
 #[test]
