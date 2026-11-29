@@ -3,8 +3,10 @@ id: 236
 uid: 24d8eb21-a039-4c39-ad20-3d5f5f80d889
 title: The action job reads its own artifact with no race against the upload
 type: bug
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 created: 2026-11-29
 updated: 2026-11-29
 priority: p1
@@ -24,6 +26,10 @@ Read the pictures with `actions/download-artifact`, pinned to a commit SHA, by t
 
 ## Acceptance criteria
 
-- [ ] The step that counts the pictures no longer calls the artifact API right after the upload, or it retries at most 5 times, 5 seconds apart. The pull request shows which.
+- [x] The step that counts the pictures no longer calls the artifact API right after the upload, or it retries at most 5 times, 5 seconds apart. The pull request shows which.
 - [ ] The `action` job passes on three runs of the pull request in a row, shown by their run links.
 - [ ] The job still fails when the artifact holds fewer than 10 pictures, proved once with a deliberately wrong count on the pull request and then restored.
+
+## 2026-11-29
+
+Criterion 1: the step that counts pictures now reads the artifact with actions/download-artifact (SHA 9000827, v8.0.2) by artifact-ids. It no longer calls the REST artifact API. scripts/task check passed locally.
