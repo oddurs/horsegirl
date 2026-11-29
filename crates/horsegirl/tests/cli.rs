@@ -533,7 +533,7 @@ mod draw {
         assert!(
             stderr.contains("error[E0302]")
                 && stderr.contains("`show matrix`")
-                && stderr.contains("It draws: flow.")
+                && stderr.contains("It draws: flow, sequence.")
                 && stderr.contains(" --> <stdin>:2:6"),
             "{stderr}"
         );
@@ -1260,19 +1260,18 @@ mod convert {
         assert!(text(&out.stdout).ends_with("show sequence of Sequence\n"));
     }
 
-    // The help of draw says this; the pin fails when the sequence lens draws as
-    // SVG, so the help and the reference change with it.
+    // The help of draw says this, so the help and the reference change with
+    // this pin.
     #[test]
-    fn draw_gives_e0302_for_a_sequence_diagram_as_svg_and_draws_it_as_mermaid() {
+    fn draw_draws_a_sequence_diagram_as_svg_and_as_mermaid() {
         let path = root().join("corpus/sequence/0001.mmd");
         let path = path.to_str().unwrap();
         let out = super::run(&["draw", path, "-o", "-"], "");
-        assert_eq!(out.status.code(), Some(1));
-        assert_eq!(text(&out.stdout), "");
-        let stderr = text(&out.stderr);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        let picture = text(&out.stdout);
         assert!(
-            stderr.contains("error[E0302]") && stderr.contains("`show sequence`"),
-            "{stderr}"
+            picture.starts_with("<svg") && picture.contains("class=\"lifeline"),
+            "{picture}"
         );
         let out = super::run(&["draw", "--to", "mermaid", path, "-o", "-"], "");
         assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));

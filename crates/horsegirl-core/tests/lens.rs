@@ -8,9 +8,10 @@ use std::fmt::Write as _;
 
 use horsegirl_core::check::check;
 use horsegirl_core::layout::{Graph, sequence};
-use horsegirl_core::lens::{self, Channel, Dial, FLOW, Field, Lens, Need, Solver};
+use horsegirl_core::lens::{self, Channel, Dial, FLOW, Field, Lens, Need, SEQUENCE, Solver};
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::overlap::overlaps;
+use horsegirl_core::picture::{self, pictures};
 use horsegirl_core::scene::{self, LABEL_CUT, Placement, Point, Role, Scene, Shape};
 use horsegirl_core::svg;
 use horsegirl_core::syntax::parse;
@@ -106,10 +107,23 @@ fn a_file_with_a_link_or_with_no_show_line_needs_nothing() {
     assert!(!check(EXAMPLE).iter().any(|d| d.code == "E0301"));
     assert!(!check("A, B\n").iter().any(|d| d.code == "E0301"));
     assert!(
-        !check("A, B\nshow sequence of S\n")
+        !check(&CHECKOUT.replace("show flow", "show sequence of checkout"))
             .iter()
             .any(|d| d.code == "E0301")
     );
+}
+
+#[test]
+fn a_sequence_in_a_file_with_no_story_says_to_write_one() {
+    let found = check("A -> B\nshow sequence\n");
+    let codes: Vec<&str> = found.iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["E0301"], "{found:?}");
+    assert!(
+        found[0].message.contains("`story <name> { ... }`"),
+        "{}",
+        found[0].message
+    );
+    assert_eq!(SEQUENCE.missing(&model("A -> B\n")), [Need::Story]);
 }
 
 #[test]
@@ -129,6 +143,9 @@ fn the_reference_lists_each_lens_with_its_dials() {
         "docs/lenses.md is out of date: paste lens::reference_markdown() between the markers"
     );
     assert!(REFERENCE.contains("`x: depth`, `inside: group`, `colour: owner`"));
+    assert!(REFERENCE.contains(
+        "| `sequence` | Who calls whom, in what order. | `x: thing`, `y: step` | story | sequence |"
+    ));
     assert!(
         REFERENCE.contains(EXAMPLE),
         "docs/lenses.md shows the example"
@@ -142,7 +159,16 @@ fn the_flow_lens_is_declared_as_dials() {
     let dials: Vec<String> = FLOW.dials.iter().map(ToString::to_string).collect();
     assert_eq!(dials, ["x: depth", "inside: group", "colour: owner"]);
     assert_eq!(lens::find("flow"), Some(&FLOW));
-    assert_eq!(lens::find("sequence"), None);
+}
+
+#[test]
+fn the_sequence_lens_is_declared_as_dials() {
+    assert_eq!(SEQUENCE.solver, Solver::Sequence);
+    let dials: Vec<String> = SEQUENCE.dials.iter().map(ToString::to_string).collect();
+    assert_eq!(dials, ["x: thing", "y: step"]);
+    assert_eq!(SEQUENCE.needs, [Need::Story]);
+    assert_eq!(lens::find("sequence"), Some(&SEQUENCE));
+    assert!(!SEQUENCE.draws_cells());
 }
 
 #[test]
@@ -154,8 +180,12 @@ fn every_lens_the_check_knows_and_this_version_draws_binds() {
             lens.name
         );
         assert_eq!(lens.unshown(), None, "{}", lens.name);
-        let bound = lens::bind(&model(CHECKOUT), lens, STYLE);
-        assert_ne!(bound.graph, Graph::default(), "{}", lens.name);
+        let drawn = lens::draw(&model(CHECKOUT), lens, None, STYLE);
+        assert!(!drawn.shapes.is_empty(), "{}", lens.name);
+        if lens.solver == Solver::Layered {
+            let bound = lens::bind(&model(CHECKOUT), lens, STYLE);
+            assert_ne!(bound.graph, Graph::default(), "{}", lens.name);
+        }
     }
 }
 
@@ -484,7 +514,8 @@ fn suggest_gives_one_state_for_each_lens_of_the_card() {
     assert_eq!(found[0].state, State::Drawn);
     assert_eq!(found[1].state, State::Missing(vec![Need::Story]));
     let with_story = suggest(&model("A -> B\nstory s {\n  A -> B\n}\n"));
-    assert_eq!(with_story[1].state, State::NotDrawn);
+    assert_eq!(with_story[1].state, State::Drawn);
+    assert_eq!(with_story[2].state, State::NotDrawn);
 }
 
 // 0073: `where field is value` selects the things that state the fact.
@@ -826,4 +857,77 @@ fn an_arrow_ends_on_the_near_side_of_a_bar_and_a_nested_bar_stands_half_a_bar_ri
     assert_eq!(step_points(&scene, 4)[0].x, outer.x);
     assert_eq!(step_points(&scene, 2)[1].x, inner.x + inner.width);
     assert_eq!(step_points(&scene, 3)[0].x, inner.x + inner.width);
+}
+
+/// The picture of each `show` line of `source`, as `draw` gives it.
+fn shown(source: &str) -> Vec<Scene> {
+    let drawn = pictures(source, "test", &horsegirl_core::theme::Theme::plain()).unwrap();
+    drawn.into_iter().map(|picture| picture.scene).collect()
+}
+
+#[test]
+fn show_sequence_of_checkout_draws_a_head_and_a_lifeline_for_each_thing() {
+    let source = CHECKOUT.replace("show flow", "show sequence of checkout");
+    assert!(check(&source).is_empty(), "{:?}", check(&source));
+    let [scene] = shown(&source).try_into().unwrap();
+    let count = |role: Role| scene.shapes.iter().filter(|s| s.role == role).count();
+    assert_eq!(
+        [Role::Thing, Role::Lifeline, Role::Link].map(count),
+        [8, 8, 7]
+    );
+    assert_eq!(overlaps(&scene), []);
+    assert_eq!(across(&scene), Vec::<String>::new());
+    assert_eq!(scene.story.as_deref(), Some("checkout"));
+}
+
+#[test]
+fn show_sequence_draws_the_story_that_of_names() {
+    let source =
+        "story one {\n  A -> B\n}\nstory two {\n  C -> D\n  D -> E\n}\nshow sequence of two\n";
+    let [scene] = shown(source).try_into().unwrap();
+    assert_eq!(names(&scene, Role::Thing), ["C", "D", "E"]);
+    assert_eq!(scene.story.as_deref(), Some("two"));
+}
+
+#[test]
+fn a_group_that_a_step_names_is_a_column_of_a_sequence() {
+    let source = "Services { Orders }\nstory s {\n  Web -> Services: call\n  Services -> Orders\n}\nshow sequence of s\n";
+    let [scene] = shown(source).try_into().unwrap();
+    assert_eq!(names(&scene, Role::Group), Vec::<String>::new());
+    assert_eq!(names(&scene, Role::Thing), ["Services", "Orders", "Web"]);
+    assert_eq!(names(&scene, Role::Lifeline).len(), 3);
+}
+
+#[test]
+fn a_reply_draws_as_a_reply_link_and_the_pair_gives_a_bar() {
+    let source = "story s {\n  A -> B: ask\n  B -> A: answer\n}\nshow sequence of s\n";
+    let drawn = pictures(source, "test", &horsegirl_core::theme::Theme::plain()).unwrap();
+    let scene = &drawn[0].scene;
+    let links: Vec<(String, bool)> = scene
+        .shapes
+        .iter()
+        .filter(|s| s.role == Role::Link)
+        .map(|s| (s.of.join(" -> "), s.step.unwrap().reply))
+        .collect();
+    assert_eq!(
+        links,
+        [("A -> B".to_owned(), false), ("B -> A".to_owned(), true)]
+    );
+    let bars: Vec<&str> = scene
+        .shapes
+        .iter()
+        .filter(|s| s.role == Role::Activation)
+        .map(|s| s.of[0].as_str())
+        .collect();
+    assert_eq!(bars, ["B"]);
+    assert_eq!(drawn[0].svg.matches("class=\"link reply").count(), 1);
+    assert_eq!(overlaps(scene), []);
+}
+
+#[test]
+fn a_sequence_does_not_draw_as_text() {
+    let source = "story s {\n  A -> B\n}\nshow sequence of s\n";
+    let error = picture::texts(source, horsegirl_core::terminal::Options::default()).unwrap_err();
+    assert_eq!(error.code, "E0302");
+    assert!(error.message.contains("--to mermaid"), "{}", error.message);
 }

@@ -3,8 +3,10 @@ id: 57
 uid: a490f22b-3f49-42cd-947c-40b86f8f7d28
 title: sequence
 type: lens
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 depends_on:
 - 55
 - 56
@@ -52,4 +54,3 @@ show sequence of checkout
 - [ ] A step `B -> A` that follows an open step `A -> B` is drawn as a link with `reply: true` and the classes `link reply`, and the pair gives an activation bar on `B`. A test holds this.
 - [ ] `docs/lenses.md`, from `lens::reference_markdown`, lists `sequence` with the dials `x: thing` and `y: step`, the need `story` and the solver `sequence`.
 - [ ] `CHANGELOG.md` has an entry under Unreleased.
-

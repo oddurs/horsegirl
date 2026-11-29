@@ -286,6 +286,22 @@ struct Description {
     /// How many points two links cross at.
     #[schemars(schema_with = "count")]
     crossings: usize,
+    /// The story that a sequence draws. Absent for a flow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    story: Option<StoryRead>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+struct StoryRead {
+    name: String,
+    /// The steps that the picture draws, replies included.
+    #[schemars(schema_with = "count")]
+    steps: usize,
+    /// The steps that answer an open call. Each gives an activation bar.
+    #[schemars(schema_with = "count")]
+    replies: usize,
+    /// The names of the things, from the left column to the right.
+    columns: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]

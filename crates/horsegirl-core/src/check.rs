@@ -800,6 +800,11 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
             continue;
         };
         for need in lens.missing(model) {
+            // A line that names a story gets E0303 from `stories`, which
+            // says how to add one, so the line gets one error and not two.
+            if need == Need::Story && show.arg.is_some() {
+                continue;
+            }
             let message = match need {
                 Need::Links => format!(
                     "`show {}` orders things by their links, and this file has no link, so there is nothing to order. Add a link with `->`, as in `Web app -> API gateway`.",
@@ -824,7 +829,9 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
 /// E0303: a `show` line of a lens that draws a story, whose name after `of`
 /// is no story of the file. A file with no story gets the same code, with a
 /// message that says how to add one. `needs` cannot say it, because it skips a
-/// lens that the crate does not know yet.
+/// lens that the crate does not know yet. A line with no `of` in a file with a
+/// story gets the code too, with a fix that names the first story: a picture
+/// draws one story, and the line must say which.
 fn stories(model: &Model) -> Vec<Diagnostic> {
     let names: Vec<String> = model
         .stories
@@ -834,6 +841,10 @@ fn stories(model: &Model) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     for show in &model.shows {
         let draws_story = crate::suggest::draws_story(&show.lens);
+        if draws_story && show.arg.is_none() {
+            found.extend(unnamed_story(model, show));
+            continue;
+        }
         let (Some((_, name)), Some(span)) = (&show.arg, &show.arg_span) else {
             continue;
         };
@@ -859,6 +870,43 @@ fn stories(model: &Model) -> Vec<Diagnostic> {
         });
     }
     found
+}
+
+/// E0303 for a `show` line of a story lens with no `of`, when the file has
+/// a story. A file with no story gets E0301 from `needs` instead. The fix adds
+/// `of` and the first story after the lens name. It is safe when the file has
+/// one story, and an agent decides when it has more.
+fn unnamed_story(model: &Model, show: &Show) -> Option<Diagnostic> {
+    let first = model.stories.first()?;
+    let written = crate::describe::written(&first.name);
+    let names: Vec<String> = model
+        .stories
+        .iter()
+        .map(|story| format!("`{}`", crate::describe::written(&story.name)))
+        .collect();
+    let confidence = if names.len() == 1 {
+        Confidence::Safe
+    } else {
+        Confidence::Suggested
+    };
+    Some(Diagnostic {
+        code: "E0303",
+        span: show.span.clone(),
+        message: format!(
+            "`show {}` draws one story, and this line names none. The stories of this file are: {}. Write `show {} of {written}`.",
+            show.lens,
+            names.join(", "),
+            show.lens
+        ),
+        fix: Some(Fix {
+            confidence,
+            description: format!("Add `of {written}` after `{}`.", show.lens),
+            edits: vec![Edit {
+                span: show.span.end..show.span.end,
+                text: format!(" of {written}"),
+            }],
+        }),
+    })
 }
 
 /// E0304: a `where` clause whose field no thing states, or whose value no

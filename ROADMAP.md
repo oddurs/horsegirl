@@ -76,13 +76,13 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0235`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0235-the-mcp-draw-tool-and-the-webassembly-package-draw-text-pictures.md) The MCP draw tool and the WebAssembly package draw text pictures <sup>feature · p2 · mcp</sup>
 - [ ] [`0237`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0237-the-overlap-detector-finds-a-label-across-a-lifeline-or-an-activation-bar.md) The overlap detector finds a label across a lifeline or an activation bar <sup>feature · p2 · check</sup>
 - [ ] [`BUG-238`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-238-down-on-cells-a-group-name-lies-across-a-line-that-arrives-off-the-middle-of-its-box.md) Down on cells, a group name lies across a line that arrives off the middle of its box <sup>bug · p1 · layout</sup>
-- [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
 - [ ] [`LENS-58`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-58-lanes.md) lanes <sup>lens · p0 · lens</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 - [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>
 - [ ] [`0074`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0074-a-reference-page-for-every-lens.md) A reference page for every lens <sup>docs · p1 · site</sup>
 - [ ] [`0219`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0219-a-lanes-picture-of-a-long-story-stays-within-a-width-budget.md) A lanes picture of a long story stays within a width budget <sup>feature · p2 · lens</sup>
 - [ ] [`BUG-236`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-236-the-action-job-reads-its-own-artifact-with-no-race-against-the-upload.md) The action job reads its own artifact with no race against the upload <sup>bug · p1 · workflow</sup>
+- [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
 
 ## v0.3 — Canter
 

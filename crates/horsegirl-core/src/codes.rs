@@ -74,15 +74,15 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "E0301",
-        summary: "A `show` line picks a lens that needs facts the file does not state, such as `show flow` in a file with no link. The message names the missing facts.",
+        summary: "A `show` line picks a lens that needs facts the file does not state, such as `show flow` in a file with no link, or `show sequence` in a file with no story. The message names the missing facts.",
     },
     Code {
         code: "E0302",
-        summary: "A `show` line names a lens of the language card that this version does not draw, so `draw` gives no picture. The message names the lenses this version draws.",
+        summary: "A `show` line names a lens of the language card that this version does not draw, so `draw` gives no picture. The message names the lenses this version draws. `draw --to text` gives it for `show sequence` too, because the sequence draws in pixels only.",
     },
     Code {
         code: "E0303",
-        summary: "A `show` line of a lens that draws a story names no story: the name after `of` is not the name of a story of the file. The message lists the stories the file has. There is no fix, because the writer must choose the story.",
+        summary: "A `show` line of a lens that draws a story names no story: the name after `of` is not the name of a story of the file. The message lists the stories the file has. There is no fix, because the writer must choose the story. A line with no `of` in a file with a story gets the code too, because a picture draws one story. Its fix adds `of` and the first story: safe when the file has one story, suggested when it has more.",
     },
     Code {
         code: "E0304",

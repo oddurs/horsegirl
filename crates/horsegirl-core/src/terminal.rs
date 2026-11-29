@@ -475,6 +475,7 @@ mod tests {
             height: 8.0,
             font_size: 1.0,
             colour: None,
+            story: None,
             shapes: vec![
                 shape(
                     Role::Link,

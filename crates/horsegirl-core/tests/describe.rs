@@ -1,7 +1,7 @@
 //! The read-back of a scene: what an agent learns of a picture it cannot see.
 
 use horsegirl_core::describe::{Handoff, describe};
-use horsegirl_core::lens::{self, FLOW};
+use horsegirl_core::lens::{self, FLOW, SEQUENCE};
 use horsegirl_core::model::{Fact, lower};
 use horsegirl_core::overlap::crossings;
 use horsegirl_core::scene::{Point, Rect, Role, Scene, Shape};
@@ -33,6 +33,7 @@ fn scene(shapes: Vec<Shape>) -> Scene {
         height: 100.0,
         font_size: 14.0,
         colour: None,
+        story: None,
         shapes,
     }
 }
@@ -170,4 +171,46 @@ fn a_link_that_closes_a_loop_through_a_group_is_no_part_of_the_deepest_path() {
     // has two columns and no chain of three links.
     let found = describe(&draw("G { A, B }\nA -> C\nC -> G\nG -> D\nshow flow\n"));
     assert_eq!(found.deepest, ["A", "C"]);
+}
+
+const CHECKOUT: &str = include_str!("../../../examples/checkout.horse");
+
+/// The picture of `show sequence of checkout` and its read-back.
+#[test]
+fn a_sequence_reads_back_as_its_story_and_its_columns() {
+    let source = CHECKOUT.replace("show flow", "show sequence of checkout");
+    let model = lower(&parse(&source).tree);
+    let scene = lens::draw(
+        &lens::shown(&model, model.shows.first()),
+        &SEQUENCE,
+        None,
+        STYLE,
+    );
+    let read = describe(&scene);
+    let text = read.text();
+    let (head, tail) = text.split_once("Drawn size: ").unwrap();
+    assert_eq!(
+        head,
+        "Sequence of checkout: 7 steps between 8 things.\n\
+         Columns: Web app, API gateway, Payments, Postgres, Orders, Notify, Events, Email provider.\n\
+         0 replies and 0 activation bars.\n"
+    );
+    assert!(
+        tail.ends_with(" pixels.\n0 overlaps and 0 crossings."),
+        "{text}"
+    );
+    assert!(
+        read.to_json().contains(
+            r#""story":{"name":"checkout","steps":7,"replies":0,"columns":["Web app","API gateway","#
+        ),
+        "{}",
+        read.to_json()
+    );
+}
+
+#[test]
+fn a_flow_reads_back_with_no_story() {
+    let read = describe(&draw("A -> B\n"));
+    assert_eq!(read.story, None);
+    assert!(!read.to_json().contains("story"));
 }

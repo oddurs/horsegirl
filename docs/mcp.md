@@ -209,7 +209,10 @@ empty when no diagnostic caused the refusal.
 with the same `label`. `text` is what `horsegirl describe` prints for the
 picture. The other fields of a picture are the fields of the line that
 `horsegirl describe --json` prints, with `label` in place of `picture`. A test
-holds them to the same values. A good picture has 0 `overlaps`. A file with an
+holds them to the same values. A picture of a story also has `story`: its
+`name`, its `steps`, its `replies` and its `columns`, the names of the things
+from left to right. Its `text` reads the story in place of the paths and the
+handoffs of a flow. A good picture has 0 `overlaps`. A file with an
 error gives no picture: `pictures` is empty, and the diagnostics say what to
 fix.
 

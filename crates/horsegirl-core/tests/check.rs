@@ -504,8 +504,14 @@ fn every_lens_is_on_the_language_card() {
             "{lens} is not on the card"
         );
     }
+    // A lens that draws a story names it with `of`.
     for lens in LENSES {
-        let source = format!("A -> B\nshow {lens}\n");
+        let of = if ["sequence", "lanes"].contains(lens) {
+            " of s"
+        } else {
+            ""
+        };
+        let source = format!("story s {{\n  A -> B\n}}\nshow {lens}{of}\n");
         assert_eq!(codes(&check(&source)), [""; 0], "{lens}");
     }
 }
@@ -1414,4 +1420,35 @@ fn the_fix_for_a_colon_in_a_story_quotes_the_left_side_of_the_link() {
         fixed("group {\n  Sensors: wind -> Hub\n}\n"),
         "group {\n  Sensors: \"wind -> Hub\"\n}\n"
     );
+}
+
+// A picture draws one story, so a story lens names it with `of`.
+#[test]
+fn show_sequence_with_no_of_names_the_story_to_draw() {
+    let source = CHECKOUT.replace("show flow", "show sequence");
+    let diagnostics = check(&source);
+    assert_eq!(codes(&diagnostics), ["E0303"]);
+    let (error, text) = only(&source, &diagnostics, "E0303");
+    assert_eq!(text, "sequence");
+    assert!(
+        error.message.contains("Write `show sequence of checkout`"),
+        "{}",
+        error.message
+    );
+    let fix = error.fix.as_ref().unwrap();
+    assert_eq!(fix.confidence, Confidence::Safe);
+    let fixed = fix_all(&source).text;
+    assert!(fixed.ends_with("show sequence of checkout\n"), "{fixed}");
+    assert!(check(&fixed).is_empty(), "{:?}", check(&fixed));
+}
+
+#[test]
+fn show_sequence_with_no_of_and_two_stories_suggests_the_first() {
+    let source = "story a b {\n  A -> B\n}\nstory c {\n  C -> D\n}\nshow sequence\n";
+    let diagnostics = check(source);
+    let (error, _) = only(source, &diagnostics, "E0303");
+    assert!(error.message.contains("`a b`, `c`"), "{}", error.message);
+    let fix = error.fix.as_ref().unwrap();
+    assert_eq!(fix.confidence, Confidence::Suggested);
+    assert_eq!(fix.edits[0].text, " of a b");
 }

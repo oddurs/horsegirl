@@ -11,6 +11,7 @@ This page lists each lens that this version draws. A test makes the table from
 | Lens | Question | Dials | Needs | Solver |
 | --- | --- | --- | --- | --- |
 | `flow` | What depends on what. | `x: depth`, `inside: group`, `colour: owner` | links | layered |
+| `sequence` | Who calls whom, in what order. | `x: thing`, `y: step` | story | sequence |
 <!-- lenses: end -->
 
 ## Channels and fields
@@ -21,6 +22,7 @@ A channel is a property of the picture. A field is what the facts say.
 | --- | --- |
 | `x` | The position from left to right. |
 | `inside` | The box that holds a thing. |
+| `y` | The position from top to bottom. |
 | `colour` | The palette slot of a thing. |
 
 | Field | What it reads |
@@ -28,6 +30,8 @@ A channel is a property of the picture. A field is what the facts say.
 | `depth` | The longest path of links that leads to a thing. |
 | `group` | The thing that holds a thing, as braces state it. |
 | `owner` | The value of the `owner` fact. |
+| `thing` | Each thing that a step of the story names, in the order of the file. |
+| `step` | The place of a step in its story. |
 
 ## flow
 
@@ -92,3 +96,40 @@ and itself, is not drawn. The file states that a box links to its own
 contents, and the picture has no line for it. The check gives the warning
 `W0110` for each such link, so the writer can link a thing outside the group
 or two things inside it.
+
+## sequence
+
+The sequence lens answers the question "who calls whom, in what order". It
+draws one story. Each thing that a step names has a column: a box at the top
+and a lifeline down from it. The columns stand in the order of the file, from
+left to right. Each step is an arrow on its own row, so the picture reads from
+top to bottom.
+
+```horsegirl
+Browser, Auth, Users db
+story sign in {
+  Browser -> Auth: POST /login
+  Auth -> Users db: find user
+  Users db -> Auth: user
+  Auth -> Browser: 200
+}
+show sequence of sign in
+```
+
+A step `B -> A` that follows an open step `A -> B` is a reply. The lens draws
+a reply as a dashed arrow, with the classes `link reply` in the SVG. The call
+and its reply give an activation bar on the lifeline of `B`, from the row of
+the call to the row of the reply. A bar inside another bar of the same thing
+stands half a bar to the right. A step from a thing to itself is a loop to
+the right of its lifeline.
+
+A label never lies across a lifeline or a bar. It takes the free gap nearest
+the middle of its arrow, and a column moves right until a gap holds the label.
+
+The sequence lens draws no group and no colour. A group that a step names is
+a column like any other thing. A thing that no step names is not drawn.
+
+`show sequence` with no story in the file gives `E0301`. A `show sequence`
+line must name its story with `of`: with no `of`, `check` gives `E0303` and a
+fix that adds the first story. The lens draws in pixels only, so
+`draw --to text` gives `E0302` for it.
