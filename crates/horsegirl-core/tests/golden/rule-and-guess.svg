@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="horsegirl" role="img" width="478.53" height="128" viewBox="-16 -16 478.53 128" font-size="14">
 <title>rule-and-guess</title>
-<desc>4 things, 0 groups and 2 links.</desc>
+<desc>4 things, 0 groups and 2 links.
+Deepest path: Web app -&gt; API gateway -&gt; Cache, 2 links.
+Busiest thing: API gateway, 2 links.
+0 handoffs.
+Drawn size: 446.53 by 96 pixels.
+0 overlaps and 0 crossings.</desc>
 <style>
 .horsegirl{color-scheme:var(--hg-scheme,light dark);font-family:var(--hg-font,Arial,"Liberation Sans",Helvetica,sans-serif)}
 .horsegirl .page{fill:var(--hg-paper,light-dark(#FFFFFF,#15171B))}

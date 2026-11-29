@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="horsegirl" role="img" width="115.78" height="68" viewBox="-16 -16 115.78 68" font-size="14">
 <title>show-flow-without-a-link</title>
-<desc>1 thing, 0 groups and 0 links.</desc>
+<desc>1 thing, 0 groups and 0 links.
+Deepest path: none.
+Busiest thing: none.
+0 handoffs.
+Drawn size: 83.78 by 36 pixels.
+0 overlaps and 0 crossings.</desc>
 <style>
 .horsegirl{color-scheme:var(--hg-scheme,light dark);font-family:var(--hg-font,Arial,"Liberation Sans",Helvetica,sans-serif)}
 .horsegirl .page{fill:var(--hg-paper,light-dark(#FFFFFF,#15171B))}

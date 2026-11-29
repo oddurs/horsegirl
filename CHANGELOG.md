@@ -10,6 +10,18 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `horsegirl fmt --write FILE` replaces the file with its canonical form. It
   writes only when the text changes, and it leaves a file with an error as it
   was and exits 1. It needs a file and cannot join `--check`.
+- `horsegirl describe [--json] [FILE]` reads a picture back as text: the count
+  of things, groups and links, the deepest path, the busiest thing, each
+  handoff between two owners, the drawn size, and the number of overlaps and
+  crossings. `--json` prints one object for each picture.
+  `horsegirl_core::describe` holds the read-back, and
+  `horsegirl_core::overlap::crossings` counts the points two links cross at.
+
+### Changed
+
+- The `desc` of each SVG holds the text of `describe`, on several lines, in
+  place of the count of things, groups and links alone. The `title` stays the
+  file stem.
 
 ### Fixed
 

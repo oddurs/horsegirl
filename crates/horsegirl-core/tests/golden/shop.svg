@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="horsegirl" role="img" width="600.58" height="128" viewBox="-16 -16 600.58 128" font-size="14">
 <title>shop</title>
-<desc>6 things, 0 groups and 5 links.</desc>
+<desc>6 things, 0 groups and 5 links.
+Deepest path: Mobile app -&gt; API gateway -&gt; Orders -&gt; Postgres, 3 links.
+Busiest thing: API gateway, 4 links.
+0 handoffs.
+Drawn size: 568.58 by 96 pixels.
+0 overlaps and 0 crossings.</desc>
 <style>
 .horsegirl{color-scheme:var(--hg-scheme,light dark);font-family:var(--hg-font,Arial,"Liberation Sans",Helvetica,sans-serif)}
 .horsegirl .page{fill:var(--hg-paper,light-dark(#FFFFFF,#15171B))}

@@ -56,6 +56,7 @@ fn every_help_fits_on_one_screen() {
         &["fix"],
         &["fmt"],
         &["draw"],
+        &["describe"],
         &["mcp"],
     ] {
         let out = run(&[command, &["--help"]].concat(), "");
@@ -629,4 +630,84 @@ mod draw {
         }
         assert_eq!(std::fs::read_to_string(&path).unwrap(), SOURCE);
     }
+}
+
+const CHECKOUT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/checkout.horse");
+
+/// The output of `horsegirl describe` with `args` on the reference file is
+/// the committed snapshot `name`. `HORSEGIRL_BLESS=1` writes it.
+fn describe_matches(args: &[&str], name: &str) {
+    let out = horsegirl()
+        .arg("describe")
+        .args(args)
+        .arg(CHECKOUT)
+        .output()
+        .expect("the binary runs");
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let got = text(&out.stdout);
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/golden")
+        .join(name);
+    if std::env::var_os("HORSEGIRL_BLESS").is_some() {
+        std::fs::write(&path, &got).expect("the snapshot is written");
+    }
+    let want = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        got == want,
+        "{name} moved; read the diff, then run HORSEGIRL_BLESS=1 cargo test -p horsegirl --test cli. It is now:\n{got}"
+    );
+}
+
+#[test]
+fn describe_reads_the_reference_file_back_as_its_snapshot() {
+    describe_matches(&[], "checkout.describe.txt");
+}
+
+#[test]
+fn describe_json_reads_the_reference_file_back_as_its_snapshot() {
+    describe_matches(&["--json"], "checkout.describe.json");
+}
+
+#[test]
+fn describe_prints_the_desc_of_the_picture_that_draw_writes() {
+    let source = "A -> B: go & back\nB -> C\n";
+    let svg = text(&run(&["draw"], source).stdout);
+    let described = text(&run(&["describe"], source).stdout);
+    let desc = described
+        .trim_end()
+        .replace('&', "&amp;")
+        .replace('>', "&gt;");
+    assert!(svg.contains(&format!("<desc>{desc}</desc>")), "{svg}");
+}
+
+#[test]
+fn describe_heads_each_picture_of_several_show_lines_with_its_lens() {
+    let out = run(&["describe"], "A -> B\nshow flow\nshow flow\n");
+    assert_eq!(out.status.code(), Some(0));
+    let got = text(&out.stdout);
+    assert!(got.starts_with("flow:\n2 things"), "{got}");
+    assert!(got.contains("\n\nflow-2:\n2 things"), "{got}");
+    let json = text(&run(&["describe", "--json"], "A -> B\nshow flow\nshow flow\n").stdout);
+    let lines: Vec<&str> = json.lines().collect();
+    assert_eq!(lines.len(), 2, "{json}");
+    assert!(
+        lines[0].starts_with("{\"picture\":\"flow\",\"things\":2,"),
+        "{json}"
+    );
+    assert!(
+        lines[1].starts_with("{\"picture\":\"flow-2\",\"things\":2,"),
+        "{json}"
+    );
+}
+
+#[test]
+fn describe_gives_no_read_back_of_a_file_with_an_error() {
+    let out = run(&["describe"], "A -> \n");
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(text(&out.stdout), "");
+    let stderr = text(&out.stderr);
+    assert!(stderr.contains("so no picture was drawn"), "{stderr}");
+    let out = run(&["describe", "--json"], "A -> \n");
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(text(&out.stdout), "");
 }

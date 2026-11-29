@@ -25,6 +25,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use horsegirl_core::describe::describe;
 use horsegirl_core::lens::{self, FLOW};
 use horsegirl_core::model::lower;
 use horsegirl_core::scene::Rect;
@@ -319,6 +320,50 @@ fn the_first_difference_names_the_line_and_both_texts() {
     assert_eq!(report, "line 2\n    expected: b\n    actual:   c");
     let report = first_difference("a\n", "a\nb\n");
     assert!(report.contains("(end of file)"), "{report}");
+}
+
+/// XML character data as text: the reverse of the escape of the SVG backend.
+fn unescape(data: &str) -> String {
+    let entities = [
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+        ("&quot;", "\""),
+        ("&apos;", "'"),
+    ];
+    let mut text = data.to_owned();
+    for (entity, c) in entities {
+        text = text.replace(entity, c);
+    }
+    text.replace("&amp;", "&")
+}
+
+#[test]
+fn the_desc_of_each_golden_picture_is_the_read_back_of_its_source() {
+    let mut read = 0;
+    for entry in fs::read_dir(CASES).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "svg") {
+            continue;
+        }
+        let svg = fs::read_to_string(&path).unwrap();
+        let start = svg.find("<desc>").expect("the picture has a desc") + 6;
+        let end = svg.find("</desc>").expect("the desc ends");
+        let source = fs::read_to_string(path.with_extension("horse")).unwrap();
+        let scene = lens::draw(&lower(&parse(&source).tree), &FLOW, STYLE);
+        let name = path.display();
+        assert_eq!(
+            unescape(&svg[start..end]),
+            describe(&scene).text(),
+            "{name}"
+        );
+        read += 1;
+    }
+    assert!(read > 0, "no golden picture");
+}
+
+#[test]
+fn unescape_reverses_each_entity_once() {
+    assert_eq!(unescape("a&lt;b&amp;lt;&quot;&apos;&gt;"), "a<b&lt;\"'>");
 }
 
 /// The view box of an SVG document as `(x, y, width, height)`.

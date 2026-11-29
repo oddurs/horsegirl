@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="horsegirl" role="img" width="609.15" height="188" viewBox="-16 -16 609.15 188" font-size="14">
 <title>shop-with-a-typo</title>
-<desc>7 things, 0 groups and 6 links.</desc>
+<desc>7 things, 0 groups and 6 links.
+Deepest path: Mobile app -&gt; API gateway -&gt; Orders -&gt; Postgres, 3 links.
+Busiest thing: API gateway, 4 links.
+0 handoffs.
+Drawn size: 577.15 by 156 pixels.
+0 overlaps and 0 crossings.</desc>
 <style>
 .horsegirl{color-scheme:var(--hg-scheme,light dark);font-family:var(--hg-font,Arial,"Liberation Sans",Helvetica,sans-serif)}
 .horsegirl .page{fill:var(--hg-paper,light-dark(#FFFFFF,#15171B))}

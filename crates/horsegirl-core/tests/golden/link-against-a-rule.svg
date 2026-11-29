@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="horsegirl" role="img" width="263.03" height="68" viewBox="-16 -16 263.03 68" font-size="14">
 <title>link-against-a-rule</title>
-<desc>2 things, 0 groups and 1 link.</desc>
+<desc>2 things, 0 groups and 1 link.
+Deepest path: Web app -&gt; Postgres, 1 link.
+Busiest thing: Postgres, 1 link.
+0 handoffs.
+Drawn size: 231.03 by 36 pixels.
+0 overlaps and 0 crossings.</desc>
 <style>
 .horsegirl{color-scheme:var(--hg-scheme,light dark);font-family:var(--hg-font,Arial,"Liberation Sans",Helvetica,sans-serif)}
 .horsegirl .page{fill:var(--hg-paper,light-dark(#FFFFFF,#15171B))}

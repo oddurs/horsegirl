@@ -328,7 +328,7 @@ fn name(node: &Node<'_>) -> String {
 
 /// Whether `text` reads back as one name when it has no quotes. It is a
 /// one-line text of words with single spaces.
-fn bare(text: &str) -> bool {
+pub(crate) fn bare(text: &str) -> bool {
     let words: Vec<_> = text.split(' ').collect();
     !text.is_empty()
         && !text.contains(['"', ',', ':', '{', '}', '@'])

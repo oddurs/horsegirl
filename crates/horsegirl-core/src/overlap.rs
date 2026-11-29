@@ -179,6 +179,50 @@ pub fn overlaps(scene: &Scene) -> Vec<Overlap> {
     found
 }
 
+/// How many points two links of `scene` cross at.
+///
+/// Two straight parts cross when each has its ends on the two sides of the
+/// line of the other, with neither end on that line. So two links that meet
+/// at a thing, or share the line that leaves it, do not cross. A part of a
+/// link does not cross another part of the same link.
+#[must_use]
+pub fn crossings(scene: &Scene) -> usize {
+    let links: Vec<Vec<(Point, Point)>> = scene
+        .shapes
+        .iter()
+        .filter(|shape| shape.role == Role::Link)
+        .map(|link| parts(&link.points).collect())
+        .collect();
+    let mut count = 0;
+    for (index, a) in links.iter().enumerate() {
+        for b in &links[index + 1..] {
+            for &p in a {
+                count += b.iter().filter(|&&q| cross(p, q)).count();
+            }
+        }
+    }
+    count
+}
+
+/// Two straight lines cross at one point inside both.
+fn cross(p: (Point, Point), q: (Point, Point)) -> bool {
+    // The sign of the turn from the line to the point: which side it is on.
+    let side = |(a, b): (Point, Point), c: Point| {
+        let turn = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+        if turn > 0.0 {
+            1
+        } else if turn < 0.0 {
+            -1
+        } else {
+            0
+        }
+    };
+    let apart = |line: (Point, Point), other: (Point, Point)| {
+        side(line, other.0) * side(line, other.1) == -1
+    };
+    apart(p, q) && apart(q, p)
+}
+
 /// Each link and label of another link that the link crosses, as two
 /// indices in [`Scene::shapes`].
 fn links_on_labels(links: &[(usize, &Shape)], labels: &[(usize, &Shape)]) -> Vec<(usize, usize)> {

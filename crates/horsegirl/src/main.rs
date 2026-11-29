@@ -5,9 +5,10 @@ use std::process::ExitCode;
 use horsegirl_core::check::{check, fix_all};
 use horsegirl_core::diagnostic::{Diagnostic, LineIndex, Severity};
 use horsegirl_core::model::lower;
+use horsegirl_core::scene::Scene;
 use horsegirl_core::syntax::parse;
 use horsegirl_core::text::Style;
-use horsegirl_core::{format, lens, svg};
+use horsegirl_core::{describe, format, lens, svg};
 
 mod mcp;
 
@@ -28,6 +29,7 @@ Commands:
   fix        Apply every safe fix to a file
   fmt        Print a file in its one canonical form
   draw       Draw a file as SVG
+  describe   Print what each picture of a file shows, and its faults
   mcp        Serve spec, check, fix and draw as MCP tools over stdio
   --version  Print the version
   --help     Print this help";
@@ -83,6 +85,19 @@ A file with an error gives no picture: draw names each error and exits 1.
   -o OUT    The path to write the picture to.
   --json    Print each diagnostic as one JSON object on one line.";
 
+const DESCRIBE_USAGE: &str = "\
+Usage: horsegirl describe [--json] [FILE]
+
+Prints what the picture of FILE shows, as draw would draw it: the count of
+things, groups and links, the deepest path, the busiest thing, each handoff
+between two owners, the drawn size, and the number of overlaps and crossings.
+A good picture has 0 overlaps. A file with several `show` lines gives one
+block for each, headed by its lens. The SVG holds the same text in its desc.
+A file with an error gives no picture: describe names each error and exits 1.
+
+  --json  Print each picture as one JSON object on one line, in the order of
+          the `show` lines, and each diagnostic as JSON on standard error.";
+
 /// The size of the text of a picture, in pixels.
 const STYLE: Style = Style { size: 14.0 };
 
@@ -101,6 +116,9 @@ fn main() -> ExitCode {
         }),
         Some("draw") => run("draw", DRAW_USAGE, &["--to", "-o"], rest, |options| {
             draw(&options)
+        }),
+        Some("describe") => run("describe", DESCRIBE_USAGE, &[], rest, |options| {
+            describe(&options)
         }),
         Some("mcp") => mcp::main(&rest),
         Some("--version" | "-V") => {
@@ -389,6 +407,7 @@ struct Picture {
     /// The lens name, and `-2`, `-3` after it when an earlier `show` line has
     /// the same lens. It is the part of the file name after the file stem.
     label: String,
+    scene: Scene,
     svg: String,
 }
 
@@ -434,39 +453,76 @@ fn pictures(source: &str, title: &str) -> Result<Vec<Picture>, Diagnostic> {
         } else {
             format!("{name}-{}", same + 1)
         };
-        let svg = svg::draw(&lens::draw(&model, lens, STYLE), title);
-        pictures.push(Picture { label, svg });
+        let scene = lens::draw(&model, lens, STYLE);
+        let svg = svg::draw(&scene, title);
+        pictures.push(Picture { label, scene, svg });
     }
     Ok(pictures)
 }
 
-fn draw(options: &Options) -> ExitCode {
+/// The pictures of the input of `command`, with its file stem as their
+/// title, or the exit code when the file has an error. Each diagnostic goes
+/// to standard error.
+fn drawn(command: &str, options: &Options) -> Result<(String, Vec<Picture>), ExitCode> {
     let input = &options.input;
     let diagnostics = check(&input.source);
     eprint!("{}", report(input, &diagnostics, options.json));
     let count = errors(&diagnostics);
     // With --json the error stream holds JSON lines and nothing else.
     if count > 0 && options.json {
-        return ExitCode::FAILURE;
+        return Err(ExitCode::FAILURE);
     }
     if count > 0 {
         let s = if count == 1 { "" } else { "s" };
         eprintln!(
-            "\nhorsegirl draw: {} has {count} error{s}, so no picture was drawn. Fix each error above and draw again.",
+            "\nhorsegirl {command}: {} has {count} error{s}, so no picture was drawn. Fix each error above and {command} again.",
             input.label
         );
-        return ExitCode::FAILURE;
+        return Err(ExitCode::FAILURE);
     }
     let title = input.path.as_deref().and_then(Path::file_stem).map_or_else(
         || "diagram".to_owned(),
         |stem| stem.to_string_lossy().into_owned(),
     );
-    let pictures = match pictures(&input.source, &title) {
-        Ok(pictures) => pictures,
+    match pictures(&input.source, &title) {
+        Ok(pictures) => Ok((title, pictures)),
         Err(diagnostic) => {
             eprint!("{}", report(input, &[diagnostic], options.json));
-            return ExitCode::FAILURE;
+            Err(ExitCode::FAILURE)
         }
+    }
+}
+
+fn describe(options: &Options) -> ExitCode {
+    let pictures = match drawn("describe", options) {
+        Ok((_, pictures)) => pictures,
+        Err(code) => return code,
+    };
+    let several = pictures.len() > 1;
+    for (index, picture) in pictures.iter().enumerate() {
+        let read = describe::describe(&picture.scene);
+        if options.json {
+            // The label leads the object, so a reader with several pictures
+            // knows which one each line is.
+            let fields = read.to_json();
+            let label = format!("{{\"picture\":\"{}\",", picture.label);
+            println!("{label}{}", &fields[1..]);
+            continue;
+        }
+        if several {
+            let gap = if index == 0 { "" } else { "\n" };
+            println!("{gap}{}:", picture.label);
+        }
+        println!("{}", read.text());
+    }
+    ExitCode::SUCCESS
+}
+
+fn draw(options: &Options) -> ExitCode {
+    let input = &options.input;
+    let (title, pictures) = match drawn("draw", options) {
+        Ok(drawn) => drawn,
+        Err(code) => return code,
     };
     let out = match (options.value("-o"), &input.path) {
         (Some("-"), _) | (None, None) => None,
