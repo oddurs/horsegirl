@@ -16,12 +16,26 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   crossings. `--json` prints one object for each picture.
   `horsegirl_core::describe` holds the read-back, and
   `horsegirl_core::overlap::crossings` counts the points two links cross at.
+- `horsegirl draw --theme THEME` draws in `plain` (the default), `rosette`,
+  `blueprint`, `ink`, or a theme file: a JSON object of tokens and a font.
+  A theme changes the `style` element only, so no shape moves.
+  `docs/theme.md` lists each theme and states the file.
+- `horsegirl theme check THEME` measures a theme in both modes: text contrast
+  of at least 4.5:1, and a CIEDE2000 distance of at least 10 between each
+  pair of owner colours under typical vision, deuteranopia, protanopia and
+  tritanopia. It prints each measure that fails and exits 1.
+- The library adds `theme::Theme`, `theme::check`, `theme::contrast` and
+  `svg::draw_with`, which draws in a theme.
 
 ### Changed
 
 - The `desc` of each SVG holds the text of `describe`, on several lines, in
   place of the count of things, groups and links alone. The `title` stays the
   file stem.
+
+### Removed
+
+- `theme::var`. `Theme::var` gives the same value for any theme.
 
 ### Fixed
 

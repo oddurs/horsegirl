@@ -8,6 +8,7 @@ use horsegirl_core::model::lower;
 use horsegirl_core::scene::Scene;
 use horsegirl_core::syntax::parse;
 use horsegirl_core::text::Style;
+use horsegirl_core::theme::{self, Theme};
 use horsegirl_core::{describe, format, lens, svg};
 
 mod mcp;
@@ -30,6 +31,7 @@ Commands:
   fmt        Print a file in its one canonical form
   draw       Draw a file as SVG
   describe   Print what each picture of a file shows, and its faults
+  theme      Check the contrast and the owner colours of a theme
   mcp        Serve spec, check, fix and draw as MCP tools over stdio
   --version  Print the version
   --help     Print this help";
@@ -72,7 +74,7 @@ names each error and exits 1. A bare name that needs quotes and holds a `\"`
 has none either: fmt names it and exits 1.";
 
 const DRAW_USAGE: &str = "\
-Usage: horsegirl draw [--to svg] [-o OUT] [--json] [FILE]
+Usage: horsegirl draw [--to svg] [-o OUT] [--theme THEME] [--json] [FILE]
 
 Draws FILE through the lens of each `show` line, or through flow when it has
 none. Writes the picture beside FILE with the extension .svg, or to OUT.
@@ -81,9 +83,26 @@ none. Writes the picture beside FILE with the extension .svg, or to OUT.
 a directory.
 A file with an error gives no picture: draw names each error and exits 1.
 
-  --to svg  The format of the picture. svg is the only one.
-  -o OUT    The path to write the picture to.
-  --json    Print each diagnostic as one JSON object on one line.";
+  --to svg       The format of the picture. svg is the only one.
+  -o OUT         The path to write the picture to.
+  --theme THEME  plain (the default), rosette, blueprint, ink, or a theme
+                 file. A theme changes colours and the font, never a place.
+  --json         Print each diagnostic as one JSON object on one line.";
+
+const THEME_USAGE: &str = "\
+Usage: horsegirl theme check THEME
+
+Measures THEME in light and in dark mode: the contrast of each text colour
+with each fill it sits on, which must be at least 4.5:1, and the CIEDE2000
+distance of each pair of owner colours under typical vision, deuteranopia,
+protanopia and tritanopia, which must be at least 10. Prints each measure
+that fails and what to change, then a count. Exits 0 when every measure
+passes, 1 when one fails, and 2 when THEME cannot be read.
+
+THEME is plain, rosette, blueprint, ink, or a theme file: a JSON object that
+maps a token to its light and dark colour, such as {\"ink\": [\"#1F2328\",
+\"#E6E8EB\"]}, and \"font\" to a font stack. A token the file does not name
+keeps its plain value. docs/theme.md lists the tokens.";
 
 const DESCRIBE_USAGE: &str = "\
 Usage: horsegirl describe [--json] [FILE]
@@ -114,12 +133,17 @@ fn main() -> ExitCode {
         Some("fmt") => run("fmt", FMT_USAGE, &["--check", "--write"], rest, |options| {
             fmt(&options)
         }),
-        Some("draw") => run("draw", DRAW_USAGE, &["--to", "-o"], rest, |options| {
-            draw(&options)
-        }),
+        Some("draw") => run(
+            "draw",
+            DRAW_USAGE,
+            &["--to", "-o", "--theme"],
+            rest,
+            |options| draw(&options),
+        ),
         Some("describe") => run("describe", DESCRIBE_USAGE, &[], rest, |options| {
             describe(&options)
         }),
+        Some("theme") => theme_command(&rest),
         Some("mcp") => mcp::main(&rest),
         Some("--version" | "-V") => {
             println!("horsegirl {}", env!("CARGO_PKG_VERSION"));
@@ -416,7 +440,7 @@ struct Picture {
 ///
 /// The error is E0302: a `show` line names a lens that this version does not
 /// draw. Its message says what to write instead.
-fn pictures(source: &str, title: &str) -> Result<Vec<Picture>, Diagnostic> {
+fn pictures(source: &str, title: &str, theme: &Theme) -> Result<Vec<Picture>, Diagnostic> {
     let model = lower(&parse(source).tree);
     let names: Vec<(&str, std::ops::Range<usize>)> = if model.shows.is_empty() {
         vec![("flow", 0..0)]
@@ -454,7 +478,7 @@ fn pictures(source: &str, title: &str) -> Result<Vec<Picture>, Diagnostic> {
             format!("{name}-{}", same + 1)
         };
         let scene = lens::draw(&model, lens, STYLE);
-        let svg = svg::draw(&scene, title);
+        let svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
         pictures.push(Picture { label, scene, svg });
     }
     Ok(pictures)
@@ -465,6 +489,16 @@ fn pictures(source: &str, title: &str) -> Result<Vec<Picture>, Diagnostic> {
 /// to standard error.
 fn drawn(command: &str, options: &Options) -> Result<(String, Vec<Picture>), ExitCode> {
     let input = &options.input;
+    let theme = match options
+        .value("--theme")
+        .map_or_else(|| Ok(Theme::plain()), load_theme)
+    {
+        Ok(theme) => theme,
+        Err(message) => {
+            eprintln!("horsegirl {command}: {message}");
+            return Err(ExitCode::from(2));
+        }
+    };
     let diagnostics = check(&input.source);
     eprint!("{}", report(input, &diagnostics, options.json));
     let count = errors(&diagnostics);
@@ -484,7 +518,7 @@ fn drawn(command: &str, options: &Options) -> Result<(String, Vec<Picture>), Exi
         || "diagram".to_owned(),
         |stem| stem.to_string_lossy().into_owned(),
     );
-    match pictures(&input.source, &title) {
+    match pictures(&input.source, &title, &theme) {
         Ok(pictures) => Ok((title, pictures)),
         Err(diagnostic) => {
             eprint!("{}", report(input, &[diagnostic], options.json));
@@ -587,4 +621,94 @@ fn write_picture(input: &Input, out: &Path, picture: &str, json: bool) -> ExitCo
         eprintln!("horsegirl draw: wrote {}", out.display());
     }
     ExitCode::SUCCESS
+}
+
+/// The theme that `name` names: a theme that ships, or a theme file.
+fn load_theme(name: &str) -> Result<Theme, String> {
+    if let Some(theme) = Theme::named(name) {
+        return Ok(theme);
+    }
+    let names = theme::NAMES.join(", ");
+    let text = std::fs::read_to_string(name).map_err(|error| {
+        format!("`{name}` is not a theme and cannot be read as a theme file ({error}). The themes are: {names}.")
+    })?;
+    theme_file(&text).map_err(|message| format!("{name} is not a theme file: {message}"))
+}
+
+/// The theme that a theme file states. It starts from plain.
+fn theme_file(text: &str) -> Result<Theme, String> {
+    let value: serde_json::Value =
+        serde_json::from_str(text).map_err(|error| format!("{error}. Write one JSON object."))?;
+    let Some(object) = value.as_object() else {
+        return Err(
+            "write one JSON object, such as {\"ink\": [\"#1F2328\", \"#E6E8EB\"]}.".to_owned(),
+        );
+    };
+    let mut theme = Theme::plain();
+    for (key, value) in object {
+        if key == "font" {
+            let Some(font) = value.as_str() else {
+                return Err("`font` must be a string, such as \"Georgia, serif\".".to_owned());
+            };
+            theme.set_font(font)?;
+            continue;
+        }
+        let pair = value.as_array().map(|pair| {
+            pair.iter()
+                .map(serde_json::Value::as_str)
+                .collect::<Vec<_>>()
+        });
+        let Some([Some(light), Some(dark)]) = pair.as_deref() else {
+            return Err(format!(
+                "`{key}` must be two colours, light then dark, such as [\"#1F2328\", \"#E6E8EB\"]."
+            ));
+        };
+        theme.set(key, light, dark)?;
+    }
+    Ok(theme)
+}
+
+fn theme_command(args: &[String]) -> ExitCode {
+    let usage_error = |message: &str| {
+        eprintln!("horsegirl theme: {message}\n\n{THEME_USAGE}");
+        ExitCode::from(2)
+    };
+    let name = match args {
+        [help] if help == "--help" || help == "-h" => {
+            println!("{THEME_USAGE}");
+            return ExitCode::SUCCESS;
+        }
+        [check, name] if check == "check" => name,
+        [check] if check == "check" => return usage_error("`check` needs a THEME"),
+        [] => return usage_error("name a subcommand: check"),
+        [other, ..] if other != "check" => {
+            return usage_error(&format!(
+                "unknown subcommand `{other}`; the one subcommand is check"
+            ));
+        }
+        _ => return usage_error("check one theme at a time"),
+    };
+    let theme = match load_theme(name) {
+        Ok(theme) => theme,
+        Err(message) => {
+            eprintln!("horsegirl theme check: {message}");
+            return ExitCode::from(2);
+        }
+    };
+    let checks = theme::check(&theme);
+    let failed: Vec<_> = checks.iter().filter(|c| !c.passes()).collect();
+    for c in &failed {
+        println!("{name}: {} is {}. {}", c.what, c.shown, c.hint);
+    }
+    let separator = if failed.is_empty() { "" } else { "\n" };
+    println!(
+        "{separator}{name}: {} measures, {} failed",
+        checks.len(),
+        failed.len()
+    );
+    if failed.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }

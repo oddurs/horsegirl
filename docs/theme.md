@@ -1,8 +1,12 @@
-# The plain theme
+# The themes
 
-The plain theme is the default look of every picture. It sits inside any
-document, in light mode and in dark mode. The SVG backend draws it with twelve
-colour tokens and one font.
+A theme is twelve colour tokens, each with a light and a dark value, and one
+font. The plain theme is the default look of every picture. It sits inside any
+document, in light mode and in dark mode. Three more themes ship:
+`rosette`, `blueprint` and `ink`. `horsegirl draw --theme <name>` picks one.
+
+A theme changes colours and the font only. The core measures every label in
+the plain font, so each box, line and label keeps its place under every theme.
 
 ## How a page restyles it
 
@@ -46,7 +50,48 @@ lies nearer than that to the edge of the view box. The page rectangle covers
 the margin, so it has the colour of `--hg-paper`. A CSS variable cannot move a
 view box, so the margin is a constant of the core, `theme::MARGIN`, and not a
 `--hg-` variable. A host that draws with the library passes another size to
-`svg::draw_with_margin`.
+`svg::draw_with_margin`, or to `svg::draw_with` with a theme.
+
+## The other themes
+
+Each cell holds the light value, then the dark value.
+
+| Token | `rosette` | `blueprint` | `ink` |
+| --- | --- | --- | --- |
+| `--hg-ink` | `#241627` / `#F4EAF3` | `#173B6C` / `#CFE1FF` | `#000000` / `#FFFFFF` |
+| `--hg-paper` | `#FFFFFF` / `#211725` | `#F3F7FC` / `#0D1F38` | `#FFFFFF` / `#000000` |
+| `--hg-line` | `#D9CCD9` / `#403044` | `#C5D5EA` / `#27426B` | `#BDBDBD` / `#555555` |
+| `--hg-muted` | `#6E5F72` / `#B3A2B6` | `#5C7AA3` / `#8FB0DD` | `#555555` / `#AAAAAA` |
+| `--hg-accent` | `#D4246F` / `#FF5C9E` | `#C2410C` / `#FFA94D` | `#000000` / `#FFFFFF` |
+| `--hg-accent-ink` | `#FFFFFF` / `#2A0B18` | `#FFFFFF` / `#2B1400` | `#FFFFFF` / `#000000` |
+| `--hg-c0` | `#F1EAF1` / `#2C2030` | `#FFFFFF` / `#132A4A` | `#FFFFFF` / `#000000` |
+| `--hg-c1` | `#FBE3EE` / `#4A1C33` | `#DCE9FA` / `#1B3A66` | `#FFFFFF` / `#000000` |
+| `--hg-c2` | `#DFF1E8` / `#173A2C` | `#E4F3F1` / `#143A44` | `#FFFFFF` / `#000000` |
+| `--hg-c3` | `#F6E9D6` / `#40301A` | `#FFF1E0` / `#3B2A14` | `#FFFFFF` / `#000000` |
+| `--hg-s2` | `#1971C2` / `#74C0FC` | `#0F766E` / `#5EEAD4` | `#555555` / `#AAAAAA` |
+| `--hg-s3` | `#8A5A00` / `#E3A75C` | `#D9480F` / `#FFA94D` | `#888888` / `#777777` |
+
+- `rosette` has the colours of the website: a pink accent on a warm white. Its
+  font is the plain font.
+- `blueprint` is navy ink on a pale blue paper, with an orange accent. Its font
+  is `"JetBrains Mono", "SF Mono", Menlo, Consolas, monospace`.
+- `ink` is black on white, for print. Every owner keeps the paper fill, and
+  the owners differ by the grey of their stroke. Its font is `Georgia,
+  "Iowan Old Style", serif`.
+
+## A theme file
+
+`--theme` and `theme check` also take the path of a theme file. The file is
+one JSON object. Each key is a token without `--hg-`, and its value is the
+light and the dark colour as `#RRGGBB`. The key `font` names a font stack. A
+token the file does not name keeps its plain value.
+
+```json
+{
+  "accent": ["#AA0000", "#FF8080"],
+  "font": "Georgia, serif"
+}
+```
 
 ## The palette and the `owner` fact
 
@@ -58,11 +103,21 @@ the accent stroke, the second gets `--hg-c2` and `--hg-s2`, and the third gets
 with no owner keeps `--hg-paper`. The class `slot-1`, `slot-2` or `slot-3`
 on the thing names the slot.
 
-## Contrast
+## Contrast and the owner colours
 
 The picture draws one rectangle of `--hg-paper` over its whole area, so link
 strokes and labels sit on `--hg-paper` on any host page. Text in the picture
 is `--hg-ink`. It sits on `--hg-paper`, on `--hg-c0` (a
 group) or on one of `--hg-c1` to `--hg-c3`. In both modes the ratio is at
-least 4.5 to 1. A test in `crates/horsegirl-core/tests/theme.rs` computes
-the ratio for the reference flow and fails below that.
+least 4.5 to 1. So is `--hg-accent-ink` on `--hg-accent`.
+
+The three owner slots must stay apart for a reader with any colour vision.
+Each pair of slots differs by at least 10 in CIEDE2000, in the fill or in the
+stroke, under typical vision and under simulated deuteranopia, protanopia and
+tritanopia. The simulation is the Machado (2009) model at full severity. A
+distance of 10 is a difference a reader sees at a glance.
+
+`horsegirl theme check <theme>` takes both measures in both modes, prints each
+one that fails, and exits 1 when one does. A test in
+`crates/horsegirl-core/tests/theme.rs` runs the check on every theme that
+ships.
