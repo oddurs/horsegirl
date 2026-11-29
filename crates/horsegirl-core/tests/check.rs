@@ -403,7 +403,9 @@ fn same_model_after_fix(name: &str, source: &str) {
 }
 
 // BUG-196: a safe fix must never change what a line means. A typo fix is
-// left out on purpose: it merges two things, and the corpus has none.
+// left out on purpose: it merges two things, and the corpus has none. The
+// N0101 fix for a Mermaid label in pipes or after `--` does change the model,
+// so `corpus/flowcharts` is left out until BUG-228 is done.
 #[cfg(not(target_family = "wasm"))]
 #[test]
 fn the_safe_fixes_leave_the_model_of_every_corpus_file_and_fixture_as_it_was() {
@@ -419,6 +421,7 @@ fn the_safe_fixes_leave_the_model_of_every_corpus_file_and_fixture_as_it_was() {
         same_model_after_fix(&path.display().to_string(), &source);
     }
     for source in [
+        CHECKOUT,
         "A -> Archive?\n",
         "A -x B?\n",
         "A -> B, Web app?\n",
