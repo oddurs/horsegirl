@@ -169,6 +169,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   file stem.
 - `W0010` is no longer given. It stays in the catalogue, and no other mistake
   takes the code.
+- `horsegirl_core::layout::layout` takes `Options`: a `Direction` and a
+  `Spacing`. `Options::PIXELS` gives the SVG layout, with the same positions
+  as before. `Options::CELLS` ranks top to bottom on a grid of character
+  cells, with every position a whole number. The px constants `NODE_GAP`,
+  `BEND_GAP`, `RANK_GAP`, `GROUP_PAD`, `GROUP_TITLE` and `LABEL_CLEAR` are
+  now the fields of `Spacing::PIXELS`.
 
 ### Removed
 

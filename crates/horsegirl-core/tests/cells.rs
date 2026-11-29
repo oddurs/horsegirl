@@ -1,0 +1,347 @@
+//! The layered layout down, on a grid of character cells, for the reference
+//! file and the ten flow diagrams of `spikes/layered-layout/corpus`.
+//!
+//! The sizes are those of SPIKE-187: a box is its name and four cells wide
+//! (a border and a space at each side) and three cells high, a group is as
+//! wide as its name and two pads, and a label is its characters wide and one
+//! cell high. A position names the cell whose top left corner it is. The
+//! grid below draws each picture from its positions alone and finds what
+//! one thing draws over another.
+
+use std::collections::BTreeMap;
+
+use horsegirl_core::layout::{End, Layout, Options, layout};
+use horsegirl_core::lens::{self, Bound};
+use horsegirl_core::model::{Model, lower};
+use horsegirl_core::scene::Rect;
+use horsegirl_core::syntax::parse;
+use horsegirl_core::text::Style;
+
+macro_rules! spike {
+    ($name:literal) => {
+        (
+            $name,
+            include_str!(concat!(
+                "../../../spikes/layered-layout/corpus/",
+                $name,
+                ".horse"
+            )),
+        )
+    };
+}
+
+/// The reference file, then the ten diagrams of the spike.
+const DIAGRAMS: [(&str, &str); 11] = [
+    ("checkout", include_str!("../../../examples/checkout.horse")),
+    spike!("01-checkout"),
+    spike!("02-ci-pipeline"),
+    spike!("03-order-states"),
+    spike!("04-data-pipeline"),
+    spike!("05-sign-in"),
+    spike!("06-cluster-request"),
+    spike!("07-compiler"),
+    spike!("08-module-deps"),
+    spike!("09-incident"),
+    spike!("10-platform"),
+];
+
+/// Small flows with loops. Down, the label of a loop lies along the rank,
+/// and it once lay across the middle of its box, where the other links of
+/// the box leave.
+const LOOPS: [(&str, &str); 4] = [
+    ("one loop", "A -> A: retry\nA -> B: go\n"),
+    (
+        "loops in a chain",
+        "a -> a: retry\na -> b\nb -> b: again\nb -> b: twice\nb -> c\n",
+    ),
+    (
+        "neighbours",
+        "a -> b, c\nb -> b: a long retry label\nc -> c: again\nb -> d\nc -> d\n",
+    ),
+    ("in a group", "Edge { a -> a: retry\n b }\na -> b\nb -> c\n"),
+];
+
+/// Flows where a loop and a link to another box leave the same side. The
+/// near end of a loop was less than a cell off the middle of its box, so the
+/// floor put its arrow head on the column where the other links leave.
+const BESIDE: [(&str, &str); 2] = [
+    (
+        "a loop beside a link back",
+        "G { A, B }\nCc -> A: r\nB -> B: x\nA -> Cc: again and again and again\nB -> A: retry\n",
+    ),
+    (
+        "a loop beside a link down",
+        "Edge { B, A }\nA -> Cc: a long retry label\nA -> Cc: again and again and again\nCc -> Cc: retry\nCc -> B: retry\n",
+    ),
+];
+
+fn chars(text: &str) -> usize {
+    text.chars().count()
+}
+
+#[expect(clippy::cast_precision_loss, reason = "a count of cells is small")]
+fn real(count: usize) -> f64 {
+    count as f64
+}
+
+/// A whole position as a cell. The test of whole positions runs first.
+#[expect(clippy::cast_possible_truncation, reason = "a cell index is small")]
+fn cell(value: f64) -> i64 {
+    assert!(value.fract() == 0.0, "{value} is not a whole cell");
+    value as i64
+}
+
+/// A file, bound by the flow lens with every size in cells, and its layout.
+struct Picture {
+    model: Model,
+    bound: Bound,
+    layout: Layout,
+}
+
+impl Picture {
+    fn label(&self, link: usize) -> String {
+        self.model.links[self.bound.links[link]].labels.join(", ")
+    }
+}
+
+fn picture(source: &str) -> Picture {
+    let model = lower(&parse(source).tree);
+    let mut bound = lens::bind(&model, &lens::FLOW, Style { size: 14.0 });
+    let name = |thing: usize| chars(&model.things[thing].name);
+    for (node, &thing) in bound.graph.nodes.iter_mut().zip(&bound.nodes) {
+        node.width = real(name(thing) + 4);
+        node.height = 3.0;
+    }
+    for (group, &thing) in bound.graph.groups.iter_mut().zip(&bound.groups) {
+        group.width = real(name(thing));
+    }
+    for (size, &id) in bound.graph.labels.iter_mut().zip(&bound.links) {
+        if let Some(size) = size {
+            size.width = real(chars(&model.links[id].labels.join(", ")));
+            size.height = 1.0;
+        }
+    }
+    let layout = layout(&bound.graph, &Options::CELLS, None);
+    Picture {
+        model,
+        bound,
+        layout,
+    }
+}
+
+/// What a cell holds.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Mark {
+    /// A cell of the box of a node: a border or its inside.
+    Node,
+    /// A cell of the name of a group.
+    Name,
+    /// A cell of the line of a link.
+    Line(usize),
+    /// The arrow head of a link.
+    Head(usize),
+}
+
+/// A picture drawn on cells, by row and then column. A cell can hold many
+/// marks.
+#[derive(Default)]
+struct Grid {
+    cells: BTreeMap<(i64, i64), Vec<Mark>>,
+}
+
+impl Grid {
+    fn put(&mut self, (column, row): (i64, i64), mark: Mark) {
+        self.cells.entry((row, column)).or_default().push(mark);
+    }
+
+    fn marks(&self, (column, row): (i64, i64)) -> &[Mark] {
+        self.cells.get(&(row, column)).map_or(&[], Vec::as_slice)
+    }
+
+    fn width(&self) -> i64 {
+        let columns = || self.cells.keys().map(|&(_, column)| column);
+        columns().max().unwrap_or(0) - columns().min().unwrap_or(0) + 1
+    }
+}
+
+fn holds(r: &Rect, (column, row): (i64, i64)) -> bool {
+    let (x, y) = (cell(r.x), cell(r.y));
+    (x..x + cell(r.width)).contains(&column) && (y..y + cell(r.height)).contains(&row)
+}
+
+/// Draws the picture, and gives each fault in words: a box on the name of a
+/// group, a label on an arrow head or on the line of another link, and a
+/// label before the first row or column.
+fn faults(picture: &Picture) -> (Grid, Vec<String>) {
+    let (model, bound, at) = (&picture.model, &picture.bound, &picture.layout);
+    let mut grid = Grid::default();
+    for (g, &thing) in bound.groups.iter().enumerate() {
+        let Some(r) = at.groups[g] else { continue };
+        let name = &model.things[thing].name;
+        for (i, _) in name.chars().enumerate() {
+            let column = cell(r.x) + 2 + i64::try_from(i).expect("a name is short");
+            grid.put((column, cell(r.y) + 1), Mark::Name);
+        }
+        // The borders count toward the width of the picture.
+        grid.put((cell(r.x), cell(r.y)), Mark::Line(usize::MAX));
+        let right = cell(r.x + r.width) - 1;
+        grid.put((right, cell(r.y)), Mark::Line(usize::MAX));
+    }
+    for r in &at.nodes {
+        for column in cell(r.x)..cell(r.x + r.width) {
+            for row in cell(r.y)..cell(r.y + r.height) {
+                grid.put((column, row), Mark::Node);
+            }
+        }
+    }
+    for (link, path) in at.paths.iter().enumerate() {
+        let mut cells: Vec<(i64, i64)> = Vec::new();
+        for pair in path.windows(2) {
+            let (a, b) = (
+                (cell(pair[0].x), cell(pair[0].y)),
+                (cell(pair[1].x), cell(pair[1].y)),
+            );
+            let steps = (b.0 - a.0).abs().max((b.1 - a.1).abs());
+            for s in 0..=steps {
+                let t = |from: i64, to: i64| from + (to - from).signum() * s.min((to - from).abs());
+                let p = (t(a.0, b.0), t(a.1, b.1));
+                if cells.last() != Some(&p) {
+                    cells.push(p);
+                }
+            }
+        }
+        // A path starts and ends on a border, and the line keeps off both
+        // boxes.
+        let inside = |p: (i64, i64)| at.nodes.iter().any(|r| holds(r, p));
+        while cells.len() > 2 && inside(cells[0]) {
+            cells.remove(0);
+        }
+        while cells.len() > 2 && inside(cells[cells.len() - 1]) {
+            cells.pop();
+        }
+        let last = cells.len() - 1;
+        for (i, &p) in cells.iter().enumerate() {
+            let mark = if i == last {
+                Mark::Head(link)
+            } else {
+                Mark::Line(link)
+            };
+            grid.put(p, mark);
+        }
+    }
+    let mut found = Vec::new();
+    for (g, &thing) in bound.groups.iter().enumerate() {
+        let Some(r) = at.groups[g] else { continue };
+        let name = &model.things[thing].name;
+        for (i, _) in name.chars().enumerate() {
+            let p = (
+                cell(r.x) + 2 + i64::try_from(i).expect("short"),
+                cell(r.y) + 1,
+            );
+            if grid.marks(p).contains(&Mark::Node) {
+                found.push(format!("a box covers the name {name} at {p:?}"));
+            }
+        }
+    }
+    for (link, centre) in at.labels.iter().enumerate() {
+        let Some(centre) = centre else {
+            continue;
+        };
+        let text = picture.label(link);
+        let n = i64::try_from(chars(&text)).expect("a label is short");
+        let start = cell(centre.x) - n / 2;
+        for column in start..start + n {
+            let p = (column, cell(centre.y));
+            if column < 0 || p.1 < 0 {
+                found.push(format!(
+                    "the label {text:?} lies before the picture at {p:?}"
+                ));
+            }
+            for &mark in grid.marks(p) {
+                let fault = match mark {
+                    Mark::Head(_) => "an arrow head",
+                    Mark::Line(other) if other != link && other != usize::MAX => {
+                        "the line of another link"
+                    }
+                    _ => continue,
+                };
+                found.push(format!("the label {text:?} covers {fault} at {p:?}"));
+            }
+            grid.put(p, Mark::Name);
+        }
+    }
+    (grid, found)
+}
+
+#[test]
+fn every_position_down_on_cells_is_a_whole_number() {
+    let at = picture(DIAGRAMS[0].1).layout;
+    let whole = |v: f64| v.fract() == 0.0;
+    let rect = |r: &Rect| whole(r.x) && whole(r.y) && whole(r.width) && whole(r.height);
+    for (node, r) in at.nodes.iter().enumerate() {
+        assert!(rect(r), "box {node}: {r:?}");
+    }
+    for (group, r) in at.groups.iter().enumerate() {
+        assert!(r.as_ref().is_none_or(rect), "group {group}: {r:?}");
+    }
+    let points = at.bends.iter().chain(&at.paths).flatten();
+    for p in points.chain(at.labels.iter().flatten()) {
+        assert!(whole(p.x) && whole(p.y), "{p:?}");
+    }
+}
+
+#[test]
+fn no_box_covers_a_group_name_and_no_label_covers_a_head_or_a_line_down() {
+    let mut all = Vec::new();
+    for (name, source) in DIAGRAMS.into_iter().chain(LOOPS) {
+        let (_, found) = faults(&picture(source));
+        all.extend(found.into_iter().map(|fault| format!("{name}: {fault}")));
+    }
+    assert!(all.is_empty(), "{}", all.join("\n"));
+}
+
+#[test]
+fn no_arrow_head_of_a_loop_lies_on_the_line_of_another_link_down() {
+    let mut all = Vec::new();
+    for (name, source) in DIAGRAMS.into_iter().chain(LOOPS).chain(BESIDE) {
+        let picture = picture(source);
+        let (grid, _) = faults(&picture);
+        let graph = &picture.bound.graph;
+        let is_loop =
+            |link: usize| matches!(graph.links[link], (End::Node(a), End::Node(b)) if a == b);
+        for (&(row, column), marks) in &grid.cells {
+            for &mark in marks {
+                let Mark::Head(link) = mark else { continue };
+                let other = marks
+                    .iter()
+                    .any(|&m| matches!(m, Mark::Line(o) if o != link && o != usize::MAX));
+                if is_loop(link) && other {
+                    all.push(format!(
+                        "{name}: the head of loop {link:?} lies on another line at {:?}",
+                        (column, row)
+                    ));
+                }
+            }
+        }
+    }
+    assert!(all.is_empty(), "{}", all.join("\n"));
+}
+
+#[test]
+fn the_reference_file_down_on_cells_is_at_most_40_columns_wide() {
+    let (grid, _) = faults(&picture(DIAGRAMS[0].1));
+    let width = grid.width();
+    assert!(width <= 40, "{width} columns");
+}
+
+#[test]
+fn the_ranks_run_down_on_cells() {
+    let at = picture(DIAGRAMS[0].1).layout;
+    for (node, r) in at.nodes.iter().enumerate() {
+        for (other, s) in at.nodes.iter().enumerate() {
+            if at.ranks[node] < at.ranks[other] {
+                assert!(r.y + r.height < s.y, "box {node} is not above box {other}");
+            }
+        }
+    }
+}
