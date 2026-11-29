@@ -23,6 +23,10 @@ fn model(source: &str) -> Model {
     }
     for show in &mut model.shows {
         show.span = 0..0;
+        if let Some(select) = &mut show.select {
+            select.key = 0..0;
+            select.value = 0..0;
+        }
     }
     for story in &mut model.stories {
         story.span = 0..0;

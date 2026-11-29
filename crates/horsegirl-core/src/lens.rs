@@ -9,7 +9,7 @@
 use std::fmt;
 
 use crate::layout::{self, End, Graph, Group, Layout, Node};
-use crate::model::{Link, Model, Rule, Thing, ThingId};
+use crate::model::{Fact, Link, Model, Rule, Show, Step, Story, Thing, ThingId};
 use crate::scene::{self, Placement, Scene};
 use crate::text::{self, Style};
 
@@ -465,6 +465,89 @@ pub fn fold(model: &Model, folded: &[ThingId]) -> Model {
         },
         // The checks read misplaced names, and a picture does not.
         misplaced: Vec::new(),
+    }
+}
+
+/// `model` with only the things that state `fact`, as `where field is value`
+/// selects them, and the links and the rules among them. A thing that states
+/// the fact is in the nearest group around it that states it too, or at the
+/// top. A group gives its facts to no part, as the colour of a thing is its own.
+#[must_use]
+pub fn select(model: &Model, fact: &Fact) -> Model {
+    let kept: Vec<ThingId> = (0..model.things.len())
+        .filter(|&thing| model.things[thing].facts.contains(fact))
+        .collect();
+    let index = |thing: ThingId| kept.iter().position(|&k| k == thing);
+    let things = kept
+        .iter()
+        .map(|&thing| Thing {
+            parent: std::iter::successors(model.things[thing].parent, |&p| model.things[p].parent)
+                .find_map(index),
+            ..model.things[thing].clone()
+        })
+        .collect();
+    // The position in the selection of each link of `model` that it keeps.
+    let mut renumbered: Vec<Option<usize>> = Vec::with_capacity(model.links.len());
+    let mut links = Vec::new();
+    for link in &model.links {
+        let kept = index(link.from).zip(index(link.to));
+        renumbered.push(kept.map(|_| links.len()));
+        if let Some((from, to)) = kept {
+            links.push(Link {
+                from,
+                to,
+                ..link.clone()
+            });
+        }
+    }
+    // A step of a link that the selection drops is no step of the picture.
+    let stories = model
+        .stories
+        .iter()
+        .map(|story| Story {
+            steps: story
+                .steps
+                .iter()
+                .filter_map(|step| {
+                    Some(Step {
+                        link: renumbered[step.link]?,
+                        ..step.clone()
+                    })
+                })
+                .collect(),
+            ..story.clone()
+        })
+        .collect();
+    let rules = model
+        .rules
+        .iter()
+        .filter_map(|rule| {
+            Some(Rule {
+                from: index(rule.from)?,
+                to: index(rule.to)?,
+                ..rule.clone()
+            })
+        })
+        .collect();
+    Model {
+        things,
+        links,
+        rules,
+        shows: model.shows.clone(),
+        stories,
+        // The checks read misplaced names, and a picture does not.
+        misplaced: Vec::new(),
+    }
+}
+
+/// The model that the picture of `show` draws: `model`, or the things that
+/// its `where` clause selects. A file with no `show` line draws all of
+/// `model`.
+#[must_use]
+pub fn shown(model: &Model, show: Option<&Show>) -> Model {
+    match show.and_then(|show| show.select.as_ref()) {
+        Some(select) => self::select(model, &select.fact),
+        None => model.clone(),
     }
 }
 

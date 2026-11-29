@@ -629,6 +629,23 @@ mod draw {
     }
 
     #[test]
+    fn where_draws_only_the_things_that_state_the_fact() {
+        let source = "A -> B\nB -> C\nA, B { owner: Shop }\nshow flow where owner is Shop\n";
+        let out = run(&[], source);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        let svg = text(&out.stdout);
+        assert!(svg.contains("2 things, 0 groups and 1 link."), "{svg}");
+        let out = run(&[], &source.replace("Shop\n", "Nobody\n"));
+        assert_eq!(out.status.code(), Some(1));
+        assert_eq!(text(&out.stdout), "");
+        assert!(
+            text(&out.stderr).contains("error[E0304]"),
+            "{}",
+            text(&out.stderr)
+        );
+    }
+
+    #[test]
     fn a_usage_mistake_exits_2_and_writes_no_picture() {
         let dir = scratch("draw_usage");
         let path = dir.join("shop.svg");

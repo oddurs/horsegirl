@@ -59,7 +59,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 26 done · due 2027-03-31
+`··········` 0% · 0 of 25 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -70,7 +70,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 - [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>
 - [ ] [`0071`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0071-a-github-action-that-checks-and-draws-every-file.md) A GitHub Action that checks and draws every file <sup>feature · p0 · workflow</sup>
-- [ ] [`0073`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0073-select-what-a-lens-shows-with-where.md) Select what a lens shows with where <sup>feature · p2 · lens</sup>
 - [ ] [`0074`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0074-a-reference-page-for-every-lens.md) A reference page for every lens <sup>docs · p1 · site</sup>
 - [ ] [`0121`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0121-convert-mermaid-labels-that-a-bare-name-cannot-hold.md) Convert Mermaid labels that a bare name cannot hold <sup>feature · p2 · interop</sup>
 - [ ] [`0185`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0185-show-of-names-a-story-that-exists-and-a-story-keeps-the-right-fix-for-a-colon.md) show of names a story that exists, and a story keeps the right fix for a colon <sup>feature · p0 · model</sup>

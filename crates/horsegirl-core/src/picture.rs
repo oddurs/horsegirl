@@ -3,11 +3,9 @@
 //! The command line, the MCP server and the WebAssembly package all draw
 //! through this one function, so the three give the same bytes.
 
-use std::ops::Range;
-
 use crate::diagnostic::Diagnostic;
 use crate::lens;
-use crate::model::lower;
+use crate::model::{Show, lower};
 use crate::scene::Scene;
 use crate::svg;
 use crate::syntax::parse;
@@ -35,17 +33,15 @@ pub struct Picture {
 /// message says what to write instead.
 pub fn pictures(source: &str, title: &str, theme: &Theme) -> Result<Vec<Picture>, Diagnostic> {
     let model = lower(&parse(source).tree);
-    let names: Vec<(&str, Option<usize>, Range<usize>)> = if model.shows.is_empty() {
-        vec![("flow", None, 0..0)]
+    let shows: Vec<Option<&Show>> = if model.shows.is_empty() {
+        vec![None]
     } else {
-        model
-            .shows
-            .iter()
-            .map(|show| (show.lens.as_str(), show.depth, show.span.clone()))
-            .collect()
+        model.shows.iter().map(Some).collect()
     };
     let mut pictures: Vec<Picture> = Vec::new();
-    for (name, depth, span) in names {
+    for show in shows {
+        let name = show.map_or("flow", |show| show.lens.as_str());
+        let span = show.map_or(0..0, |show| show.span.clone());
         // The checks accept every lens of the language card; this version
         // draws fewer, so a file can be clean and still name a lens with no
         // solver.
@@ -70,7 +66,8 @@ pub fn pictures(source: &str, title: &str, theme: &Theme) -> Result<Vec<Picture>
         } else {
             format!("{name}-{}", same + 1)
         };
-        let scene = lens::draw(&model, lens, depth, STYLE);
+        let depth = show.and_then(|show| show.depth);
+        let scene = lens::draw(&lens::shown(&model, show), lens, depth, STYLE);
         let svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
         pictures.push(Picture { label, scene, svg });
     }

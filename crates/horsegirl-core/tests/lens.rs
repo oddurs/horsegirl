@@ -484,3 +484,75 @@ fn suggest_gives_one_state_for_each_lens_of_the_card() {
     let with_story = suggest(&model("A -> B\nstory s {\n  A -> B\n}\n"));
     assert_eq!(with_story[1].state, State::NotDrawn);
 }
+
+// 0073: `where field is value` selects the things that state the fact.
+#[test]
+fn where_owner_is_commerce_draws_only_those_things_and_the_links_among_them() {
+    let source = CHECKOUT.replace("show flow", "show flow where owner is Commerce");
+    let codes: Vec<&str> = check(&source).iter().map(|d| d.code).collect();
+    assert_eq!(codes, [""; 0]);
+    let model = model(&source);
+    let shown = lens::shown(&model, model.shows.first());
+    let scene = lens::draw(&shown, &FLOW, None, STYLE);
+    // Services states no owner, so its box is gone, and its parts that state
+    // `owner: Commerce` are at the top.
+    assert_eq!(names(&scene, Role::Group), [""; 0]);
+    assert_eq!(names(&scene, Role::Thing), ["Payments", "Orders"]);
+    // `Orders -> Payments` is the only link with both ends selected.
+    assert_eq!(names(&scene, Role::Link), ["Orders -> Payments"]);
+    assert_eq!(collisions(&scene), [""; 0]);
+}
+
+#[test]
+fn a_selected_thing_stays_in_the_nearest_selected_group_around_it() {
+    let source = "Outer { owner: X }\n\
+                  Outer { Middle }\n\
+                  Middle { A, B }\n\
+                  A { owner: X }\n\
+                  A -> B\n\
+                  A -> Outer\n\
+                  A -x Outer\n";
+    let model = model(source);
+    let fact = horsegirl_core::model::Fact {
+        key: "owner".into(),
+        value: "X".into(),
+    };
+    let selected = lens::select(&model, &fact);
+    let things: Vec<(&str, Option<&str>)> = selected
+        .things
+        .iter()
+        .map(|t| {
+            let parent = t.parent.map(|p| selected.things[p].name.as_str());
+            (t.name.as_str(), parent)
+        })
+        .collect();
+    assert_eq!(things, [("Outer", None), ("A", Some("Outer"))]);
+    assert_eq!(selected.links.len(), 1);
+    assert_eq!((selected.links[0].from, selected.links[0].to), (1, 0));
+    assert_eq!(selected.rules.len(), 1);
+    // With no `where` clause, the picture draws the whole model.
+    assert_eq!(lens::shown(&model, None), model);
+}
+
+#[test]
+fn a_selection_keeps_the_steps_of_a_story_on_the_links_it_keeps() {
+    let source = "A, C { owner: X }\nstory s {\n  A -> B\n  B -> C\n  C -> A\n  A -> C\n}\n";
+    let model = model(source);
+    let fact = horsegirl_core::model::Fact {
+        key: "owner".into(),
+        value: "X".into(),
+    };
+    let selected = lens::select(&model, &fact);
+    let steps: Vec<(&str, &str)> = selected.stories[0]
+        .steps
+        .iter()
+        .map(|step| {
+            let link = &selected.links[step.link];
+            (
+                selected.things[link.from].name.as_str(),
+                selected.things[link.to].name.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(steps, [("C", "A"), ("A", "C")]);
+}
