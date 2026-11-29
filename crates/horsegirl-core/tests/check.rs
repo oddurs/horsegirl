@@ -832,19 +832,27 @@ fn a_mermaid_label_with_a_brace_gets_a_suggestion_and_no_safe_fix() {
 }
 
 #[test]
+fn a_mermaid_label_with_a_brace_and_more_targets_gets_no_fix() {
+    // A fix would put the label after `B` and drop `C`.
+    let source = "A -->|uses {x}| B, C\n";
+    let diagnostics = check(source);
+    let (error, _) = only(source, &diagnostics, "E0004");
+    assert!(error.fix.is_none());
+    assert_eq!(fix_all(source).text, source);
+}
+
+#[test]
 fn a_mermaid_label_that_cannot_be_written_is_left_alone() {
     // Each line has a second label, a second target or a double quote, so the
     // fix would change what the line states.
     for source in [
         "A -->|yes| B: no\n",
-        "A -->|a| B, C\n",
         "A -->|a \"b\"| B\n",
         "A -->|| B\n",
         "A -->|yes|\n",
         "A -->|a| B :x\n",
         "A -->|a|b| B\n",
         "A -- yes --> B: no\n",
-        "A --> |a| B, C\n",
         "A --> |a| B: no\n",
         "A -- yes, no --> B\n",
         "A -- yes, no --> B: x\n",
@@ -874,11 +882,25 @@ fn a_mermaid_label_that_cannot_be_written_is_left_alone() {
     }
     // The error quotes the names after the arrow, with or without a space
     // before the pipe.
-    for source in ["A -->|a| B, C\n", "A --> |a| B, C\n"] {
+    for source in ["A -->|a| B: no\n", "A --> |a| B: no\n"] {
         let diagnostics = check(source);
         let (error, _) = only(source, &diagnostics, "E0011");
-        assert_eq!(&source[error.span.clone()], "|a| B, C", "{source:?}");
-        assert!(error.message.starts_with("`|a| B, C`"), "{source:?}");
+        assert_eq!(&source[error.span.clone()], "|a| B", "{source:?}");
+        assert!(error.message.starts_with("`|a| B`"), "{source:?}");
+    }
+}
+
+#[test]
+fn the_pipe_and_dashed_forms_treat_a_comma_after_the_target_alike() {
+    // Both forms label every target of the line.
+    for habit in [
+        "A -- yes --> B, C\n",
+        "A -->|yes| B, C\n",
+        "A --> |yes| B, C\n",
+    ] {
+        let fixed = fix_all(habit);
+        assert_eq!(fixed.text, "A -> B, C: yes\n", "{habit:?}");
+        assert!(check(&fixed.text).is_empty(), "{habit:?}");
     }
 }
 

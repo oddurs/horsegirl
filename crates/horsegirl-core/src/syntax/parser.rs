@@ -892,20 +892,18 @@ impl<'s> Parser<'s> {
         ))
     }
 
-    /// For the names `|yes| B` after a Mermaid arrow: the span to remove, from
-    /// the start of the names to the start of `B`, and the label text as the
-    /// canonical form writes it. `first` is the first token of the names.
-    fn piped_label(&self, first: usize) -> Option<(Range<usize>, String)> {
+    /// For the names `|yes| B` or `|yes| B, C` that start at token `first` and
+    /// end at byte `end`: the span to remove, from the start of the names to
+    /// the start of `B`, and the label between the pipes, without the quotes
+    /// that wrap it. A name has to stay, and a second `|` would stay in it. A
+    /// comma after the target is allowed: the label then goes after the last
+    /// name, as it does for `A -- yes --> B, C`.
+    fn pipe_label(&self, first: usize, end: usize) -> Option<(Range<usize>, &str)> {
         let start = self.span_at(first).start;
-        let end = self.span_at(self.last_token(self.pos)).end;
-        let text = &self.source[start..end];
-        let inside = text.strip_prefix('|')?;
+        let inside = self.source[start..end].strip_prefix('|')?;
         let close = inside.find('|')?;
         let rest = inside[close + 1..].trim_start_matches(' ');
-        // A name has to stay. A comma would make a second target, and the
-        // label would then change what the line states.
-        // A second `|` would stay in the name.
-        if rest.is_empty() || rest.contains(',') || rest.contains('|') {
+        if rest.is_empty() || rest.contains('|') {
             return None;
         }
         let label = inside[..close].trim_matches(' ');
@@ -916,7 +914,16 @@ impl<'s> Parser<'s> {
             Some(unquoted) if !unquoted.contains('"') => unquoted,
             _ => label,
         };
-        Some((start..end - rest.len(), canonical_label(label)?))
+        Some((start..end - rest.len(), label))
+    }
+
+    /// For the names `|yes| B` after a Mermaid arrow: the span to remove and
+    /// the label text as the canonical form writes it. `first` is the first
+    /// token of the names.
+    fn piped_label(&self, first: usize) -> Option<(Range<usize>, String)> {
+        let end = self.span_at(self.last_token(self.pos)).end;
+        let (remove, label) = self.pipe_label(first, end)?;
+        Some((remove, canonical_label(label)?))
     }
 
     /// Reads names with commas between them. With `facts`, an entry can be
@@ -1570,17 +1577,20 @@ impl<'s> Parser<'s> {
         }
         let start = self.span_at(first).start;
         let names = &self.source[start..error.span.end];
-        let inside = names.strip_prefix('|')?;
-        let close = inside.find('|')?;
-        let rest = inside[close + 1..].trim_start_matches(' ');
-        let label = inside[..close].trim_matches(' ');
+        names.strip_prefix('|')?.find('|')?;
         let message = format!(
             "`{}` is a Mermaid label in pipes, and horsegirl writes a label after the target, as in `A -> B: label`. Write the label after the colon of the link.",
             quote(names)
         );
-        let fix = (!rest.is_empty() && !rest.contains(',') && !rest.contains('|'))
-            .then_some(())
-            .and_then(|()| {
+        // A comma after the target means more targets follow. The label would
+        // land after the first one and drop the rest, so the error has no fix.
+        let more = self.source[error.span.end..]
+            .trim_start_matches(' ')
+            .starts_with(',');
+        let fix = self
+            .pipe_label(first, error.span.end)
+            .filter(|_| !more)
+            .and_then(|(remove, label)| {
                 let label = canonical_label(label)?;
                 let end = error.span.end;
                 Some(Fix {
@@ -1588,7 +1598,7 @@ impl<'s> Parser<'s> {
                     description: "Move the label after the target.".to_owned(),
                     edits: vec![
                         Edit {
-                            span: start..end - rest.len(),
+                            span: remove,
                             text: String::new(),
                         },
                         Edit {
