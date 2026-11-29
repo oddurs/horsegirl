@@ -1,0 +1,9 @@
+```
+# The Sync engine works only when the device is online.
+Phone app -> Local database: write
+Sync engine -> Local database: read
+Sync engine -> Sync API: push
+Sync API -> Cloud database: save
+
+show flow
+```

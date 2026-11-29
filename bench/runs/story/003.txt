@@ -1,0 +1,8 @@
+```
+Author -> Git repo: writes posts
+Build job -> Git repo: reads
+Build job -> CDN: publishes the pages
+Reader -> CDN: reads the pages
+
+show flow
+```

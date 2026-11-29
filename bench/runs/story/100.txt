@@ -1,0 +1,9 @@
+```
+Feature store -> Trainer: feed
+Trainer -> Model registry: write
+Serving -> Model registry: load
+Serving -> Feature store: read
+App -> Serving
+App -x Trainer
+Serving -> Monitoring: log ?
+```

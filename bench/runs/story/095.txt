@@ -1,0 +1,13 @@
+```
+Ingest { Collector, Kafka }
+Serve { Query API, Cache }
+
+Collector -> Kafka: write
+Spark -> Kafka: read
+Spark -> Warehouse: write
+Query API -> Warehouse, Cache: read
+Spark -> Cache: write?
+
+Spark { owner: Data }
+Warehouse { owner: Data }
+```

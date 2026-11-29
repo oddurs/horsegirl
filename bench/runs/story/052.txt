@@ -1,0 +1,4 @@
+```
+Orders -> Payments
+Payments -x Orders: no cycles
+```

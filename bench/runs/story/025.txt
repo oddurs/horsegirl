@@ -1,0 +1,5 @@
+```horsegirl
+Backup agent -> Database: copy
+Backup agent -> Object storage: write
+Restore tool -> Object storage: read
+```

@@ -1,0 +1,5 @@
+```
+Web app, Mobile app -> Gateway
+Gateway -> Postgres
+Web app, Mobile app -x Postgres: never directly
+```

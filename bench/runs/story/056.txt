@@ -1,0 +1,6 @@
+```
+Frontend -> BFF
+BFF -> Accounts
+Frontend -> Accounts ?
+-x Accounts -> Frontend
+```

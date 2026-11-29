@@ -1,0 +1,7 @@
+```
+Web app { region: global }
+API { region: eu-west-1 }
+Database { region: eu-west-1 }
+Web app -> API
+API -> Database: read
+```

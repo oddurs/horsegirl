@@ -1,0 +1,6 @@
+```
+Frontend { Web app, Admin app }
+Backend { API, Jobs }
+Web app, Admin app -> API
+API -> Jobs: start
+```
