@@ -1740,6 +1740,61 @@ fn a_link_to_a_group_that_other_links_split_ends_on_the_side_that_faces_it() {
     }
 }
 
+// The mirror of the link above: `Services -> Audit` starts on the side of the
+// group box that faces `Audit`. Its upright line has a track of its own. On
+// the trunk of `Audit -> Payments`, all of the cut line lay on the line of
+// that link, so the link showed only as a second arrow head on `Audit`, and
+// its label sat on a line of two links.
+#[test]
+fn a_link_from_a_group_that_other_links_split_starts_on_a_line_of_its_own() {
+    let base = "Orders -> Audit\nAudit -> Payments\n";
+    let group = "Services {\n  Orders, Payments\n}\n";
+    let cases = [
+        ("Services -> Audit\n", 2),
+        ("Services -> Audit: reads\n", 2),
+        ("Audit -> Services: logs\nServices -> Audit: reads\n", 3),
+    ];
+    for (links, link) in cases {
+        let flow = flow(&format!("{base}{links}{group}"));
+        let picture = layout(&flow.graph, None);
+        assert_eq!(flow.graph.links[link], (End::Group(0), End::Node(1)));
+        let r = group_box(&flow, &picture, "Services");
+        let path = &picture.paths[link];
+        let start = path.first().unwrap();
+        assert_eq!(start.y, r.y, "{links}: {path:?}");
+        assert!(path.iter().all(|point| !within(point, &r)), "{path:?}");
+        for (other, points) in picture.paths.iter().enumerate() {
+            let shared = other != link && shares_upright(path, points);
+            assert!(!shared, "{links}: {path:?} lies on {points:?}");
+        }
+        let faults = faults(&flow.graph, &picture);
+        assert!(faults.is_empty(), "{links}: {faults:#?}");
+        let collisions = collisions(&flow, &picture, &[]);
+        assert!(collisions.is_empty(), "{links}: {collisions:#?}");
+    }
+}
+
+/// An upright part of one path lies on an upright part of the other.
+fn shares_upright(a: &[Point], b: &[Point]) -> bool {
+    let uprights = |path: &[Point]| -> Vec<(f64, f64, f64)> {
+        let parts = path.windows(2).filter(|pair| pair[0].x - pair[1].x == 0.0);
+        let span = |pair: &[Point]| {
+            (
+                pair[0].x,
+                pair[0].y.min(pair[1].y),
+                pair[0].y.max(pair[1].y),
+            )
+        };
+        parts.map(span).collect()
+    };
+    let others = uprights(b);
+    uprights(a).iter().any(|&(x, top, bottom)| {
+        let on =
+            |&(other, low, high): &(f64, f64, f64)| other - x == 0.0 && top < high && low < bottom;
+        others.iter().any(on)
+    })
+}
+
 // `Web -> Services` closes a loop through `Orders -> Web`, so the link turns
 // and starts at the right side of `Services`. A link between two groups and
 // a link to a group inside a group meet only the borders of their ends.
@@ -1835,9 +1890,7 @@ fn no_generated_graph_with_links_to_groups_has_a_fault() {
         let collisions = collisions(&flow, &picture, &allowed);
         assert!(collisions.is_empty(), "graph {round}: {collisions:#?}");
     }
-    // The causes of `no_generated_graph_has_a_fault`. A link to a group that
-    // other links split stops at the border of the group box (ADR-191), so
-    // its label has less of its line to sit on: the count rose from 10.
+    // The causes of `no_generated_graph_has_a_fault`.
     assert_eq!(opposite, 0, "labels on a line of a link back");
-    assert!(trunks <= 17, "{trunks} labels on a line of a trunk");
+    assert!(trunks <= 10, "{trunks} labels on a line of a trunk");
 }

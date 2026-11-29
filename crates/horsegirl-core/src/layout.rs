@@ -506,6 +506,16 @@ fn inner_port(net: &Net, path: &[usize], start: bool) -> Option<usize> {
     (item.rank != side).then_some(g)
 }
 
+/// Whether `step` is the last step of a link that ends at a port inside its
+/// group box.
+fn enters_box(net: &Net, step: usize) -> bool {
+    // A link from a node to itself has no step, so the last link that starts
+    // at or before `step` holds it.
+    let link = net.first_steps.partition_point(|&first| first <= step) - 1;
+    let path = &net.paths[link];
+    step + 2 == net.first_steps[link] + path.len() && inner_port(net, path, false).is_some()
+}
+
 /// For each step, the size of the label that sits on it.
 fn label_sizes(graph: &Graph, net: &Net) -> Vec<Option<Size>> {
     let mut sizes = vec![None; net.steps.len()];

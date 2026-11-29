@@ -38,7 +38,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{BEND_GAP, Kind, LABEL_CLEAR, Net, RANK_GAP, real};
+use super::{BEND_GAP, Kind, LABEL_CLEAR, Net, RANK_GAP, enters_box, real};
 use crate::scene::{HEAD_LENGTH, LABEL_CUT, Point};
 use crate::text::Size;
 
@@ -348,9 +348,11 @@ type Joined = Vec<(usize, (f64, Size))>;
 /// beside the whole upright line crosses it wherever it goes. The upright
 /// line of a link to a group can be short: the link stops at the border of
 /// the group (ADR-191). The tracks on each side of such a label then stand
-/// out of its reach, and the corridor is placed again. The wider tracks are
-/// kept only when fewer labels lie in a band, or as many and fewer labels
-/// are crossed.
+/// out of its reach, and the corridor is placed again. So do the tracks
+/// beside a label of such a line that found a place only on a line that
+/// another link shares. The wider tracks are kept only when fewer labels
+/// lie in a band, or as many and fewer labels are crossed, or as many and
+/// fewer labels lie on a shared line.
 fn corridor(
     net: &Net,
     steps: &[usize],
@@ -371,7 +373,7 @@ fn corridor(
         rank,
         (&trunks, &tracks, &spacing),
     );
-    if crossed.0 == 0 {
+    if crossed == (0, 0) {
         return (joined, crossed);
     }
     for (step, size) in on_track {
@@ -414,7 +416,7 @@ fn corridor(
         rank,
         (&trunks, &tracks, &spacing),
     );
-    if (wide.2.0, wide.1.0) < (banded, crossed.0) {
+    if (wide.2.0, wide.1) < (banded, crossed) {
         return (wide.0, wide.1);
     }
     for (i, &step) in steps.iter().enumerate() {
@@ -427,7 +429,8 @@ fn corridor(
 
 /// The count of the labels that lie in a band of a border, and each step of
 /// a label that a line crosses where the label is centred on the track of
-/// the step, with the size of the label.
+/// the step, or of a label of a cut line that is not clear, with the size of
+/// the label.
 type Misplaced = (usize, Vec<(usize, Size)>);
 
 /// Places the trunks of a corridor on their tracks, `spacing` apart, and
@@ -493,7 +496,10 @@ fn lay_corridor(
         }
         crossed.0 += usize::from(cost.0 > 0);
         crossed.1 += usize::from(cost.0 == 0);
-        if cost.0 > 0 && routes.track[step] == Some(centre.x) {
+        // A label of a cut line that only a shared line can hold could
+        // have a place on its own short upright line with more room.
+        let short = !bands[step].cut.is_empty() && routes.track[step].is_some();
+        if short || cost.0 > 0 && routes.track[step] == Some(centre.x) {
             misplaced.1.push((step, size));
         }
         // The line of the label from its track to the item is the place
@@ -1041,14 +1047,18 @@ fn places_across(size: Size, placed: &[(Point, Size)], others: &[Line]) -> Vec<f
 /// The trunks of one corridor, in the order of their items.
 fn trunks(net: &Net, steps: &[usize], from: &[f64], into: &[f64]) -> Vec<Trunk> {
     // The steps that leave one item at one height share a trunk. A step of a
-    // lane leaves at a height of its own.
-    let mut by_item: BTreeMap<(usize, u64), Trunk> = BTreeMap::new();
+    // lane leaves at a height of its own. A step that ends at a port inside
+    // its group box is drawn only down to the border of the box (ADR-191).
+    // On a shared trunk, all of its drawn line would lie on the line of
+    // another link, so it has a trunk of its own.
+    let mut by_item: BTreeMap<(usize, u64, Option<usize>), Trunk> = BTreeMap::new();
     for &step in steps {
         let (y, end) = (from[step], into[step]);
         if y - end == 0.0 {
             continue;
         }
-        let key = (net.steps[step].0, y.to_bits());
+        let own = enters_box(net, step).then_some(step);
+        let key = (net.steps[step].0, y.to_bits(), own);
         let trunk = by_item.entry(key).or_insert(Trunk {
             y,
             steps: Vec::new(),
