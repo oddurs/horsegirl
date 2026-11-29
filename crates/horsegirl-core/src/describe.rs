@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 
 use crate::format;
 use crate::overlap;
-use crate::scene::{Role, Scene, number};
+use crate::scene::{Rect, Role, Scene, number};
 
 /// A picture, counted and read back.
 #[derive(Clone, Debug, PartialEq)]
@@ -49,7 +49,8 @@ pub struct Handoff {
 ///
 /// The deepest path is the longest chain of links with no thing on it twice.
 /// A link that closes a loop with the links before it is left out of the
-/// chains, as the flow lens turns it. Of two chains of one length, the first
+/// chains, as the flow lens turns it. A group stands for the things inside
+/// it, so a link can close a loop through a group. Of two chains of one length, the first
 /// in the sort order of their names wins. The busiest thing has the most
 /// links, and a tie goes to the first name in sort order.
 #[must_use]
@@ -91,7 +92,10 @@ pub fn describe(scene: &Scene) -> Description {
         things: count(Role::Thing),
         groups: count(Role::Group),
         links: count(Role::Link),
-        deepest: deepest(&links).into_iter().map(str::to_owned).collect(),
+        deepest: deepest(&links, &held(scene))
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
         busiest: busiest(&links).map(|(name, n)| (name.to_owned(), n)),
         handoffs,
         width: scene.width,
@@ -101,59 +105,132 @@ pub fn describe(scene: &Scene) -> Description {
     }
 }
 
-/// The longest chain of `links`, as the names along it.
-fn deepest<'a>(links: &[(&'a str, &'a str)]) -> Vec<&'a str> {
-    // A map from each name to the names that its kept links lead to. The
-    // sets are sorted, so every walk below visits names in one order.
-    let mut onward: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    for &(from, to) in links {
-        if from != to && !reaches(&onward, to, from) {
-            onward.entry(from).or_default().insert(to);
+/// The things inside each group of `scene`, at any depth. A group draws
+/// round the things it holds, so the boxes tell which those are.
+fn held(scene: &Scene) -> BTreeMap<&str, Vec<&str>> {
+    let inside = |a: &Rect, b: &Rect| {
+        a.x >= b.x
+            && a.y >= b.y
+            && a.x + a.width <= b.x + b.width
+            && a.y + a.height <= b.y + b.height
+    };
+    let mut held = BTreeMap::new();
+    for group in scene.shapes.iter().filter(|s| s.role == Role::Group) {
+        let things: Vec<&str> = scene
+            .shapes
+            .iter()
+            .filter(|s| s.role == Role::Thing && inside(&s.rect, &group.rect))
+            .filter_map(|s| s.of.first().map(String::as_str))
+            .collect();
+        if let (Some(name), false) = (group.of.first(), things.is_empty()) {
+            held.insert(name.as_str(), things);
         }
     }
-    let mut best: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    let starts: Vec<&str> = onward.keys().copied().collect();
-    let mut found: Vec<&str> = Vec::new();
-    for start in starts {
-        let chain = longest(&onward, start, &mut best);
-        if better(&chain, &found) {
-            found = chain;
-        }
-    }
-    found
+    held
 }
 
-/// A chain is better than another when it is longer, or as long and first in
-/// sort order.
-fn better(chain: &[&str], than: &[&str]) -> bool {
-    chain.len() > than.len() || chain.len() == than.len() && chain < than
-}
-
-/// The longest chain from `name`, with `best` holding each chain found so
-/// far. The kept links hold no loop, so the walk ends.
-fn longest<'a>(
-    onward: &BTreeMap<&'a str, BTreeSet<&'a str>>,
-    name: &'a str,
-    best: &mut BTreeMap<&'a str, Vec<&'a str>>,
+/// The longest chain of `links`, as the names along it. `held` gives the
+/// things inside each group.
+///
+/// The links turn as `layout::orient` turns them: each end stands for the
+/// things it holds, and a link turns when a thing of its second end reaches
+/// a thing of its first end. A turned link is left out of the chains.
+fn deepest<'a>(
+    links: &[(&'a str, &'a str)],
+    held: &BTreeMap<&'a str, Vec<&'a str>>,
 ) -> Vec<&'a str> {
-    if let Some(chain) = best.get(name) {
-        return chain.clone();
-    }
-    let mut tail: Vec<&str> = Vec::new();
-    for &next in onward.get(name).into_iter().flatten() {
-        let chain = longest(onward, next, best);
-        if better(&chain, &tail) {
-            tail = chain;
+    // The names in sort order, so a lower index is a name first in order.
+    let names: Vec<&str> = links
+        .iter()
+        .flat_map(|&(from, to)| [from, to])
+        .chain(held.values().flatten().copied())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let index = |name: &str| names.binary_search(&name).expect("every name is listed");
+    let ends = |name: &str| {
+        held.get(name).map_or_else(
+            || vec![index(name)],
+            |things| things.iter().map(|&thing| index(thing)).collect(),
+        )
+    };
+    // `between` holds the links between things, turned ones included, as the
+    // layout ranks them. `onward` holds the kept links between names.
+    let mut between: Vec<Vec<usize>> = vec![Vec::new(); names.len()];
+    let mut onward: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); names.len()];
+    for &(from, to) in links {
+        let (first, second) = (ends(from), ends(to));
+        if first == second {
+            continue;
+        }
+        let back = second
+            .iter()
+            .any(|&b| first.iter().any(|&a| reaches(&between, b, a)));
+        let (first, second) = if back {
+            (second, first)
+        } else {
+            (first, second)
+        };
+        for &a in &first {
+            for &b in &second {
+                if !reaches(&between, b, a) {
+                    between[a].push(b);
+                }
+            }
+        }
+        if !back {
+            onward[index(from)].insert(index(to));
         }
     }
-    let mut chain = vec![name];
-    chain.extend(tail);
-    best.insert(name, chain.clone());
-    chain
+    let order = topological(&onward);
+    // For each name, the number of links in the longest chain from it and the
+    // next name on that chain. Two tails of one length start with different
+    // names, so the first name in sort order decides the tie.
+    let mut length = vec![0_usize; names.len()];
+    let mut next: Vec<Option<usize>> = vec![None; names.len()];
+    for &name in order.iter().rev() {
+        for &to in &onward[name] {
+            if next[name].is_none() || length[to] + 1 > length[name] {
+                length[name] = length[to] + 1;
+                next[name] = Some(to);
+            }
+        }
+    }
+    let start = (0..names.len()).filter(|&name| next[name].is_some()).fold(
+        None,
+        |best: Option<usize>, name| match best {
+            Some(best) if length[best] >= length[name] => Some(best),
+            _ => Some(name),
+        },
+    );
+    std::iter::successors(start, |&name| next[name])
+        .map(|name| names[name])
+        .collect()
 }
 
-/// A chain of kept links leads from `from` to `to`.
-fn reaches(onward: &BTreeMap<&str, BTreeSet<&str>>, from: &str, to: &str) -> bool {
+/// The names in an order where each link leads to a later name. The kept
+/// links hold no loop, so the order holds every name.
+fn topological(onward: &[BTreeSet<usize>]) -> Vec<usize> {
+    let mut into = vec![0_usize; onward.len()];
+    for &to in onward.iter().flatten() {
+        into[to] += 1;
+    }
+    let mut open: Vec<usize> = (0..onward.len()).filter(|&name| into[name] == 0).collect();
+    let mut order = Vec::with_capacity(onward.len());
+    while let Some(name) = open.pop() {
+        order.push(name);
+        for &to in &onward[name] {
+            into[to] -= 1;
+            if into[to] == 0 {
+                open.push(to);
+            }
+        }
+    }
+    order
+}
+
+/// A chain of links in `between` leads from `from` to `to`.
+fn reaches(between: &[Vec<usize>], from: usize, to: usize) -> bool {
     let mut seen = BTreeSet::new();
     let mut open = vec![from];
     while let Some(name) = open.pop() {
@@ -161,7 +238,7 @@ fn reaches(onward: &BTreeMap<&str, BTreeSet<&str>>, from: &str, to: &str) -> boo
             return true;
         }
         if seen.insert(name) {
-            open.extend(onward.get(name).into_iter().flatten());
+            open.extend(&between[name]);
         }
     }
     false
@@ -338,23 +415,49 @@ fn json_string(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::{busiest, deepest};
+
+    fn chain<'a>(links: &[(&'a str, &'a str)]) -> Vec<&'a str> {
+        deepest(links, &BTreeMap::new())
+    }
 
     #[test]
     fn the_deepest_path_is_the_longest_chain_and_the_first_in_sort_order() {
         let links = [("a", "b"), ("b", "c"), ("x", "y"), ("y", "z")];
-        assert_eq!(deepest(&links), ["a", "b", "c"]);
-        assert_eq!(deepest(&[("a", "b"), ("b", "c"), ("c", "d")]).len(), 4);
-        assert_eq!(deepest(&[]), [] as [&str; 0]);
+        assert_eq!(chain(&links), ["a", "b", "c"]);
+        assert_eq!(chain(&[("a", "b"), ("b", "c"), ("c", "d")]).len(), 4);
+        assert_eq!(chain(&[]), [] as [&str; 0]);
     }
 
     #[test]
     fn a_link_that_closes_a_loop_is_left_out_of_the_chains() {
         assert_eq!(
-            deepest(&[("a", "b"), ("b", "c"), ("c", "a")]),
+            chain(&[("a", "b"), ("b", "c"), ("c", "a")]),
             ["a", "b", "c"]
         );
-        assert_eq!(deepest(&[("a", "a")]), Vec::<&str>::new());
+        assert_eq!(chain(&[("a", "a")]), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn a_link_that_closes_a_loop_through_a_group_is_left_out_of_the_chains() {
+        let held = BTreeMap::from([("g", vec!["a", "b"])]);
+        let links = [("a", "c"), ("c", "g"), ("g", "d")];
+        assert_eq!(deepest(&links, &held), ["a", "c"]);
+    }
+
+    #[test]
+    fn a_long_chain_is_read_without_a_deep_walk() {
+        let names: Vec<String> = (0..100_000).map(|n| format!("n{n:06}")).collect();
+        let links: Vec<(&str, &str)> = names
+            .windows(2)
+            .map(|pair| (pair[0].as_str(), pair[1].as_str()))
+            .collect();
+        let found = chain(&links);
+        assert_eq!(found.len(), names.len());
+        assert_eq!(found.first(), Some(&"n000000"));
+        assert_eq!(found.last(), Some(&"n099999"));
     }
 
     #[test]

@@ -281,8 +281,9 @@ would draw it. Read it to learn whether the picture is good without seeing it.
 
 - The count of things, groups and links.
 - The deepest path: the longest chain of links with no thing on it twice. A
-  link that closes a loop is left out, as the flow lens turns it. A tie goes to
-  the first chain in sort order.
+  link that closes a loop is left out, as the flow lens turns it. A group
+  stands for the things inside it, so a link can close a loop through a group.
+  A tie goes to the first chain in sort order.
 - The busiest thing: the thing with the most links. A tie goes to the first
   name in sort order.
 - Each handoff: a link whose two ends have different `owner` values.

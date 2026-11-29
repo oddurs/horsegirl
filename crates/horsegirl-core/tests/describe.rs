@@ -162,3 +162,11 @@ fn the_json_names_each_field_once_on_one_line() {
          \"height\":36,\"overlaps\":0,\"crossings\":0}"
     );
 }
+
+#[test]
+fn a_link_that_closes_a_loop_through_a_group_is_no_part_of_the_deepest_path() {
+    // The layout turns `C -> G`, since `A` in `G` leads to `C`, so the picture
+    // has two columns and no chain of three links.
+    let found = describe(&draw("G { A, B }\nA -> C\nC -> G\nG -> D\nshow flow\n"));
+    assert_eq!(found.deepest, ["A", "C"]);
+}
