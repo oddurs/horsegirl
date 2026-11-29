@@ -63,7 +63,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 17 done · due 2027-03-31
+`··········` 0% · 0 of 16 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -78,7 +78,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0121`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0121-convert-mermaid-labels-that-a-bare-name-cannot-hold.md) Convert Mermaid labels that a bare name cannot hold <sup>feature · p2 · interop</sup>
 - [ ] [`0185`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0185-show-of-names-a-story-that-exists-and-a-story-keeps-the-right-fix-for-a-colon.md) show of names a story that exists, and a story keeps the right fix for a colon <sup>feature · p0 · model</sup>
 - [ ] [`0195`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0195-read-mermaid-sequence-diagrams-into-a-story.md) Read Mermaid sequence diagrams into a story <sup>feature · p1 · interop</sup>
-- [ ] [`BUG-199`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-199-the-pipe-and-dashed-forms-of-a-mermaid-label-use-different-rules-for-a-comma.md) The pipe and dashed forms of a Mermaid label use different rules for a comma <sup>bug · p1 · language</sup>
 - [ ] [`0203`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0203-the-layered-layout-ranks-top-to-bottom-on-a-grid-of-whole-cells.md) The layered layout ranks top to bottom on a grid of whole cells <sup>feature · p1 · layout</sup>
 - [ ] [`0214`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0214-the-scene-holds-a-link-for-each-step-lifelines-activation-bars-and-lanes.md) The scene holds a link for each step, lifelines, activation bars and lanes <sup>feature · p0 · render</sup>
 - [ ] [`0215`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0215-the-layered-layout-takes-pinned-ranks-and-lanes.md) The layered layout takes pinned ranks and lanes <sup>feature · p0 · layout</sup>
