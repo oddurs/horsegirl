@@ -562,7 +562,19 @@ fn a_selection_keeps_the_steps_of_a_story_on_the_links_it_keeps() {
 /// The story that the sequence solver tests read most, with replies, a step
 /// from a thing to itself and links that repeat.
 const SIGN_IN: &str = include_str!("stories/sign-in.horse");
-const CHECKOUT_SEQUENCE: &str = include_str!("checkout.sequence.json");
+/// The scene of each story that the determinism test holds, by its file.
+const SEQUENCES: [(&str, &str, &str); 2] = [
+    (
+        CHECKOUT,
+        "checkout.sequence.json",
+        include_str!("checkout.sequence.json"),
+    ),
+    (
+        SIGN_IN,
+        "sign-in.sequence.json",
+        include_str!("sign-in.sequence.json"),
+    ),
+];
 
 /// The first story of `source`, placed by the sequence solver.
 fn sequence(source: &str) -> (Model, Placement, Scene) {
@@ -775,20 +787,43 @@ fn a_story_with_no_steps_places_nothing() {
 
 #[test]
 fn the_sequence_solver_gives_the_same_positions_on_each_run() {
-    let json = sequence(CHECKOUT).2.to_json();
-    #[cfg(not(target_family = "wasm"))]
-    if std::env::var_os("HORSEGIRL_BLESS").is_some() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/checkout.sequence.json");
-        std::fs::write(path, &json).unwrap();
-        return;
-    }
-    // The bytes are held in a file, so a native run and a WebAssembly run
-    // must give the same ones.
-    assert_eq!(
-        json, CHECKOUT_SEQUENCE,
-        "the sequence moved; read the diff, then run HORSEGIRL_BLESS=1 cargo test -p horsegirl-core --test lens"
-    );
-    for source in [CHECKOUT, SIGN_IN] {
+    for (source, file, held) in SEQUENCES {
+        let json = sequence(source).2.to_json();
+        #[cfg(not(target_family = "wasm"))]
+        if std::env::var_os("HORSEGIRL_BLESS").is_some() {
+            let path = format!("{}/tests/{file}", env!("CARGO_MANIFEST_DIR"));
+            std::fs::write(path, &json).unwrap();
+            continue;
+        }
+        // The bytes are held in a file, so a native run and a WebAssembly run
+        // must give the same ones. Sign-in holds the bars and the loop.
+        assert_eq!(
+            json, held,
+            "{file} moved; read the diff, then run HORSEGIRL_BLESS=1 cargo test -p horsegirl-core --test lens"
+        );
         assert_eq!(sequence(source).1, sequence(source).1);
     }
+}
+
+#[test]
+fn an_arrow_ends_on_the_near_side_of_a_bar_and_a_nested_bar_stands_half_a_bar_right() {
+    let source =
+        "C, A, B\nstory nest {\n  C -> A: a\n  B -> A: b\n  A -> B: done b\n  A -> C: done a\n}\n";
+    let (_, placement, scene) = sequence(source);
+    let a = lifeline(&scene, "A");
+    let bars: Vec<(f64, usize, usize)> = placement
+        .activations
+        .iter()
+        .map(|bar| (bar.rect.x - a, bar.call + 1, bar.reply + 1))
+        .collect();
+    // The outer bar of A is centred on its lifeline, the inner one half a bar
+    // further right.
+    assert_eq!(bars, [(-5.0, 1, 4), (0.0, 2, 3)]);
+    let (outer, inner) = (placement.activations[0].rect, placement.activations[1].rect);
+    // C is left of A, so steps 1 and 4 meet the left side of the outer bar.
+    // B is right of A, so steps 2 and 3 meet the right side of the inner bar.
+    assert_eq!(step_points(&scene, 1)[1].x, outer.x);
+    assert_eq!(step_points(&scene, 4)[0].x, outer.x);
+    assert_eq!(step_points(&scene, 2)[1].x, inner.x + inner.width);
+    assert_eq!(step_points(&scene, 3)[0].x, inner.x + inner.width);
 }
