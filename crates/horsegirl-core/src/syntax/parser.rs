@@ -734,6 +734,17 @@ impl<'s> Parser<'s> {
         }
     }
 
+    /// The token that opens label text before the Mermaid arrow at `arrow`.
+    /// `==` is a mark only before a thick arrow: before any other arrow it
+    /// is part of a name, as in `count == 0 --> Reset`.
+    fn text_mark(&self, arrow: usize) -> &'static str {
+        if foreign(self.tokens[arrow].text) == Some(Foreign::Thick) {
+            "=="
+        } else {
+            "--"
+        }
+    }
+
     /// The index of the last token before `end` that is no space.
     fn last_token(&self, end: usize) -> usize {
         (0..end)
@@ -757,9 +768,10 @@ impl<'s> Parser<'s> {
         {
             return None;
         }
+        let mark = self.text_mark(arrow);
         let dashes = words
             .iter()
-            .position(|&index| matches!(self.tokens[index].text, "--" | "=="))?;
+            .position(|&index| self.tokens[index].text == mark)?;
         if dashes == 0 || dashes + 1 == words.len() {
             return None;
         }
@@ -796,9 +808,9 @@ impl<'s> Parser<'s> {
         found: bool,
     ) -> Option<Diagnostic> {
         let name = entries.first()?.start;
+        let mark = self.text_mark(arrow);
         let dashes = (name..arrow).any(|index| {
-            self.kind_at(index) == Some(TokenKind::Word)
-                && matches!(self.tokens[index].text, "--" | "==")
+            self.kind_at(index) == Some(TokenKind::Word) && self.tokens[index].text == mark
         });
         if self.tokens[arrow].text == "->"
             || foreign(self.tokens[arrow].text) == Some(Foreign::TwoWay)

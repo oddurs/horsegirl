@@ -997,6 +997,24 @@ fn a_mermaid_text_on_a_link_with_a_foreign_arrow_moves_to_the_label() {
 }
 
 #[test]
+fn a_double_equals_before_a_plain_arrow_stays_in_the_name() {
+    // `==` opens label text only before a thick arrow.
+    for source in [
+        "count == 0 --> Reset\n",
+        "x == 1, y --> Z\n",
+        "A == yes --> B: no\n",
+    ] {
+        let found = codes(&check(source));
+        assert!(!found.contains(&"E0011"), "{source:?}: {found:?}");
+    }
+    let source = "count == 0 --> Reset\n";
+    let fixed = fix_all(source);
+    assert_eq!(fixed.text, "count == 0 -> Reset\n");
+    let model = lower(&parse(source).tree);
+    assert_eq!(model.things[0].name, "count == 0");
+}
+
+#[test]
 fn a_foreign_arrow_word_with_no_name_before_it_stays_a_name() {
     for source in ["---\n", "A -> ---\n", "--- \n", "~~~\n"] {
         let found = codes(&check(source));
