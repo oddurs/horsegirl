@@ -146,6 +146,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The SVG of a fan of 400 labelled links out of one thing and 400 into another
+  stays under twice the size of the same fan with no label at 12 px. The layout
+  now gives each label a line of its own, and a test holds the size.
 - A Mermaid line such as `A -- yes: no --> B` or `A -- x@y --> B` gives the error
   `E0011` with no fix. Before, `check --fix` wrote `"A -- yes: no" -> B`, a thing
   named after the label.

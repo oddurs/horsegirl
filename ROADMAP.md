@@ -63,7 +63,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 15 done · due 2027-03-31
+`··········` 0% · 0 of 14 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -80,7 +80,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0203`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0203-the-layered-layout-ranks-top-to-bottom-on-a-grid-of-whole-cells.md) The layered layout ranks top to bottom on a grid of whole cells <sup>feature · p1 · layout</sup>
 - [ ] [`0214`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0214-the-scene-holds-a-link-for-each-step-lifelines-activation-bars-and-lanes.md) The scene holds a link for each step, lifelines, activation bars and lanes <sup>feature · p0 · render</sup>
 - [ ] [`0215`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0215-the-layered-layout-takes-pinned-ranks-and-lanes.md) The layered layout takes pinned ranks and lanes <sup>feature · p0 · layout</sup>
-- [ ] [`BUG-218`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-218-the-svg-draws-a-shared-part-of-a-line-once-when-a-label-cuts-it.md) The SVG draws a shared part of a line once when a label cuts it <sup>bug · p2 · render</sup>
 - [ ] [`0219`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0219-a-lanes-picture-of-a-long-story-stays-within-a-width-budget.md) A lanes picture of a long story stays within a width budget <sup>feature · p2 · lens</sup>
 
 ## v0.3 — Canter
