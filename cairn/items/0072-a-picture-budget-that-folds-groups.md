@@ -3,15 +3,15 @@ id: 72
 uid: 058f364e-5029-460a-9420-ca3259c6425b
 title: A picture budget that folds groups
 type: feature
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 depends_on:
 - 36
 - 190
 created: 2026-11-25
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: medium
 surface: language
