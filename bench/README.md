@@ -39,8 +39,11 @@ match its label and its guess mark, and a rule its reason, where the checker
 states them. An answer may state more than the checker. Names, labels and
 values match without regard to case.
 
-The checker does not see the order of a story or a citation. A story task is
-checked by its links.
+The checker does not see a citation. A story in the checker is one expected
+fact, besides its links. The answer meets it when its story of the same name
+has the same steps in the same order: the same links, no more and no fewer,
+and the same label for each step where the checker gives one. A story task is
+checked by its steps in order.
 
 The tests hold every task to three rules: the checker is a valid file, it has
 no lone thing, and the description gives each of its names, labels, facts and
