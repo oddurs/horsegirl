@@ -8,6 +8,7 @@ use horsegirl_core::diagnostic::{Diagnostic, LineIndex, Severity};
 use horsegirl_core::picture::{Picture, pictures};
 use horsegirl_core::theme::{self, Theme};
 use horsegirl_core::{describe, format};
+use horsegirl_core::{model, suggest as lenses, syntax};
 
 mod mcp;
 
@@ -30,6 +31,7 @@ Commands:
   add        Append a fact to a file and change no other byte
   draw       Draw a file as SVG
   describe   Print what each picture of a file shows, and its faults
+  suggest    Print which lenses the facts of a file support
   theme      Check the contrast and the owner colours of a theme
   mcp        Serve spec, check, fix and draw as MCP tools over stdio
   --version  Print the version
@@ -98,6 +100,17 @@ A file with an error gives no picture: draw names each error and exits 1.
                  file. A theme changes colours and the font, never a place.
   --json         Print each diagnostic as one JSON object on one line.";
 
+const SUGGEST_USAGE: &str = "\
+Usage: horsegirl suggest [--json] [FILE]
+
+Prints one line for each lens on the language card: whether `show <lens>`
+draws from the facts of FILE, which facts are missing and what to add, or that
+this version does not draw the lens. Reads the facts that parse, so it works
+on a file that is not finished. Exits 0.
+
+  --json  Print one JSON object on one line for each lens, with `state` as
+          drawn, missing or not-drawn, and the missing facts as `missing`.";
+
 const THEME_USAGE: &str = "\
 Usage: horsegirl theme check THEME
 
@@ -149,6 +162,9 @@ fn main() -> ExitCode {
         ),
         Some("describe") => run("describe", DESCRIBE_USAGE, &[], rest, |options| {
             describe(&options)
+        }),
+        Some("suggest") => run("suggest", SUGGEST_USAGE, &[], rest, |options| {
+            suggest(&options)
         }),
         Some("theme") => theme_command(&rest),
         Some("mcp") => mcp::main(&rest),
@@ -557,6 +573,18 @@ fn describe(options: &Options) -> ExitCode {
             println!("{gap}{}:", picture.label);
         }
         println!("{}", read.text());
+    }
+    ExitCode::SUCCESS
+}
+
+fn suggest(options: &Options) -> ExitCode {
+    let tree = syntax::parse(&options.input.source).tree;
+    for suggestion in lenses::suggest(&model::lower(&tree)) {
+        if options.json {
+            println!("{}", suggestion.to_json());
+        } else {
+            println!("{}", suggestion.text());
+        }
     }
     ExitCode::SUCCESS
 }

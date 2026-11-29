@@ -58,6 +58,7 @@ fn every_help_fits_on_one_screen() {
         &["add"],
         &["draw"],
         &["describe"],
+        &["suggest"],
         &["theme"],
         &["mcp"],
     ] {
@@ -940,4 +941,58 @@ mod add {
         }
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "A -> B\n");
     }
+}
+
+/// Runs `suggest` on `args` and `input`, and returns what it printed.
+fn suggested(args: &[&str], input: &str) -> String {
+    let out = run(&[&["suggest"], args].concat(), input);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    text(&out.stdout)
+}
+
+#[test]
+fn suggest_reads_the_reference_file_as_its_snapshot() {
+    let got = suggested(&[], include_str!("../../../examples/checkout.horse"));
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden/checkout.suggest.txt");
+    if std::env::var_os("HORSEGIRL_BLESS").is_some() {
+        std::fs::write(&path, &got).expect("the snapshot is written");
+    }
+    let want = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        got == want,
+        "checkout.suggest.txt moved; read the diff, then run HORSEGIRL_BLESS=1 cargo test -p horsegirl --test cli. It is now:\n{got}"
+    );
+    assert!(got.contains("flow: drawn."), "{got}");
+    assert!(got.contains("matrix: not drawn by this version."), "{got}");
+}
+
+#[test]
+fn suggest_says_a_file_with_no_story_needs_one_for_sequence_and_lanes() {
+    let got = suggested(&[], "A -> B\n");
+    for lens in ["sequence", "lanes"] {
+        let line = got
+            .lines()
+            .find(|line| line.starts_with(&format!("{lens}: ")))
+            .unwrap_or_default();
+        assert!(line.contains("needs a story"), "{got}");
+        assert!(line.contains("story <name> { ... }"), "{got}");
+    }
+}
+
+#[test]
+fn suggest_names_the_link_that_flow_lacks() {
+    let got = suggested(&[], "A, B\n");
+    assert!(got.contains("flow: needs a link."), "{got}");
+}
+
+#[test]
+fn suggest_json_gives_one_object_for_each_lens() {
+    let got = suggested(&["--json"], "A -> B\n");
+    assert_eq!(got.lines().count(), 6, "{got}");
+    assert_eq!(
+        got.lines().nth(1),
+        Some(
+            "{\"lens\":\"sequence\",\"state\":\"missing\",\"missing\":[\"story\"],\"question\":\"Who calls whom, in what order.\"}"
+        )
+    );
 }

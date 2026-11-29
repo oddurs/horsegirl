@@ -54,6 +54,8 @@ pub enum Solver {
 pub enum Need {
     /// At least one link.
     Links,
+    /// At least one story.
+    Story,
 }
 
 /// A lens: the question it answers, its dials, the facts it needs and its
@@ -141,15 +143,18 @@ impl Lens {
     /// [`Lens::needs`].
     #[must_use]
     pub fn missing(&self, model: &Model) -> Vec<Need> {
-        let met = |need: &Need| match need {
-            Need::Links => !model.links.is_empty(),
-        };
-        self.needs
-            .iter()
-            .filter(|need| !met(need))
-            .copied()
-            .collect()
+        missing_of(self.needs, model)
     }
+}
+
+/// The members of `needs` that `model` does not meet, in order.
+#[must_use]
+pub fn missing_of(needs: &[Need], model: &Model) -> Vec<Need> {
+    let met = |need: &Need| match need {
+        Need::Links => !model.links.is_empty(),
+        Need::Story => !model.stories.is_empty(),
+    };
+    needs.iter().filter(|need| !met(need)).copied().collect()
 }
 
 /// A model as the solver reads it, with the thing or the link of the model
@@ -519,6 +524,7 @@ impl fmt::Display for Need {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Links => "links",
+            Self::Story => "story",
         })
     }
 }

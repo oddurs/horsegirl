@@ -464,3 +464,23 @@ fn a_fold_of_nothing_keeps_the_model() {
         assert_eq!(lens::fold(&model, &[]), model, "{source:?}");
     }
 }
+
+#[test]
+fn a_story_meets_the_need_for_one() {
+    let with = model("A -> B\nstory s {\n  A -> B\n}\n");
+    assert_eq!(lens::missing_of(&[Need::Story], &with), []);
+    let without = model("A -> B\n");
+    assert_eq!(lens::missing_of(&[Need::Story], &without), [Need::Story]);
+}
+
+#[test]
+fn suggest_gives_one_state_for_each_lens_of_the_card() {
+    use horsegirl_core::suggest::{State, suggest};
+    let found = suggest(&model("A -> B\n"));
+    let names: Vec<_> = found.iter().map(|s| s.lens).collect();
+    assert_eq!(names, horsegirl_core::check::LENSES);
+    assert_eq!(found[0].state, State::Drawn);
+    assert_eq!(found[1].state, State::Missing(vec![Need::Story]));
+    let with_story = suggest(&model("A -> B\nstory s {\n  A -> B\n}\n"));
+    assert_eq!(with_story[1].state, State::NotDrawn);
+}
