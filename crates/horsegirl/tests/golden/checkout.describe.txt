@@ -2,5 +2,5 @@
 Deepest path: Mobile app -> API gateway -> Orders -> Payments -> Notify -> Events -> Email provider, 6 links.
 Busiest thing: API gateway, 4 links.
 8 handoffs: Web app -> API gateway (Apps to Platform), Mobile app -> API gateway (Apps to Platform), API gateway -> Payments (Platform to Commerce), API gateway -> Orders (Platform to Commerce), Orders -> Postgres (Commerce to Platform), Payments -> Notify (Commerce to Growth), Notify -> Events (Growth to Platform), Events -> Email provider (Platform to External).
-Drawn size: 1193.66 by 170 pixels.
+Drawn size: 1181.66 by 170 pixels.
 0 overlaps and 0 crossings.

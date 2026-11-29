@@ -128,6 +128,23 @@ fn through_groups(flow: &Flow, picture: &Layout) -> Vec<String> {
     through.map(|overlap| overlap.describe(&scene)).collect()
 }
 
+/// Each label that sits on a line that another link uses too, in words. The
+/// first list holds those whose other link joins the same two things the
+/// other way round: item 0147 draws such a pair on two lines.
+fn on_shared_lines(flow: &Flow, picture: &Layout) -> (Vec<String>, Vec<String>) {
+    let scene = scene(flow, picture);
+    let found = overlaps(&scene);
+    let shared = found
+        .iter()
+        .filter(|overlap| overlap.kind == Kind::LabelOnSharedLine);
+    let (back, other): (Vec<_>, Vec<_>) = shared.partition(|overlap| {
+        let [label, link] = overlap.shapes.map(|index| &scene.shapes[index].of);
+        label.iter().rev().eq(link.iter())
+    });
+    let words = |list: Vec<&overlap::Overlap>| list.iter().map(|o| o.describe(&scene)).collect();
+    (words(back), words(other))
+}
+
 /// How many labels share room with a group that holds neither end of their
 /// link. Such a label lies across no border, so it is wholly inside the
 /// group, and the overlap detector does not report it.
@@ -587,9 +604,28 @@ fn each_link_label_sits_on_its_path_and_overlaps_no_box() {
         labels += picture.labels.iter().flatten().count();
         let faults = faults(&flow.graph, &picture);
         assert!(faults.is_empty(), "{name}: {faults:#?}");
-        let collisions = collisions(&flow, &picture, &[Kind::LinkThroughGroup]);
+        let allowed = [Kind::LinkThroughGroup, Kind::LabelOnSharedLine];
+        let collisions = collisions(&flow, &picture, &allowed);
         assert!(collisions.is_empty(), "{name}: {collisions:#?}");
         assert_eq!(labels_in_other_groups(&flow.graph, &picture), 0, "{name}");
+        // Four links into `Event bus` arrive at a box with room for four
+        // heights, and the links from `Catalog` and `Inventory` share their
+        // trunks: item 0211 has these.
+        let (back, other) = on_shared_lines(&flow, &picture);
+        assert!(back.is_empty(), "{name}: {back:#?}");
+        if name == "10-platform" {
+            assert_eq!(
+                other,
+                [
+                    "label `Catalog -> Event bus` sits on a line that link `Catalog -> Catalog database` uses too",
+                    "label `Catalog -> Event bus` sits on a line that link `Catalog -> Image store` uses too",
+                    "label `Inventory -> Event bus` sits on a line that link `Inventory -> Warehouse system` uses too",
+                    "label `Inventory -> Event bus` sits on a line that link `Inventory -> Inventory database` uses too",
+                ]
+            );
+        } else {
+            assert!(other.is_empty(), "{name}: {other:#?}");
+        }
     }
     assert_eq!(labels, 255);
 }
@@ -1003,6 +1039,22 @@ fn no_link_crosses_the_label_of_another_link_in_the_reference_flow() {
     assert!(crossing.is_empty(), "{crossing:#?}");
 }
 
+// `API gateway -> Payments` joined the line of `Orders -> Payments` before
+// `Payments`, and the label `charge` sat on the part that both links use.
+// Now `API gateway -> Payments` arrives at `Payments` at its own height.
+#[test]
+fn no_label_of_the_eleven_files_sits_on_a_line_that_two_links_use() {
+    for (name, source) in DIAGRAMS {
+        let flow = flow(source);
+        let picture = layout(&flow.graph, None);
+        let (back, other) = on_shared_lines(&flow, &picture);
+        assert!(
+            back.is_empty() && other.is_empty(),
+            "{name}: {back:#?} {other:#?}"
+        );
+    }
+}
+
 #[test]
 fn a_link_without_a_label_keeps_the_rank_gap() {
     for source in ["a -> b\nb -> c\na -> c\n", "a -> b: to b\nb -> c\n"] {
@@ -1147,6 +1199,7 @@ fn generated(next: &mut impl FnMut(usize) -> usize, scale: usize) -> (Graph, Vec
 fn no_generated_graph_has_a_fault() {
     let mut next = sequence(7);
     let mut crossed = Vec::new();
+    let (mut opposite, mut trunks) = (0, 0);
     for round in 0..300 {
         let (graph, texts) = generated(&mut next, 1);
         let picture = layout(&graph, None);
@@ -1156,7 +1209,10 @@ fn no_generated_graph_has_a_fault() {
         // A generated graph has groups that no order keeps every link out
         // of.
         let flow = named(graph, texts);
-        let mut collisions = collisions(&flow, &picture, &[Kind::LinkThroughGroup]);
+        let (back, other) = on_shared_lines(&flow, &picture);
+        (opposite, trunks) = (opposite + back.len(), trunks + other.len());
+        let allowed = [Kind::LinkThroughGroup, Kind::LabelOnSharedLine];
+        let mut collisions = collisions(&flow, &picture, &allowed);
         crossed.extend(
             collisions
                 .extract_if(.., |found| found.contains(" crosses label "))
@@ -1167,6 +1223,13 @@ fn no_generated_graph_has_a_fault() {
     // In graph 17 a line runs 7 px from the label through the whole corridor,
     // and the band of a group name is above it: item 0176 has that.
     assert!(crossed.len() <= 1, "{crossed:#?}");
+    // A label sits on a line that another link uses too when the two links
+    // join the same two things the other way round and lie on one line, as
+    // item 0147 has it, or when the steps of a trunk share all of the line
+    // of the label, as item 0211 has it. Before item 0180 kept labels off
+    // shared lines, the counts were 66 and 569.
+    assert!(opposite <= 36, "{opposite} labels on a line of a link back");
+    assert!(trunks <= 109, "{trunks} labels on a line of a trunk");
 }
 
 // Item 0155 measures the pass search with this test. Run it in a release
@@ -1544,6 +1607,7 @@ fn links_between_groups_and_into_inner_groups_cross_no_box() {
 #[test]
 fn no_generated_graph_with_links_to_groups_has_a_fault() {
     let mut next = sequence(3);
+    let (mut opposite, mut trunks) = (0, 0);
     for round in 0..300 {
         let groups: Vec<Group> = (0..=next(5))
             .map(|g| Group {
@@ -1609,7 +1673,13 @@ fn no_generated_graph_with_links_to_groups_has_a_fault() {
         // A generated graph has groups that no order keeps every link out
         // of, as in `no_generated_graph_has_a_fault`.
         let flow = named(graph, texts);
-        let collisions = collisions(&flow, &picture, &[Kind::LinkThroughGroup]);
+        let (back, other) = on_shared_lines(&flow, &picture);
+        (opposite, trunks) = (opposite + back.len(), trunks + other.len());
+        let allowed = [Kind::LinkThroughGroup, Kind::LabelOnSharedLine];
+        let collisions = collisions(&flow, &picture, &allowed);
         assert!(collisions.is_empty(), "graph {round}: {collisions:#?}");
     }
+    // The causes of `no_generated_graph_has_a_fault`.
+    assert!(opposite <= 12, "{opposite} labels on a line of a link back");
+    assert!(trunks <= 10, "{trunks} labels on a line of a trunk");
 }
