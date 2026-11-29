@@ -57,6 +57,10 @@ pub const CATALOGUE: &[Code] = &[
         summary: "A link has a second arrow, as in `A -> B -> C`. The fix writes each link on its own line with the same indent. It is safe when the line ends at the last name, and suggested when the line ends in a label, a `?` or a citation, which the fix gives to each link.",
     },
     Code {
+        code: "E0011",
+        summary: "A link is written the Mermaid way with a label, in pipes after the arrow or as in `A -- yes --> B`, and the line cannot move the label after the target: it has a second label, a second target, a comma, a double quote or no target. The line gets no fix, because a fix of the arrow alone would make a thing named after the label.",
+    },
+    Code {
         code: "E0300",
         summary: "A `show` line names a lens that does not exist. The message lists the lenses, and a lens one edit from a known lens gets a safe fix. A line with such a lens and `of`, `from` or `by` is a `show` line, so the lens is named first even when the argument is also wrong.",
     },

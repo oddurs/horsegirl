@@ -574,8 +574,14 @@ impl<'s> Parser<'s> {
                         return Err(self.refused_pipe(first));
                     }
                     self.habits.truncate(dashed_edit);
-                } else if colon && dashed.is_some() {
-                    let name = entries.last().map_or(first, |e| e.start);
+                } else if (colon && dashed.is_some())
+                    || (mermaid
+                        && dashed.is_none()
+                        && entries
+                            .first()
+                            .is_some_and(|e| self.dashes_between(e.start, at)))
+                {
+                    let name = entries.first().map_or(first, |e| e.start);
                     return Err(self.refused_dash(name, at));
                 }
                 if let Some((remove, _)) = &piped {
@@ -663,9 +669,9 @@ impl<'s> Parser<'s> {
     /// label, and an arrow fix alone would leave a thing named after it.
     fn refused_pipe(&self, first: usize) -> Diagnostic {
         let start = self.span_at(first).start;
-        let end = self.span_at(self.last_token(first)).end;
+        let end = self.span_at(self.last_token(self.pos)).end;
         diagnostic(
-            "E0004",
+            "E0011",
             start..end,
             format!(
                 "`{}` is a Mermaid label in pipes, and the line cannot move it: it has a second label, a second target, a quote or no target. horsegirl writes a label after the target, as in `A -> B: label`. Write the line again with one target and one label.",
@@ -674,15 +680,25 @@ impl<'s> Parser<'s> {
         )
     }
 
-    /// The error for `A -- yes --> B: no`: the line has two labels.
+    /// Whether a bare `--` stands among the tokens from `start` to `arrow`, as
+    /// in the names `A -- yes, no` before `--> B`.
+    fn dashes_between(&self, start: usize, arrow: usize) -> bool {
+        (start..arrow).any(|index| {
+            self.kind_at(index) == Some(TokenKind::Word) && self.tokens[index].text == "--"
+        })
+    }
+
+    /// The error for `A -- yes --> B: no` and `A -- yes, no --> B`: the line
+    /// cannot move the label, and an arrow fix alone would leave a thing
+    /// named after it.
     fn refused_dash(&self, name: usize, arrow: usize) -> Diagnostic {
         let start = self.span_at(name).start;
         let end = self.span_at(arrow).end;
         diagnostic(
-            "E0004",
+            "E0011",
             start..end,
             format!(
-                "`{}` reads as a thing named after the Mermaid label, and the line has a second label after the colon. Write one label, after the colon of the link, as in `A -> B: label`.",
+                "`{}` reads as a thing named after a Mermaid label, and the line cannot move the label: it has a second label or a comma. horsegirl writes a label after the target, as in `A -> B: label`. Write the line again with one label, after the colon of the link.",
                 quote(&self.source[start..end])
             ),
         )
@@ -1958,10 +1974,6 @@ impl<'s> Parser<'s> {
 const UNCLOSED: &str =
     "A double quote opens here and does not close. Add the closing `\"` on the same line.";
 
-/// Whether a name that holds `text` reads the same without double quotes. The
-/// reader gives a bare name back with one space between words, so `text` must
-/// already be written that way. It also must not hold a mark that a bare name
-/// cannot, or a word that a bare line reads as something else.
 /// A label as the canonical form writes it: bare when every character is a
 /// plain one, else in double quotes. A label with a double quote, or with
 /// nothing in it, has no canonical form.
@@ -1980,6 +1992,10 @@ fn canonical_label(text: &str) -> Option<String> {
     })
 }
 
+/// Whether a name that holds `text` reads the same without double quotes. The
+/// reader gives a bare name back with one space between words, so `text` must
+/// already be written that way. It also must not hold a mark that a bare name
+/// cannot, or a word that a bare line reads as something else.
 fn bare_is_safe(text: &str) -> bool {
     let plain = text.split(' ').all(|word| {
         !word.is_empty()

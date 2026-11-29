@@ -751,6 +751,10 @@ fn a_mermaid_label_that_cannot_be_written_is_left_alone() {
         "A -->|a| B :x\n",
         "A -->|a|b| B\n",
         "A -- yes --> B: no\n",
+        "A --> |a| B, C\n",
+        "A --> |a| B: no\n",
+        "A -- yes, no --> B\n",
+        "F(vanilla-drylus) -- CSS, JS --> E\n",
         "Client -->|HTTP / SSE| SSE[\"SSE Transport<br/>(Express :5100)\"]\n",
         "SI -->|\"keyword: graduate\"| GW\n",
     ] {
@@ -770,14 +774,23 @@ fn a_mermaid_label_that_cannot_be_written_is_left_alone() {
         // The line is refused with a diagnostic and no fix, so the check does not pass it.
         let result = check(source);
         assert!(
-            result.iter().any(|d| d.code == "E0004" && d.fix.is_none()),
+            result.iter().any(|d| d.code == "E0011" && d.fix.is_none()),
             "{source:?}: {result:?}"
         );
     }
+    // The error quotes the names after the arrow, with or without a space
+    // before the pipe.
+    for source in ["A -->|a| B, C\n", "A --> |a| B, C\n"] {
+        let diagnostics = check(source);
+        let (error, _) = only(source, &diagnostics, "E0011");
+        assert_eq!(&source[error.span.clone()], "|a| B, C", "{source:?}");
+        assert!(error.message.starts_with("`|a| B, C`"), "{source:?}");
+    }
 }
 
-/// No safe fix makes a thing whose name holds `|`. Each corpus line is fixed
-/// alone. A line the fix changed names no such thing.
+/// No safe fix makes a thing whose name holds `|` or ` -- `, which is a
+/// Mermaid label. Each corpus line is fixed alone. A line the fix changed
+/// names no such thing.
 #[test]
 // The corpus is on disk, and the WebAssembly run has no files.
 #[cfg(not(target_family = "wasm"))]
@@ -788,7 +801,8 @@ fn no_safe_fix_makes_a_thing_named_after_a_pipe_label() {
     let mut bad = Vec::new();
     for entry in std::fs::read_dir(directory).unwrap() {
         let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
-        for line in text.lines().filter(|line| line.contains('|')) {
+        let mermaid = |line: &&str| line.contains('|') || line.contains(" -- ");
+        for line in text.lines().filter(mermaid) {
             let line = format!("{line}\n");
             let fixed = fix_all(&line);
             tried += 1;
@@ -801,11 +815,11 @@ fn no_safe_fix_makes_a_thing_named_after_a_pipe_label() {
                 model
                     .things
                     .iter()
-                    .filter(|t| t.name.contains('|'))
+                    .filter(|t| t.name.contains('|') || t.name.contains(" -- "))
                     .map(|t| t.name.clone())
                     .collect::<Vec<_>>()
             };
-            // The fix keeps no thing that holds `|`, new or old.
+            // The fix keeps no thing that holds a label, new or old.
             if !named(&fixed.text).is_empty() {
                 bad.push(format!("{line:?} became {:?}", fixed.text));
             }

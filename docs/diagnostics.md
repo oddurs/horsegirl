@@ -93,6 +93,7 @@ code that the table does not hold. To regenerate it, run
 | `E0008` | error | A `show` line is not `show` and a lens, with `of`, `from` or `by` and a name after it. |
 | `E0009` | error | A fact stands outside braces, or a line mixes names and facts. |
 | `E0010` | error | A link has a second arrow, as in `A -> B -> C`. The fix writes each link on its own line with the same indent. It is safe when the line ends at the last name, and suggested when the line ends in a label, a `?` or a citation, which the fix gives to each link. |
+| `E0011` | error | A link is written the Mermaid way with a label, in pipes after the arrow or as in `A -- yes --> B`, and the line cannot move the label after the target: it has a second label, a second target, a comma, a double quote or no target. The line gets no fix, because a fix of the arrow alone would make a thing named after the label. |
 | `E0300` | error | A `show` line names a lens that does not exist. The message lists the lenses, and a lens one edit from a known lens gets a safe fix. A line with such a lens and `of`, `from` or `by` is a `show` line, so the lens is named first even when the argument is also wrong. |
 | `E0301` | error | A `show` line picks a lens that needs facts the file does not state, such as `show flow` in a file with no link. The message names the missing facts. |
 | `E0302` | error | A `show` line names a lens of the language card that this version does not draw, so `draw` gives no picture. The message names the lenses this version draws. |
