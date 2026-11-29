@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 44 done
+`··········` 0% · 0 of 45 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -60,6 +60,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`0226`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0226-the-github-action-commits-the-pictures-back-to-the-branch.md) The GitHub Action commits the pictures back to the branch <sup>feature · p2 · workflow</sup>
 - [ ] [`BUG-227`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-227-a-report-of-many-diagnostics-on-one-long-line-stays-small.md) A report of many diagnostics on one long line stays small <sup>bug · p2 · cli</sup>
 - [ ] [`0229`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0229-a-release-moves-the-tag-v0-minor-so-a-workflow-can-pin-the-action-to-a-minor-version.md) A release moves the tag v0.<minor> so a workflow can pin the action to a minor version <sup>chore · p2 · release</sup>
+- [ ] [`BUG-230`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-230-the-sequence-reader-reads-a-front-matter-title-and-a-semicolon-as-mermaid-does.md) The sequence reader reads a front-matter title and a semicolon as Mermaid does <sup>bug · p2 · interop</sup>
 
 ## v0.2 — Trot
 
