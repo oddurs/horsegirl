@@ -133,7 +133,8 @@ convert reads FILE as Mermaid when it ends in .mmd, or with --from mermaid.
 Exits 0 when the file converts, and 1 when it is no flowchart.
 
   --from mermaid  Read FILE, or standard input, as a Mermaid flowchart.
-  -o OUT          The path to write the horsegirl file to.
+  -o OUT          The path to write the horsegirl file to. It must not be FILE;
+                  off Unix, a hard link to FILE is not found.
   --json          Print each warning as one JSON object on one line.";
 
 const THEME_USAGE: &str = "\
@@ -883,10 +884,30 @@ fn is_input(input: &Input, out: &Path) -> bool {
     let Some(path) = input.path.as_deref() else {
         return false;
     };
+    if same_file(path, out) {
+        return true;
+    }
     match (std::fs::canonicalize(path), std::fs::canonicalize(out)) {
         (Ok(path), Ok(out)) => path == out,
         _ => path == out,
     }
+}
+
+/// Whether two paths name one file by device and inode. A hard link has a
+/// different canonical path from its target, so only this test finds it.
+#[cfg(unix)]
+fn same_file(a: &Path, b: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (std::fs::metadata(a), std::fs::metadata(b)) {
+        (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
+        _ => false,
+    }
+}
+
+/// Other platforms keep the path test alone; a hard link is not found.
+#[cfg(not(unix))]
+fn same_file(_: &Path, _: &Path) -> bool {
+    false
 }
 
 /// Writes one picture to `out`, and says so unless `--json` holds the stream.

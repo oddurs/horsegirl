@@ -1300,6 +1300,27 @@ mod convert {
         }
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn o_never_overwrites_the_input_through_a_hard_link() {
+        let dir = scratch("convert_o_hard_link");
+        let source = "graph LR\nA --> B\n";
+        std::fs::write(dir.join("hl.mmd"), source).unwrap();
+        let _ = std::fs::remove_file(dir.join("hl2.mmd"));
+        std::fs::hard_link(dir.join("hl.mmd"), dir.join("hl2.mmd")).unwrap();
+        for command in ["convert", "draw"] {
+            let out = super::horsegirl()
+                .args([command, "hl.mmd", "-o", "hl2.mmd"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert_eq!(out.status.code(), Some(2), "{command}");
+            let error = text(&out.stderr);
+            assert!(error.contains("would overwrite"), "{command}: {error}");
+            assert_eq!(std::fs::read_to_string(dir.join("hl.mmd")).unwrap(), source);
+        }
+    }
+
     #[test]
     fn draw_reads_a_mermaid_file_by_its_extension() {
         let dir = scratch("convert_draw");

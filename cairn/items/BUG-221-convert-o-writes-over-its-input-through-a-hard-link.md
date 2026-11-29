@@ -3,8 +3,10 @@ id: 221
 uid: a7ba87d7-1b04-4a5f-bc73-249f8188559a
 title: convert -o writes over its input through a hard link
 type: bug
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 created: 2026-11-29
 updated: 2026-11-29
 priority: p1
