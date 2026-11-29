@@ -566,6 +566,7 @@ from it.
 | `E0300` | Write a lens that exists. The fix replaces a name that is one edit away. |
 | `E0301` | Add a link, or remove the `show` line. |
 | `E0302` | Change that `show` line to a lens that this version draws. The message names them. |
+| `E0303` | Write the name of a story that the file has. The message lists them. |
 | `E0304` | Write a field and a value that a thing in the file states. The message lists them. |
 | `E0305` | Write `at depth 1` or more. The suggested fix writes 1. |
 | `E0412` | Write the name that you meant. The fix does it when only one name is near. |

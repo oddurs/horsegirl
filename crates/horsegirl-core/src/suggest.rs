@@ -35,6 +35,20 @@ const PLANNED: &[(&str, &str, &[Need])] = &[
     ("seams", "Where links cross from one owner to another.", &[]),
 ];
 
+/// Whether the lens `name` of the card draws a story, so that the name after
+/// its `of` is the name of a story. A lens that this version does not draw
+/// counts too, because its line names the story already.
+pub(crate) fn draws_story(name: &str) -> bool {
+    lens::find(name).map_or_else(
+        || {
+            PLANNED
+                .iter()
+                .any(|(planned, _, needs)| *planned == name && needs.contains(&Need::Story))
+        },
+        |lens| lens.needs.contains(&Need::Story),
+    )
+}
+
 /// One suggestion for each lens on the card, in the order of the card.
 ///
 /// # Panics

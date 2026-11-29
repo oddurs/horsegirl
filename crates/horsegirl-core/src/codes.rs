@@ -81,6 +81,10 @@ pub const CATALOGUE: &[Code] = &[
         summary: "A `show` line names a lens of the language card that this version does not draw, so `draw` gives no picture. The message names the lenses this version draws.",
     },
     Code {
+        code: "E0303",
+        summary: "A `show` line of a lens that draws a story names no story: the name after `of` is not the name of a story of the file. The message lists the stories the file has. There is no fix, because the writer must choose the story.",
+    },
+    Code {
         code: "E0304",
         summary: "A `where` clause on a `show` line selects nothing: no thing states a fact with its field, or no thing states its value for that field. The message lists the fields of the file, or the values of that field.",
     },

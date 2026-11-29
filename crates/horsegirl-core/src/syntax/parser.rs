@@ -38,6 +38,7 @@ pub(super) fn parse(source: &str) -> Parse<'_> {
         foreign: None,
         diagnostics: Vec::new(),
         show: None,
+        in_story: false,
     };
     let mut children = Vec::new();
     loop {
@@ -275,6 +276,9 @@ struct Parser<'s> {
     diagnostics: Vec<Diagnostic>,
     /// The state of the `show` line that is being read. See `ends_show_text`.
     show: Option<ShowText>,
+    /// The lines that are being read are inside a story, where a line is a
+    /// link and never a fact.
+    in_story: bool,
 }
 
 /// A clause of a `show` line.
@@ -1083,6 +1087,20 @@ impl<'s> Parser<'s> {
             && self.next() != Some(TokenKind::At)
             && !self.is_guess(self.skip(self.pos))
         {
+            // A story holds links, so `Sensors: wind -> Hub` is a link from
+            // a name that holds a colon. The quotes go round that name, and
+            // not round the value, which would make a fact.
+            if self.in_story
+                && matches!(
+                    self.kind_at(self.skip(self.pos)),
+                    Some(TokenKind::Arrow | TokenKind::Cross)
+                )
+                && let Some(entry) = entries.last()
+            {
+                let span =
+                    self.span_at(entry.start).start..self.span_at(self.last_token(self.pos)).end;
+                return Err(self.needs_quotes(span, Text::Name));
+            }
             return Err(self.quotes_or_unexpected(value, Text::Value, self.skip(self.pos)));
         }
         let Some(name) = entries.iter().position(|entry| entry.value.is_none()) else {
@@ -2070,7 +2088,10 @@ impl<'s> Parser<'s> {
             return Err(self.missing("name"));
         }
         self.spaces(into);
-        self.open(depth, into)?;
+        let outer = std::mem::replace(&mut self.in_story, true);
+        let opened = self.open(depth, into);
+        self.in_story = outer;
+        opened?;
         Ok(NodeKind::Story)
     }
 

@@ -15,6 +15,8 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   that give one picture path fail the job. The inputs `path`, `version`, `horsegirl` and `artifact`
   choose the directory, the release, a binary built before and the artifact
   name. `docs/action.md` states the action.
+- `E0303` names a `show` line whose story does not exist, as in `show sequence of
+  nothing`, and lists the stories of the file.
 - `horsegirl draw --to mermaid` writes a Mermaid block for a host that renders
   Mermaid and not horsegirl, such as a README on GitHub. The flow lens becomes a
   `flowchart LR`, and `show sequence of S` becomes a `sequenceDiagram`. Each
@@ -151,6 +153,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   through a hard link. `-o` now compares the device and inode of the two files
   on Unix, and exits 2 with "would overwrite". Other platforms still compare
   paths only.
+- Inside a story, the safe fix for `Sensors: wind -> Hub` quotes the name, as in
+  `"Sensors: wind" -> Hub`. It used to quote the value, which made a fact in
+  place of a link. Outside a story the fix is as it was.
 - The fix for `W0111` is suggested and no longer safe. `horsegirl fix` used to
   turn `A -> Archive?`, a firm link to a thing named `Archive?`, into a guess
   to `Archive`. That changed what the line means. Now `fix` leaves the line as

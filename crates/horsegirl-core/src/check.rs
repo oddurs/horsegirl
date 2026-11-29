@@ -43,6 +43,7 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(story_names(source, model));
     diagnostics.extend(lenses(model));
     diagnostics.extend(needs(model));
+    diagnostics.extend(stories(model));
     diagnostics.extend(selects(model));
     diagnostics.extend(budgets(model));
     sort(&mut diagnostics);
@@ -816,6 +817,41 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
                 fix: None,
             });
         }
+    }
+    found
+}
+
+/// E0303: a `show` line of a lens that draws a story, whose name after `of`
+/// is no story of the file. A file with no story gets E0301 instead, so the
+/// message here always has stories to list.
+fn stories(model: &Model) -> Vec<Diagnostic> {
+    if model.stories.is_empty() {
+        return Vec::new();
+    }
+    let names: Vec<String> = model
+        .stories
+        .iter()
+        .map(|story| format!("`{}`", story.name))
+        .collect();
+    let mut found = Vec::new();
+    for show in &model.shows {
+        let draws_story = crate::suggest::draws_story(&show.lens);
+        let (Some((_, name)), Some(span)) = (&show.arg, &show.arg_span) else {
+            continue;
+        };
+        if !draws_story || model.stories.iter().any(|story| &story.name == name) {
+            continue;
+        }
+        found.push(Diagnostic {
+            code: "E0303",
+            span: span.clone(),
+            message: format!(
+                "`{name}` is no story of this file, so `show {}` has nothing to draw. The stories of this file are: {}. Write one of them after `of`.",
+                show.lens,
+                names.join(", ")
+            ),
+            fix: None,
+        });
     }
     found
 }
