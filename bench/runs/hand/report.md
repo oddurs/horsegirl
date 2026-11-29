@@ -89,7 +89,7 @@ Counted on the first try. "Left" counts the replies that still have the code aft
 | 058 | Layered architecture | no reply | no reply | | | |
 | 059 | Who reads the topic? | no reply | no reply | | | |
 | 060 | Personal data rules | no reply | no reply | | | |
-| 061 | The checkout story | invalid | invalid | 7/8 | E0008 | `show sequence of checkout` |
+| 061 | The checkout story | invalid | invalid | 8/9 | E0008 | `show sequence of checkout` |
 | 062 | The login story | no reply | no reply | | | |
 | 063 | A refund in lanes | no reply | no reply | | | |
 | 064 | A deploy | no reply | no reply | | | |

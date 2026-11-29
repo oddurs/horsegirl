@@ -91,7 +91,7 @@ fn unnamed(task: &Task) -> Vec<String> {
     };
     for expectation in expectations(&task.checker) {
         match expectation {
-            Expectation::Thing(name) => need(&name),
+            Expectation::Thing(name) | Expectation::Story { name, .. } => need(&name),
             Expectation::Fact { key, value, .. } => {
                 if !named(&format!("{key}: {value}")) {
                     need(&key);
@@ -281,6 +281,40 @@ fn a_reason_must_match_when_the_checker_has_one() {
     assert_eq!(
         missing(&expected, "A -> B\nB -x A\n"),
         ["B -x A: no cycles"]
+    );
+}
+
+#[test]
+fn a_story_in_another_order_misses_one_fact() {
+    let expected = expectations("story buy {\n A -> B\n B -> C\n}\n");
+    let swapped = "story buy {\n B -> C\n A -> B\n}\n";
+    assert_eq!(
+        missing(&expected, swapped),
+        ["story buy { A -> B; B -> C }"]
+    );
+}
+
+#[test]
+fn a_story_in_order_scores_its_fact() {
+    let expected = expectations("story buy {\n A -> B: pay\n B -> C\n}\n");
+    let answer = "story Buy {\n a -> b: Pay\n b -> c\n}\n";
+    assert_eq!(missing(&expected, answer), Vec::<String>::new());
+}
+
+#[test]
+fn a_story_with_a_missing_or_extra_step_misses_its_fact() {
+    let expected = expectations("story buy {\n A -> B\n B -> C\n}\n");
+    assert_eq!(
+        missing(&expected, "story buy {\n A -> B\n}\n")
+            .last()
+            .map(String::as_str),
+        Some("story buy { A -> B; B -> C }")
+    );
+    let extra = "story buy {\n A -> B\n B -> C\n C -> A\n}\n";
+    assert_eq!(missing(&expected, extra), ["story buy { A -> B; B -> C }"]);
+    assert_eq!(
+        missing(&expected, "A -> B\nB -> C\n"),
+        ["story buy { A -> B; B -> C }"]
     );
 }
 

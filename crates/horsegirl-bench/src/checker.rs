@@ -5,8 +5,9 @@
 //! model states the same. An answer may state more than the checker.
 //!
 //! Names, labels and values match without regard to case, because the card
-//! does not say that case matters and a model may capitalise a name. The order
-//! of a story is not in the model yet, so a story is checked by its links.
+//! does not say that case matters and a model may capitalise a name. A story
+//! is one expectation: the steps of the story of the same name must be the
+//! same links in the same order. Its links are also expected as links.
 
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::syntax::parse;
@@ -40,6 +41,20 @@ pub enum Expectation {
         lens: String,
         arg: Option<String>,
     },
+    /// A story and its steps, in order.
+    Story {
+        name: String,
+        steps: Vec<ExpectedStep>,
+    },
+}
+
+/// One step of an expected story: the ends of its link and, where the
+/// checker writes one, the label of the step.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExpectedStep {
+    pub from: String,
+    pub to: String,
+    pub label: Option<String>,
 }
 
 impl Expectation {
@@ -72,6 +87,16 @@ impl Expectation {
                 Some(arg) => format!("show {lens} {arg}"),
                 None => format!("show {lens}"),
             },
+            Expectation::Story { name, steps } => {
+                let steps: Vec<String> = steps
+                    .iter()
+                    .map(|step| match &step.label {
+                        Some(label) => format!("{} -> {}: {label}", step.from, step.to),
+                        None => format!("{} -> {}", step.from, step.to),
+                    })
+                    .collect();
+                format!("story {name} {{ {} }}", steps.join("; "))
+            }
         }
     }
 }
@@ -120,6 +145,20 @@ pub fn expectations(checker: &str) -> Vec<Expectation> {
                 .arg
                 .as_ref()
                 .map(|(keyword, arg)| format!("{keyword} {arg}")),
+        });
+    }
+    for story in &model.stories {
+        all.push(Expectation::Story {
+            name: story.name.clone(),
+            steps: story
+                .steps
+                .iter()
+                .map(|step| ExpectedStep {
+                    from: name(model.links[step.link].from),
+                    to: name(model.links[step.link].to),
+                    label: step.label.clone(),
+                })
+                .collect(),
         });
     }
     all
@@ -186,6 +225,18 @@ fn meets(answer: &Model, expectation: &Expectation) -> bool {
                     (Some(arg), Some(shown)) => same(arg, &shown),
                     _ => false,
                 }
+        }),
+        Expectation::Story { name, steps } => answer.stories.iter().any(|story| {
+            same(&story.name, name)
+                && story.steps.len() == steps.len()
+                && story.steps.iter().zip(steps).all(|(known, step)| {
+                    let link = &answer.links[known.link];
+                    is(answer, link.from, &step.from)
+                        && is(answer, link.to, &step.to)
+                        && step.label.as_ref().is_none_or(|label| {
+                            known.label.as_ref().is_some_and(|known| same(known, label))
+                        })
+                })
         }),
     }
 }
