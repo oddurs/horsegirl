@@ -11,7 +11,7 @@ use crate::check::{check, fix_all};
 use crate::diagnostic::{Diagnostic, LineIndex, Severity};
 use crate::format::{format, unquotable_name};
 use crate::model::{Model, lower};
-use crate::syntax::parse;
+use crate::syntax::{Element, NodeKind, parse};
 
 /// What [`add`] did.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -99,7 +99,23 @@ pub fn add(source: &str, fact: &str) -> Result<Added, Refusal> {
                 "{message} Nothing was added. Change the value in the file by hand if the new value is right."
             )));
         }
-        if state(&before) == state(&after) {
+        // A model holds no stories, so a story is compared by its name and
+        // its steps, not by the links it names.
+        if let Some((name, steps)) = story_of(&statement) {
+            let same = stories(&text).into_iter().find(|(n, _)| *n == name);
+            match same {
+                Some((_, old)) if old == steps => {
+                    present.push((first_line(&statement), story_line(&text, &name)));
+                    continue;
+                }
+                Some(_) => {
+                    return Err(Refusal::message(format!(
+                        "The file has a story named `{name}` with other steps. Nothing was added. Give the new story another name."
+                    )));
+                }
+                None => {}
+            }
+        } else if state(&before) == state(&after) {
             let line = stated_at(&text, &before, &statement);
             present.push((first_line(&statement), line));
             continue;
@@ -126,6 +142,56 @@ pub fn add(source: &str, fact: &str) -> Result<Added, Refusal> {
         added,
         present,
     })
+}
+
+/// The name and the steps of the story that `statement` is, if it is one.
+fn story_of(statement: &str) -> Option<(String, String)> {
+    stories(statement).into_iter().next()
+}
+
+/// Each story of `text`: its name, and its steps with the spacing removed.
+fn stories(text: &str) -> Vec<(String, String)> {
+    let tree = parse(text).tree;
+    tree.children
+        .iter()
+        .filter_map(|element| match element {
+            Element::Node(node) if node.kind == NodeKind::Story => Some(node),
+            _ => None,
+        })
+        .filter_map(|story| {
+            let name = story.children.iter().find_map(|e| match e {
+                Element::Node(n) if n.kind == NodeKind::Name => Some(n.to_string()),
+                _ => None,
+            })?;
+            let steps = story
+                .to_string()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            Some((name, steps))
+        })
+        .collect()
+}
+
+/// The line where `text` starts the story `name`, counted from 1.
+fn story_line(text: &str, name: &str) -> Option<usize> {
+    let tree = parse(text).tree;
+    let mut offset = 0;
+    for element in &tree.children {
+        if let Element::Node(node) = element
+            && node.kind == NodeKind::Story
+            && stories(&node.to_string())
+                .first()
+                .is_some_and(|(n, _)| n == name)
+        {
+            return Some(LineIndex::new(text).position(offset).line);
+        }
+        offset += match element {
+            Element::Node(node) => node.to_string().len(),
+            Element::Token(token) => token.text.len(),
+        };
+    }
+    None
 }
 
 fn errors_of(source: &str) -> Vec<Diagnostic> {

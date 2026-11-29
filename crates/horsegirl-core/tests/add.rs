@@ -126,3 +126,23 @@ fn a_fact_that_states_nothing_is_refused() {
     assert!(add("A -> B\n", "   ").is_err());
     assert!(add("A -> B\n", "# only a comment").is_err());
 }
+
+#[test]
+fn a_story_over_links_the_file_has_is_appended() {
+    let file = "Web -> API\nAPI -> DB\nshow flow\n";
+    let story = "story Checkout {\nWeb -> API\nAPI -> DB\n}";
+    let added = add(file, story).expect("a new story");
+    assert_eq!(added.present.len(), 0);
+    assert!(added.text.starts_with(file));
+    assert!(added.text.contains("story Checkout {"));
+    // The same story again is skipped, and its line is named.
+    let again = add(&added.text, story).expect("same story");
+    assert_eq!(again.text, added.text);
+    assert_eq!(again.present[0].1, Some(4));
+}
+
+#[test]
+fn a_story_name_with_other_steps_is_refused() {
+    let file = "A -> B\nstory S {\nA -> B\n}\n";
+    assert!(add(file, "story S {\nB -> A\n}").is_err());
+}
