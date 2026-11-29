@@ -92,8 +92,8 @@ fn report(name: &str, picture: &Scene, steps: usize) {
     for found in overlap::overlaps(&core) {
         *kinds.entry(format!("{:?}", found.kind)).or_default() += 1;
     }
-    // A label that lies across a lifeline: the halo keeps it legible, so the
-    // Answer allows it, but the count is worth knowing.
+    // A label that lies across a lifeline: the Answer forbids it, and the
+    // detector of the crate does not see lifelines, so count it here.
     let lifelines: Vec<&scene::Shape> = picture
         .shapes
         .iter()

@@ -43,3 +43,7 @@ LENS-57 and LENS-58 are p0 and depend on it
 ## Proposed risk: low -> high (Oddur Sigurdsson, 2026-11-29)
 
 It changes the SVG contract and the overlap rules that every lens is held to
+
+## 2026-11-29
+
+From SPIKE-186 review round 4: in the prototype a loop label sits exactly LABEL_CUT right of its loop, so its box grown by LABEL_CUT touches the loop and meets it only within the 0.01 SLACK. Criterion 6 holds only when the detector compares inclusively (a touch is a meet). Write the test of criterion 6 at exactly LABEL_CUT.
