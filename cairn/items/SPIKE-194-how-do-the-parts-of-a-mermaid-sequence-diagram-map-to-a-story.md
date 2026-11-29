@@ -3,12 +3,12 @@ id: 194
 uid: 4f3dd66a-68e7-4538-a083-e5ca74312483
 title: How do the parts of a Mermaid sequence diagram map to a story?
 type: spike
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 created: 2026-11-28
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: low
 surface: none
