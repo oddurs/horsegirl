@@ -32,7 +32,9 @@ use horsegirl_core::text::Style;
 /// link that starts or ends at a group. It fell from 225 to 205 when the
 /// detector began to report a label on a line that two links use: 63 files
 /// had one, and the route phase that keeps labels off such lines leaves 20.
-const BASELINE: usize = 205;
+/// It rose to 216 when two links between the same two things took a lane
+/// each, so that a label of one is no longer on the line of the other.
+const BASELINE: usize = 216;
 
 /// The style of `horsegirl draw`, so that the count is of the pictures that
 /// the command line draws.

@@ -7,12 +7,17 @@
 //! a group, so an upright line crosses a group that its link has no end in
 //! when the order phase put the link on two sides of the group.
 //!
-//! The steps that leave one item share one upright line, their trunk. Two
-//! trunks whose heights overlap get different tracks, so no two upright lines
-//! lie on each other. A level line must not lie on another either: when a
-//! trunk leaves its item at the height where a second trunk arrives, the
-//! first trunk gets the track nearer to its item, and it has turned off the
-//! line before the second trunk joins.
+//! The steps that leave one item at one height share one upright line, their
+//! trunk. Two trunks whose heights overlap get different tracks, so no two
+//! upright lines lie on each other. A level line must not lie on another
+//! either: when a trunk leaves its item at the height where a second trunk
+//! arrives, the first trunk gets the track nearer to its item, and it has
+//! turned off the line before the second trunk joins.
+//!
+//! Two links between the same two things leave and arrive in lanes: each at
+//! a height of its own near the middle of each box, so that they do not lie
+//! on one line. A lane has a trunk of its own, next to the trunk of the line
+//! that it runs beside.
 //!
 //! A label is centred on its path. Two labels of one corridor must not cover
 //! each other, and a line of another step must not cross a label. A label
@@ -88,12 +93,14 @@ pub(super) struct Bands {
 }
 
 /// Routes every step. `labels` gives, for each step, the size of the label
-/// that sits on it, and `bands` the heights that the label keeps out of.
+/// that sits on it, `bands` the heights that the label keeps out of, and
+/// `loops` the count of the links of each node to itself.
 pub(super) fn route(
     net: &Net,
     centres: &[f64],
     labels: &[Option<Size>],
     bands: &[Bands],
+    loops: &[usize],
 ) -> Routes {
     let count = net.steps.len();
     let mut routes = Routes {
@@ -107,13 +114,17 @@ pub(super) fn route(
     for (step, &(from, _)) in net.steps.iter().enumerate() {
         by_rank[net.items[from].rank].push(step);
     }
+    let (leave, arrive, partners) = lanes(net, centres, labels, loops);
+    for (into, by) in routes.into.iter_mut().zip(&arrive) {
+        *into += by;
+    }
     // The height where a link leaves each item. A bend passes its link on at
     // the height where the link arrived.
     let mut leaves = centres.to_vec();
     let mut free = vec![false; count];
     for (rank, steps) in by_rank.iter().enumerate() {
         for &step in steps {
-            routes.from[step] = leaves[net.steps[step].0];
+            routes.from[step] = leaves[net.steps[step].0] + leave[step];
         }
         untie(net, steps, &routes.from, &mut routes.into, &mut free);
         // A label that finds no place off every other line can sit where a
@@ -130,7 +141,13 @@ pub(super) fn route(
                     leaves[to] = routes.into[step];
                 }
             }
-            let (joined, crossed) = corridor(net, steps, &mut routes, (labels, bands, &free), rank);
+            let (joined, crossed) = corridor(
+                net,
+                steps,
+                &mut routes,
+                (labels, bands, &free, &partners),
+                rank,
+            );
             let mut kept = false;
             for (step, (line, size)) in joined {
                 if free[step] || !tried.insert(step) {
@@ -149,7 +166,13 @@ pub(super) fn route(
                     continue;
                 };
                 (routes.into[step], free[step]) = (y, true);
-                let (_, after) = corridor(net, steps, &mut routes, (labels, bands, &free), rank);
+                let (_, after) = corridor(
+                    net,
+                    steps,
+                    &mut routes,
+                    (labels, bands, &free, &partners),
+                    rank,
+                );
                 if after < crossed {
                     kept = true;
                     // A step that was tried before can help now.
@@ -160,12 +183,149 @@ pub(super) fn route(
             }
             if !kept {
                 // A move that was tried and undone left its routes behind.
-                corridor(net, steps, &mut routes, (labels, bands, &free), rank);
+                corridor(
+                    net,
+                    steps,
+                    &mut routes,
+                    (labels, bands, &free, &partners),
+                    rank,
+                );
                 break;
             }
         }
     }
     routes
+}
+
+/// One end of a link: whether it is a group, and the index of the node or of
+/// the group.
+type EndOf = (bool, usize);
+
+/// What [`corridor`] reads besides the routes: the size of the label of each
+/// step, the bands that each label keeps out of, whether each step is free,
+/// and the step that each step of a lane runs beside.
+type Given<'a> = (
+    &'a [Option<Size>],
+    &'a [Bands],
+    &'a [bool],
+    &'a [Option<usize>],
+);
+
+/// The distance from the middle of its box at which each step leaves its
+/// first item, and at which it arrives at its second.
+///
+/// Two links between the same two ends, such as `a -> b` and `b -> a`, would
+/// leave and arrive on the middle of each box and lie on each other there.
+/// The reader could not tell the two links or their labels apart. So the
+/// second link takes a lane: it leaves and arrives at a height of its own at
+/// each end that is a node. A port of a group is an item of its link alone,
+/// so the link needs no lane there. The first link keeps the middle, where
+/// the other links of the box meet. The next lane is on the side of the
+/// middle where fewer other lines of the corridor turn off, so that fewer
+/// cross it, and the lanes after it take turns on each side. Lanes are
+/// [`BEND_GAP`] apart, or as far as the label of one of the links keeps from
+/// a line if that is more, and stay [`CLOSE`] inside each box.
+///
+/// The loops of a node stand at the right side of its box, the first above
+/// the middle and the second under it. So the lanes that leave a node with
+/// one loop are all under the middle, and the links that leave a node with
+/// more loops leave on the middle, where only their arrivals can part them.
+/// `loops` holds the count of the loops of each node.
+///
+/// The third list gives each step of a lane the step of the first link
+/// that it runs beside, for [`tracks`].
+fn lanes(
+    net: &Net,
+    centres: &[f64],
+    labels: &[Option<Size>],
+    loops: &[usize],
+) -> (Vec<f64>, Vec<f64>, Vec<Option<usize>>) {
+    // A port stands for its group: it is the last of its groups.
+    let end = |item: usize| -> EndOf {
+        match net.items[item].kind {
+            Kind::Node => (false, item),
+            Kind::Bend | Kind::Marker => (true, *net.items[item].chain.last().expect("a port")),
+        }
+    };
+    let mut by_ends: BTreeMap<(EndOf, EndOf), Vec<usize>> = BTreeMap::new();
+    for (link, path) in net.paths.iter().enumerate() {
+        if let (Some(&first), Some(&last)) = (path.first(), path.last()) {
+            by_ends
+                .entry((end(first), end(last)))
+                .or_default()
+                .push(link);
+        }
+    }
+    let first_step = |link: usize| net.first_steps[link];
+    let last_step = |link: usize| net.first_steps[link] + net.paths[link].len() - 2;
+    let count = net.steps.len();
+    let (mut leave, mut arrive) = (vec![0.0; count], vec![0.0; count]);
+    let mut partners = vec![None; count];
+    for links in by_ends.values().filter(|links| links.len() > 1) {
+        let path = &net.paths[links[0]];
+        let (from, to) = (path[0], path[path.len() - 1]);
+        let node = |item: usize| net.items[item].kind == Kind::Node;
+        let (leaves, arrives) = (node(from) && loops[from] < 2, node(to));
+        let under = leaves && loops[from] == 1;
+        let ends = [(from, leaves), (to, arrives)];
+        let ends = ends.iter().filter(|(_, lane)| *lane).map(|&(item, _)| item);
+        let Some(reach) = ends
+            .clone()
+            .map(|item| net.items[item].height / 2.0 - CLOSE)
+            .reduce(f64::min)
+        else {
+            continue;
+        };
+        // The other lines of the corridor that leave the first node or
+        // arrive at the second, by whether they turn up or down there.
+        let own: Vec<usize> = links
+            .iter()
+            .flat_map(|&link| [first_step(link), last_step(link)])
+            .collect();
+        let (mut up, mut down) = (0_usize, 0_usize);
+        for (_, &(a, b)) in net
+            .steps
+            .iter()
+            .enumerate()
+            .filter(|(step, _)| !own.contains(step))
+        {
+            let (middle, other) = match (a == from && leaves, b == to && arrives) {
+                (true, _) => (centres[from], centres[b]),
+                (_, true) => (centres[to], centres[a]),
+                _ => continue,
+            };
+            up += usize::from(other < middle);
+            down += usize::from(other > middle);
+        }
+        let side = if up < down && !under { -1.0 } else { 1.0 };
+        let tallest = links
+            .iter()
+            .flat_map(|&link| first_step(link)..=last_step(link))
+            .filter_map(|step| labels[step])
+            .map(|size| size.height / 2.0 + LINE_SPACE)
+            .fold(BEND_GAP, f64::max);
+        // How many lanes a lane is from the middle, and on which side.
+        let place = |lane: usize| match (under, lane % 2) {
+            (true, _) => (lane, side),
+            (false, 1) => (lane.div_ceil(2), side),
+            (false, _) => (lane / 2, -side),
+        };
+        let unit = tallest.min(reach / real(place(links.len() - 1).0));
+        for (lane, &link) in links.iter().enumerate() {
+            let (out, turn) = place(lane);
+            let by = turn * unit * real(out);
+            let first = links[0];
+            if leaves {
+                leave[first_step(link)] = by;
+                partners[first_step(link)] = (link != first).then_some(first_step(first));
+            }
+            if arrives {
+                arrive[last_step(link)] = by;
+                partners[last_step(link)] = (link != first).then_some(last_step(first));
+            }
+        }
+    }
+    (leave, arrive, partners)
 }
 
 /// Each step that joins the line of a label that found no place off every
@@ -182,11 +342,12 @@ fn corridor(
     net: &Net,
     steps: &[usize],
     routes: &mut Routes,
-    (labels, bands, free): (&[Option<Size>], &[Bands], &[bool]),
+    (labels, bands, free, partners): Given,
     rank: usize,
 ) -> (Joined, (usize, usize)) {
     let trunks = trunks(net, steps, &routes.from, &routes.into);
-    let tracks = tracks(&trunks, &routes.into, free);
+    let glued = beside_lanes(&trunks, routes, partners);
+    let tracks = tracks(&trunks, &routes.into, free, &glued);
     let used = tracks.iter().map(|track| track + 1).max().unwrap_or(0);
     for &step in steps {
         routes.track[step] = None;
@@ -249,6 +410,41 @@ fn corridor(
     }
     routes.gaps[rank] = gap;
     (joined, crossed)
+}
+
+/// Each trunk that holds a step of a lane, the trunk of the step of the
+/// first link that it runs beside, and whether it stands after that trunk.
+/// The indices are in `trunks`.
+///
+/// Two such steps that turn the same way do not cross when the one on the
+/// inside of the turn turns first: the lower one when they go down, and the
+/// upper one when they go up. Steps that turn two ways, or that change sides,
+/// stand where [`tracks`] puts them.
+fn beside_lanes(
+    trunks: &[Trunk],
+    routes: &Routes,
+    partners: &[Option<usize>],
+) -> Vec<(usize, usize, bool)> {
+    let trunk_of = |step: usize| trunks.iter().position(|trunk| trunk.steps.contains(&step));
+    let (from, into) = (&routes.from, &routes.into);
+    let mut glued = Vec::new();
+    for (lane, trunk) in trunks.iter().enumerate() {
+        for &step in &trunk.steps {
+            let Some(first) = partners[step] else {
+                continue;
+            };
+            let Some(partner) = trunk_of(first) else {
+                continue;
+            };
+            let down = into[step] > from[step];
+            let above = from[step] < from[first] && into[step] < into[first];
+            let below = from[step] > from[first] && into[step] > into[first];
+            if lane != partner && down == (into[first] > from[first]) && (above || below) {
+                glued.push((lane, partner, above == down));
+            }
+        }
+    }
+    glued
 }
 
 /// A straight part of a path in one corridor. A level part is at the height
@@ -726,13 +922,16 @@ fn places_across(size: Size, placed: &[(Point, Size)], others: &[Line]) -> Vec<f
 
 /// The trunks of one corridor, in the order of their items.
 fn trunks(net: &Net, steps: &[usize], from: &[f64], into: &[f64]) -> Vec<Trunk> {
-    let mut by_item: BTreeMap<usize, Trunk> = BTreeMap::new();
+    // The steps that leave one item at one height share a trunk. A step of a
+    // lane leaves at a height of its own.
+    let mut by_item: BTreeMap<(usize, u64), Trunk> = BTreeMap::new();
     for &step in steps {
         let (y, end) = (from[step], into[step]);
         if y - end == 0.0 {
             continue;
         }
-        let trunk = by_item.entry(net.steps[step].0).or_insert(Trunk {
+        let key = (net.steps[step].0, y.to_bits());
+        let trunk = by_item.entry(key).or_insert(Trunk {
             y,
             steps: Vec::new(),
             top: y,
@@ -869,7 +1068,16 @@ fn shift(
 /// fewest lines when it stands before the rest. Two neighbours of the row
 /// then exchange their places where that removes a crossing. A trunk then
 /// takes the first track after every trunk of the row that is beside it.
-fn tracks(trunks: &[Trunk], into: &[f64], free: &[bool]) -> Vec<usize> {
+///
+/// A trunk of a lane in `glued`, from [`beside_lanes`], does not wait: it
+/// stands next to the trunk that it runs beside, so the two lines of the
+/// lanes cross the same lines as one line would.
+fn tracks(
+    trunks: &[Trunk],
+    into: &[f64],
+    free: &[bool],
+    glued: &[(usize, usize, bool)],
+) -> Vec<usize> {
     let within = |y: f64, trunk: &Trunk| trunk.top < y && y < trunk.bottom;
     // The crossings of two trunks when `left` has the lower track: the line
     // from the item of `right` crosses `left`, and each line from `left` to
@@ -889,20 +1097,39 @@ fn tracks(trunks: &[Trunk], into: &[f64], free: &[bool]) -> Vec<usize> {
         crossings(a, b).cast_signed() - crossings(b, a).cast_signed()
     };
 
+    let count = trunks.len();
+    // A trunk of a lane that a step of another trunk ties to an order waits
+    // like any other trunk, so that every tie holds, and so does a lane
+    // beside a lane, so that each glued trunk has a place in the row. Such a
+    // lane can cross the line that it runs beside.
+    let lanes: Vec<usize> = glued.iter().map(|&(lane, ..)| lane).collect();
+    let free_of_ties = |lane: usize, partner: usize| {
+        (0..count)
+            .filter(|&other| other != lane && other != partner)
+            .all(|other| {
+                before(&trunks[other], &trunks[lane], into, free).is_none()
+                    && before(&trunks[lane], &trunks[other], into, free).is_none()
+            })
+    };
+    let mut beside_of: Vec<Option<(usize, bool)>> = vec![None; count];
+    for &(lane, partner, after) in glued {
+        if beside_of[lane].is_none() && !lanes.contains(&partner) && free_of_ties(lane, partner) {
+            beside_of[lane] = Some((partner, after));
+        }
+    }
+    let mut waiting: Vec<usize> = (0..count).filter(|&t| beside_of[t].is_none()).collect();
     // The key of each waiting trunk against every other waiting trunk. A
     // trunk that leaves the row takes its part out of each key, so a key is
     // not counted again for each place of the row.
-    let count = trunks.len();
     let mut held = vec![0; count];
     let mut costs = vec![0_isize; count];
-    for trunk in 0..count {
-        for other in (0..count).filter(|&other| other != trunk) {
+    for &trunk in &waiting {
+        for &other in waiting.iter().filter(|&&other| other != trunk) {
             held[trunk] += holds(other, trunk);
             costs[trunk] += cost(trunk, other);
         }
     }
     let mut row: Vec<usize> = Vec::new();
-    let mut waiting: Vec<usize> = (0..count).collect();
     while !waiting.is_empty() {
         let key = |&trunk: &usize| (held[trunk], costs[trunk], trunks[trunk].y);
         let next = (0..waiting.len())
@@ -939,6 +1166,18 @@ fn tracks(trunks: &[Trunk], into: &[f64], free: &[bool]) -> Vec<usize> {
             }
         }
     }
+    let beside_of = &beside_of;
+    let next_to = |trunk: usize, after: bool| {
+        let lanes = 0..count;
+        lanes.filter(move |&lane| beside_of[lane] == Some((trunk, after)))
+    };
+    let mut glued_row = Vec::with_capacity(count);
+    for &trunk in &row {
+        glued_row.extend(next_to(trunk, false));
+        glued_row.push(trunk);
+        glued_row.extend(next_to(trunk, true));
+    }
+    let row = glued_row;
     let mut track = vec![0; trunks.len()];
     for (at, &trunk) in row.iter().enumerate() {
         track[trunk] = row[..at]

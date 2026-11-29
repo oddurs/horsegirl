@@ -25,8 +25,11 @@ pub enum Kind {
     /// A link crosses the border of a group that holds one of its ends more
     /// than once, or leaves a group that holds both of its ends.
     LinkOnGroup,
-    /// Two links with no end in common lie on each other, so that the picture
-    /// shows a link that the file does not state.
+    /// Two links lie on each other, so that the picture shows a link that the
+    /// file does not state, or one line for two links. Two links with one end
+    /// in common can share the line at that end, but two links between the
+    /// same two things cannot: `a -> b` and `b -> a` on one line read as one
+    /// link.
     Links,
     /// A label overlaps the box of a thing that it does not name.
     LabelOnThing,
@@ -134,8 +137,9 @@ pub fn overlaps(scene: &Scene) -> Vec<Overlap> {
     for (index, &(i, a)) in links.iter().enumerate() {
         for &(j, b) in &links[index + 1..] {
             let apart = a.of.iter().all(|name| !b.of.contains(name));
+            let same = a.of == b.of || a.of.iter().rev().eq(b.of.iter());
             let on = |(p, q): (Point, Point)| parts(&b.points).any(|part| lie_on((p, q), part));
-            if apart && parts(&a.points).any(on) {
+            if (apart || same) && parts(&a.points).any(on) {
                 report(Kind::Links, i, j);
             }
         }
