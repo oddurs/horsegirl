@@ -1094,40 +1094,49 @@ fn a_move_that_changes_no_rank_counts_toward_the_limit() {
     assert!(faults.is_empty(), "{faults:#?}");
 }
 
-// links from a node to itself. The diagrams above cannot reach every order
-// of groups, and a wrong order would stop the place phase.
+/// A graph from a fixed sequence of numbers, with loops, nested groups, labels
+/// and links from a node to itself, and the text of each label. At scale 1 it
+/// has up to 24 nodes, 47 links and 5 groups, and `scale` multiplies each of
+/// those limits.
+fn generated(next: &mut impl FnMut(usize) -> usize, scale: usize) -> (Graph, Vec<Option<String>>) {
+    let groups: Vec<Group> = (0..next(6 * scale))
+        .map(|g| Group {
+            parent: (g > 0 && next(2) == 0).then(|| next(g)),
+            width: 40.0 * f64::from(u8::try_from(next(8)).unwrap()),
+        })
+        .collect();
+    let count = 1 + next(24 * scale);
+    let nodes: Vec<Node> = (0..count)
+        .map(|_| Node {
+            width: 40.0 + 10.0 * f64::from(u8::try_from(next(12)).unwrap()),
+            height: 36.0,
+            group: (!groups.is_empty() && next(3) > 0).then(|| next(groups.len())),
+        })
+        .collect();
+    let links = between_nodes((0..next(2 * count)).map(|_| (next(count), next(count))));
+    let texts: Vec<Option<String>> = (0..links.len())
+        .map(|_| (next(3) == 0).then(|| "word ".repeat(1 + next(4))))
+        .collect();
+    let graph = Graph {
+        nodes,
+        groups,
+        links,
+        labels: texts
+            .iter()
+            .map(|text| text.as_ref().map(|text| measure(text, STYLE)))
+            .collect(),
+    };
+    (graph, texts)
+}
+
+// 300 generated graphs. The diagrams above cannot reach every order of
+// groups, and a wrong order would stop the place phase.
 #[test]
 fn no_generated_graph_has_a_fault() {
     let mut next = sequence(7);
     let mut crossed = Vec::new();
     for round in 0..300 {
-        let groups: Vec<Group> = (0..next(6))
-            .map(|g| Group {
-                parent: (g > 0 && next(2) == 0).then(|| next(g)),
-                width: 40.0 * f64::from(u8::try_from(next(8)).unwrap()),
-            })
-            .collect();
-        let count = 1 + next(24);
-        let nodes: Vec<Node> = (0..count)
-            .map(|_| Node {
-                width: 40.0 + 10.0 * f64::from(u8::try_from(next(12)).unwrap()),
-                height: 36.0,
-                group: (!groups.is_empty() && next(3) > 0).then(|| next(groups.len())),
-            })
-            .collect();
-        let links = between_nodes((0..next(2 * count)).map(|_| (next(count), next(count))));
-        let texts: Vec<Option<String>> = (0..links.len())
-            .map(|_| (next(3) == 0).then(|| "word ".repeat(1 + next(4))))
-            .collect();
-        let graph = Graph {
-            nodes,
-            groups,
-            links,
-            labels: texts
-                .iter()
-                .map(|text| text.as_ref().map(|text| measure(text, STYLE)))
-                .collect(),
-        };
+        let (graph, texts) = generated(&mut next, 1);
         let picture = layout(&graph, None);
         let faults = faults(&graph, &picture);
         assert!(faults.is_empty(), "graph {round}: {faults:#?}\n{graph:#?}");
@@ -1146,6 +1155,71 @@ fn no_generated_graph_has_a_fault() {
     // In graph 17 a line runs 7 px from the label through the whole corridor,
     // and the band of a group name is above it: item 0176 has that.
     assert!(crossed.len() <= 1, "{crossed:#?}");
+}
+
+// Item 0155 measures the pass search with this test. Run it in a release
+// build, with the scale, the count of graphs and the runs of each graph in
+// the environment:
+//
+//     HORSEGIRL_SCALE=4 HORSEGIRL_GRAPHS=200 HORSEGIRL_RUNS=5 cargo test --release \
+//         -p horsegirl-core --test layout pass_search_timings -- --ignored --nocapture
+//
+// The time of a graph is the least of its runs, because other work on the
+// machine only adds time. The test reads the clock, so it is ignored: a
+// time is not the same on every run.
+#[test]
+#[ignore = "a measure for a release build, not a check"]
+fn pass_search_timings() {
+    let read = |name: &str, default: usize| {
+        std::env::var(name).map_or(default, |value| value.parse().unwrap())
+    };
+    let (scale, graphs) = (read("HORSEGIRL_SCALE", 1), read("HORSEGIRL_GRAPHS", 200));
+    let runs = read("HORSEGIRL_RUNS", 5);
+    let mut next = sequence(1);
+    let mut times = Vec::new();
+    let (mut passes, mut with_pass, mut crossed) = (0, 0, 0);
+    let mut slowest = (std::time::Duration::ZERO, 0, (0, 0, 0));
+    for round in 0..graphs {
+        let (graph, texts) = generated(&mut next, scale);
+        let size = (graph.nodes.len(), graph.links.len(), graph.groups.len());
+        let picture = layout(&graph, None);
+        let time = (0..runs)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                std::hint::black_box(layout(&graph, None));
+                start.elapsed()
+            })
+            .min()
+            .unwrap();
+        if time > slowest.0 {
+            slowest = (time, round, size);
+        }
+        times.push(time);
+        crossed += crossings(&picture);
+        let through = through_groups(&named(graph, texts), &picture).len();
+        passes += through;
+        with_pass += usize::from(through > 0);
+    }
+    times.sort();
+    let at = |share: usize| times[(times.len() - 1) * share / 100];
+    println!("| scale | nodes, links, groups up to | graphs | runs | median | 90 % | slowest |");
+    println!("| --- | --- | --- | --- | --- | --- | --- |");
+    println!(
+        "| {scale} | {}, {}, {} | {graphs} | {runs} | {:.2?} | {:.2?} | {:.2?} |",
+        24 * scale,
+        48 * scale - 1,
+        6 * scale - 1,
+        at(50),
+        at(90),
+        slowest.0,
+    );
+    let (time, round, (nodes, links, groups)) = slowest;
+    println!(
+        "\nslowest: graph {round}, {nodes} nodes, {links} links, {groups} groups, {time:.2?}\n"
+    );
+    println!("| graphs | passes | graphs with a pass | crossings |");
+    println!("| --- | --- | --- | --- |");
+    println!("| {graphs} | {passes} | {with_pass} | {crossed} |");
 }
 
 // From the second review of the exchange of neighbours. The order phase
