@@ -14,6 +14,16 @@ Gemini Service -> Google Gemini API: chat
 Chat Routes -> MongoDB: save messages
 Knowledge CLI -> Knowledge Base Service
 Knowledge CLI -> Graph Knowledge Service
+Chat Routes { note: /api/chat/auth /api/chat/guest }
+Embedding Service { note: gemini-embedding-001 }
+Gemini Service { note: Prompt Assembly + LLM + Hybrid Retrieval }
+Google Gemini API { note: Embeddings + Chat + Entity Extraction }
+Graph Knowledge Service { note: Entity Extraction + Graph Retrieval }
+Knowledge Base Service { note: Chunking + Vector Retrieval }
+Knowledge CLI { note: "REPL · Upsert · Sync graph:status · graph:rebuild" }
+MongoDB { note: Sources + Conversations }
+Neo4j AuraDB { note: Knowledge Graph }
+Pinecone { note: Vector Index }
 
 Frontend (React + Vite) { Chat UI, API Client }
 Backend (Express + TypeScript) { Chat Routes, Gemini Service, Knowledge Base Service, Graph Knowledge Service, Embedding Service, Knowledge CLI }

@@ -1,4 +1,6 @@
 src1 -> tx1: float stream signal
+src1 { note: "Signal Source Output Type: float Waveform: Sine Frequency: 1 kHz Amplitude: 1.0" }
+tx1 { note: "TCP Sink Address: 127.0.0.1 Port: 8010 Client Mode: True Output Type: float" }
 
 ⚡ Signal Sources { src1 }
 ↗ Signal Sinks { tx1 }

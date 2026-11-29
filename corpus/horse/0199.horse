@@ -4,6 +4,13 @@ Snapshot Engine -> "GraphState: 'knowledge'": reads all
 Snapshot Engine -> "GraphState: 'users'": reads all
 Write-Ahead Log -> "GraphState: 'knowledge'": recovery replay
 Snapshot Engine -> "GraphState: 'knowledge'": recovery restore
+AdjacencyStore { note: "• forward: HashMap • backward: HashMap • edge_meta: HashMap • pair_index: HashMap<(Src,Tgt), SmallVec> • node_bitmap: RoaringTreemap" }
+PropertyStore { note: "• node_properties: HashMap> • edge_properties: HashMap> • property_index: HashMap>>" }
+Snapshot Engine { note: "• Full state serialization (bincode) • SnapshotMeta: timestamp, version, checksum • Interval: 3600s default" }
+StringInterner { note: • label ↔ LabelId (u16) • property_key ↔ PropertyKeyId (u16) }
+TextIndex (BM25) { note: • inverted index • term frequencies • document lengths }
+VectorIndex (HNSW) { note: "• usearch Index (m=16, ef=200) • node ↔ key bidirectional maps • raw vectors: HashMap>" }
+Write-Ahead Log { note: "• Append-only file • [u32 len][bincode entry] • CRC32 per entry • Sync: Always / EverySecond / Never" }
 
 Engine (RwLock>>>) { "GraphState: 'knowledge'", "GraphState: 'users'" }
 "GraphState: 'knowledge'" { AdjacencyStore, PropertyStore, VectorIndex (HNSW), TextIndex (BM25), StringInterner }

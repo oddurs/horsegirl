@@ -1172,6 +1172,8 @@ mod convert {
 
     use horsegirl_core::check::check;
     use horsegirl_core::diagnostic::Severity;
+    use horsegirl_core::model::lower;
+    use horsegirl_core::syntax::parse;
 
     fn run(args: &[&str], input: &str) -> Output {
         super::run(&[&["convert"], args].concat(), input)
@@ -1199,6 +1201,7 @@ mod convert {
         assert_eq!(paths.len(), 239);
         let bless = std::env::var_os("HORSEGIRL_BLESS").is_some();
         let mut stale = Vec::new();
+        let mut notes = 0;
         for path in &paths {
             let out = run(&[path.to_str().unwrap()], "");
             assert_eq!(out.status.code(), Some(0), "{}", path.display());
@@ -1208,6 +1211,12 @@ mod convert {
                 .filter(|d| d.severity() == Severity::Error)
                 .collect();
             assert!(errors.is_empty(), "{}: {errors:?}", path.display());
+            // A fact written with the wrong quotes would not parse as one note.
+            for thing in lower(&parse(&horse).tree).things {
+                let own: Vec<_> = thing.facts.iter().filter(|f| f.key == "note").collect();
+                assert!(own.len() <= 1, "{}: {}", path.display(), thing.name);
+                notes += own.len();
+            }
             let stem = path.file_stem().unwrap().to_str().unwrap();
             let written = root().join(format!("corpus/horse/{stem}.horse"));
             if bless {
@@ -1216,6 +1225,9 @@ mod convert {
                 stale.push(stem.to_owned());
             }
         }
+        // SPIKE-17 counts 169 names with a line break that need quotes. The
+        // 686 notes are all the labels with a second line that holds text.
+        assert_eq!(notes, 686);
         assert!(
             stale.is_empty(),
             "corpus/horse differs from convert for {stale:?}; run HORSEGIRL_BLESS=1 cargo test -p horsegirl --test cli and commit the files"

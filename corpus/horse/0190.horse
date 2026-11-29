@@ -15,3 +15,14 @@ Verify by observation -> "TWIN CHECK (new in v1.4):"
 "TWIN CHECK (new in v1.4):" -> "Judge pass: every claim"
 Diagnose only. -> "Judge pass: every claim"
 "Judge pass: every claim" -> "Report, outcome first,"
+"Act with forced artifacts:" { note: INTENT (spec vs test) AUTH (outward actions) }
+Diagnose only. { note: Change nothing }
+"Do it, one check," { note: two-sentence report }
+"FIT GATE (new in v1.4):" { note: "where does the answer live?" }
+"Judge pass: every claim" { note: "observed, or relabeled a caveat" }
+Plan artifact. { note: Stop for approval }
+"Report, outcome first," { note: honest caveats }
+"Research it first," { note: then run the loop }
+Say so. No faked rigor. { note: "Ask, or flag low-confidence" }
+"TWIN CHECK (new in v1.4):" { note: "fixed a bug? search the whole project for copies. TWINS: line" }
+"Trivial?" { note: "one file, under 10 lines, no new behavior" }

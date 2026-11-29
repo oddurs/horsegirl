@@ -15,6 +15,13 @@ AWS CloudTrail -> S3 Bucket
 GuardDuty -> VPC Flow Logs
 AWS Config -> VPC Flow Logs
 VPC Flow Logs -> KMS CMK
+Application Load Balancer { note: 🔒 TLS 1.2+ }
+ECS Service { note: 🔒 EBS‑CMK }
+EFS { note: 🔒 KMS }
+S3 Bucket { note: 🔒 KMS }
+SQS Queue { note: 🔒 KMS }
+SSM Parameter { note: 🔒 KMS }
+Secrets Manager { note: 🔒 KMS }
 
 FedRAMP Authorization Boundary { "VPC: fedramp-complex-vpc (10.30.0.0/16)" }
 "VPC: fedramp-complex-vpc (10.30.0.0/16)" { Public Tier - SC-7, Application Tier - Private (AU-2), Data Tier - Encrypted (CM-2), "Security & Compliance - AC-6, AU-2" }

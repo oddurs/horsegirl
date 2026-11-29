@@ -362,9 +362,9 @@ Mermaid and not horsegirl, such as a README on GitHub. Paste the text into a
 fenced `mermaid` block. The flow lens becomes a `flowchart LR`, and
 `show sequence of S` becomes a `sequenceDiagram` of the steps of `S`. Each
 thing has the id `n1` to `nN`, in the order of its first mention, and its
-name as the label. A group becomes a `subgraph`, and a link that is a guess
+name as the label, and a `note` fact as a second line of it. A group becomes a `subgraph`, and a link that is a guess
 becomes `-.->`. The file goes beside the source with the extension `.mmd`, or
-`<stem>-<lens>.mmd` for each `show` line. A `-x` rule, a fact, a citation,
+`<stem>-<lens>.mmd` for each `show` line. A `-x` rule, a fact other than `note`, a citation,
 and an `at depth` or `where` clause have no Mermaid form: each gives `W0602`, which
 names its line, and the block leaves it out. Any other lens gives `E0601` and
 exits 1. `--theme` cannot join `--to mermaid`.
@@ -387,7 +387,10 @@ to `OUT`. `convert` reads a file as Mermaid only when it ends in `.mmd`, or
 with `--from mermaid`. Any other file exits 2.
 
 - A node label becomes a name. The first line of a label that holds text is
-  the name. Entities are decoded, and HTML tags and icons are removed.
+  the name. Entities are decoded, and HTML tags and icons are removed. The
+  other lines become one `note` fact on the thing, as in
+  `api { note: "django :8000" }`. A name or a note that holds `,` `:` `{` `}`
+  `@` or `->` is written in quotes.
 - A node with no label takes its id as its name.
 - Two nodes that share a label are two things. The second has its id after
   the name, as in `true T2`. A node with the name of its subgraph, and a name

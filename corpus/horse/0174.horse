@@ -18,6 +18,20 @@ AIProvider -> OpenAI
 AIProvider -> RuleBased
 Scheme -> PostgreSQL / Embedded H2
 Document DR -> PostgreSQL / Embedded H2
+AIProvider { note: «interface» }
+DigiLocker { note: Service }
+Document { note: Service }
+Document DR { note: Repository }
+Eligibility { note: Service }
+Explanation { note: Service }
+Farmer { note: Service }
+OpenAI { note: Provider }
+Profile { note: Service }
+RuleBased { note: Provider }
+Scheme { note: Repository }
+🇮🇳 DigiLocker Partner API { note: "(eAadhaar, Caste, Income Certs)" }
+🌾 PM-KISAN & State Land Portals { note: "(7/12 Extract, KCC, DBT)" }
+📱 Android App { note: Kotlin + Jetpack Compose }
 
 Citizen Frontend { 📱 Android App }
 JanSaarthi Ktor Backend (Port 8080) { Routes & API Layer, Profile, DigiLocker, Farmer, Eligibility, Document, Explanation, 🇮🇳 DigiLocker Partner API, 🌾 PM-KISAN & State Land Portals, Scheme, Document DR, AIProvider, OpenAI, RuleBased, PostgreSQL / Embedded H2 }

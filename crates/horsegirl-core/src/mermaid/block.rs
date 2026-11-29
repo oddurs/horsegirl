@@ -55,8 +55,17 @@ pub fn blocks(source: &str) -> Result<Blocks, Diagnostic> {
             ),
         ));
     }
+    // Only the flowchart writer puts a `note` into a label.
+    let flow_drawn = model.shows.is_empty() || model.shows.iter().any(|show| show.lens == "flow");
     for span in found.facts {
         let text = source[span.clone()].trim();
+        let is_note = text
+            .split(':')
+            .next()
+            .is_some_and(|key| key.trim() == "note");
+        if is_note && flow_drawn {
+            continue;
+        }
         diagnostics.push(warning(
             span,
             format!(
@@ -328,6 +337,18 @@ fn id(thing: ThingId) -> String {
     format!("n{}", thing + 1)
 }
 
+/// The label of a thing: its name, then each `note` fact on a line of its
+/// own, which `convert` reads back as a `note` (item 121).
+fn label(model: &Model, thing: ThingId) -> String {
+    let found = &model.things[thing];
+    let mut out = escape(&found.name);
+    for fact in found.facts.iter().filter(|fact| fact.key == "note") {
+        out.push_str("<br/>");
+        out.push_str(&escape(&fact.value));
+    }
+    format!("\"{out}\"")
+}
+
 /// `text` in Mermaid double quotes. Mermaid reads `#name;` as a character,
 /// and its labels are HTML, so each character that Mermaid or `convert`
 /// would read as markup is written as an entity.
@@ -390,7 +411,7 @@ fn flowchart(model: &Model, edges: &[Edge], heads: &[usize]) -> String {
     }
     for (thing, found) in model.things.iter().enumerate() {
         if found.parent.is_none() && !groups.contains(&thing) {
-            let _ = writeln!(out, "  {}[{}]", id(thing), quote(&found.name));
+            let _ = writeln!(out, "  {}[{}]", id(thing), label(model, thing));
         }
     }
     for edge in edges {
@@ -420,7 +441,7 @@ struct Flow<'m, F> {
 impl<F: Fn(ThingId) -> bool> Flow<'_, F> {
     fn subgraph(&self, group: ThingId, depth: usize, out: &mut String) {
         let indent = "  ".repeat(depth);
-        let name = quote(&self.model.things[group].name);
+        let name = label(self.model, group);
         let _ = writeln!(out, "{indent}subgraph {} [{name}]", id(group));
         for &inner in self.order {
             if self.model.things[inner].parent != Some(group) {
@@ -437,7 +458,7 @@ impl<F: Fn(ThingId) -> bool> Flow<'_, F> {
             .into_iter()
             .filter(|part| !self.groups.contains(part));
         for thing in in_place(self.model, things.collect()) {
-            let name = quote(&self.model.things[thing].name);
+            let name = label(self.model, thing);
             let _ = writeln!(out, "{indent}  {}[{name}]", id(thing));
         }
         let _ = writeln!(out, "{indent}end");
@@ -589,6 +610,21 @@ mod tests {
         );
         let text = flow(source);
         assert!(!text.contains("n3 -") && !text.contains("> n3"), "{text}");
+    }
+
+    #[test]
+    fn a_note_is_a_second_line_of_the_label_and_comes_back() {
+        let source = "api -> db\napi { note: \"django :8000\" }\n";
+        assert_eq!(warnings(source), []);
+        let text = flow(source);
+        assert!(text.contains("n1[\"api<br/>django :8000\"]"), "{text}");
+        assert_eq!(convert(&text).unwrap().text, source);
+    }
+
+    #[test]
+    fn a_note_in_a_sequence_block_warns() {
+        let source = "story S { Web -> API: POST /x }\nWeb { note: \"front end: react\" }\nshow sequence of S\n";
+        assert_eq!(warnings(source), [("W0602", 2)]);
     }
 
     #[test]

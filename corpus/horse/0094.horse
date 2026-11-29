@@ -5,3 +5,11 @@ Merged model -> convert_hf_to_gguf.py
 convert_hf_to_gguf.py -> model.gguf
 model.gguf -> quantize
 quantize -> model-q4_k_m.gguf
+Base model { note: 16 GB HuggingFace }
+LoRA adapter { note: ~80 MB }
+Merged model { note: 16 GB }
+convert_hf_to_gguf.py { note: llama.cpp conversion }
+merge_adapter.py { note: merge LoRA into base }
+model-q4_k_m.gguf { note: 4.5 GB ✓ }
+model.gguf { note: 16 GB F16 }
+quantize { note: Q4_K_M }

@@ -11,6 +11,8 @@ table_value_gen -> simple_value_gen
 simple_key_gen -> simple_entry_gen
 simple_value_gen -> simple_entry_gen
 simple_entry_gen -> simple_document_gen
+bare_key_gen { note: "a-z, 0-9, -, _" }
+complex_key_gen { note: "spaces, dots, quotes, etc." }
 
 Key Generators { bare_key_gen, simple_key_gen, complex_key_gen }
 Value Generators { string_value_gen, integer_value_gen, boolean_value_gen, string_array_value_gen, integer_array_value_gen, boolean_array_value_gen, table_value_gen }

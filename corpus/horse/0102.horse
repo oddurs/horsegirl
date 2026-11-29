@@ -8,6 +8,8 @@ Frontend Node -> Virtual Router
 DB Proxy Node -> Database: Connection Pool
 Backend Node -> X-Ray: Traces
 Canary Node -> X-Ray: Traces
+Backend Node { note: 90% Traffic }
+Canary Node { note: 10% Traffic }
 
 App Mesh { Backend Services, Virtual Gateway, Virtual Router, Virtual Service, Frontend Node, DB Proxy Node }
 Backend Services { Backend Node, Canary Node }

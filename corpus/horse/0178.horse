@@ -17,6 +17,9 @@ GD32F427VGT6 -> Jieli BT: UART4
 Jieli BT -> GD32F427VGT6: UART4
 GD32F427VGT6 -> Buzzer: TIM14 PA7
 GD32F427VGT6 -> Generator: "DAC0 PA4, TIM12 PB14"
+"Gain: 4051" { note: + op amp }
+Output { note: stage }
+Relay /50 { note: + AC/DC }
 
 Scope { CHA, Relay /50, "Gain: 4051", 3PA1030 }
 Generator { SGM3157, Output, GEN }

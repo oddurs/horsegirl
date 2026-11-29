@@ -2,6 +2,12 @@ NB-IoT -> In-band
 NB-IoT -> Guard-band
 NB-IoT -> Standalone
 eMTC -> In-band
+EC-GSM-IoT { note: 200 kHz Release 13 Limited deployment }
+Guard-band { note: LTE guard band }
+In-band { note: Within LTE carrier }
+NB-IoT { note: Cat-NB1/NB2 180 kHz Release 13/14 }
+Standalone { note: Dedicated carrier e.g. refarmed GSM }
+eMTC { note: Cat-M1/M2 1.4 MHz Release 13/14 }
 
 3GPP LPWAN Family { NB-IoT, eMTC, EC-GSM-IoT }
 Network Modes { In-band, Guard-band, Standalone }

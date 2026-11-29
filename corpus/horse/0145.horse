@@ -8,6 +8,15 @@ src/guardrails.c -> src/elevator.c: uses Elevator type and helpers
 web/app.js -> src/web_server.c: HTTP state and command API
 build.ps1 / Makefile / CMakeLists.txt -> src/web_server.c: compiles and links
 build.ps1 / Makefile / CMakeLists.txt -> src/simulation.c: compiles and links
+build.ps1 / Makefile / CMakeLists.txt { note: C executable build definitions }
+src/elevator.c { note: include/elevator.h Elevator types and state-machine API }
+src/guardrails.c { note: include/guardrails.h GuardrailStatus and safety API }
+src/simulation.c { note: "include/simulation.h Passenger dispatch, capacity and state JSON" }
+src/web_server.c { note: "HTTP routes, validation and clock Includes simulation.h" }
+web/app.css { note: Layout and component styles }
+web/app.js { note: "Shared state, commands and rendering" }
+web/assets/agenticai-logo.png { note: Supplied logo }
+web/index.html { note: Dashboard structure and controls }
 
 Browser modules { web/index.html, web/app.js, web/app.css, web/assets/agenticai-logo.png }
 C backend modules { src/web_server.c, src/simulation.c, src/elevator.c, src/guardrails.c }

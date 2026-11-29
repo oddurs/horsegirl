@@ -3,3 +3,8 @@ Recording rules -> Classify nodes
 Classify nodes -> Descheduler
 Descheduler -> Live migration
 Live migration -> Metrics
+Classify nodes { note: over / appropriately / under utilized }
+Descheduler { note: Evict VMs from pressured nodes }
+Live migration { note: to healthier nodes }
+Metrics { note: "Where memory lives, how hard nodes are pressed" }
+Recording rules { note: Derive tier utilization and pressure signals }

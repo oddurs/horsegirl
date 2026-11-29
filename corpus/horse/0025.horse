@@ -12,6 +12,17 @@ JSON file cache -> Background sync job — jobs/
 atlassianFetch -> Jira Server / DC: Bearer PAT
 atlassianFetch -> Bitbucket Server / DC: Bearer PAT
 AI insights — AI/skills/ -> LLM provider (optional): only if AI_INSIGHTS_ENABLED numeric aggregates only
+AI insights — AI/skills/ { note: rule-based baseline (always) + optional LLM narrative }
+Background sync job — jobs/ { note: scheduled parallel batch prewarm }
+Bitbucket Server / DC { note: (on-prem) }
+Business logic — backend/metrics/ { note: "cycleTime · reviewDepth · workType codeQuality · specMetrics · aggregator (pure, deterministic, unit-tested)" }
+HTTP layer — api/ { note: routes · middleware · hooks · guardrails }
+JSON file cache { note: + SQLite app-store (better-sqlite3) }
+Jira Server / DC { note: (on-prem) }
+LLM provider (optional) { note: Anthropic / OpenAI / Gemini }
+React + Vite SPA { note: "frontend/ Recharts dashboard, Sync Jobs UI" }
+apiKeyAuth · rateLimiter · sanitiser { note: helmet · CORS allowlist · 64KB body cap }
+atlassianFetch { note: bounded-concurrency semaphore + retry + typed errors }
 
 Client { Engineering Manager / Developer, React + Vite SPA }
 Node / Express backend { HTTP layer — api/, apiKeyAuth · rateLimiter · sanitiser, Business logic — backend/metrics/, AI insights — AI/skills/, Background sync job — jobs/ }

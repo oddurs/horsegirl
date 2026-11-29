@@ -4,3 +4,7 @@ Simplify -> Substitute
 Substitute -> Is Expression
 Is Expression -> Prioritize: No
 Is Expression -> Done!: Yes
+Is Expression { note: "Single Atomic Value?" }
+Prioritize { note: (Highest-Priority Subexpression) }
+Simplify { note: (Use Truth Table) }
+Substitute { note: (Replace with Atomic Value) }

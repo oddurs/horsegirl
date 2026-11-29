@@ -5,3 +5,7 @@ Sentence-BERT -> 384-dim embedding
 Feature vector -> Concatenate
 Concatenate -> XGBoost classifier
 XGBoost classifier -> Conversion probability 0-1
+"Lead text: notes, email" { note: "threads, job title" }
+Sentence-BERT { note: all-MiniLM-L6-v2 }
+XGBoost classifier { note: trained on won/lost deals }
+"lead_features table:" { note: engagement + firmographic }

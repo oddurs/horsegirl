@@ -1,3 +1,6 @@
 User Config -> AgentProfile: "device_id, server_url capabilities, metadata"
 AIP Registration -> AgentProfile: "platform, registration_time"
 Device Telemetry -> AgentProfile: "system_info, features"
+AIP Registration { note: Service Manifest }
+Device Telemetry { note: DeviceInfoProvider }
+User Config { note: devices.yaml }

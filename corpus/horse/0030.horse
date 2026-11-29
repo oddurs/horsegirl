@@ -6,7 +6,7 @@ EasyStart Timer -> D5S brain + pump: yellow wake
 Shore or PROwatt SW -> 9009 · SHORE / INVERTER
 9009 · SHORE / INVERTER -> Paneltronics WATER HEATER
 Paneltronics WATER HEATER -> 750 W element
-Master Off stops 12 V heat call
+Master Off stops 12 V heat call { note: Master Off does not cut WATER HEATER }
 
 12 V · diesel heat + fans { House battery, D5S brain + pump, Master Off / On, EasyStart Timer, Fan dial }
 120 V · Isotemp chamber only { Shore or PROwatt SW, 9009 · SHORE / INVERTER, Paneltronics WATER HEATER, 750 W element }

@@ -4,3 +4,9 @@ extract_outlook.py -> attachments/
 extract_outlook.py -> summary.csv
 Maildir/cur/ -> emailindex/ingest.py
 emailindex/ingest.py -> emails.db
+Maildir/cur/ { note: 107K+ .eml files }
+Outlook 15 Profile { note: .olk15Message .olk15MsgSource .olk15MsgAttachment Outlook.sqlite }
+attachments/ { note: detached files }
+emails.db { note: SQLite + FTS5 + vectors }
+extract_outlook.py { note: 3-phase extraction }
+summary.csv { note: metadata index }

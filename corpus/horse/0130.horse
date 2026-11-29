@@ -14,6 +14,18 @@
 "🖼️ Modality 2: Image" -> 📦 Training Dataset
 "🔊 Modality 3: Audio" -> 📦 Training Dataset
 📦 Training Dataset -> 💾 JSON Output
+✅ Answer + CoT { note: It is a Polyrhythm because 3 notes over 2 beats... }
+❓ Question { note: "What rhythm pattern appears in measure 3?" }
+🎨 Multi-Modal Renderer { note: Format Conversion }
+🎵 AnalyzedMusicPiece { note: Structured Representation }
+💭 QA Generator { note: Chain-of-Thought Logic }
+💾 JSON Output { note: "━━━━━━━━━━━━━ { input_modality: [...], question: '...', answer: '...', reasoning: '...' }" }
+📄 Raw Musical Score { note: (ABC/MusicXML) }
+"📋 Modality 1: Text" { note: ABC Notation Code }
+"🔊 Modality 3: Audio" { note: MIDI/WAV File }
+🔍 Score Parser { note: music21 Engine }
+"🖼️ Modality 2: Image" { note: Sheet Music PNG }
+🧠 Music Knowledge Base (MKB) { note: ━━━━━━━━━━━━━━━━━━━━━ • Polyrhythms • Counterpoint • Harmony Analysis • Texture Patterns • Syncopation Events }
 
 🌟 The Verifiable Truth { 🧠 Music Knowledge Base (MKB) }
 ⚙️ Synthesis Layer { 💭 QA Generator, 🎨 Multi-Modal Renderer }

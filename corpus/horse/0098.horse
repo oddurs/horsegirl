@@ -9,3 +9,14 @@ Assemble chunks -> Extract entities
 Extract entities -> Write to Neo4j
 Raw Text -> Save to MongoDB
 Batch upsert -> Update chunkCount
+Assemble chunks { note: 240-900 chars + 160 overlap }
+Batch upsert { note: 50 vectors per batch }
+Extract entities { note: "Gemini (batched, 5 chunks/call)" }
+Generate embeddings { note: 768-d per chunk }
+Normalize { note: line endings + whitespace }
+Pinecone { note: 'knowledge' namespace }
+Raw Text { note: (file or paste) }
+Save to MongoDB { note: KnowledgeSource }
+Split paragraphs { note: (double newline) }
+Split sentences { note: "regex: /(?<=[.!?])\\s+(?=[A-Z0-9])/" }
+Write to Neo4j { note: Document + Chunk + Entity nodes }

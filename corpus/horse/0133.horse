@@ -13,6 +13,11 @@ Channels norms -> Sources
 Memory Inline+Spill -> Harness Router Session
 Memory Inline+Spill -> Harness Worker Session
 Speculate deliver gate -> Assignments
+Harness Router Session { note: 轻量模型 / Sequence Point }
+Harness Worker Session { note: 强模型 / 无直接用户 I/O }
+Ingress { note: Fast Path + Slow Path }
+Memory Inline+Spill { note: read_object Chain of Recall }
+Watchdog Session { note: timer Control Loop }
 
 Sources { CLI Source, Feishu IM, GitHub }
 Engine — sole writer { Intake, Evals Gate+Assessment, Tickets, Assignments, Replies Outbox, Subscribe fan-out }

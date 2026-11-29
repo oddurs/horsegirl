@@ -28,3 +28,18 @@ Threat Detected -> Plugin Hooks
 Plugin Hooks -> pf Table Update: IP Reputation
 Plugin Hooks -> External Notification: Webhook
 Plugin Hooks -> Log Buffer: Logger
+Alert Only { note: Log + Notify }
+CARP/pfsync { note: Allow Rules }
+Connection Tracker { note: Polls State Table }
+Feature Extraction { note: 13-dim vector per IP }
+Firewall Rules { note: Pass/Block/Drop }
+Geo-IP { note: Country Block/Allow }
+NAT Rules { note: SNAT/DNAT/Masq }
+Permanent Block { note: Add to pf table }
+Plugin Hooks { note: PreRule/PostRule/Connection }
+Rate Limit { note: Overload Tables }
+Rate Limit RATE_LIMIT { note: Overload table }
+TLS { note: MITM RDR }
+Temporary Block { note: Auto-expiry }
+VPN { note: WireGuard/IPsec Allow }
+pf Rule { note: Evaluation }

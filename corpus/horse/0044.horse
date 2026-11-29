@@ -11,3 +11,11 @@ Vision Processor -> Tool Handlers: description
 reachy_mini -> Camera Worker: camera frames
 Motion Control -> reachy_mini: commands
 Tool Handlers -> gpt-realtime API: results
+Camera Worker { note: Frame Buffer + Face Tracking }
+Motion Control { note: Audio Sync + Tracking }
+Tool Handlers { note: "move_head, camera, head_tracking, dance, play_emotion, do_nothing" }
+UI Layer { note: Gradio/Console }
+User { note: Person interacting with system }
+Vision Processor { note: Local VLM (optional) }
+gpt-realtime API { note: Audio+Tool Calls+Vision }
+reachy_mini { note: Robot Control Library }

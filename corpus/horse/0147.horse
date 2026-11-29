@@ -14,3 +14,17 @@
 [3] spec-challenge -> [2] specify: rejected
 [6] design-review -> [5] design: rejected
 [8] plan-review -> [7] plan: rejected
+[0] clarify { note: clarifier }
+[10] verify { note: verifier }
+[11] review { note: reviewer }
+[12] learn { note: learner }
+[13] prepare-next { note: learner }
+[1] discover { note: researcher }
+[2] specify { note: specifier }
+[3] spec-challenge { note: reviewer APPROVAL GATE }
+[4] author { note: content-author }
+[5] design { note: designer }
+[6] design-review { note: reviewer APPROVAL GATE }
+[7] plan { note: planner }
+[8] plan-review { note: reviewer APPROVAL GATE }
+[9] execute { note: executor }

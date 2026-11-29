@@ -4,6 +4,15 @@ Input Modules -> Processing Modules
 Processing Modules -> Storage Module
 Storage Module -> Output Modules
 Paper Discovery -> Reliability Module: Errors
+AI Enrichment { note: "(Summary, Keywords & Research Analysis)" }
+Dead Letter Queue { note: & Health Monitoring }
+Deduplication { note: (SHA-256 Constraint) }
+Digest Generation & { note: Human Approval }
+Paper Discovery { note: (Scheduled API Harvest) }
+Relational & Vector { note: Database Store }
+Semantic RAG Search { note: (Cosine Similarity) }
+Topic Registration { note: (Webhook) }
+Vector Embedding { note: (384-dimensional) }
 
 Input Modules { Topic Registration, Paper Discovery }
 Processing Modules { Deduplication, AI Enrichment, Vector Embedding }

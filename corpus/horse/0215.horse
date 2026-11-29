@@ -2,6 +2,12 @@ Mail table -> Messages/: PathToDataFile →
 Mail_OwnedBlocks -> Message Sources/: links message to source
 Blocks table -> Message Sources/: stores source paths
 Mail_OwnedBlocks -> Message Attachments/: BlockTag=1098151011
+Blocks table { note: "(file paths, content)" }
+Mail table { note: "(PathToDataFile, headers, Message-ID, thread_id)" }
+Mail_OwnedBlocks { note: (join table) }
+Message Attachments/ { note: *.olk15MsgAttachment }
+Message Sources/ { note: *.olk15MsgSource (full MIME) }
+Messages/ { note: *.olk15Message (body only) }
 
 Outlook.sqlite { Mail table, Blocks table, Mail_OwnedBlocks }
 File System { Messages/, Message Sources/, Message Attachments/ }

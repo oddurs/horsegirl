@@ -8,6 +8,13 @@ HSM #1 -> HSM #2: cluster sync
 HSM #2 -> HSM #1: cluster sync
 HSM #2 -> HSM #3 (optional)
 HSM #3 (optional) -> HSM #2
+Client EC2 / EKS { note: 10.20.20.0/24 Client SDK 5 }
+HSM #1 { note: ENI 10.20.10.15 }
+HSM #2 { note: ENI 10.20.11.22 }
+HSM #3 (optional) { note: ENI 10.20.12.31 }
+Private subnet { note: 10.20.10.0/24 }
+Private subnet SNB { note: 10.20.11.0/24 }
+Private subnet SNC { note: 10.20.12.0/24 }
 
 VPC 10.20.0.0/16 — Security account { AZ us-east-1a, AZ us-east-1b, AZ us-east-1c, Client EC2 / EKS }
 AZ us-east-1a { Private subnet, HSM #1 }

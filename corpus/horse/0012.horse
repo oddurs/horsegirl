@@ -13,6 +13,15 @@ Entry Block 0 BB0_path -> "Branch Gate: condition Gate1_path"
 "Branch Gate: condition Gate1_path" -> Else/Merge Block 2 BB2_path: false branch
 Then Block 1 BB1_path -> Else/Merge Block 2 BB2_path
 Else/Merge Block 2 BB2_path -> Exit Return Block 3 BB3_path
+Else/Merge Block 2 { note: Dominance Frontier }
+Else/Merge Block 2 BB2_path { note: Dominance Frontier }
+Else/Merge Block 2 BB2_this { note: Dominance Frontier }
+Entry Block 0 { note: "[Cooper idom: entry]" }
+Entry Block 0 BB0_path { note: "[Cooper idom: entry]" }
+Entry Block 0 BB0_this { note: "[Cooper idom: entry]" }
+Then Block 1 { note: Statements Execution }
+Then Block 1 BB1_path { note: Statements Execution }
+Then Block 1 BB1_this { note: Statements Execution }
 
 "Function CFG: state()" { Entry Block 0, "Branch Gate: condition", Then Block 1, Else/Merge Block 2, Exit Return Block 3 }
 "Function CFG: this()" { Entry Block 0 BB0_this, "Branch Gate: condition Gate1_this", Then Block 1 BB1_this, Else/Merge Block 2 BB2_this, Exit Return Block 3 BB3_this }

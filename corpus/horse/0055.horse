@@ -16,6 +16,19 @@ tcp_server_run -> epoll_event_handle
 epoll_event_dispatch -> connection_recv
 epoll_event_dispatch -> connection_create
 epoll_event_handle -> connection_set_state: 查询/修改
+connection_create { note: connection_destroy }
+connection_recv { note: connection_send }
+connection_set_state { note: connection_get_state }
+epoll_event_dispatch { note: 分发到具体handler }
+epoll_event_handle { note: 事件处理总入口 }
+main.c { note: 业务逻辑 }
+on_accept { note: 处理新连接 }
+on_error { note: 处理异常 }
+on_read { note: 处理读事件 }
+on_write { note: 处理写事件 }
+tcp_server_create { note: tcp_server_start }
+tcp_server_run { note: 核心事件循环 }
+tcp_server_send { note: tcp_server_close_connection 业务接口 }
 
 应用层 { main.c }
 tcp_server.h - 全局协调器 { tcp_server_t, tcp_server_create, tcp_server_run, tcp_server_send }

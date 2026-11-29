@@ -2,7 +2,14 @@
 InstallAppLog.f -> InstallAppLog.f P1F
 .jspk -> .jspk PS1
 MainIndex.json -> MainIndex.json PSF
+.jspk { note: 新格式 }
+.jspk PS1 { note: 兼容格式 }
+.jupk { note: JuOS Package Kit }
+.jupk P1 { note: 旧格式 }
+.pjspk { note: 命令行包 }
+InstallAppLog.f { note: 纯文本键值对 }
+MainIndex.json PSF { note: 统一 }
 
 OpenJuOS { .jupk, InstallAppLog.f }
 ProperOS { .jupk P1, .jspk, InstallAppLog.f P1F, MainIndex.json }
-ProperOS2 { .jspk PS1, .pjspk PS2, MainIndex.json PSF }
+ProperOS2 { .jspk PS1, .pjspk, MainIndex.json PSF }

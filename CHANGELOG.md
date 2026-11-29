@@ -7,6 +7,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `horsegirl convert` writes the lines of a Mermaid label after the first as a
+  `note` fact on the thing, as in `api { note: "django :8000" }`. Before, it
+  dropped them.
 - A GitHub Action at the root of the repository checks every `.horse` and
   `.mmd` file and uploads the SVG pictures as the artifact
   `horsegirl-pictures`. A workflow uses it with

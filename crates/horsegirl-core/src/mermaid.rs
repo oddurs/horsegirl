@@ -1148,10 +1148,31 @@ fn plain(raw: &str, first_line: bool) -> String {
     } else {
         text
     };
-    let text = replace_all(&text, " ", break_at);
+    clean(&text)
+}
+
+/// `text` with its breaks, tags and icons removed and its spaces squeezed.
+fn clean(text: &str) -> String {
+    let text = replace_all(text, " ", break_at);
     let text = without_tags(&text);
     let text = replace_all(&text, "", icon_at);
     text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The lines of a raw Mermaid label after the one that [`plain`] takes as
+/// the name, joined by a space. A label of one line has none.
+fn note(raw: &str) -> Option<String> {
+    let text = decode(unquote(raw));
+    let parts = split_breaks(&text);
+    let first = parts
+        .iter()
+        .position(|part| !without_tags(part).trim().is_empty())?;
+    let rest: Vec<_> = parts[first + 1..]
+        .iter()
+        .map(|part| clean(part))
+        .filter(|part| !part.is_empty())
+        .collect();
+    (!rest.is_empty()).then(|| rest.join(" "))
 }
 
 /// A name or a label, in double quotes when a bare one cannot hold it
@@ -1263,11 +1284,43 @@ fn write(chart: &Chart, levels: &BTreeMap<&str, usize>) -> String {
         linked.insert(edge.to.as_str());
     }
     let is_subgraph = |id: &str| chart.subgraphs.iter().any(|(known, _)| known == id);
+    // The other lines of a label are a `note` fact on the thing (item 121).
+    let notes: BTreeMap<&str, String> = chart
+        .subgraphs
+        .iter()
+        .map(|(id, title)| (id.as_str(), Some(title.as_str())))
+        .chain(
+            chart
+                .order
+                .iter()
+                .map(|(id, label)| (id.as_str(), label.as_deref())),
+        )
+        .filter_map(|(id, raw)| Some((id, note(raw?)?)))
+        .collect();
     for (id, _) in &chart.order {
-        if !linked.contains(id.as_str()) && !chart.parent.contains_key(id) && !is_subgraph(id) {
+        // A thing with a note has a line of its own below.
+        if !linked.contains(id.as_str())
+            && !chart.parent.contains_key(id)
+            && !is_subgraph(id)
+            && !notes.contains_key(id.as_str())
+        {
             lines.push(name(id));
         }
     }
+    // The facts go in the order of the names, not of the nodes: `draw --to
+    // mermaid` writes the nodes in another order, and the file must come back
+    // as it was.
+    let mut facts: Vec<_> = notes
+        .iter()
+        .map(|(id, note)| {
+            (
+                &names[*id],
+                format!("{} {{ note: {} }}", name(id), quoted(note)),
+            )
+        })
+        .collect();
+    facts.sort();
+    lines.extend(facts.into_iter().map(|(_, line)| line));
     let mut parts: Vec<(&str, Vec<&str>)> = chart
         .subgraphs
         .iter()
@@ -1328,6 +1381,47 @@ mod tests {
             text("graph TD\nA[Web app] --> B(Orders)\n"),
             "Web app -> Orders\n"
         );
+    }
+
+    /// The facts that the parsed file gives, as (thing, key, value).
+    fn facts(text: &str) -> Vec<(String, String, String)> {
+        let model = lower(&parse(text).tree);
+        model
+            .things
+            .iter()
+            .flat_map(|thing| {
+                thing
+                    .facts
+                    .iter()
+                    .map(|f| (thing.name.clone(), f.key.clone(), f.value.clone()))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_second_line_of_a_label_is_a_note_with_a_colon() {
+        let converted = text("graph TD\napi[\"api<br/><sub>django :8000</sub>\"] --> db\n");
+        assert_eq!(converted, "api -> db\napi { note: \"django :8000\" }\n");
+        assert_eq!(
+            facts(&converted),
+            [("api".into(), "note".into(), "django :8000".into())]
+        );
+    }
+
+    #[test]
+    fn the_second_line_of_a_label_is_a_note_with_a_comma() {
+        let converted = text("graph TD\nwally[\"wally<br/>install, list\"] --> db\n");
+        assert_eq!(
+            facts(&converted),
+            [("wally".into(), "note".into(), "install, list".into())]
+        );
+    }
+
+    #[test]
+    fn a_label_of_one_line_has_no_note() {
+        assert_eq!(note("Web app"), None);
+        assert_eq!(note("Web<br/>"), None);
+        assert_eq!(note("a<br/>b<br/>c"), Some("b c".into()));
     }
 
     #[test]

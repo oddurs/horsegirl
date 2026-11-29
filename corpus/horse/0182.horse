@@ -40,6 +40,37 @@ build.rs -> default.project.json: reads
 deploy.rs -> rblx-dev.toml: reads
 build.rs -> .rbxl file: rojo build -o
 deploy.rs -> .rbxl file: uploads
+.env file { note: dotenvy }
+ROBLOX_API_KEY { note: env variable }
+Roblox Open Cloud API { note: universes/v1/.../versions }
+auth.rs { note: get_api_key() }
+base.rs { note: Shared files }
+base/ { note: "project.json, wally.toml, rokit.toml, selene.toml, stylua.toml, .gitignore, init scripts, CI workflow" }
+build.rs { note: Rojo build }
+check.rs { note: Lint + format }
+clap Parser { note: "--verbose, --version" }
+default.project.json { note: Rojo project structure }
+deploy.rs { note: Publish to Roblox }
+detect.rs { note: which() checks }
+fs.rs { note: "write_template, ensure_dir" }
+git { note: init }
+init.rs { note: Scaffold project }
+mod.rs { note: get_template_files() }
+obby/ { note: "ObbyManager, StageData, ObbyUI, Checkpoints" }
+publish.rs { note: publish_place() retry + backoff }
+rblx-dev.toml { note: Deploy environments }
+rojo { note: "build, serve, sourcemap" }
+rokit { note: install tools }
+rpg/ { note: "CombatSystem, ItemDatabase, DialogueUI" }
+runner.rs { note: run_tool_verbose() }
+selene { note: lint src/ }
+simulator/ { note: "DataManager, Config, HUD, RebirthSystem" }
+style.rs { note: "success, warning, error, step, verbose" }
+stylua { note: format src/ }
+tycoon/ { note: "TycoonManager, Prices, ShopUI, Dropper" }
+wally { note: "install, list" }
+wally.toml { note: Package dependencies }
+watch.rs { note: Live-sync server }
 
 CLI Entry Point (src/main.rs) { clap Parser, Command Router }
 Commands (src/commands/) { init.rs, check.rs, build.rs, deploy.rs, watch.rs }

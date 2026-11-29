@@ -6,3 +6,10 @@
 组合为虚拟 episode：保留腕部相机与动作， -> D_train = D ∪ D_nv
 D_train = D ∪ D_nv -> SmolVLA 模仿学习训练
 SmolVLA 模仿学习训练 -> 推理：仅需当前观测 + 语言指令，不需要重建模块
+D_train = D ∪ D_nv { note: mini-batch 混合原始与合成观测 }
+SmolVLA 模仿学习训练 { note: （一路腕部相机 + 两路第三人称相机，架构不改） }
+在工作空间周围采样虚拟相机位姿 c_k { note: "方位角 θ∈[−π/2, π/2]，半径 r∈[0.6, 1.2] m，仰角 φ∈[0, π/2] 每时间步最多 15 个第三人称新视角" }
+沿用原语言指令 l 与动作标签 a_t，无需重标注 { note: 得到 D_nv }
+示范轨迹：五相机同步采集（SO-101） { note: "每步观测 O_t = {o_t^1 … o_t^5}，语言指令 l，动作 a_t" }
+组合为虚拟 episode：保留腕部相机与动作， { note: 两路第三人称观测替换为合成视角 （每任务 7000 episode） }
+逐时间步用 InstantSplat++ 重建 3D Gaussian Splatting { note: G_t = f_GS(O_t)（无需预标定相机外参） }

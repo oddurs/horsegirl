@@ -7,3 +7,4 @@ Input feature map -> 3x3 max pool
 5x5 conv -> Concatenate
 3x3 max pool -> Concatenate
 Concatenate -> Next block
+Concatenate { note: along channel axis }

@@ -2,3 +2,7 @@ Ground truth -> Blend
 Concept -> Blend
 Curriculum -> Blend
 Blend -> Forward
+Blend { note: inputs }
+Concept { note: token }
+Curriculum { note: 0 to 1 }
+Forward { note: backprop }

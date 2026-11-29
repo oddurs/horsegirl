@@ -3,3 +3,8 @@
 🏢 Manufacturer -> 🚚 Distributor: "SUPPLIES {lead_time_days}"
 🚚 Distributor -> 🏥 Pharmacy: "DISTRIBUTES_TO {frequency}"
 💊 Drug -> 💊 Drug: "SUBSTITUTABLE_WITH {therapeutic_equiv}"
+🏢 Manufacturer { note: "(id, name, city, gmp_status)" }
+🏥 Pharmacy { note: "(id, name, state, beds)" }
+💊 Drug { note: "(id, ndc, name, is_biologic, temp_spec)" }
+🚚 Distributor { note: "(id, name, region, cold_certified)" }
+🧪 Ingredient { note: "(id, unii, active_moiety)" }
