@@ -76,3 +76,7 @@ Review round 1: down on cells, the label of a loop lay across the middle of its 
 ## 2026-11-29
 
 Review round 2: scripts/task check exited 0 with the loop fix: 670 tests run, 670 passed, 1 skipped (the ignored test that main has too). layout.positions unchanged.
+
+## 2026-11-29
+
+Review round 3: down on cells, reach() gave the near end of a loop less than 1 cell off the middle, so the floor put the loop head on the column of the other links. The near end is now at least 1 unit off the middle. New test cells.rs no_arrow_head_of_a_loop_lies_on_the_line_of_another_link_down: before the change it printed 'a loop beside a link back: the head of loop 1 lies on another line at (5, 11)' and 'a loop beside a link down: the head of loop 1 lies on another line at (15, 19)'; after it, cargo test --test cells --test layout printed 5 passed and 53 passed, layout.positions did not change, and the SVG of the first input is byte for byte the same.

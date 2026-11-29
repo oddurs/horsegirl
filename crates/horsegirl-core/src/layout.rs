@@ -709,9 +709,13 @@ struct Room {
 /// The first loop is from the bend gap to a third of it off the middle. The
 /// free height is from there to 1 unit inside the box and to 1 unit off the
 /// middle, where the links to other nodes leave.
+///
+/// The near end is never less than 1 unit off the middle. On cells, a third
+/// of the bend gap is less than 1 cell, and the floor of whole positions
+/// would put the near end on the column of the middle.
 fn reach(half: f64, gap: f64, spread: f64) -> (f64, f64) {
     let far = gap + spread * (half - 1.0 - gap).max(0.0);
-    let near = gap / 3.0 - spread * (gap / 3.0 - 1.0);
+    let near = (gap / 3.0 - spread * (gap / 3.0 - 1.0)).max(1.0);
     (far, near)
 }
 

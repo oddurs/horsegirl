@@ -64,7 +64,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 13 done · due 2027-03-31
+`··········` 0% · 0 of 14 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -72,6 +72,7 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`BUG-231`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-231-down-on-cells-no-line-of-a-link-crosses-the-name-of-a-group.md) Down on cells, no line of a link crosses the name of a group <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-232`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-232-down-on-cells-no-label-covers-the-line-of-another-link.md) Down on cells, no label covers the line of another link <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-233`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-233-the-linear-time-parse-tests-hold-under-a-loaded-machine.md) The linear-time parse tests hold under a loaded machine <sup>bug · p2 · language</sup>
+- [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
 - [ ] [`0056`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0056-the-sequence-solver-a-column-for-each-thing-and-a-row-for-each-step.md) The sequence solver: a column for each thing and a row for each step <sup>feature · p0 · layout</sup>
 - [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
 - [ ] [`LENS-58`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-58-lanes.md) lanes <sup>lens · p0 · lens</sup>

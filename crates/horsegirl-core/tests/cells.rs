@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use horsegirl_core::layout::{Layout, Options, layout};
+use horsegirl_core::layout::{End, Layout, Options, layout};
 use horsegirl_core::lens::{self, Bound};
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::scene::Rect;
@@ -59,6 +59,20 @@ const LOOPS: [(&str, &str); 4] = [
         "a -> b, c\nb -> b: a long retry label\nc -> c: again\nb -> d\nc -> d\n",
     ),
     ("in a group", "Edge { a -> a: retry\n b }\na -> b\nb -> c\n"),
+];
+
+/// Flows where a loop and a link to another box leave the same side. The
+/// near end of a loop was less than a cell off the middle of its box, so the
+/// floor put its arrow head on the column where the other links leave.
+const BESIDE: [(&str, &str); 2] = [
+    (
+        "a loop beside a link back",
+        "G { A, B }\nCc -> A: r\nB -> B: x\nA -> Cc: again and again and again\nB -> A: retry\n",
+    ),
+    (
+        "a loop beside a link down",
+        "Edge { B, A }\nA -> Cc: a long retry label\nA -> Cc: again and again and again\nCc -> Cc: retry\nCc -> B: retry\n",
+    ),
 ];
 
 fn chars(text: &str) -> usize {
@@ -282,6 +296,33 @@ fn no_box_covers_a_group_name_and_no_label_covers_a_head_or_a_line_down() {
     for (name, source) in DIAGRAMS.into_iter().chain(LOOPS) {
         let (_, found) = faults(&picture(source));
         all.extend(found.into_iter().map(|fault| format!("{name}: {fault}")));
+    }
+    assert!(all.is_empty(), "{}", all.join("\n"));
+}
+
+#[test]
+fn no_arrow_head_of_a_loop_lies_on_the_line_of_another_link_down() {
+    let mut all = Vec::new();
+    for (name, source) in DIAGRAMS.into_iter().chain(LOOPS).chain(BESIDE) {
+        let picture = picture(source);
+        let (grid, _) = faults(&picture);
+        let graph = &picture.bound.graph;
+        let is_loop =
+            |link: usize| matches!(graph.links[link], (End::Node(a), End::Node(b)) if a == b);
+        for (&(row, column), marks) in &grid.cells {
+            for &mark in marks {
+                let Mark::Head(link) = mark else { continue };
+                let other = marks
+                    .iter()
+                    .any(|&m| matches!(m, Mark::Line(o) if o != link && o != usize::MAX));
+                if is_loop(link) && other {
+                    all.push(format!(
+                        "{name}: the head of loop {link:?} lies on another line at {:?}",
+                        (column, row)
+                    ));
+                }
+            }
+        }
     }
     assert!(all.is_empty(), "{}", all.join("\n"));
 }
