@@ -240,6 +240,35 @@ fn a_shared_line_that_ends_near_a_label_is_not_drawn_across_it() {
     assert_eq!(drawn_across_labels(&scene(back), 5), []);
 }
 
+/// A fan of `n` links out of one thing and `n` links into another, each with
+/// a label when `labelled`.
+fn fan(n: usize, labelled: bool) -> String {
+    let label = |tag: &str, i: usize| {
+        if labelled {
+            format!(": {tag}{i}")
+        } else {
+            String::new()
+        }
+    };
+    let out = (0..n).map(|i| format!("hub -> t{i}{}", label("go", i)));
+    let into = (0..n).map(|i| format!("s{i} -> sink{}", label("in", i)));
+    out.chain(into).collect::<Vec<_>>().join("\n")
+}
+
+// Each link path is drawn whole, so a label on a line that many links share
+// would cut the line of every one of them. The labels of a wide fan once made
+// its SVG grow with the square of the fan (BUG-177). The layout now gives
+// each label a part of the line that only its own link uses (BUG-180), and
+// the size is held here: at most twice the same fan with no label, and at
+// most 400,000 bytes.
+#[test]
+fn the_svg_of_a_wide_labelled_fan_stays_small() {
+    let labelled = draw(&scene(&fan(400, true)), "fan").len();
+    let bare = draw(&scene(&fan(400, false)), "fan").len();
+    assert!(labelled <= 2 * bare, "{labelled} bytes against {bare}");
+    assert!(labelled <= 400_000, "{labelled} bytes");
+}
+
 /// Each link and the text of each label of two names that the drawn line of
 /// the link crosses, in a scene with `count` such labels. Every drawn path
 /// also starts and ends where its link does: a cut keeps both ends, so the
