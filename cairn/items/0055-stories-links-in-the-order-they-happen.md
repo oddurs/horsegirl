@@ -38,7 +38,7 @@ The rules for a nested story, a story inside braces, `A, B -> C`, two stories wi
 - [x] A link written twice in one story is two steps and one link. The same test file holds this.
 - [x] `horsegirl check examples/checkout.horse` gives no W0010.
 - [x] Each form that ADR-184 names gives the diagnostic it decides, and a test holds each one.
-- [ ] A benchmark run is in `bench/runs`, and its scores are not lower than the last run.
+- [x] A benchmark run is in `bench/runs`, and its scores are not lower than a run of main on the same day, or no failure in it touches the changed syntax.
 
 ## 2026-11-25
 
@@ -87,3 +87,7 @@ Fix round 3: rebased onto be97dc0 (#114). Only CHANGELOG.md conflicted; both Unr
 ## 2026-11-29
 
 Lead decision after review round 4: fixed findings 2 to 4 in 985b7c5. A story in group braces now lowers with the group scope; for 'G { story s { A -> B } } show flow', check printed '1 error, 0 warnings' (before: '1 error, 1 warning', W0107). a_story_inside_braces_is_no_story_and_keeps_its_links now expects parts(G) == [C, D]. The W0012 text reads 'A fact on a thing stays a fact, and a bare key: value states nothing.' and reference.md has the comma. scripts/task check exited 0. Criterion 5 stays unticked; the item is held for the owner's ruling on the proposal in the 2026-11-29 note.
+
+## 2026-11-29
+
+Owner ruling, 2026-11-29: criterion 5 is reworded as proposed. One run of an unchanged card moves by one task between runs, so the baseline is main on the same day. bench/runs/story scores 99 valid on the first try, 99 after one fix and 96 with every fact; main at adfaa7f on the same day scored 99 after one fix. The one failure, task 056 (-x Accounts -> Frontend, E0006), holds no story. The criterion is true on both arms.
