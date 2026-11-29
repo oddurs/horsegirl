@@ -3,10 +3,12 @@ id: 203
 uid: 39c915ed-a36c-41cb-9303-6d913798f12a
 title: The layered layout ranks top to bottom on a grid of whole cells
 type: feature
-status: planned
+status: done
 milestone: v0.2
+assignee: Oddur Sigurdsson
 created: 2026-11-29
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: medium
 surface: none
@@ -30,10 +32,10 @@ Give `layout::layout` a direction (left to right or top to bottom) and a set of 
 
 ## Acceptance criteria
 
-- [ ] `crates/horsegirl-core/tests/layout.positions` does not change: the SVG of every file is byte for byte the same.
-- [ ] Top to bottom with whole-cell spacings, every box, bend, path point and label centre of `examples/checkout.horse` is a whole number.
-- [ ] Top to bottom, no box covers the name of a group, and no label covers an arrow head or the line of another link in `examples/checkout.horse` and in the ten files of `spikes/layered-layout/corpus`.
-- [ ] Top to bottom, `examples/checkout.horse` is at most 40 cells wide, and a test holds it.
+- [x] `crates/horsegirl-core/tests/layout.positions` does not change: the SVG of every file is byte for byte the same.
+- [x] Top to bottom with whole-cell spacings, every box, bend, path point and label centre of `examples/checkout.horse` is a whole number.
+- [x] Top to bottom, no box covers the name of a group, and no label covers an arrow head or the line of another link in `examples/checkout.horse` and in the ten files of `spikes/layered-layout/corpus`.
+- [x] Top to bottom, `examples/checkout.horse` is at most 40 cells wide, and a test holds it.
 
 ## Proposed priority: p2 -> p1 (Oddur Sigurdsson, 2026-11-29)
 
@@ -50,3 +52,19 @@ Proposed by Oddur Sigurdsson on 2026-11-29.
 ## Accepted priority: p1 (Oddur Sigurdsson, 2026-11-29)
 
 Proposed by Oddur Sigurdsson on 2026-11-29.
+
+## 2026-11-29
+
+Criterion 1: scripts/task check exited 0 at 1991090 (491 tests passed, 0 failed). cargo test -p horsegirl-core --test layout: 53 passed. git diff --quiet crates/horsegirl-core/tests/layout.positions: no change. Options::PIXELS keeps every float operation of the old constants (30.max(14) = 30, start + end = 2 * border).
+
+## 2026-11-29
+
+Criterion 2: tests/cells.rs every_position_down_on_cells_is_a_whole_number passed: every box, group, bend, path point and label centre of examples/checkout.horse is whole. Spacing::CELLS has whole spacings, and the layout floors each position at the end. A box of whole size keeps its size, and a whole distance that the phases keep stays at least that distance after the floor.
+
+## 2026-11-29
+
+Criterion 3: tests/cells.rs no_box_covers_a_group_name_and_no_label_covers_a_head_or_a_line_down passed on checkout and the ten corpus files. The test draws each picture on cells and fails on a box cell on a group name cell, or a label cell on any arrow head or on a line cell of another link. Before the change to route::shift it failed: 'checkout: the label "charge" covers the line of another link at (13, 34)'. shift now tries every height inside the box, nearest first, not only 2 units each way; layout.positions did not change. Lines still cross the name of a group (Services reads |ervice|); filed BUG-231.
+
+## 2026-11-29
+
+Criterion 4: tests/cells.rs the_reference_file_down_on_cells_is_at_most_40_columns_wide passed. A drawer copied from spikes/terminal measured checkout at 37 x 68 cells; corpus widths 35 to 96, 10-platform 230.

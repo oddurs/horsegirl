@@ -69,6 +69,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
 - [ ] [`BUG-228`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-228-the-n0101-fix-for-a-dashed-or-piped-mermaid-label-changes-the-model.md) The N0101 fix for a dashed or piped Mermaid label changes the model <sup>bug · p1 · check</sup>
+- [ ] [`BUG-231`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-231-down-on-cells-no-line-of-a-link-crosses-the-name-of-a-group.md) Down on cells, no line of a link crosses the name of a group <sup>bug · p2 · layout</sup>
 - [ ] [`0056`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0056-the-sequence-solver-a-column-for-each-thing-and-a-row-for-each-step.md) The sequence solver: a column for each thing and a row for each step <sup>feature · p0 · layout</sup>
 - [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
 - [ ] [`LENS-58`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-58-lanes.md) lanes <sup>lens · p0 · lens</sup>
@@ -76,7 +77,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 - [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>
 - [ ] [`0074`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0074-a-reference-page-for-every-lens.md) A reference page for every lens <sup>docs · p1 · site</sup>
-- [ ] [`0203`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0203-the-layered-layout-ranks-top-to-bottom-on-a-grid-of-whole-cells.md) The layered layout ranks top to bottom on a grid of whole cells <sup>feature · p1 · layout</sup>
 - [ ] [`0219`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0219-a-lanes-picture-of-a-long-story-stays-within-a-width-budget.md) A lanes picture of a long story stays within a width budget <sup>feature · p2 · lens</sup>
 - [ ] [`0214`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0214-the-scene-holds-a-link-for-each-step-lifelines-activation-bars-and-lanes.md) The scene holds a link for each step, lifelines, activation bars and lanes <sup>feature · p0 · render</sup>
 
