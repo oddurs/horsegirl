@@ -5,6 +5,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `horsegirl fmt --write FILE` replaces the file with its canonical form. It
+  writes only when the text changes, and it leaves a file with an error as it
+  was and exits 1. It needs a file and cannot join `--check`.
+
 ### Fixed
 
 - `horsegirl draw` and the MCP `draw` tool draw each `show` line, not only the
