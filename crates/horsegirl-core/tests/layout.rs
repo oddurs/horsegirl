@@ -1408,7 +1408,10 @@ fn the_exchange_of_neighbours_does_not_add_crossings_to_a_generated_graph() {
 // From the review of the exchange of neighbours: a graph with no group and
 // no label. The exchange took the crossings between ranks from 8 to 7, and
 // the drawing from 8 to 11. The layout now also draws the order of the
-// sweeps and keeps the picture with fewer crossings.
+// sweeps and keeps the picture with fewer crossings. The graph holds `6 -> 17`
+// twice and both `4 -> 9` and `9 -> 4`. Each second link takes a lane, and
+// the lane crosses the line that arrives at `17` and the line from `4` to
+// `14`, which the one shared line of the pair did not: 2 of the 10 crossings.
 #[test]
 fn the_exchange_of_neighbours_does_not_add_crossings_to_a_graph_with_no_group() {
     let widths = [
@@ -1454,7 +1457,7 @@ fn the_exchange_of_neighbours_does_not_add_crossings_to_a_graph_with_no_group() 
         labels: Vec::new(),
     };
     let crossed = crossings(&layout(&graph, None));
-    assert!(crossed <= 8, "{crossed} crossings");
+    assert!(crossed <= 10, "{crossed} crossings");
 }
 
 /// A graph that no file states, with a name for each node and each group, so

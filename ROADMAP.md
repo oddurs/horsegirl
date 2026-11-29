@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 36 done
+`··········` 0% · 0 of 37 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -52,6 +52,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`ADR-209`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-209-how-a-story-says-that-a-step-happens-only-sometimes.md) How a story says that a step happens only sometimes <sup>decision · p2 · language</sup>
 - [ ] [`0210`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0210-a-show-line-draws-one-folded-group-alone.md) A show line draws one folded group alone <sup>feature · p2 · lens</sup>
 - [ ] [`BUG-212`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-212-a-flow-of-10-000-links-draws-in-under-one-second.md) A flow of 10,000 links draws in under one second <sup>bug · p2 · layout</sup>
+- [ ] [`BUG-213`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-213-links-between-the-same-two-things-keep-apart-at-a-node-with-loops.md) Links between the same two things keep apart at a node with loops <sup>bug · p2 · layout</sup>
 
 ## v0.2 — Trot
 
@@ -75,7 +76,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0073`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0073-select-what-a-lens-shows-with-where.md) Select what a lens shows with where <sup>feature · p2 · lens</sup>
 - [ ] [`0074`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0074-a-reference-page-for-every-lens.md) A reference page for every lens <sup>docs · p1 · site</sup>
 - [ ] [`0121`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0121-convert-mermaid-labels-that-a-bare-name-cannot-hold.md) Convert Mermaid labels that a bare name cannot hold <sup>feature · p2 · interop</sup>
-- [ ] [`BUG-147`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-147-two-links-between-the-same-two-things-in-opposite-directions-are-drawn-apart.md) Two links between the same two things in opposite directions are drawn apart <sup>bug · p1 · layout</sup>
 - [ ] [`0173`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0173-a-link-to-a-group-that-other-links-split-meets-the-border-of-the-group.md) A link to a group that other links split meets the border of the group <sup>feature · p2 · layout</sup>
 - [ ] [`BUG-177`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-177-the-svg-of-a-wide-labelled-fan-grows-with-the-square-of-the-fan.md) The SVG of a wide labelled fan grows with the square of the fan <sup>bug · p2 · render</sup>
 - [ ] [`0185`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0185-show-of-names-a-story-that-exists-and-a-story-keeps-the-right-fix-for-a-colon.md) show of names a story that exists, and a story keeps the right fix for a colon <sup>feature · p0 · model</sup>
@@ -87,6 +87,7 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`BUG-200`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-200-two-pictures-on-one-page-each-draw-their-own-arrow-heads.md) Two pictures on one page each draw their own arrow heads <sup>bug · p2 · render</sup>
 - [ ] [`0203`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0203-the-layered-layout-ranks-top-to-bottom-on-a-grid-of-whole-cells.md) The layered layout ranks top to bottom on a grid of whole cells <sup>feature · p1 · layout</sup>
 - [ ] [`BUG-211`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-211-a-label-finds-a-part-of-its-own-line-when-the-steps-of-a-trunk-share-theirs.md) A label finds a part of its own line when the steps of a trunk share theirs <sup>bug · p2 · layout</sup>
+- [ ] [`BUG-147`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-147-two-links-between-the-same-two-things-in-opposite-directions-are-drawn-apart.md) Two links between the same two things in opposite directions are drawn apart <sup>bug · p1 · layout</sup>
 
 ## v0.3 — Canter
 
