@@ -1,5 +1,6 @@
 // The packed package in headless Chrome: a page imports it by name, draws
 // examples/checkout.horse and writes the SHA-256 of the SVG into the page.
+// Then it makes the module trap and checks that the next call works.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { accessSync, constants, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -31,7 +32,7 @@ const page = `<!doctype html>
 <script type="importmap">{"imports":{"horsegirl":"/node_modules/horsegirl/index.js"}}</script>
 <pre id="out">pending</pre>
 <script type="module">
-import { init, draw } from "horsegirl";
+import { init, check, draw } from "horsegirl";
 const out = document.getElementById("out");
 try {
   await init();
@@ -39,7 +40,14 @@ try {
   const { pictures } = draw(source, { title: "checkout" });
   const bytes = new TextEncoder().encode(pictures[0].svg);
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  out.textContent = "sha256:" + Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+  const hex = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+  let trap = "none";
+  try {
+    check("A -> \\n".repeat(100000));
+  } catch (error) {
+    trap = error.cause.constructor.name;
+  }
+  out.textContent = "sha256:" + hex + " trap:" + trap + " after:" + JSON.stringify(check("A -> B\\n"));
 } catch (error) {
   out.textContent = "error:" + error;
 }
@@ -82,6 +90,8 @@ function dumpDom(url) {
     "--headless=new",
     "--no-sandbox",
     "--disable-gpu",
+    // 16 MiB of memory for the module, so that a source of 600 kB traps.
+    "--js-flags=--wasm-max-mem-pages=256",
     "--no-first-run",
     `--user-data-dir=${profile}`,
     "--virtual-time-budget=30000",
@@ -107,7 +117,7 @@ function dumpDom(url) {
   });
 }
 
-test("headless Chrome draws examples/checkout.horse as the command does", {
+test("headless Chrome draws examples/checkout.horse as the command does, and recovers from a trap", {
   skip: chrome ? false : "Chrome not found; CI runs this test",
   timeout: 120_000,
 }, async () => {
@@ -118,7 +128,7 @@ test("headless Chrome draws examples/checkout.horse as the command does", {
     const dom = await dumpDom(server.url);
     const found = dom.match(/<pre id="out">([^<]*)<\/pre>/);
     assert.ok(found, dom);
-    assert.equal(found[1], `sha256:${sha256(native.stdout)}`);
+    assert.equal(found[1], `sha256:${sha256(native.stdout)} trap:RuntimeError after:[]`);
   } finally {
     server.close();
   }

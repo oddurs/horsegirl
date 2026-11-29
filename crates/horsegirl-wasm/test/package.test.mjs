@@ -1,14 +1,18 @@
 // The packed package, in Node, against the native command.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { before, test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { consumer, horsegirl, load, root, sha256 } from "./setup.mjs";
 
 let hg;
+let dir;
 
 before(async () => {
-  hg = await load(consumer("node"));
+  dir = consumer("node");
+  hg = await load(dir);
   await hg.init();
 });
 
@@ -102,4 +106,34 @@ test("a source larger than the first memory grows the memory and still draws", (
   const { pictures } = hg.draw(`${comments}A -> B\n`);
   assert.ok(comments.length >= 4_000_000);
   assert.equal(pictures[0].svg, memory);
+});
+
+test("a call that traps throws, and the next call works", () => {
+  // V8 caps the memory of the module at 16 MiB, so a source of 600 kB runs
+  // out of memory in a few milliseconds instead of at 2 GiB.
+  const script = `
+    const hg = await import(${JSON.stringify(pathToFileURL(join(dir, "api.mjs")).href)});
+    await hg.init();
+    try {
+      hg.check("A -> \\n".repeat(100000));
+      console.log("no trap");
+    } catch (error) {
+      console.log(error.message);
+      console.log(error.cause.constructor.name);
+    }
+    console.log(JSON.stringify(hg.check("A -> B\\n")));
+    console.log(hg.draw("A -> B\\n").pictures.length);
+  `;
+  const run = spawnSync(
+    process.execPath,
+    ["--wasm-max-mem-pages=256", "--input-type=module", "--eval", script],
+    { encoding: "utf8" },
+  );
+  assert.equal(run.status, 0, run.stderr);
+  const [message, cause, checked, drawn] = run.stdout.trim().split("\n");
+  assert.match(message, /^horsegirl: check stopped with RuntimeError: unreachable\. /);
+  assert.match(message, /The module is loaded again, so the next call works\.$/);
+  assert.equal(cause, "RuntimeError");
+  assert.equal(checked, "[]");
+  assert.equal(drawn, "1");
 });

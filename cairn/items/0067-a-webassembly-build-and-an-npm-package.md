@@ -3,7 +3,7 @@ id: 67
 uid: 820c29d5-03cd-4267-bbb5-4137f9eaadbe
 title: A WebAssembly build and an npm package
 type: feature
-status: done
+status: backlog
 milestone: v0.2
 assignee: Oddur Sigurdsson
 depends_on:
@@ -12,7 +12,6 @@ depends_on:
 - 189
 created: 2026-11-25
 updated: 2026-11-29
-closed_at: 2026-11-29
 priority: p0
 risk: high
 surface: none
@@ -39,7 +38,7 @@ ADR-189 decided: this item publishes the library as the package `horsegirl`. The
 
 ## Acceptance criteria
 
-- [x] The `.wasm` file plus its JavaScript is at most 262,144 B after `gzip -9`. CI prints the size and fails above it.
+- [ ] The `.wasm` file plus its JavaScript is at most 262,144 B after `gzip -9`. CI prints the size and fails above it.
 - [x] `node --test` imports the packed tarball and draws `examples/checkout.horse`.
 - [x] A headless Chrome test draws the same file.
 - [x] For every corpus file, the SHA-256 of the native SVG equals that of the package's SVG.
@@ -60,3 +59,7 @@ Criterion 5: release.yml job npm needs [tag, check] and runs only when needs.tag
 ## Result
 
 crates/horsegirl-wasm builds the core for wasm32-unknown-unknown with a six-export hand-written interface and no new dependency; the npm package horsegirl (init, check, fix, draw, describe, typed by index.d.ts) is 163,294 B after gzip -9 against a 262,144 B budget, matches the native SVG for every drawable corpus file in Node and headless Chrome, and only a manual owner run of release.yml publishes it.
+
+## 2026-11-29
+
+Review round 1: a trap left the instance unusable, so every later call trapped. index.js now keeps the compiled WebAssembly.Module and makes a new instance after a trap. Evidence: node --test crates/horsegirl-wasm/test/*.test.mjs gives 11 pass, 0 skip, Chrome included. With the old index.js the new Node and Chrome trap tests fail (pass 9, fail 2). The tests trap the module in about 0.1 s with --wasm-max-mem-pages=256 and 'A -> \n' repeated 100,000 times. Criterion 1 is unticked until a CI run on the rebased branch prints the size.

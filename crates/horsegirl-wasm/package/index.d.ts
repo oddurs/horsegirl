@@ -102,6 +102,9 @@ export function init(
   wasm?: URL | string | BufferSource | Response | WebAssembly.Module,
 ): Promise<void>;
 
+// Each function below throws an Error that starts with "horsegirl:" when the
+// module traps, with the trap as its cause. The next call uses a new instance.
+
 /** Every diagnostic of `source`, as `horsegirl check --json` gives them. */
 export function check(source: string): Diagnostic[];
 

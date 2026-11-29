@@ -5,29 +5,31 @@
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+// The compiled module is kept so that a new instance can replace one that
+// trapped.
+let module = null;
 let exports = null;
 
 /** Loads horsegirl.wasm. Call it once, before any other function. */
 export async function init(wasm = new URL("./horsegirl.wasm", import.meta.url)) {
   if (exports) return;
-  exports = (await instantiate(wasm)).exports;
+  module = await compile(wasm);
+  exports = (await WebAssembly.instantiate(module, {})).exports;
 }
 
-async function instantiate(wasm) {
-  if (wasm instanceof WebAssembly.Module) return WebAssembly.instantiate(wasm, {});
-  if (wasm instanceof ArrayBuffer || ArrayBuffer.isView(wasm)) {
-    return (await WebAssembly.instantiate(wasm, {})).instance;
-  }
+async function compile(wasm) {
+  if (wasm instanceof WebAssembly.Module) return wasm;
+  if (wasm instanceof ArrayBuffer || ArrayBuffer.isView(wasm)) return WebAssembly.compile(wasm);
   if (typeof Response !== "undefined" && wasm instanceof Response) {
-    return (await WebAssembly.instantiateStreaming(wasm, {})).instance;
+    return WebAssembly.compileStreaming(wasm);
   }
   const url = wasm instanceof URL ? wasm : new URL(String(wasm));
   // Node's fetch reads no file: URL, so Node reads the file itself.
   if (url.protocol === "file:") {
     const { readFile } = await import("node:fs/promises");
-    return (await WebAssembly.instantiate(await readFile(url), {})).instance;
+    return WebAssembly.compile(await readFile(url));
   }
-  return (await WebAssembly.instantiateStreaming(fetch(url), {})).instance;
+  return WebAssembly.compileStreaming(fetch(url));
 }
 
 // Writes the strings one after the other into the input buffer and runs
@@ -36,13 +38,26 @@ function call(command, strings) {
   if (!exports) throw new Error("horsegirl: call and await init() before any other function");
   const bytes = strings.map((s) => encoder.encode(s));
   const total = bytes.reduce((sum, b) => sum + b.length, 0);
-  let at = exports.input(total);
-  for (const b of bytes) {
-    // input() can grow the memory, which detaches an older view of it.
-    new Uint8Array(exports.memory.buffer, at, b.length).set(b);
-    at += b.length;
+  let length;
+  try {
+    let at = exports.input(total);
+    for (const b of bytes) {
+      // input() can grow the memory, which detaches an older view of it.
+      new Uint8Array(exports.memory.buffer, at, b.length).set(b);
+      at += b.length;
+    }
+    length = exports[command](...bytes.slice(0, -1).map((b) => b.length));
+  } catch (error) {
+    // A trap stops the module in the middle of a call. A buffer stays
+    // borrowed and the allocator can be half way through a change, so every
+    // later call to that instance traps too. A new instance has new memory.
+    exports = new WebAssembly.Instance(module, {}).exports;
+    throw new Error(
+      `horsegirl: ${command} stopped with ${error}. The source can need more memory than ` +
+        "WebAssembly gives. The module is loaded again, so the next call works.",
+      { cause: error },
+    );
   }
-  const length = exports[command](...bytes.slice(0, -1).map((b) => b.length));
   const answer = new Uint8Array(exports.memory.buffer, exports.output(), length);
   return JSON.parse(decoder.decode(answer));
 }

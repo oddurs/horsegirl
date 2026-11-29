@@ -58,7 +58,8 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   second value. `horsegirl_core::add::add` is the same operation on a string.
 - The npm package `horsegirl`: the core built to WebAssembly, with a typed
   API of `init`, `check`, `fix`, `draw` and `describe`. It gives the same
-  bytes as the command. `scripts/wasm-package` builds and packs it, and fails
+  bytes as the command. A call that traps throws, and the next call works.
+  `scripts/wasm-package` builds and packs it, and fails
   when `horsegirl.wasm` and `index.js` pass 262,144 B after `gzip -9`. Only a
   manual release run of the owner publishes it.
 - The library adds `picture::pictures`, the pictures of a file that the

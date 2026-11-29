@@ -26,6 +26,11 @@ console.log(pictures[0].svg);
 - `describe(source, { title, theme })` gives the read-back of each picture as
   an object and as text.
 
+A call throws an `Error` that starts with `horsegirl:` when the module traps,
+for example when a source needs more memory than WebAssembly gives. The error
+keeps the trap as its `cause`. The package then makes a new instance of the
+module, so the next call works.
+
 The themes are `plain` (the default), `rosette`, `blueprint` and `ink`.
 
 The language, the diagnostics and the command line are documented at
