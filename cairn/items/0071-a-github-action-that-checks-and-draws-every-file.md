@@ -61,3 +61,7 @@ Criterion 3: docs/action.md opens with the one line 'uses: oddurs/horsegirl@v0.2
 ## 2026-11-29
 
 Version choice: the action takes a horsegirl input, the path to a binary that an earlier step built, and the CI job of this repository builds from the checkout. With a release binary that has no convert and a .mmd file, the action fails with 'A .mmd file needs horsegirl 0.2.0 or later'. tests/action.sh holds that message with a fake 0.1.0 binary.
+
+## 2026-11-29
+
+Final head e9a4754: CI run 46257888469, job action passed with no bad fixture. It printed '10 files, 10 pictures in the artifact, 10 by the action'.
