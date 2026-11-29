@@ -1,0 +1,18 @@
+pixel scene: 1194 x 170 px, 7 ranks, 9 things, 9 links
+widest box of each rank, in cells of name + 4: 14 + 15 + 10 + 12 + 10 + 10 + 18 = 89
+
+option scale (16 labels):
+  a monospace face at 14 px: 8.40 px per column, 143 columns, 12 labels overflow: Mobile app (11/12), API gateway (12/13), Postgres (9/10), Notify (7/8), Email provider (13/16), POST /checkout (12/14), create (4/6), charge (5/6), save (3/4), paid (3/4), publish (5/7), send (3/4)
+  100 columns: 11.94 px per column, 100 columns, 16 labels overflow: Web app (7/9), Mobile app (8/12), API gateway (8/13), Payments (7/10), Postgres (6/10), Orders (5/8), Notify (5/8), Events (5/8), Email provider (9/16), POST /checkout (8/14), create (3/6), charge (3/6), save (2/4), paid (2/4), publish (3/7), send (2/4)
+  every label fits at 6.34 px per column or less, set by `publish`: 189 columns
+  at 100 columns two upright lines 12 px apart are 1.01 columns apart, so they can share a column
+
+| option | px per column | px per row | columns | rows | conflicts |
+| --- | --- | --- | --- | --- | --- |
+| across-6 | 6 | 12 | 178 | 14 | 0 line in box, 33 shared line, 0 label on line, 0 label on shape, 0 overflow |
+| across-8 | 8 | 12 | 167 | 14 | 0 line in box, 29 shared line, 0 label on line, 0 label on shape, 0 overflow |
+| across-10 | 10 | 12 | 160 | 14 | 0 line in box, 27 shared line, 0 label on line, 0 label on shape, 0 overflow |
+| across-12 | 12 | 12 | 157 | 14 | 0 line in box, 28 shared line, 0 label on line, 0 label on shape, 0 overflow |
+| down-12 | 12 | 12 | 35 | 55 | 0 line in box, 8 shared line, 6 label on line, 0 label on shape, 0 overflow |
+| down-24 | 12 | 24 | 36 | 39 | 0 line in box, 6 shared line, 3 label on line, 0 label on shape, 0 overflow |
+| down-36 | 12 | 36 | 36 | 34 | 0 line in box, 4 shared line, 3 label on line, 4 label on shape, 0 overflow |
