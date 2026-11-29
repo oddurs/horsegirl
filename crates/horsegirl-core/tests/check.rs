@@ -703,3 +703,109 @@ fn a_link_between_a_group_and_what_it_holds_is_a_warning() {
             .contains("the group `Services` to itself")
     );
 }
+
+#[test]
+fn a_mermaid_label_becomes_the_label_of_the_link() {
+    for (habit, canonical) in [
+        ("A -->|yes| B\n", "A -> B: yes\n"),
+        ("A -->|yes|B\n", "A -> B: yes\n"),
+        ("A --> |yes| B\n", "A -> B: yes\n"),
+        ("A -- yes --> B\n", "A -> B: yes\n"),
+        ("A -- two words --> B;\n", "A -> B: two words\n"),
+        ("A -->|\"yes\"| B\n", "A -> B: yes\n"),
+        ("A -->|a; b| B\n", "A -> B: \"a; b\"\n"),
+    ] {
+        let fixed = fix_all(habit);
+        assert_eq!(fixed.text, canonical, "{habit:?}");
+        assert!(check(&fixed.text).is_empty(), "{habit:?}");
+        let model = lower(&parse(&fixed.text).tree);
+        let names: Vec<&str> = model.things.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names, ["A", "B"], "{habit:?}");
+    }
+    // The guess mark and the citation stay after the label.
+    let fixed = fix_all("A -->|yes| B ? @ src/a.ts:1\n");
+    assert_eq!(fixed.text, "A -> B: yes ? @ src/a.ts:1\n");
+}
+
+#[test]
+fn a_mermaid_label_with_a_brace_gets_a_suggestion_and_no_safe_fix() {
+    let source = "A -->|uses {x}| B\n";
+    let diagnostics = check(source);
+    let (error, _) = only(source, &diagnostics, "E0004");
+    let fix = error.fix.as_ref().expect("the error suggests a fix");
+    assert_eq!(fix.confidence, Confidence::Suggested);
+    assert_eq!(fix.apply(source), "A -->B: \"uses {x}\"\n");
+    assert_eq!(fix_all(source).text, source);
+}
+
+#[test]
+fn a_mermaid_label_that_cannot_be_written_is_left_alone() {
+    // Each line has a second label, a second target or a double quote, so the
+    // fix would change what the line states.
+    for source in [
+        "A -->|yes| B: no\n",
+        "A -->|a| B, C\n",
+        "A -->|a \"b\"| B\n",
+        "A -->|| B\n",
+        "A -->|yes|\n",
+    ] {
+        let before = lower(&parse(source).tree);
+        let fixed = fix_all(source);
+        let after = lower(&parse(&fixed.text).tree);
+        let pipes = |model: &horsegirl_core::model::Model| {
+            model.things.iter().filter(|t| t.name.contains('|')).count()
+        };
+        assert_eq!(
+            pipes(&before),
+            pipes(&after),
+            "{source:?} -> {:?}",
+            fixed.text
+        );
+        assert_eq!(before.links.len(), after.links.len(), "{source:?}");
+    }
+}
+
+/// No safe fix makes a thing whose name holds `|`: the labels of the Mermaid
+/// corpus, written both ways, give a link with a label and no such thing.
+#[test]
+// The corpus is on disk, and the WebAssembly run has no files.
+#[cfg(not(target_family = "wasm"))]
+fn no_safe_fix_makes_a_thing_named_after_a_pipe_label() {
+    let directory =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/flowcharts");
+    let mut tried = 0;
+    for entry in std::fs::read_dir(directory).unwrap() {
+        let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+        for line in text.lines() {
+            let Some((_, rest)) = line.split_once("-->|") else {
+                continue;
+            };
+            let Some((label, _)) = rest.split_once('|') else {
+                continue;
+            };
+            let label = label.trim();
+            for source in [
+                format!("A -->|{label}| B\n"),
+                format!("A -- {label} --> B\n"),
+            ] {
+                let before = lower(&parse(&source).tree);
+                let fixed = fix_all(&source);
+                let after = lower(&parse(&fixed.text).tree);
+                let pipes = |model: &horsegirl_core::model::Model| {
+                    model.things.iter().filter(|t| t.name.contains('|')).count()
+                };
+                assert!(
+                    pipes(&after) <= pipes(&before),
+                    "{source:?} became {:?}",
+                    fixed.text
+                );
+                // A label that has a canonical form moves to the link.
+                if after.things.len() == 2 {
+                    assert_eq!(after.links.len(), 1, "{source:?}");
+                    tried += 1;
+                }
+            }
+        }
+    }
+    assert!(tried > 50, "only {tried} labels were tried");
+}
