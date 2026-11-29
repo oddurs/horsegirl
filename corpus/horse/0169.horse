@@ -16,6 +16,18 @@ Run handler -> Record result (fenced by lease token)
 Heartbeat -> txob_deliveries: extend leases
 Record result (fenced by lease token) -> onDeliveryDead: dead
 Record result (fenced by lease token) -> txob_deliveries
+"Claim deliveries, priority order" { note: "within limits counted across ALL processors: concurrency, per-key concurrency, rate limit (serialized per limited handler), set lease + token, attempts+1" }
+Fan-out { note: "lease unfanned events of handled types, resolve priority, concurrency key, run_after (defer), create deliveries + mark fanned out (one statement, idempotent)" }
+Heartbeat { note: renew leases every leaseMs/3 }
+"Poll (interval, wakeup," { note: "completion, backoff timers)" }
+Record result (fenced by lease token) { note: completed | retry with backoff | dead }
+Run handler { note: "signal aborted on: shutdown | timeoutMs | lease lost handler's own result decides the outcome" }
+Wakeup emitter { note: (optional; polling otherwise) }
+Wakeup source { note: "pg_notify, change stream, pub/sub" }
+onDeliveryDead { note: "(same transaction, can publish)" }
+"outbox.publish(tx, type, data, { defer? })" { note: validates with the event's schema }
+txob_deliveries { note: "one per (event, handler) status, attempts, priority, concurrency_key, run_after, lease_token, last_error" }
+txob_events { note: "id, type, data, correlation_id, defer_until fanned_out_at, fanout lease" }
 
 Your Application { BEGIN, Write business data, "outbox.publish(tx, type, data, { defer? })", COMMIT }
 "Store (Postgres, MongoDB, Redis, DynamoDB, ...)" { txob_events, txob_deliveries, Wakeup source }

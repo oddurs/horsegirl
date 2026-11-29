@@ -3,3 +3,4 @@ Assemble -> Validate
 Validate -> Deliver
 Deliver -> Deploy
 Validate -> Deploy
+Deliver { note: Artifact }

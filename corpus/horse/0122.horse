@@ -28,6 +28,22 @@ peit/profiler/generator.py -> peit/profiler/market.py
 peit/profiler/generator.py -> peit/schema.py
 peit/profiler/cli.py -> peit/ledger.py
 peit/profiler/cli.py -> peit/ocr/canvas.py
+peit/__init__.py { note: public Python API }
+peit/auth.py { note: "pairing, tokens, replay checks" }
+peit/cli.py { note: main CLI }
+peit/core.py { note: CSV validation and indices }
+peit/dashboard.py { note: reports and visualizations }
+peit/ledger.py { note: JSONL ledger + SQLite projection }
+peit/ocr/benchmark.py { note: parser benchmark }
+peit/ocr/canvas.py { note: synthetic receipts and images }
+peit/ocr/models.py { note: blocks and parsed receipts }
+peit/ocr/parser.py { note: heuristic text parser }
+peit/profiler/cli.py { note: profiler commands }
+peit/profiler/generator.py { note: receipt rows and manifest }
+peit/profiler/market.py { note: price dynamics }
+peit/profiler/profile.py { note: consumer profiles }
+peit/schema.py { note: "columns, enums, signs, IDs" }
+peit/server.py { note: HTTP sync API }
 
 Entry points and interfaces { peit/__init__.py, peit/cli.py, peit/server.py, peit/dashboard.py }
 Receipt data and accounting { peit/schema.py, peit/core.py, peit/ledger.py }

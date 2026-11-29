@@ -13,5 +13,7 @@ World State -> Evaluate
 Table Compiler -> Plan: epoch tables
 Input -> Interpret
 Realize -> Surface Output
+Table Compiler { note: cold path }
+World State { note: layered envelopes }
 
 Unified Control Loop — one runtime { World State, Interpret, Plan, Realize, Evaluate }

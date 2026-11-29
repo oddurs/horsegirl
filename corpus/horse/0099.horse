@@ -28,6 +28,26 @@ Agent Loop -> Distributed Tracer
 Agent Loop -> Metrics Registry
 Agent Loop -> Cost Tracker
 Health Aggregator -> Agent Registry
+A2A Protocol { note: JSON-RPC Task Management }
+Agent Loop { note: Tool-Use Iteration }
+Agent Registry { note: 9 Agents + Circuit Breakers }
+CLI Entry { note: agentic-ai/src/index.ts }
+Context Engineering { note: In-Memory Graph + KB }
+CrewAI Runtime { note: Python Bridge }
+Default Orchestrator { note: Round-Based Multi-Agent }
+Error Recovery { note: "13 Types, 11 Strategies" }
+Gemini Service { note: Multi-Expert + K-Means }
+HTTP/SSE Server { note: agentic-ai/src/http/server.ts }
+Handoff Protocol { note: Depth Guard + Circular Detection }
+LangGraph Runtime { note: ReAct Agent + Checkpointer }
+MCP Server { note: "60+ Tools, stdio" }
+MongoDB { note: Property Records }
+Neo4j { note: Knowledge Graph }
+Next.js Frontend { note: frontend/pages/chat.tsx }
+Pinecone { note: Vector Search }
+Routing Strategy { note: Single-Turn vs Agentic }
+Supervisor { note: Intent Classification + DAG Planning }
+Web Tools { note: Search + Fetch }
 
 User Interfaces { CLI Entry, HTTP/SSE Server, Next.js Frontend }
 Orchestration Layer { Supervisor, Agent Registry, Agent Loop, Routing Strategy, Error Recovery, Handoff Protocol }

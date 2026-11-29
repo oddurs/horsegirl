@@ -4,3 +4,9 @@ CustomRecipes -> FoodEntryItems: copied as recipe snapshot
 FoodItems -> FoodEntryItems
 FoodEntryItems -> FoodEntries
 FoodPhotos -> FoodEntries
+CustomRecipes { note: reusable definition }
+FoodEntries { note: date + meal type + total }
+FoodEntryItems { note: consumed portions }
+FoodItems { note: nutrition per 100 g }
+FoodPhotos { note: optional evidence and AI result }
+RecipeIngredients { note: food + portion + order }

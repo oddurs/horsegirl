@@ -22,6 +22,20 @@ fix tickets -> P4 Build
 P6 Integrate -> P7 Distill
 P7 Distill -> P1 Interrogate: lessons → lints and skills priors → model-router questions → P1 templates
 Direct edit + existing rails -> P5 Prosecute
+"GATE: 2 consecutive dry passes +" { note: gate-manifest chain valid }
+"GATE: coldstart per ticket +" { note: merge-forecast certifies width }
+"GATE: rails green + build + lint +" { note: "rails-guard: freeze intact, no suppressions" }
+"GATE: spec-lint clean +" { note: ambiguity below threshold + HUMAN approves spec }
+"GATE: suite RED for the right reasons +" { note: hollow-test audits the rails }
+P0 Triage { note: risk × blast radius }
+P1 Interrogate { note: "parallax: N readings → measured divergences premortem stress test" }
+P2 Decompose { note: ticket DAG + edge contracts foundation built and merged first }
+P3 Rail { note: "tests + contracts authored in a separate context, then frozen" }
+P4 Build { note: "parallel worktrees · single writer per partition model-router: tier by float + rail density flail-detector: two-strike regeneration" }
+P5 Prosecute { note: refute-chartered lenses in parallel stack recall measured by review-calibration }
+P6 Integrate { note: "sequential merge, foundation-first behavior-diff for the human HUMAN behavioral acceptance" }
+P7 Distill { note: simplify under green rails skill-mining + lesson-foundry skill-rot freshness sweep }
+"verify each finding:" { note: reproduce or kill }
 
 SPECIFY — human + best-available judgment { P1 Interrogate, "GATE: spec-lint clean +", P2 Decompose, "GATE: coldstart per ticket +" }
 RAIL + BUILD — mid/cheap models inside structure { P3 Rail, "GATE: suite RED for the right reasons +", "preflight: environment determinism", P4 Build, "GATE: rails green + build + lint +" }

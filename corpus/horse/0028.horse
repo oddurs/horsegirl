@@ -8,3 +8,9 @@ Audit Agent -> 最终输出: 合规报告
 药物数据库 -> Treatment Agent
 ICD-10编码库 -> Coding Agent
 HIPAA合规规则 -> Audit Agent
+Audit Agent { note: 审计Agent }
+Coding Agent { note: 编码Agent }
+Diagnosis Agent { note: 诊断Agent }
+Intake Agent { note: 接诊Agent }
+Treatment Agent { note: 治疗Agent }
+医学知识图谱 { note: GraphRAG + Neo4j }

@@ -4,6 +4,8 @@ ProperOS ProperOS -> ProperOS2: 完全重构
 OpenJuOS OpenJuOS -> OpenJuOS
 ProperOS ProperOS -> ProperOS
 ProperOS2 -> ProperOS 2
+OpenJuOS OpenJuOS { note: JuOS开源版本 }
+ProperOS ProperOS { note: 基于OpenJuOS开发 }
 
 OpenJuOS { "包格式: .jupk", "清单: InstallAppLog.f", 无引导系统, "桌面: .f → .app", ❌ 桌面重名Bug }
 ProperOS { "包格式: .jupk + .jspk", "清单: .f + MainIndex.json", "引导: BootRepair", "桌面: .f + .plink", 3个安装函数, ⚠️ 依赖OpenJuOS遗产 }

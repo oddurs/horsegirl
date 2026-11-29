@@ -1,3 +1,4 @@
 Define your goal -> Check connection needs
 Check connection needs -> Complete PipMCP setup
 Complete PipMCP setup -> Try an available
+Try an available { note: action }

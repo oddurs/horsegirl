@@ -4,3 +4,5 @@ bootcamp_preferences.yaml -> graduation.md: "language, track, platform"
 bootcamp_progress.json -> graduation.md: modules completed
 steering-index.yaml -> graduation.md: "keyword: graduate"
 POWER.md -> graduation.md: listed in steering files
+export-results { note: (if available) }
+module-completion.md { note: Path Completion Celebration }

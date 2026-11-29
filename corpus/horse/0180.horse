@@ -3,3 +3,9 @@ Outils de l’API Resend -> Audiences
 Outils de l’API Resend -> Contacts
 src/index.ts -> package.json
 src/index.ts -> README.md
+Audiences { note: create_audience / list_audiences / get_audience / delete_audience }
+Contacts { note: list_contacts / get_contact_* / update_contact_* / delete_contact_* }
+Outils de l’API Resend { note: Définitions + Implémentation }
+README.md { note: Documentation générale + exemples }
+package.json { note: Dépendances + scripts }
+src/index.ts { note: Serveur MCP principal }

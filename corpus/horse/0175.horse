@@ -15,5 +15,20 @@ agent/pre-step -> counter
 tools/post-execute -> counter
 append one section -> ~/.dsh/
 disabled -> ~/.dsh/
+agent/pre-step { note: counters }
+append one section { note: live-containers }
+assemble { note: every request }
+counter { note: messages . turns }
+disabled { note: every listener passes }
+fixed frame { note: not harness state }
+manifest { note: cwd . session }
+note . template { note: vars fill }
+oldest frames { note: collapse to summaries }
+over { note: "budget?" }
+request sees { note: the section }
+time { note: time . date . tz }
+token replace only { note: unknown renders literal }
+tools/post-execute { note: sinceLastTool }
+~/.dsh/ { note: live-containers.log }
 
 the block table { time, counter, manifest, note . template }

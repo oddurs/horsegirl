@@ -5,3 +5,10 @@
 MatchMode -> X01Mode
 MatchMode -> CricketMode
 MatchMode -> PartyMode
+CricketMode { note: "Marks, Punkte, gezogene Zahlen, cricket.py" }
+"DrillMode, ein Trainingsspiel" { note: aus drills.py; GameMode selbst ist kein Spiel }
+"GameMode, modes.py" { note: "folgt einer Aufnahme und bucht sie, der nächste Zug, der Zustand, die Aufzeichnungen eines Legs, eines Matches und seiner Zusammenfassung" }
+MatchMode { note: "Spieler wechseln sich ab, Legs ergeben Sets" }
+PartyMode { note: "die Regeln eines PartyGame, party.py" }
+"PracticeGame, practice.py" { note: "der Rahmen des Matches: Spieler, Plätze, Teams, Bot, Ausbullen, Legs und Sets, Bilanz des Matches, Rückgängig, Speicher" }
+X01Mode { note: "Startpunkte, In- und Out-Modi, Rundenlimit" }

@@ -9,3 +9,13 @@ DFH score -> SEGMENT 5 - FSHL: DFH > 545
 DFL score -> SEGMENT 6 - FSLH: DFL <= 670
 DFL score -> SEGMENT 7 - FSLL: DFL > 670
 SEGMENT 7 - FSLL -> Each of the seven scorecards is a separate
+All consumers { note: "score exclusions removed first: deceased files excluded entirely" }
+Each of the seven scorecards is a separate { note: "logistic regression, individually calibrated. Derogatory = charge-off or bankruptcy. Default = 90+ dpd short of charge-off. Segmentation stabilises the score by reducing movement between scorecards." }
+SEGMENT 1 - UENT { note: "No scorable trade, but has public records or unpaid collections 0.70% of originations default rate 29.90%" }
+SEGMENT 2 - UEDR { note: "Dormant: no file update in 6 months 1.60% of originations default rate 20.30%" }
+SEGMENT 3 - FSTY { note: "Thin and young: 2 or fewer trades, or no trade older than 6 months 7.90% of originations default rate 13.30%" }
+SEGMENT 4 - FSHH { note: Highest risk 7.80% of originations default rate 25.80% }
+SEGMENT 5 - FSHL { note: Higher risk 17.70% default rate 11.60% }
+SEGMENT 6 - FSLH { note: Lower risk 23.50% default rate 3.10% }
+SEGMENT 7 - FSLL { note: Lowest risk 40.90% default rate 0.60% }
+Thick file { note: scored by the DRG score }

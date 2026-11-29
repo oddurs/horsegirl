@@ -6,3 +6,4 @@ MainWindow -> plot_timer (QTimer)
 MainWindow -> elapsed_timer (QTimer)
 plot_timer (QTimer) -> update_temperature_plot()
 elapsed_timer (QTimer) -> update_elapsed_time()
+FurnaceWorker { note: (emits dataReady signal) }

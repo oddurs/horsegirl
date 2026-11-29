@@ -14,6 +14,17 @@ Eval Runner -> Bootstrap CIs + Plots
 Step-Level GRPO -> GGUF Export
 GGUF Export -> FastMCP Server
 GGUF Export -> Gradio Space
+12-Tool Registry { note: sandbox + real impls }
+BFS Solver { note: proves solvability }
+Composite Reward { note: R1-R6 + penalties }
+Decision-Point { note: Extractor }
+Episode Runner { note: "generate -> parse -> execute" }
+Eval Runner { note: 4-way comparison }
+GGUF Export { note: Q4_K_M }
+Gradio Space { note: Replay + Live tabs }
+SFT Warm-Start { note: "LoRA, Unsloth" }
+Step-Level GRPO { note: TRL GRPOTrainer }
+toolsmith-tasks { note: HF Dataset }
 
 Sandbox Environment (Phase 1) { 12-Tool Registry, Tool-call Parser, Episode Runner }
 Task Data (Phase 2) { Claude-generated Tasks, BFS Solver, toolsmith-tasks }

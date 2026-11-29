@@ -13,5 +13,15 @@ Client State -> Persistence
 Asset Loader -> Renderer
 Content Packs (JSON/TS) -> Parts Registry
 CDN (Static Hosting) -> Static App (React + TypeScript): Serves app & assets
+Asset Loader { note: "Sprite Atlases, Audio, Fonts" }
+CDN (Static Hosting) { note: "'index.html', JS/CSS, Atlases, Audio, JSON Packs" }
+Client State { note: "Zustand (GameMeta, Settings, KaijuConfig)" }
+Content Packs (JSON/TS) { note: "Definitions, Balancing, Metadata" }
+ECS { note: 'bitecs' (Entities/Components) }
+Parts Registry { note: "'Arms', 'Legs', 'Weapons' — pluggable via JSON/TS packs" }
+Persistence { note: LocalStorage / IndexedDB }
+Renderer { note: "PixiJS / @pixi/react" }
+Systems { note: "'Input', 'Physics', 'AI', 'Combat', 'Scroll', 'Particles', 'Audio', 'HUD'" }
+UI Screens { note: "'Create', 'Select City', 'Level', 'Score', 'High Scores'" }
 
 Static App (React + TypeScript) { UI Screens, Scene Manager, Renderer, ECS, Systems, Client State, Parts Registry, Persistence, Asset Loader, Content Packs (JSON/TS) }

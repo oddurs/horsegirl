@@ -12,5 +12,8 @@ GB / policy -> 2. policy_gate
 5. realization_selector -> exec_plan +
 OuB artifact -> 6. imr_interface
 6. imr_interface -> CorrectionTrigger queue
+SRP_tables { note: routing_epoch_id }
+exec_plan + { note: PlanningDecision }
+semantic_snapshot { note: read-only }
 
 Unified Discourse Manager — Phase 2 { 1. trigger_detector, 2. policy_gate, 3. identity_selector, 4. plan_resolver, 5. realization_selector, 6. imr_interface }

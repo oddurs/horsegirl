@@ -11,3 +11,5 @@ distributor -> BigTrailer: X type 50 Amp XX ft
 distributor -> SpiderBox_x2: X type 50 Amp XX ft
 distributor -> TBD: X type 50 Amp XX ft
 distributor -> TBD: X type 30 Amp XX ft
+55 gallon { note: diesel tank }
+L5-30 to TT-30 { note: adapter }

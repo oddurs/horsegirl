@@ -10,6 +10,13 @@ MongoDB -> FastAPI Backend Engine: Catalog Searches
 Neo4j -> FastAPI Backend Engine: Cypher Path Traversals
 FastAPI Backend Engine -> ML & Graph Analytics Engine
 FastAPI Backend Engine -> Operational Command Dashboard: REST / JSON
+Apache Cassandra { note: (Wide-Column Time-Series) }
+ML & Graph Analytics Engine { note: "(Anomaly, SPOF, Root Cause)" }
+MongoDB { note: (BSON Document Store) }
+Neo4j { note: (Property Graph) }
+Operational Command Dashboard { note: (React + Vite + Tailwind) }
+Redis { note: (In-Memory Cache) }
+Redpanda Broker { note: (Kafka Protocol) }
 
 Ingestion Tier { 📡 IoT Sensors & GPS, Redpanda Broker, 🏛️ FDA NDC & CMS Datasets, Staged JSON Datasets }
 Polyglot Storage Layer { Apache Cassandra, Redis, MongoDB, Neo4j }

@@ -8,3 +8,11 @@ Scoring System -> HUD and News
 HUD and News -> "Health <= 0?"
 "Health <= 0?" -> Scroll World: No
 "Health <= 0?" -> Level End → Score Scene: Yes
+Combat System { note: "Apply damage, emit particles, SFX" }
+HUD and News { note: "Update health, ticker, headlines" }
+Input System { note: Read keys/gamepad; queue intents }
+Level Start { note: "Init kaiju, load city, seed RNG, reset HUD" }
+Physics and Collision { note: "Resolve terrain, projectiles, stomp, hits" }
+Scoring System { note: Dollar per object; combos; streaks }
+Scroll World { note: "Lock kaiju near right, move tilemap left" }
+Spawn System { note: "Buildings, cars/people, tanks/helis by timers and threat" }

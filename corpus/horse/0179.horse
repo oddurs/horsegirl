@@ -2,5 +2,10 @@ SNR = -10 dB -> SNR = 0 dB
 SNR = 0 dB -> SNR = 10 dB
 SNR = 10 dB -> SNR = 20 dB
 SNR = 20 dB -> SNR = 30 dB
+SNR = -10 dB { note: η ≈ 0.1 }
+SNR = 0 dB { note: η = 1 }
+SNR = 10 dB { note: η ≈ 3.5 }
+SNR = 20 dB { note: η ≈ 6.7 }
+SNR = 30 dB { note: η ≈ 10 }
 
 Spectral Efficiency vs SNR { SNR = -10 dB, SNR = 0 dB, SNR = 10 dB, SNR = 20 dB, SNR = 30 dB }

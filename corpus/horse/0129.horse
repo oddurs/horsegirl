@@ -8,6 +8,8 @@ Registry -> Contracts
 Runtime Facade -> 终端输出
 Test Tool -> Registry: 注册能力
 File / Shell -> Registry: 注册能力
+File / Shell { note: 后续扩展 }
+Test Tool { note: 后续扩展 }
 
 CLI / 上层入口 { 命令行输入, 终端输出 }
 M0 Core Kernel { Runtime Facade, Contracts, Registry, Event Bus, Conversation State }

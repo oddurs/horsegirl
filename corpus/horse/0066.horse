@@ -33,6 +33,25 @@ Flag uncovered areas -> "Ask: initialize git repo?"
 git init + initial commit -> Generate GRADUATION_REPORT.md
 Skip git initialization -> Generate GRADUATION_REPORT.md
 Generate GRADUATION_REPORT.md -> 🎓 Graduation complete
+Bootcamper { note: "accepts?" }
+Copy production-relevant files { note: "src/{transform,load,query,utils} → production/src/ data/transformed/ → production/data/ database/ → production/database/ (.gitkeep) dependency file → production/" }
+Exclude bootcamp scaffolding { note: "progress, preferences, journal, samples, raw, quickstart_demo, logs, backups, monitoring, feedback" }
+Flag uncovered areas { note: with additional items }
+Generate .env.example { note: (safe example values) }
+Generate .env.production { note: (placeholders only) }
+Generate .gitignore { note: (language-appropriate) }
+Generate CI/CD pipeline file { note: (GitHub Actions / Azure / GitLab) }
+Generate GRADUATION_REPORT.md { note: "summary, files generated, files excluded, next steps" }
+Generate MIGRATION_CHECKLIST.md { note: "Database, Security, Licensing, Performance, Data, Deployment" }
+Generate docker-compose.yml { note: (SQLite or PostgreSQL) }
+Generate production/README.md { note: "overview, prereqs, install, config, usage, structure, contributing" }
+Manual trigger { note: 'run graduation' / 'graduate' }
+Modules 10-12 { note: "completed?" }
+Read bootcamp_preferences.yaml { note: + bootcamp_progress.json }
+Reference existing security/ { note: monitoring/deployment artifacts }
+Track Completion { note: (module-completion.md) }
+production/ { note: "exists?" }
+skip_graduation { note: "== true?" }
 
 Trigger { Track Completion, Manual trigger }
 Pre-checks { skip_graduation, 🎓 Offer graduation workflow, Bootcamper, "Ask: remember this choice?", Load steering/graduation.md, Read bootcamp_preferences.yaml }

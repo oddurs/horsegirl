@@ -8,5 +8,14 @@ Mosquitto 2.1 -> Spring Integration MQTT
 Domain Services Layer -> Spring Integration MQTT
 Spring Integration MQTT -> Domain Services Layer
 Domain Services Layer -> SmartPot-AI-Python: HTTP REST
+Domain Services Layer { note: Crops · Readings · Commands · Users }
+MongoDB 8.0/7.0 { note: SmartPot-DB-Mongo }
+Mosquitto 2.1 { note: SmartPot-Broker-Mosquito }
+Redis 8 { note: SmartPot-Cache-Redis }
+SmartPot-AI-Python { note: "FastAPI :8000" }
+SmartPot-Web-React { note: PWA Client }
+Spring Integration MQTT { note: Paho v3 client }
+Spring MVC Controllers { note: "REST Endpoints :8090" }
+Spring Security + JWT { note: BCrypt + AES-GCM Device Keys }
 
 SmartPot-API-Java · Spring Boot 4.1 · Java 21 { Spring MVC Controllers, Spring Security + JWT, Spring Integration MQTT, Domain Services Layer }

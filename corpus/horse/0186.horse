@@ -3,3 +3,4 @@ Input x -> +: identity skip
 F(x) -> +
 + -> ReLU
 ReLU -> y
+F(x) { note: conv + BN + ReLU conv + BN }

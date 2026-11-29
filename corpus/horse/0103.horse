@@ -9,6 +9,8 @@ McpServer -> 4 Resources
 35 Tools -> Mongoose Models
 4 Resources -> Mongoose Models
 Mongoose Models -> MongoDB
+SSE Transport { note: "(Express :5100)" }
+Token Resolver { note: (JWT verify) }
 
 Transport Layer { MCP Client, SSE Transport, stdio Transport }
 MCP Server { Token Resolver, McpServer, 35 Tools, 4 Resources }

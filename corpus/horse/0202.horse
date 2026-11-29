@@ -7,3 +7,4 @@ Validate JWT Bearer Token -> 401 Unauthorized: Invalid or Expired
 Validate JWT Bearer Token -> Check Crop Ownership: Valid
 Check Crop Ownership -> 404 Not Found (Prevent ID Enumeration): Not owned
 Check Crop Ownership -> Execute Controller Handler: Owned
+Rate Limiter (Redis) { note: 300/min per IP · 10/min /auth }

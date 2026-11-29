@@ -16,6 +16,16 @@ Spring Cloud Gateway -> 🏆 gamification-service
 🏆 gamification-service -> PostgreSQL 16
 🏆 gamification-service -> Redis 7
 🏆 gamification-service -> Kafka
+Kafka { note: Event Streaming }
+Next.js 16 App Router { note: React Server Components Serwist Service Worker }
+PostgreSQL 16 { note: Schema-per-service isolation }
+Redis 7 { note: Sessions · SRS Queue Leaderboards · Cache }
+Spring Cloud Gateway { note: JWT Validation · Rate Limiting · Routing }
+🏆 gamification-service { note: XP · Streaks · Badges Leaderboards }
+👤 user-service { note: Profiles · Preferences · Follows Push Notifications · Email }
+📊 progress-service { note: Lesson Completion · Quiz Scores SM-2 SRS Scheduling }
+📚 content-service { note: Lessons · Modules · Flashcards Auto Data Seeding }
+🔐 auth-service { note: Registration · Login · OAuth2 JWT Issue/Refresh }
 
 Client Layer { 🌐 Browser / PWA }
 Frontend { Next.js 16 App Router }

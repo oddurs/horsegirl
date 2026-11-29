@@ -9,3 +9,8 @@ Authenticated submission -> Shared persistent queue
 Shared PostgreSQL mailbox store -> Shared persistent queue: forwarding / server-generated mail
 Shared persistent queue -> Amazon SES
 Shared persistent queue -> Direct MX over IPv4
+6 incremental collectors { note: Scan + classify before import }
+Amazon SES { note: About 95% of outgoing mail }
+Authenticated submission { note: Sender permissions + policy }
+Direct MX over IPv4 { note: Best effort }
+Stalwart rules + ClamAV { note: Bounded AI classification signal }

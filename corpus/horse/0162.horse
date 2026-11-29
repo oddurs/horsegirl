@@ -5,3 +5,10 @@
 🛠️ task -> 🧑 approve_plan: submit_plan
 🧑 approve_plan -> 🧾 result: log_result
 📡 signal -> 🔬 finding: evidence_signal_ids
+✅ accepted { note: a rejection needs a note · law VI }
+👁️ observation { note: measured }
+📡 signal { note: dedupe_key · law I }
+🔬 finding { note: severity ⟂ confidence · law V }
+🛠️ task { note: ready only when blockers succeed · law IV }
+🧑 approve_plan { note: the human gate law III }
+🧾 result { note: "appended, never replaced · law II" }

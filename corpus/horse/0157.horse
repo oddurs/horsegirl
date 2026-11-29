@@ -31,6 +31,14 @@ Read-count gate -> fastp: scrna
 Read-count gate -> fastp fastp_sctip: sctip
 STARsolo -> MultiQC: qc
 samtools stats -> MultiQC: qc
+QNAME → { note: CB/UB tags }
+STAR { note: genomeGenerate }
+carmack { note: extract-barcodes }
+carmack assign_targets { note: assign-targets }
+carmack extract_umis { note: extract-umis }
+carmack linear_dedup { note: linear-dedup }
+carmack prepare_reads { note: prepare-reads }
+samtools { note: index }
 
 Input { input_in }
 Pre-processing { Merge lanes, FastQC, carmack, carmack extract_umis, carmack assign_targets, carmack prepare_reads, prep_out, Read-count gate, gate_out }

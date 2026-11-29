@@ -6,6 +6,14 @@ clock-sweep strategy -> data files on disk: load
 data files on disk -> buffer 0: page in
 buffer 1 -> "each descriptor: tag · buf_id ·": described by
 checkpointer / bgwriter -> data files on disk: flush dirty
+Backend { note: "needs page: relfilenode, fork, block" }
+buf_table hash { note: page tag maps to buffer id }
+buffer 0 { note: descriptor + page }
+buffer 1 { note: descriptor + page }
+buffer N-1 { note: descriptor + page }
+clock-sweep strategy { note: "freelist.c: free list + victim choice" }
+data files on disk { note: "smgr, md.c" }
+"each descriptor: tag · buf_id ·" { note: state = flags + refcount + usagecount · content_lock }
 
 Buffer manager — bufmgr.c { buf_table hash, clock-sweep strategy }
 Buffer cache in shared memory — NBuffers slots of 32KB { buffer 0, buffer 1, buffer N-1 }

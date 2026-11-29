@@ -14,6 +14,20 @@ Tracy Agent -> Backend API: SSE stream
 ClawTrace UI -> Backend API: REST API
 ClawTrace UI -> Backend API: SSE
 Backend API -> Payment Service: deficit check
+"@epsilla/clawtrace plugin" { note: 8 hook types }
+Backend API { note: FastAPI + asyncpg }
+ClawTrace UI { note: Next.js 15 + React 19 }
+Databricks Lakeflow { note: SQL Pipeline }
+Documentation { note: Server-rendered Markdown }
+Iceberg Silver Tables { note: "events_all, pg_traces, pg_spans, pg_agents" }
+Ingest Service { note: FastAPI + Cloud Storage }
+Neon PostgreSQL { note: "Users, API Keys, Credits, Sessions" }
+Payment Service { note: Credits + Stripe }
+PuppyGraph { note: Cypher over Delta Lake }
+Raw JSON Events { note: Azure Blob / GCS / S3 }
+Stripe { note: Payments }
+Tracy Agent { note: Anthropic Managed Harness Claude Sonnet 4.6 }
+Tracy MCP Server { note: Cypher queries }
 
 Agent Runtime { OpenClaw Agent, "@epsilla/clawtrace plugin" }
 Ingest Layer { Ingest Service }

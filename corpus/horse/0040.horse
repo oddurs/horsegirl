@@ -7,5 +7,12 @@ api -> shared MySQL / Postgres
 🌍 visitor -> ☁️ Cloudflare edge
 ☁️ Cloudflare edge -> cloudflared
 cloudflared -> ☁️ Cloudflare edge
+Caddy { note: routes by Host header }
+api { note: "django :8000" }
+blog { note: "rails :3000" }
+shared MySQL / Postgres { note: a database per app · no published ports }
+shop { note: "next :3000" }
+☁️ Cloudflare edge { note: TLS · wildcard DNS · Access }
+🌍 visitor { note: "https://blog.example.com" }
 
 💻 your laptop — docker compose -p roost { cloudflared, Caddy, blog, shop, api, shared MySQL / Postgres }

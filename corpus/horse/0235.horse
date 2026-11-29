@@ -41,6 +41,14 @@ Cluster Engine -> SQLite
 Rule Engine -> Audit Log
 NAT Engine -> Audit Log
 Audit Log -> SQLite
+AI/ML Engine { note: 5 Detectors }
+CLI Tool { note: clap }
+Plugin Manager { note: "Native Rust, in-tree" }
+PostgreSQL { note: optional }
+REST API { note: Axum + JWT }
+Terminal UI { note: ratatui }
+Web UI { note: NextJS }
+pf Firewall { note: /dev/pf ioctl }
 
 User Interfaces { Web UI, Terminal UI, CLI Tool }
 API Layer { REST API }

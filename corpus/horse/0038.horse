@@ -3,3 +3,6 @@ Assemble -> Validate
 Validate -> Deliver
 Promote -> Pull
 Pull -> Deploy
+Deliver { note: Artifact }
+Promote { note: Tag }
+Pull { note: Artifact }

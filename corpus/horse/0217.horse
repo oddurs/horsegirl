@@ -4,3 +4,9 @@ MQTT WebSocket -> React dashboard state: live topic updates
 React dashboard state -> Device cards
 React dashboard state -> Charts
 React dashboard state -> "Event, log, help,"
+Backend bootstrap { note: GET /api/dashboard/bootstrap }
+Charts { note: accuracy/loss/drift }
+Device cards { note: CPU/RAM/heartbeat }
+"Event, log, help," { note: classification streams }
+MQTT WebSocket { note: "ws://localhost:9001/mqtt" }
+PostgreSQL { note: mqtt_messages device_status_latest coordinator_metrics }

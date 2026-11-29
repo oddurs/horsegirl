@@ -8,3 +8,4 @@ Neutral -> JSON: lossless
 JSON -> Neutral: lossless
 Neutral -> DataFrame: lossless
 DataFrame -> Neutral: lossless
+Neutral { note: Xdataset }

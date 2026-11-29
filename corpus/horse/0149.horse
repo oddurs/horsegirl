@@ -6,3 +6,9 @@ Convert back to -> Original ==
 Original == -> Pass: Yes
 Original == -> Shrink & retry: No
 Shrink & retry -> Generate random
+Convert back to { note: SimpleDocument }
+Convert to { note: TomlValue }
+Generate random { note: SimpleDocument }
+Original == { note: "Roundtripped?" }
+Parse back via { note: "@toml.parse" }
+Serialize via { note: to_string }

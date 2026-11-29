@@ -1,6 +1,9 @@
 Connected Mode -> Extended DRX: Release
 Extended DRX -> Power Saving Mode: eDRX expiry
 Power Saving Mode -> Connected Mode: Wake (TAU timer or MO data)
+Connected Mode { note: Data transfer }
+Extended DRX { note: Paging every X seconds/minutes DRX cycle up to 2621s (NB-IoT) }
+Power Saving Mode { note: Device unreachable Timer T3412 up to 413 days Lowest power (~3μA) }
 
 Active { Connected Mode }
 Light Sleep (eDRX) { Extended DRX }

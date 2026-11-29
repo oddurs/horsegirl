@@ -9,3 +9,11 @@ Assistive Technology -> Accessibility &
 Accommodations -> Accessibility &
 Accessibility & -> Health & Safety
 Health & Safety -> Transition Planning
+Accessibility & { note: Physical Environment }
+Accommodations { note: "Positioning, Time, Workload" }
+Assistive Technology { note: Low-Tech & High-Tech }
+Evaluation { note: "OT, PT, AT, Adaptive PE" }
+Health & Safety { note: "IHP, PEEP, Self-Care" }
+Identification { note: Medical Referral / Child Find }
+Related Services { note: OT / PT / School Nurse }
+Transition Planning { note: "Employment, Independent Living, AT" }

@@ -12,3 +12,14 @@ Hierarchy Search -> Evidence assembly
 Evidence assembly -> LLM or deterministic answer step
 LLM or deterministic answer step -> Verification and evaluation
 Verification and evaluation -> Final answer with trace
+Evidence assembly { note: "dedupe, rerank, compress, cite" }
+Hierarchy Search { note: "Leaf chunks, clustered summaries, and tree expansion" }
+Ingestion and normalization { note: "parse, clean, chunk, metadata" }
+Local / production indexes { note: "BM25, vectors, graph, table, version store" }
+Mixed-source corpus { note: "PDFs, scanned OCR, webpages, tables, tools" }
+PDF fixture { note: examples/sample_policy.pdf }
+Scanned OCR fixture { note: examples/scanned_page_ocr.txt }
+Table fixture { note: examples/sample_table.csv }
+Tool/API fixture { note: examples/tool_response.json }
+Verification and evaluation { note: "faithfulness, citations, recall, MRR" }
+Webpage fixture { note: examples/sample_webpage.html }

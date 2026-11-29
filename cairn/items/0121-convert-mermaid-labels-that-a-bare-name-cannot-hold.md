@@ -3,13 +3,15 @@ id: 121
 uid: 2a3ad3e6-a4b6-4ca6-9b69-35abc3224785
 title: Convert Mermaid labels that a bare name cannot hold
 type: feature
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 depends_on:
 - 64
 - 119
 created: 2026-11-25
-updated: 2026-11-28
+updated: 2026-11-29
 priority: p2
 risk: low
 surface: cli

@@ -2,3 +2,6 @@ Backend needs a page -> in the
 in the -> served from shared memory: hit — nanoseconds
 in the -> "read from disk,": miss — milliseconds
 "read from disk," -> served from shared memory
+in the { note: "buffer cache?" }
+"read from disk," { note: then keep it in cache }
+served from shared memory { note: no disk I/O }

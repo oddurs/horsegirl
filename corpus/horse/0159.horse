@@ -9,6 +9,14 @@ Type Converters -> parquet-ruby-adapter
 parquet-core -> Apache Arrow
 parquet-ruby-adapter -> Apache Arrow
 Apache Arrow -> Parquet Files
+Apache Arrow { note: & parquet-rs }
+Magnus FFI { note: Ruby-Rust Bridge }
+Type Converters { note: Ruby ↔ Parquet }
+adapter_ffi.rs { note: Argument Parsing }
+parquet-core { note: Core Logic }
+parquet-ruby-adapter { note: Ruby-specific Logic }
+parquet.rb { note: Main Entry Point }
+schema.rb { note: Schema DSL }
 
 Your Ruby Code { Your Ruby Application }
 Ruby Layer { parquet.rb, schema.rb }

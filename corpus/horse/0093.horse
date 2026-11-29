@@ -7,3 +7,13 @@ SFTTrainer -> LoRA adapter
 SFTTrainer -> Training loss curve
 LoRA adapter -> eval.py
 eval.py -> eval_results.json
+Apply LoRA config { note: "r=16 alpha=32 target: q_proj v_proj" }
+LoRA adapter { note: ~50–100 MB }
+Load base model { note: 4-bit QLoRA automatically fits T4 GPU }
+Raw Dataset { note: JSONL / HuggingFace }
+SFTTrainer { note: 3 epochs lr=2e-4 }
+Train split 90% { note: Test split 10% }
+Training loss curve { note: loss.png }
+eval.py { note: base vs fine-tuned on test split }
+eval_results.json { note: metrics comparison }
+prepare_dataset.py { note: format to ChatML }

@@ -9,6 +9,13 @@ Aggregated DER Portfolio -> VirtualPowerPlantCoOptimizer
 UnitCommitmentThermalBatterySolver -> VirtualPowerPlantCoOptimizer: System Imbalance
 Poloidal Field (PF) Coils (ITER/SPARC Geometry) -> TokamakPlasmaMHDEquilibriumSolver
 TokamakPlasmaMHDEquilibriumSolver -> N-Bus Transmission Network & Branches: Fusion Baseload MW
+Aggregated DER Portfolio { note: "Utility Solar, Wind Parks, Commercial BESS, EV Fleets" }
+DynamicLineRatingScheduler { note: IEEE Std 738 & CIGRE TB 601 Heat Balance q_c(T_c) + q_r(T_c) = q_s + I^2 R(T_c) +43.04% (+80.6 MW) Transmission Headroom Unlocked }
+Grid-Scale Battery Energy Storage (BESS) { note: SoC_t = SoC_(t-1) + eta*P_ch - P_dis/eta }
+SecurityConstrainedOptimalPowerFlow { note: PTDF & LODF Analytical Matrix min Sum (a_g P_g^2 + b_g P_g) s.t. |F_l^(k)| <= F_l^max 225 N-1 Violations Prevented | Locational Marginal Pricing (LMP) }
+TokamakPlasmaMHDEquilibriumSolver { note: "Inverse Grad-Shafranov PDE: Delta* psi = -mu_0 R j_phi AGM Complete Elliptic Integrals K(m), E(m) kappa=1.75, delta=0.35 Divertor X-Point Null Confinement" }
+UnitCommitmentThermalBatterySolver { note: "Priority-List Branch & Bound Relaxation Min Up/Down Times, Startup Costs, Dynamic Ramping 0.0 MWh Unserved Energy | $330k Optimal Dispatch" }
+VirtualPowerPlantCoOptimizer { note: "Stackelberg LP Co-Optimization Wholesale Energy Arbitrage vs PJM/CAISO RegD Ancillary $16,427 Net Profit (80 MW Energy, 153 MW Reserves)" }
 
 1. Bulk Transmission Grid & N-1 Security { N-Bus Transmission Network & Branches, SecurityConstrainedOptimalPowerFlow }
 2. Multi-Period Mixed-Integer Scheduling (UC-ED) { 24-Hour Regional Load Profile D_t, Grid-Scale Battery Energy Storage (BESS), UnitCommitmentThermalBatterySolver }

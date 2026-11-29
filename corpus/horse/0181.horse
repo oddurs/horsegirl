@@ -10,6 +10,13 @@ Audit Logger -> "audit-db:5432": writes
 "grafana:3000" -> "prometheus:9090": queries
 ":9090 Prometheus" -> "prometheus:9090": for UI
 ":3000 Grafana" -> "grafana:3000": for UI
+HSM Wrapper { note: Encryption }
+Vault { note: Tokenization }
+"app:8000" { note: FastAPI }
+"audit-db:5432" { note: PostgreSQL Vault+Audit }
+"grafana:3000" { note: Grafana }
+"prometheus:9090" { note: Prometheus }
+softhsm { note: SoftHSM }
 
 Host Machine { Client }
 "Docker Network: hsm-network" { app-container, metrics-stack, infrastructure }
