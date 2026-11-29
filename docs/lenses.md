@@ -82,9 +82,10 @@ left of `Postgres`.
 
 Other links can put things of a group on both sides of the other end of the
 link. With `Orders -> Audit` and `Audit -> Payments`, `Orders` stands left of
-`Audit` and `Payments` right of it. `Services` then has no border that faces
-`Audit`, so `Audit -> Services` ends at a point inside the group box, outside
-every box that the group holds.
+`Audit` and `Payments` right of it. No rank of `Services` faces `Audit`, so
+the lens puts `Audit` above or under the box of `Services`, and
+`Audit -> Services` ends on the top or the bottom border of the box. The link
+never enters the box (ADR-191).
 
 A link between a group and a thing inside it, at any depth, or between a group
 and itself, is not drawn. The file states that a box links to its own
