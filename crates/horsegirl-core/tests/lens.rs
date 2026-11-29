@@ -2,6 +2,8 @@
 //! diagnostic that names them, the language reference lists its dials, and
 //! the picture follows the dials and nothing else.
 
+use std::fmt::Write as _;
+
 use horsegirl_core::check::check;
 use horsegirl_core::layout::Graph;
 use horsegirl_core::lens::{self, Channel, Dial, FLOW, Field, Lens, Need, Solver};
@@ -38,7 +40,7 @@ fn names(scene: &Scene, role: Role) -> Vec<String> {
 
 #[test]
 fn the_example_draws_with_no_overlap() {
-    let scene = lens::draw(&model(EXAMPLE), &FLOW, STYLE);
+    let scene = lens::draw(&model(EXAMPLE), &FLOW, None, STYLE);
     assert_eq!(collisions(&scene), Vec::<String>::new());
     assert_eq!(
         names(&scene, Role::Thing),
@@ -53,7 +55,7 @@ fn the_example_draws_with_no_overlap() {
 
 #[test]
 fn the_example_reads_from_left_to_right_by_depth() {
-    let scene = lens::draw(&model(EXAMPLE), &FLOW, STYLE);
+    let scene = lens::draw(&model(EXAMPLE), &FLOW, None, STYLE);
     // Each rank centres its boxes, so a column is a centre.
     let x = |name: &str| {
         let shape = scene
@@ -70,7 +72,7 @@ fn the_example_reads_from_left_to_right_by_depth() {
 
 #[test]
 fn the_reference_file_draws_with_no_overlap() {
-    let scene = lens::draw(&model(CHECKOUT), &FLOW, STYLE);
+    let scene = lens::draw(&model(CHECKOUT), &FLOW, None, STYLE);
     assert_eq!(collisions(&scene), Vec::<String>::new());
     assert_eq!(names(&scene, Role::Group), ["Services"]);
 }
@@ -174,7 +176,7 @@ fn without_the_inside_dial_the_solver_gets_no_group() {
     assert_eq!(flat.groups, Vec::<usize>::new());
     assert!(flat.graph.nodes.iter().all(|node| node.group.is_none()));
     assert_eq!(flat.nodes.len(), checkout.things.len());
-    let scene = lens::draw(&checkout, &FLAT, STYLE);
+    let scene = lens::draw(&checkout, &FLAT, None, STYLE);
     assert_eq!(scene.colour, None);
     assert!(!svg::draw(&scene, "flat").contains("class=\"thing slot-"));
 }
@@ -192,12 +194,12 @@ fn the_colour_dial_picks_the_fact_that_colours_a_thing() {
         },
     ]);
     let source = "A -> B\nA { owner: X, team: Red }\nB { owner: Y, team: Blue }\n";
-    let by_owner = svg::draw(&lens::draw(&model(source), &FLOW, STYLE), "owner");
+    let by_owner = svg::draw(&lens::draw(&model(source), &FLOW, None, STYLE), "owner");
     assert!(
         by_owner.contains("class=\"thing slot-1 owner-x team-red\""),
         "{by_owner}"
     );
-    let scene = lens::draw(&model(source), &BY_TEAM, STYLE);
+    let scene = lens::draw(&model(source), &BY_TEAM, None, STYLE);
     assert_eq!(scene.colour.as_deref(), Some("team"));
     let by_team = svg::draw(&scene, "team");
     assert!(
@@ -226,7 +228,7 @@ fn a_link_to_or_from_a_group_meets_its_border_and_draws_with_no_overlap() {
     let model = model(source);
     let bound = lens::bind(&model, &FLOW, STYLE);
     assert_eq!(bound.links, [0, 1, 2]);
-    let scene = lens::draw(&model, &FLOW, STYLE);
+    let scene = lens::draw(&model, &FLOW, None, STYLE);
     assert_eq!(collisions(&scene), Vec::<String>::new());
     assert_eq!(names(&scene, Role::Link), ["A -> G", "G -> D", "B -> C"]);
     let shape = |role: Role, of: &[&str]| {
@@ -248,4 +250,163 @@ fn a_link_to_or_from_a_group_meets_its_border_and_draws_with_no_overlap() {
     assert_eq!(out.x, group.x + group.width);
     let codes: Vec<&str> = check(source).iter().map(|d| d.code).collect();
     assert_eq!(codes, ["W0110"]);
+}
+
+/// A file of `sizes.len()` groups with that many parts each. The parts of a
+/// group form a chain, and the last part of each group links to the first
+/// part of the next, so no thing stands alone.
+fn grouped(names: &[&str], sizes: &[usize], show: &str) -> String {
+    let mut source = String::new();
+    let mut last: Option<String> = None;
+    for (name, &size) in names.iter().zip(sizes) {
+        let parts: Vec<String> = (1..=size).map(|i| format!("{name} {i}")).collect();
+        for pair in parts.windows(2) {
+            writeln!(source, "{} -> {}", pair[0], pair[1]).unwrap();
+        }
+        if let Some(last) = last {
+            writeln!(source, "{last} -> {}", parts[0]).unwrap();
+        }
+        writeln!(source, "{name} {{ {} }}", parts.join(", ")).unwrap();
+        last = parts.last().cloned();
+    }
+    source.push_str(show);
+    source
+}
+
+const GROUPS: [&str; 4] = ["Orders", "Payments", "Shipping", "Stock"];
+
+fn boxes(scene: &Scene) -> usize {
+    let boxes = scene
+        .shapes
+        .iter()
+        .filter(|shape| matches!(shape.role, Role::Thing | Role::Group));
+    boxes.count()
+}
+
+#[test]
+fn a_picture_over_the_budget_folds_the_largest_group() {
+    // 57 parts in four groups: 61 things, one over the budget.
+    let source = grouped(&GROUPS, &[14, 14, 14, 15], "show flow\n");
+    let model = model(&source);
+    assert_eq!(model.things.len(), 61);
+    assert_eq!(lens::BUDGET, 60);
+    assert_eq!(FLOW.budget, lens::BUDGET);
+    let scene = lens::draw(&model, &FLOW, None, STYLE);
+    assert!(boxes(&scene) <= 60, "{} boxes", boxes(&scene));
+    assert_eq!(
+        names(&scene, Role::Group),
+        ["Orders", "Payments", "Shipping"]
+    );
+    assert!(names(&scene, Role::Thing).contains(&"Stock".to_owned()));
+    assert!(
+        !names(&scene, Role::Thing)
+            .iter()
+            .any(|name| name.starts_with("Stock "))
+    );
+    // The link into the folded group ends at its box.
+    assert!(names(&scene, Role::Link).contains(&"Shipping 14 -> Stock".to_owned()));
+    assert_eq!(collisions(&scene), [""; 0]);
+
+    let notes: Vec<_> = check(&source)
+        .into_iter()
+        .filter(|d| d.code == "N0300")
+        .collect();
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    let message = &notes[0].message;
+    assert!(message.contains("61 boxes"), "{message}");
+    assert!(message.contains("`Stock` (15 things)"), "{message}");
+    for group in GROUPS {
+        assert!(message.contains(&format!("`{group}`")), "{message}");
+    }
+    assert_eq!(&source[notes[0].span.clone()], "flow");
+}
+
+#[test]
+fn a_picture_within_the_budget_folds_nothing() {
+    let source = grouped(&GROUPS, &[14, 14, 14, 14], "show flow\n");
+    let model = model(&source);
+    assert_eq!(model.things.len(), 60);
+    assert_eq!(lens::folds(&model, &FLOW, None).all(), [0usize; 0]);
+    assert!(check(&source).iter().all(|d| d.code != "N0300"));
+    let scene = lens::draw(&model, &FLOW, None, STYLE);
+    assert_eq!(boxes(&scene), 60);
+}
+
+#[test]
+fn a_file_with_no_show_line_folds_as_flow() {
+    let source = grouped(&GROUPS, &[14, 14, 14, 15], "");
+    let notes: Vec<_> = check(&source)
+        .into_iter()
+        .filter(|d| d.code == "N0300")
+        .collect();
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert_eq!(notes[0].span, 0..0);
+}
+
+#[test]
+fn the_budget_folds_until_the_picture_fits() {
+    // 61 parts and four groups: 65 boxes. Each fold of a group of two takes
+    // two boxes off, so the first three folds leave 59.
+    let mut source = grouped(&GROUPS, &[2, 2, 2, 2], "");
+    for i in 0..53 {
+        writeln!(source, "Stock 2 -> Loose {i}").unwrap();
+    }
+    let model = model(&source);
+    let folds = lens::folds(&model, &FLOW, None);
+    assert_eq!(folds.boxes, 65);
+    let folded: Vec<&str> = folds
+        .budget
+        .iter()
+        .map(|&(group, _)| model.things[group].name.as_str())
+        .collect();
+    // Equal groups fold in the order of first mention.
+    assert_eq!(folded, ["Orders", "Payments", "Shipping"]);
+    let scene = lens::draw(&model, &FLOW, None, STYLE);
+    assert_eq!(boxes(&scene), 59);
+}
+
+#[test]
+fn at_depth_1_draws_each_top_level_group_as_one_box() {
+    let source = "Web app -> API gateway: order\n\
+                  API gateway -> Orders: create\n\
+                  API gateway -> Payments: pay\n\
+                  Orders -> Payments: charge\n\
+                  Orders -> Postgres: save\n\
+                  Services {\n  Core { Orders }\n  Payments\n}\n\
+                  show flow at depth 1\n";
+    let model = model(source);
+    assert_eq!(model.shows[0].depth, Some(1));
+    let scene = lens::draw(&model, &FLOW, Some(1), STYLE);
+    assert_eq!(names(&scene, Role::Group), [""; 0]);
+    assert_eq!(
+        names(&scene, Role::Thing),
+        ["Web app", "API gateway", "Postgres", "Services"]
+    );
+    // Two links into the group become one link with both labels, and the
+    // link inside the group is gone.
+    let labels: Vec<&str> = scene
+        .shapes
+        .iter()
+        .filter(|shape| shape.role == Role::Label && shape.of.len() == 2)
+        .map(|shape| shape.text.as_str())
+        .collect();
+    assert_eq!(labels, ["order", "create, pay", "save"]);
+    assert_eq!(collisions(&scene), [""; 0]);
+    // A fold on request is no note.
+    assert!(check(source).iter().all(|d| d.code != "N0300"));
+
+    let scene = lens::draw(&model, &FLOW, Some(2), STYLE);
+    assert_eq!(names(&scene, Role::Group), ["Services"]);
+    assert_eq!(
+        names(&scene, Role::Thing),
+        ["Web app", "API gateway", "Payments", "Postgres", "Core"]
+    );
+}
+
+#[test]
+fn a_fold_of_nothing_keeps_the_model() {
+    for source in [CHECKOUT, EXAMPLE, "A -> A: retry\nG {\n}\n"] {
+        let model = model(source);
+        assert_eq!(lens::fold(&model, &[]), model, "{source:?}");
+    }
 }

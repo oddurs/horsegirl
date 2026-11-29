@@ -14,6 +14,14 @@ show sequence of S, T
 show rings from, T
 show rings from{id}
 show rings from: x
+show flow where owner is Commerce at depth 2 of checkout
+show flow at depth 1 at depth 2
+show flow at depth 0
+show flow at depth
+show flow where owner
+show flow at level 1
+show sequence of Sign up at depth 2 by email
+show flow of "a by b" where "a is b" is c where
 show, A -> B
 show { owner: X }
 owner: X

@@ -854,7 +854,7 @@ mod tests {
         }
         let model = lower(&parse(&source).tree);
         TESTS.with(|tests| tests.set(0));
-        let scene = lens::draw(&model, &FLOW, Style { size: 14.0 });
+        let scene = lens::draw(&model, &FLOW, None, Style { size: 14.0 });
         let labels = scene.shapes.iter();
         let labels = labels.filter(|s| s.role == Role::Label && s.of.len() == 2);
         assert_eq!(labels.count(), 2 * count);

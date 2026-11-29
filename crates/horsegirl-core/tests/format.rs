@@ -116,6 +116,22 @@ fn the_layout_settles_on_one_form() {
         ("story s {\nA -> B\n}", "story s {\n  A -> B\n}\n"),
         ("show   sequence   of   s", "show sequence of s\n"),
         ("show flow", "show flow\n"),
+        (
+            "show  flow  where owner is  Commerce at  depth  2 of s",
+            "show flow of s at depth 2 where owner is Commerce\n",
+        ),
+        // A text that holds a clause word keeps quotes, because fmt moves the
+        // clauses and the word would start one.
+        (
+            "show flow at depth 1 of Sign up at depth 3",
+            "show flow of \"Sign up at depth 3\" at depth 1\n",
+        ),
+        ("show flow of \"a by b\"", "show flow of \"a by b\"\n"),
+        ("show flow of \"a b\"", "show flow of a b\n"),
+        (
+            "show flow where \"a is b\" is c where",
+            "show flow where \"a is b\" is \"c where\"\n",
+        ),
         ("  # keep\t\nA", "# keep\nA\n"),
     ];
     for (source, expected) in cases {

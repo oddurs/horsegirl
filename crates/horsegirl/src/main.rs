@@ -515,17 +515,17 @@ struct Picture {
 /// draw. Its message says what to write instead.
 fn pictures(source: &str, title: &str, theme: &Theme) -> Result<Vec<Picture>, Diagnostic> {
     let model = lower(&parse(source).tree);
-    let names: Vec<(&str, std::ops::Range<usize>)> = if model.shows.is_empty() {
-        vec![("flow", 0..0)]
+    let names: Vec<(&str, Option<usize>, std::ops::Range<usize>)> = if model.shows.is_empty() {
+        vec![("flow", None, 0..0)]
     } else {
         model
             .shows
             .iter()
-            .map(|show| (show.lens.as_str(), show.span.clone()))
+            .map(|show| (show.lens.as_str(), show.depth, show.span.clone()))
             .collect()
     };
     let mut pictures: Vec<Picture> = Vec::new();
-    for (name, span) in names {
+    for (name, depth, span) in names {
         // The checks accept every lens of the language card; this version
         // draws fewer, so a file can be clean and still name a lens with no
         // solver.
@@ -550,7 +550,7 @@ fn pictures(source: &str, title: &str, theme: &Theme) -> Result<Vec<Picture>, Di
         } else {
             format!("{name}-{}", same + 1)
         };
-        let scene = lens::draw(&model, lens, STYLE);
+        let scene = lens::draw(&model, lens, depth, STYLE);
         let svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
         pictures.push(Picture { label, scene, svg });
     }

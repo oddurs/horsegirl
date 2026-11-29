@@ -24,7 +24,7 @@ fn model(source: &str) -> Model {
 }
 
 fn scene(source: &str) -> Scene {
-    lens::draw(&model(source), &FLOW, STYLE)
+    lens::draw(&model(source), &FLOW, None, STYLE)
 }
 
 const CHECKOUT: &str = include_str!("../../../examples/checkout.horse");
@@ -229,7 +229,7 @@ fn no_link_line_is_drawn_across_the_text_of_a_link_label() {
 // are at the font size of `horsegirl draw`, where the fault showed.
 #[test]
 fn a_shared_line_that_ends_near_a_label_is_not_drawn_across_it() {
-    let scene = |source: &str| lens::draw(&model(source), &FLOW, Style { size: 14.0 });
+    let scene = |source: &str| lens::draw(&model(source), &FLOW, None, Style { size: 14.0 });
     let turns_near = "G0 {\n  n3, n2\n}\nG1 {\n  n0, n5\n}\n\
         n5 -> n3: send it\nn1 -> n3: x\nn3 -> n0: x\nn2 -> n3: go\n\
         n0 -> n1: a much longer label here\nn0 -> n2: go\n";

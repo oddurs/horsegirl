@@ -46,7 +46,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "E0008",
-        summary: "A `show` line is not `show` and a lens, with `of`, `from` or `by` and a name after it.",
+        summary: "A `show` line is not `show`, a lens and its clauses: `of`, `from` or `by` and a name, `at depth` and a whole number, and `where`, a field, `is` and a value. The clauses come in any order. A word that starts no clause, a clause written twice and a clause with a part missing are each this error.",
     },
     Code {
         code: "E0009",
@@ -73,6 +73,10 @@ pub const CATALOGUE: &[Code] = &[
         summary: "A `show` line names a lens of the language card that this version does not draw, so `draw` gives no picture. The message names the lenses this version draws.",
     },
     Code {
+        code: "E0305",
+        summary: "A `show` line has `at depth 0`, which draws no level. The depth counts the levels of things that a picture draws, from 1. The suggested fix writes 1.",
+    },
+    Code {
         code: "E0412",
         summary: "A name is written once and is one edit from a name written more often, so it is likely a typo that makes a new thing. The safe fix writes the other name. When more than one such name is one edit away, the message names each and there is no fix. Two names are not a typo when they differ only in a final word that is a number, one letter or a version such as `v2` (`Service A` and `Service B`, `Billing v1` and `Billing v2`), or when both are shorter than three characters.",
     },
@@ -91,6 +95,10 @@ pub const CATALOGUE: &[Code] = &[
     Code {
         code: "N0200",
         summary: "A link or a rule ends in `?` in every statement, so it is a guess.",
+    },
+    Code {
+        code: "N0300",
+        summary: "A picture would draw more boxes than the budget of its lens, 60, where a thing and a group are one box each. It folds the open group with the most things inside into one box until the picture fits, and a link to a thing inside ends at the box. The note names each folded group and each open group with the things inside it.",
     },
     Code {
         code: "W0010",

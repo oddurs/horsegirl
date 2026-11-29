@@ -192,26 +192,67 @@ fn story(node: &Node<'_>, depth: usize) -> String {
     text
 }
 
+/// A `show` line with its clauses in the order of the grammar: the argument,
+/// `at depth` and `where`.
 fn show(node: &Node<'_>) -> String {
     let mut text = String::from("show");
+    let (mut arg, mut depth, mut select) = (None, None, None);
+    let mut keyword = "of";
     for child in &node.children {
         match child {
             Element::Node(inner) if inner.kind == NodeKind::Lens => {
                 text.push(' ');
                 text.push_str(&inner.to_string());
             }
-            Element::Token(token) if token.kind == TokenKind::Keyword && token.text != "show" => {
-                text.push(' ');
-                text.push_str(token.text);
-            }
+            Element::Token(token) if token.kind == TokenKind::Keyword => keyword = token.text,
             Element::Node(inner) if inner.kind == NodeKind::Arg => {
-                text.push(' ');
-                text.push_str(&name(inner));
+                arg = Some(format!(" {keyword} {}", show_text(inner)));
+            }
+            Element::Node(inner) if inner.kind == NodeKind::Depth => {
+                let number = inner
+                    .children
+                    .iter()
+                    .rev()
+                    .find_map(|element| match element {
+                        Element::Token(token) if token.kind == TokenKind::Word => Some(token.text),
+                        _ => None,
+                    });
+                depth = number.map(|number| format!(" at depth {number}"));
+            }
+            Element::Node(inner) if inner.kind == NodeKind::Where => {
+                let mut parts = inner.children.iter().filter_map(|element| match element {
+                    Element::Node(part) => Some(show_text(part)),
+                    Element::Token(_) => None,
+                });
+                if let (Some(key), Some(value)) = (parts.next(), parts.next()) {
+                    select = Some(format!(" where {key} is {value}"));
+                }
             }
             _ => {}
         }
     }
+    for clause in [arg, depth, select].into_iter().flatten() {
+        text.push_str(&clause);
+    }
     text
+}
+
+/// A text of a `show` line. A bare text there ends before a word that starts
+/// a clause, and `fmt` moves the clauses, so a text that holds such a word
+/// keeps or gets double quotes.
+fn show_text(node: &Node<'_>) -> String {
+    let text = name(node);
+    let words: Vec<&str> = text.split(' ').collect();
+    let clause = words
+        .iter()
+        .any(|word| ["of", "from", "by", "where", "is"].contains(word))
+        || words.windows(2).any(|pair| pair == ["at", "depth"]);
+    // Quotes cannot hold a `"`, so such a text stays as it is.
+    if clause && !text.contains('"') {
+        format!("\"{text}\"")
+    } else {
+        text
+    }
 }
 
 /// A block, from its `{` to its `}`. `depth` is the level of the line that

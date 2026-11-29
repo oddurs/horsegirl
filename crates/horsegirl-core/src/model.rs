@@ -109,12 +109,17 @@ pub enum Why {
     Shared(Vec<ThingId>),
 }
 
-/// `show lens`, or `show lens of name`.
+/// `show lens`, with `of name`, `at depth n` and `where field is value`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Show {
     pub lens: String,
     /// `of`, `from` or `by`, and the name after it.
     pub arg: Option<(String, String)>,
+    /// The number after `at depth`: how many levels of things the picture
+    /// draws. A group at the last level is one box.
+    pub depth: Option<usize>,
+    /// The field and the value after `where`.
+    pub select: Option<Fact>,
     /// The bytes of the lens name, so a check can point at an unknown lens.
     pub span: Range<usize>,
 }
@@ -351,20 +356,36 @@ impl Lowering {
         let Some(lens) = child(node, NodeKind::Lens) else {
             return;
         };
-        let keyword = node
-            .children
-            .iter()
-            .rev()
-            .find_map(|element| match element {
-                Element::Token(token) if token.kind == TokenKind::Keyword => Some(token.text),
-                _ => None,
-            });
-        let arg = child(node, NodeKind::Arg)
-            .zip(keyword)
-            .map(|(arg, keyword)| (keyword.to_owned(), text(arg)));
+        // The argument follows its keyword, with only spaces between them.
+        let mut keyword = None;
+        let mut arg = None;
+        for element in &node.children {
+            match element {
+                Element::Token(token) if token.kind == TokenKind::Keyword => {
+                    keyword = Some(token.text);
+                }
+                Element::Node(inner) if inner.kind == NodeKind::Arg => {
+                    arg = keyword.map(|keyword| (keyword.to_owned(), text(inner)));
+                }
+                _ => {}
+            }
+        }
+        let depth = child(node, NodeKind::Depth).and_then(|clause| {
+            let mut all = Vec::new();
+            tokens(clause, &mut all);
+            all.last().and_then(|number| number.text.parse().ok())
+        });
+        let select = child(node, NodeKind::Where).and_then(|clause| {
+            Some(Fact {
+                key: text(child(clause, NodeKind::Key)?),
+                value: text(child(clause, NodeKind::Value)?),
+            })
+        });
         self.model.shows.push(Show {
             lens: text(lens),
             arg,
+            depth,
+            select,
             span: span(lens),
         });
     }

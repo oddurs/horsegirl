@@ -612,6 +612,20 @@ mod draw {
     }
 
     #[test]
+    fn at_depth_1_draws_each_top_level_group_as_one_box() {
+        let source =
+            "A -> Orders\nOrders -> B\nServices { Orders, Payments }\nshow flow at depth 1\n";
+        let out = run(&[], source);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        let svg = text(&out.stdout);
+        assert!(
+            svg.contains("<desc>3 things, 0 groups and 2 links.</desc>"),
+            "{svg}"
+        );
+        assert!(!svg.contains("Orders"), "{svg}");
+    }
+
+    #[test]
     fn a_usage_mistake_exits_2_and_writes_no_picture() {
         let dir = scratch("draw_usage");
         let path = dir.join("shop.svg");

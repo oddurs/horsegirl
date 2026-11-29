@@ -7,6 +7,22 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A `show` line takes its clauses in any order, each at most once:
+  `show <lens> [of <name>] [at depth <n>] [where <field> is <value>]`. `fmt`
+  writes them in that order. A clause written twice, a word that starts no
+  clause and a clause with a missing part are `E0008`. A bare name on the line
+  ends before a word that starts a clause the line does not have yet. The
+  language card holds the line.
+- `at depth <n>` draws `n` levels of things, and a group at level `n` is one
+  box. `show flow at depth 1` draws each top-level group as one box. A new
+  error, `E0305`, names `at depth 0`, with a suggested fix that writes 1.
+- A picture draws at most 60 boxes, `lens::BUDGET`. A picture with more folds
+  the largest groups into one box each until it fits, and the new note `N0300`
+  names each folded group and each open group. Before, `draw` drew every box.
+  `lens::draw` takes the depth as a new argument, and `lens::folds` and
+  `lens::fold` say and make the folds.
+- `where <field> is <value>` is read into `Show::select`, and selects nothing
+  yet.
 - `horsegirl fmt --write FILE` replaces the file with its canonical form. It
   writes only when the text changes, and it leaves a file with an error as it
   was and exits 1. It needs a file and cannot join `--check`.

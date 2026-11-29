@@ -94,6 +94,8 @@ fn the_reference_file_keeps_order_groups_and_facts() {
         [Show {
             lens: "flow".into(),
             arg: None,
+            depth: None,
+            select: None,
             span: 551..555,
         }]
     );
@@ -287,15 +289,45 @@ fn a_show_line_keeps_its_argument() {
             Show {
                 lens: "sequence".into(),
                 arg: Some(("of".into(), "checkout".into())),
+                depth: None,
+                select: None,
                 span: 5..13,
             },
             Show {
                 lens: "rings".into(),
                 arg: Some(("from".into(), "API: v2".into())),
+                depth: None,
+                select: None,
                 span: 31..36,
             },
         ]
     );
+}
+
+// ADR-190: the clauses of a `show` line come in any order.
+#[test]
+fn a_show_line_keeps_its_clauses_in_any_order() {
+    let expected = Show {
+        lens: "flow".into(),
+        arg: Some(("of".into(), "checkout".into())),
+        depth: Some(2),
+        select: Some(Fact {
+            key: "owner".into(),
+            value: "Commerce team".into(),
+        }),
+        span: 5..9,
+    };
+    for source in [
+        "show flow of checkout at depth 2 where owner is Commerce team\n",
+        "show flow where owner is Commerce team at depth 2 of checkout\n",
+        "show flow at depth 2 of checkout where owner is \"Commerce team\"\n",
+    ] {
+        assert_eq!(
+            model(source).shows,
+            std::slice::from_ref(&expected),
+            "{source:?}"
+        );
+    }
 }
 
 #[test]

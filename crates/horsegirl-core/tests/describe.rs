@@ -37,7 +37,7 @@ fn scene(shapes: Vec<Shape>) -> Scene {
 }
 
 fn draw(source: &str) -> Scene {
-    lens::draw(&lower(&parse(source).tree), &FLOW, STYLE)
+    lens::draw(&lower(&parse(source).tree), &FLOW, None, STYLE)
 }
 
 #[test]

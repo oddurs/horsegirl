@@ -47,6 +47,19 @@ The flow lens orders things by their links. A file with `show flow` and no link
 gives the error `E0301`, because there is nothing to order. A `-x` rule is not
 a link.
 
+### Folded groups
+
+A picture draws at most 60 boxes, the budget `lens::BUDGET`. A thing is
+one box, and a group is one box around its parts. Over the budget, the lens
+folds the group with the most things inside into one box, and folds again
+until the picture fits. A link to a thing inside a folded group ends at the
+group box. Two links that then join the same two boxes are one link with the
+labels of both, and a link inside the folded group is not drawn. The note
+`N0300` names what was folded.
+
+`show flow at depth 1` folds each top-level group on request. `at depth 2`
+draws the top-level groups open and folds each group inside them.
+
 ### A link to a group
 
 A link can start or end at a group:

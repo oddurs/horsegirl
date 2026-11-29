@@ -80,7 +80,7 @@ fn draw(source: &str) -> Drawn {
         return Drawn::Refused;
     }
     let model = lower(&parse(source).tree);
-    let scene = lens::draw(&model, &lens::FLOW, STYLE);
+    let scene = lens::draw(&model, &lens::FLOW, None, STYLE);
     let mut counts = [0; KINDS.len()];
     for overlap in overlaps(&scene) {
         if let Some(index) = KINDS.iter().position(|&kind| kind == overlap.kind) {

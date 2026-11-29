@@ -257,6 +257,8 @@ Model {
         Show {
             lens: "flow",
             arg: None,
+            depth: None,
+            select: None,
             span: 551..555,
         },
     ],

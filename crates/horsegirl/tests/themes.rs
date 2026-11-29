@@ -42,14 +42,14 @@ fn each_corpus_diagram_has_one_scene_under_every_theme() {
     for path in &paths {
         let source = fs::read_to_string(path).expect("the file reads");
         let model = lower(&parse(&source).tree);
-        let scene = lens::draw(&model, &lens::FLOW, STYLE);
+        let scene = lens::draw(&model, &lens::FLOW, None, STYLE);
         let json = scene.to_json();
         let plain = svg::draw_with(&scene, "c", &Theme::plain(), MARGIN);
         for name in NAMES {
             let theme = Theme::named(name).expect("a shipped theme");
             // The scene takes no theme, so the one drawn for this theme is
             // the one drawn for plain; the SVG is where a theme could leak.
-            let again = lens::draw(&model, &lens::FLOW, STYLE);
+            let again = lens::draw(&model, &lens::FLOW, None, STYLE);
             assert_eq!(again.to_json(), json, "{}: {name}", path.display());
             let drawn = svg::draw_with(&again, "c", &theme, MARGIN);
             assert_eq!(shapes(&drawn), shapes(&plain), "{}: {name}", path.display());
