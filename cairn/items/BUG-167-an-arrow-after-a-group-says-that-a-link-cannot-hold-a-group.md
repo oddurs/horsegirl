@@ -3,10 +3,12 @@ id: 167
 uid: c3c7aff8-46d1-4c83-afe2-15c7e875810a
 title: An arrow after a group says that a link cannot hold a group
 type: bug
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 created: 2026-11-25
-updated: 2026-11-28
+updated: 2026-11-29
 priority: p2
 risk: low
 surface: diagnostics
