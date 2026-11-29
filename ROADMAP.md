@@ -64,7 +64,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 15 done · due 2027-03-31
+`··········` 0% · 0 of 14 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -82,7 +82,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0074`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0074-a-reference-page-for-every-lens.md) A reference page for every lens <sup>docs · p1 · site</sup>
 - [ ] [`0219`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0219-a-lanes-picture-of-a-long-story-stays-within-a-width-budget.md) A lanes picture of a long story stays within a width budget <sup>feature · p2 · lens</sup>
 - [ ] [`BUG-236`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-236-the-action-job-reads-its-own-artifact-with-no-race-against-the-upload.md) The action job reads its own artifact with no race against the upload <sup>bug · p1 · workflow</sup>
-- [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
 
 ## v0.3 — Canter
 
