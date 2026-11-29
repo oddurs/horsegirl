@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 29 done
+`··········` 0% · 0 of 30 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -44,6 +44,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`ADR-192`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-192-whether-a-file-can-define-a-theme-and-in-what-syntax.md) Whether a file can define a theme, and in what syntax <sup>decision · p2 · language</sup>
 - [ ] [`BUG-196`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-196-the-safe-fix-for-w0111-turns-a-firm-link-to-a-name-ending-in-into-a-guess.md) The safe fix for W0111 turns a firm link to a name ending in ? into a guess <sup>bug · p2 · check</sup>
 - [ ] [`0201`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0201-the-mcp-draw-tool-takes-a-theme.md) The MCP draw tool takes a theme <sup>feature · p2 · mcp</sup>
+- [ ] [`0204`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0204-a-terminal-picture-gives-a-wide-character-two-cells.md) A terminal picture gives a wide character two cells <sup>feature · p2 · render</sup>
 - [ ] [`0205`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0205-a-theme-in-another-face-draws-its-labels-at-their-natural-width.md) A theme in another face draws its labels at their natural width <sup>feature · p2 · layout</sup>
 
 ## v0.2 — Trot
@@ -55,6 +56,7 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`BUG-198`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-198-the-quote-fix-for-a-dashed-mermaid-label-makes-a-thing-named-after-the-label.md) The quote fix for a dashed Mermaid label makes a thing named after the label <sup>bug · p1 · language</sup>
 - [ ] [`BUG-199`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-199-the-pipe-and-dashed-forms-of-a-mermaid-label-use-different-rules-for-a-comma.md) The pipe and dashed forms of a Mermaid label use different rules for a comma <sup>bug · p1 · language</sup>
 - [ ] [`BUG-200`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-200-two-pictures-on-one-page-each-draw-their-own-arrow-heads.md) Two pictures on one page each draw their own arrow heads <sup>bug · p2 · render</sup>
+- [ ] [`0203`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0203-the-layered-layout-ranks-top-to-bottom-on-a-grid-of-whole-cells.md) The layered layout ranks top to bottom on a grid of whole cells <sup>feature · p2 · layout</sup>
 - [ ] [`0055`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0055-stories-links-in-the-order-they-happen.md) Stories: links in the order they happen <sup>feature · p0 · model</sup>
 - [ ] [`0056`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0056-the-grid-solver.md) The grid solver <sup>feature · p0 · layout</sup>
 - [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
@@ -83,7 +85,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0182`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0182-a-mermaid-header-line-such-as-graph-td-gets-a-note-with-a-fix-that-removes-it.md) A Mermaid header line such as graph TD gets a note with a fix that removes it <sup>feature · p2 · check</sup>
 - [ ] [`0185`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0185-show-of-names-a-story-that-exists-and-a-story-keeps-the-right-fix-for-a-colon.md) show of names a story that exists, and a story keeps the right fix for a colon <sup>feature · p0 · model</sup>
 - [ ] [`SPIKE-186`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-186-what-does-the-scene-hold-for-steps-lifelines-and-lanes-and-is-it-one-solver-or-two.md) What does the scene hold for steps, lifelines and lanes, and is it one solver or two? <sup>spike · p0 · layout</sup>
-- [ ] [`SPIKE-187`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-187-can-a-terminal-picture-of-the-reference-file-fit-in-100-columns-and-how.md) Can a terminal picture of the reference file fit in 100 columns, and how? <sup>spike · p1 · render</sup>
 - [ ] [`SPIKE-188`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-188-how-does-the-benchmark-state-an-intent-and-score-a-read-back-against-it-with-no-judge.md) How does the benchmark state an intent and score a read-back against it with no judge? <sup>spike · p1 · bench</sup>
 - [ ] [`SPIKE-194`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-194-how-do-the-parts-of-a-mermaid-sequence-diagram-map-to-a-story.md) How do the parts of a Mermaid sequence diagram map to a story? <sup>spike · p1 · interop</sup>
 - [ ] [`0195`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0195-read-mermaid-sequence-diagrams-into-a-story.md) Read Mermaid sequence diagrams into a story <sup>feature · p1 · interop</sup>
