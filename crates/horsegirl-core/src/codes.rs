@@ -106,7 +106,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "E0600",
-        summary: "`convert` was given a file that is no Mermaid flowchart: its first line is not `flowchart` or `graph`. The message names the kind of diagram and lists what `convert` reads: `flowchart` and `graph`, and not yet `sequenceDiagram`. Nothing is written.",
+        summary: "`convert` was given a file that is no Mermaid flowchart and no sequence diagram: its first line is not `flowchart`, `graph` or `sequenceDiagram`. The message names the kind of diagram and lists what `convert` reads. Nothing is written.",
     },
     Code {
         code: "E0601",
@@ -158,15 +158,19 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "W0600",
-        summary: "`convert` does not understand a line of a Mermaid flowchart, so it leaves out the facts of that line. The message quotes the line.",
+        summary: "`convert` does not understand a line of a Mermaid flowchart or sequence diagram, so it leaves out the facts of that line. The message quotes the line.",
     },
     Code {
         code: "W0601",
-        summary: "A Mermaid arrow states something that a horsegirl link cannot. `convert` writes `---` (no arrowhead), `--x` (a cross) and `--o` (a circle) as `->` from the names before it to the names after it, so the direction is a guess, and never as a `-x` rule. It writes no link for `~~~` (invisible). `<-->`, `-.->` and `==>` convert with no warning: two links, and a plain link.",
+        summary: "A Mermaid arrow states something that a horsegirl link cannot. `convert` writes `---` (no arrowhead), `--x` (a cross) and `--o` (a circle) as `->` from the names before it to the names after it, so the direction is a guess, and never as a `-x` rule. It writes no link for `~~~` (invisible). `<-->`, `-.->` and `==>` convert with no warning: two links, and a plain link. In a sequence diagram, a lost message (`-x` or `--x`) becomes a step with `->`, never a `-x` rule.",
     },
     Code {
         code: "W0602",
         summary: "`draw --to mermaid` leaves out a construct that Mermaid has no form for: a `-x` rule, a fact, a citation, or an `at depth` or `where` clause of a `show` line. The warning names the line. The horsegirl file keeps the construct.",
+    },
+    Code {
+        code: "W0603",
+        summary: "A Mermaid sequence diagram has a block that a story cannot hold: `alt`, `opt`, `loop`, `par`, `critical` or `break`. `convert` keeps the messages inside the block as steps, in the order of the file, and drops the block, its condition and its branches. The warning names the line of the opening word and quotes the condition.",
     },
 ];
 

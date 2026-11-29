@@ -24,7 +24,7 @@ fn every_corpus_flowchart_comes_back_through_mermaid() {
     let mut differ = Vec::new();
     for file in &files {
         let mermaid = std::fs::read_to_string(file).unwrap();
-        let horse = convert(&mermaid).unwrap().text;
+        let horse = convert(&mermaid, "S").unwrap().text;
         let written = blocks(&horse).unwrap();
         assert!(
             written.diagnostics.is_empty(),
@@ -34,7 +34,7 @@ fn every_corpus_flowchart_comes_back_through_mermaid() {
         let [block] = written.blocks.as_slice() else {
             panic!("{file:?}: {} blocks", written.blocks.len());
         };
-        let back = convert(&block.text).unwrap();
+        let back = convert(&block.text, "S").unwrap();
         assert!(
             back.diagnostics.is_empty(),
             "{file:?}: {:?}",

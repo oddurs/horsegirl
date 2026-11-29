@@ -64,7 +64,7 @@ horsegirl fix shop.horse           # apply every safe fix in place
 horsegirl fmt shop.horse           # print the one canonical form
 horsegirl add shop.horse 'A -> B'  # append a fact, change no other byte
 horsegirl draw shop.horse          # write shop.svg beside the file
-horsegirl convert shop.mmd         # print a Mermaid flowchart in horsegirl
+horsegirl convert shop.mmd         # print a Mermaid diagram in horsegirl
 ```
 
 An agent in an MCP client calls the same commands as tools. Run

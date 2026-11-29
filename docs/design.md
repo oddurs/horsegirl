@@ -82,7 +82,7 @@ WebAssembly, and gives the same bytes in each.
 | `query` | Paths and owners |
 | `draw` | SVG or text |
 | `diff` | One picture of what changed between two versions |
-| `convert` | A Mermaid flowchart as a horsegirl file |
+| `convert` | A Mermaid flowchart or sequence diagram as a horsegirl file |
 
 Each command is also an MCP tool.
 

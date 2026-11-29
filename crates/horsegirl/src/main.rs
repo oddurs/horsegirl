@@ -31,7 +31,7 @@ Commands:
   fmt        Print a file in its one canonical form
   add        Append a fact to a file and change no other byte
   draw       Draw a file as SVG
-  convert    Write a Mermaid flowchart in horsegirl
+  convert    Write a Mermaid flowchart or sequence diagram in horsegirl
   describe   Print what each picture of a file shows, and its faults
   query      Answer a question about the paths and the owners of a file
   suggest    Print which lenses the facts of a file support
@@ -93,7 +93,8 @@ Usage: horsegirl draw [--to svg|mermaid] [-o OUT] [--theme THEME]
 
 Draws FILE through the lens of each `show` line, or through flow when it has
 none. A FILE that ends in .mmd, or any FILE with --from mermaid, is a Mermaid
-flowchart: draw converts it as convert does, then draws the result.
+flowchart or sequence diagram: draw converts it as convert does, then draws
+the result.
 Writes the picture beside FILE with the extension .svg, or to OUT.
 `-o -`, or standard input with no -o, prints the picture. A file with several
 `show` lines gives one picture each, named <stem>-<lens>.svg, and OUT is then
@@ -108,7 +109,7 @@ A file with an error gives no picture: draw names each error and exits 1.
   -o OUT         The path to write the picture to.
   --theme THEME  plain (the default), rosette, blueprint, ink, or a theme
                  file. A theme changes colours and the font, never a place.
-  --from mermaid Read FILE as a Mermaid flowchart.
+  --from mermaid Read FILE as Mermaid.
   --json         Print each diagnostic as one JSON object on one line.";
 
 const SUGGEST_USAGE: &str = "\
@@ -127,12 +128,16 @@ Usage: horsegirl convert [--from mermaid] [-o OUT] [--json] [FILE]
 Reads a Mermaid flowchart, `flowchart` or `graph`, and prints the same things,
 links, labels and subgraphs in horsegirl, or writes them to OUT. A node label
 becomes a name, and two nodes that share a label become two things. Styles,
-shapes and the look of an arrow are dropped. Each line that cannot be
-converted gives a warning that names it, on standard error.
-convert reads FILE as Mermaid when it ends in .mmd, or with --from mermaid.
-Exits 0 when the file converts, and 1 when it is no flowchart.
+shapes and the look of an arrow are dropped.
+A Mermaid `sequenceDiagram` becomes one story: each message is a step, in
+order, and the file ends with `show sequence of` the story. The story takes
+its name from `title`, or else from FILE (`Sequence` for standard input).
+A participant is a thing, a note is a `note` fact and a box is a group.
+Each line that cannot be converted gives a warning that names it, on
+standard error. convert reads FILE as Mermaid when it ends in .mmd, or with
+--from mermaid. Exits 0 when the file converts, and 1 when it is neither.
 
-  --from mermaid  Read FILE, or standard input, as a Mermaid flowchart.
+  --from mermaid  Read FILE, or standard input, as Mermaid.
   -o OUT          The path to write the horsegirl file to. It must not be FILE;
                   off Unix, a hard link to FILE is not found.
   --json          Print each warning as one JSON object on one line.";
@@ -735,7 +740,7 @@ fn suggest(options: &Options) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Whether the input is a Mermaid flowchart: by `--from mermaid`, or by the
+/// Whether the input is Mermaid: by `--from mermaid`, or by the
 /// extension `.mmd`. The text alone decides nothing, so a horsegirl file is
 /// never read as Mermaid.
 fn is_mermaid(options: &Options) -> bool {
@@ -752,7 +757,13 @@ fn is_mermaid(options: &Options) -> bool {
 /// error with the lines of the Mermaid file.
 fn converted(command: &str, options: &Options) -> Result<String, ExitCode> {
     let input = &options.input;
-    match mermaid::convert(&input.source) {
+    // An untitled sequence diagram names its story after the file.
+    let name = input
+        .path
+        .as_deref()
+        .and_then(Path::file_stem)
+        .map_or("Sequence".into(), |stem| stem.to_string_lossy());
+    match mermaid::convert(&input.source, &name) {
         Ok(converted) => {
             eprint!("{}", report(input, &converted.diagnostics, options.json));
             if !options.json && !converted.diagnostics.is_empty() {
@@ -764,7 +775,7 @@ fn converted(command: &str, options: &Options) -> Result<String, ExitCode> {
             eprint!("{}", report(input, &[diagnostic], options.json));
             if !options.json {
                 eprintln!(
-                    "\nhorsegirl {command}: {} is no Mermaid flowchart, so nothing was written.",
+                    "\nhorsegirl {command}: {} is no Mermaid flowchart or sequence diagram, so nothing was written.",
                     input.label
                 );
             }

@@ -1,0 +1,13 @@
+Front end { Web app, User }
+API
+Store
+Web app { note: over TLS }
+
+story Sign in {
+  User -> Web app: open
+  Web app -> API: POST /login
+  API -> Store: find user
+  API -> Web app: token
+}
+
+show sequence of Sign in

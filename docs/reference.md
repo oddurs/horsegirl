@@ -382,8 +382,8 @@ lines of the converted text.
 ### convert
 
 `horsegirl convert [--from mermaid] [-o OUT] [--json] [FILE]` reads a Mermaid
-`flowchart` or `graph` and prints the same facts in horsegirl, or writes them
-to `OUT`. `convert` reads a file as Mermaid only when it ends in `.mmd`, or
+`flowchart`, `graph` or `sequenceDiagram` and prints the same facts in
+horsegirl, or writes them to `OUT`. `convert` reads a file as Mermaid only when it ends in `.mmd`, or
 with `--from mermaid`. Any other file exits 2.
 
 - A node label becomes a name. The first line of a label that holds text is
@@ -408,9 +408,29 @@ with `--from mermaid`. Any other file exits 2.
   line, and states nothing.
 - A name or a label that needs quotes gets them.
 
-A file whose first line is not `flowchart` or `graph` gives `E0600`, which names
-the kind of diagram, and exits 1. `convert` does not read `sequenceDiagram`
-yet. Warnings exit 0. `--json` prints each diagnostic as one JSON object on one
+A `sequenceDiagram` becomes one story, and the file ends with
+`show sequence of` that story:
+
+- A message becomes a step, in the order of the file. The kind of arrow is
+  dropped. `+` and `-` after the arrow are dropped.
+- A lost message, `-x` or `--x`, becomes a step with `->` and the warning
+  `W0601`. It never becomes a `-x` rule.
+- A `participant` or an `actor`, and a `create participant` or a
+  `create actor`, becomes a thing. The text after `as` is its
+  name. The things come first, in the order of their columns.
+- `Note over A,B: text`, `Note left of A: text` and `Note right of A: text`
+  become the fact `note: text` on the first thing that the note names.
+- `box Title ... end` becomes a group `Title { ... }` of the participants
+  inside it. A colour before the title is dropped.
+- `title T` names the story. With no title, the story takes the name of the
+  file, or `Sequence` for standard input.
+- `alt`, `opt`, `loop`, `par`, `critical` and `break` keep the messages inside
+  them as steps, and give the warning `W0603`, which quotes the condition.
+- `activate`, `deactivate`, `autonumber`, `rect`, `destroy`, `else`, `and`, `option`, `end` and comments are dropped with no warning.
+- Any other line gives `W0600`, which quotes the line, and states nothing.
+
+A file whose first line is not `flowchart`, `graph` or `sequenceDiagram` gives
+`E0600`, which names the kind of diagram, and exits 1. Warnings exit 0. `--json` prints each diagnostic as one JSON object on one
 line.
 
 ```text
@@ -575,7 +595,7 @@ from it.
 | `E0412` | Write the name that you meant. The fix does it when only one name is near. |
 | `E0420` | Keep the thing in one group, and write a part in the braces after one name. The suggested fix removes the later name; apply it only when the two mentions mean one thing. |
 | `E0500` | Remove the link, or remove the rule if it no longer holds. |
-| `E0600` | Give `convert` a Mermaid `flowchart` or `graph`. Write any other diagram in horsegirl by hand. |
+| `E0600` | Give `convert` a Mermaid `flowchart`, `graph` or `sequenceDiagram`. Write any other diagram in horsegirl by hand. |
 | `E0601` | Change the `show` line to `show flow` or `show sequence of <story>`, or remove it. |
 | `N0101` | Write the canonical form. The fix does it. |
 | `N0200` | Confirm the guess against the system, then remove the final `?`. |
@@ -591,6 +611,7 @@ from it.
 | `W0600` | Write the facts of the quoted Mermaid line in horsegirl by hand. |
 | `W0601` | Read the link that `convert` wrote. Turn it around when its direction is wrong. For `~~~`, write `->` when the two names are linked. |
 | `W0602` | Nothing in the file: it keeps the rule, the fact, the citation or the clause. Say it in words beside the Mermaid picture when its reader needs it. |
+| `W0603` | Read the steps of the block again. When two branches must not follow each other, write a story for each branch by hand. |
 
 These files each show one mistake:
 
