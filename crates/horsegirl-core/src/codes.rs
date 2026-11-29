@@ -125,6 +125,10 @@ pub const CATALOGUE: &[Code] = &[
         summary: "A bare name ends the line and ends in `?` with no space, as in `A -> Archive?`. Only a `?` on its own marks a guess, so the line states a firm link to a thing named `Archive?`. The safe fix adds the space and makes the link a guess. A name that must end in `?` is written in double quotes, as in `\"Archive?\"`. When the file writes the same name with its `?` where the `?` cannot be a guess, as in `Archive? -> Store` or `\"Archive?\"`, the name is a name and there is no warning.",
     },
     Code {
+        code: "W0112",
+        summary: "A line uses a Mermaid arrow that horsegirl has no form for: `<->` and `<-->` (an arrowhead at both ends), `-.->` (dotted), `==>` (thick), `---` (no arrowhead), `--x` (a cross), `--o` (a circle) and `~~~` (invisible). The line is read as a link from the names before the arrow to the names after it, with no rule. The message says what to write. The suggested fix writes two links for `<->` and `<-->`, and `->` for `-.->` and `==>`. A line with no arrowhead has no form, so it has no fix: the direction of the link is a guess.",
+    },
+    Code {
         code: "W0300",
         summary: "A `show` line has a `where` clause, and this version parses it and does not select by it, so the picture draws every thing.",
     },

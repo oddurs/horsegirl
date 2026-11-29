@@ -54,7 +54,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 31 done · due 2027-03-31
+`··········` 0% · 0 of 30 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -80,7 +80,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0073`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0073-select-what-a-lens-shows-with-where.md) Select what a lens shows with where <sup>feature · p2 · lens</sup>
 - [ ] [`0074`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0074-a-reference-page-for-every-lens.md) A reference page for every lens <sup>docs · p1 · site</sup>
 - [ ] [`0121`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0121-convert-mermaid-labels-that-a-bare-name-cannot-hold.md) Convert Mermaid labels that a bare name cannot hold <sup>feature · p2 · interop</sup>
-- [ ] [`0142`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0142-say-what-to-do-with-mermaid-arrows-that-horsegirl-has-no-form-for.md) Say what to do with Mermaid arrows that horsegirl has no form for <sup>feature · p2 · language</sup>
 - [ ] [`BUG-147`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-147-two-links-between-the-same-two-things-in-opposite-directions-are-drawn-apart.md) Two links between the same two things in opposite directions are drawn apart <sup>bug · p1 · layout</sup>
 - [ ] [`BUG-168`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-168-fewer-crossings-between-ranks-never-give-more-crossings-in-the-drawing.md) Fewer crossings between ranks never give more crossings in the drawing <sup>bug · p2 · layout</sup>
 - [ ] [`0173`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0173-a-link-to-a-group-that-other-links-split-meets-the-border-of-the-group.md) A link to a group that other links split meets the border of the group <sup>feature · p2 · layout</sup>

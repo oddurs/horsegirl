@@ -431,6 +431,7 @@ from it.
 | `W0109` | Write the second link on its own line, or write the label in double quotes. The suggested fix writes the two lines. |
 | `W0110` | Link a thing outside the group to the group, or link two things inside it. The picture leaves the link out. |
 | `W0111` | Write a space before the `?` to mark a guess, or write the name in double quotes to keep the `?` in it. The fix adds the space. |
+| `W0112` | Write `->` for a link. For `<->` write one link for each direction; the suggested fix does it. For `-.->` and `==>` the suggested fix writes `->`. A line with no arrowhead (`---`, `--o`, `~~~`) and a `--x` line have no fix: write `->` if the direction is true, or remove the line. Do not write `-x` for a cross. |
 | `W0300` | Remove the `where` clause, or keep it and expect every thing in the picture. |
 
 These files each show one mistake:

@@ -9,6 +9,8 @@
 mod lexer;
 mod parser;
 
+pub(crate) use lexer::foreign;
+
 use std::fmt;
 use std::ops::Range;
 
