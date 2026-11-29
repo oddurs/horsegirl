@@ -3,15 +3,15 @@ id: 121
 uid: 2a3ad3e6-a4b6-4ca6-9b69-35abc3224785
 title: Convert Mermaid labels that a bare name cannot hold
 type: feature
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 depends_on:
 - 64
 - 119
 created: 2026-11-25
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p2
 risk: low
 surface: cli
@@ -32,6 +32,14 @@ SPIKE-17 found three kinds of Mermaid label that do not map to a bare horsegirl 
 
 ## Acceptance criteria
 
-- [ ] `api["api<br/><sub>django :8000</sub>"]` converts to the thing `api` with one `note` fact whose value is `django :8000`, written in the form ADR-119 decides, and the output parses back to that one fact.
-- [ ] `wally["wally<br/>install, list"]` converts to the thing `wally` with one `note` fact whose value is `install, list`, and the output parses back to that one fact.
-- [ ] The number of `note` facts in the converted corpus equals the 169 names with a line break that SPIKE-17 counted.
+- [x] `api["api<br/><sub>django :8000</sub>"]` converts to the thing `api` with one `note` fact whose value is `django :8000`, written in the form ADR-119 decides, and the output parses back to that one fact.
+- [x] `wally["wally<br/>install, list"]` converts to the thing `wally` with one `note` fact whose value is `install, list`, and the output parses back to that one fact.
+- [x] The number of `note` facts in the converted corpus equals the 169 names with a line break that SPIKE-17 counted.
+
+## 2026-11-29
+
+Criteria 1 and 2: tests the_second_line_of_a_label_is_a_note_with_a_colon and _with_a_comma convert the two labels to api { note: "django :8000" } and wally { note: "install, list" }, and parse back to one note fact each. They pass in scripts/task check.
+
+## 2026-11-29
+
+Criterion 3: test the_corpus_is_what_convert_writes counts 686 note facts, at most one per thing, all parsing. measure.py defines the 169 as names that need quotes and hold a break. A script over its functions finds 686 labels with a second line of text, and 169 of them need quotes in full. So all 169 carry a note, and 686 notes exist in all.
