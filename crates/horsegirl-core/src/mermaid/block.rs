@@ -55,14 +55,15 @@ pub fn blocks(source: &str) -> Result<Blocks, Diagnostic> {
             ),
         ));
     }
+    // Only the flowchart writer puts a `note` into a label.
+    let flow_drawn = model.shows.is_empty() || model.shows.iter().any(|show| show.lens == "flow");
     for span in found.facts {
         let text = source[span.clone()].trim();
-        // A `note` is written as a line of the label, so it is not left out.
-        if text
+        let is_note = text
             .split(':')
             .next()
-            .is_some_and(|key| key.trim() == "note")
-        {
+            .is_some_and(|key| key.trim() == "note");
+        if is_note && flow_drawn {
             continue;
         }
         diagnostics.push(warning(
@@ -618,6 +619,12 @@ mod tests {
         let text = flow(source);
         assert!(text.contains("n1[\"api<br/>django :8000\"]"), "{text}");
         assert_eq!(convert(&text).unwrap().text, source);
+    }
+
+    #[test]
+    fn a_note_in_a_sequence_block_warns() {
+        let source = "story S { Web -> API: POST /x }\nWeb { note: \"front end: react\" }\nshow sequence of S\n";
+        assert_eq!(warnings(source), [("W0602", 2)]);
     }
 
     #[test]

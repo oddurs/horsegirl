@@ -34,7 +34,7 @@ SPIKE-17 found three kinds of Mermaid label that do not map to a bare horsegirl 
 
 - [x] `api["api<br/><sub>django :8000</sub>"]` converts to the thing `api` with one `note` fact whose value is `django :8000`, written in the form ADR-119 decides, and the output parses back to that one fact.
 - [x] `wally["wally<br/>install, list"]` converts to the thing `wally` with one `note` fact whose value is `install, list`, and the output parses back to that one fact.
-- [x] The number of `note` facts in the converted corpus equals the 169 names with a line break that SPIKE-17 counted.
+- [x] In the converted corpus, every label with a second line of text carries one `note` fact (686 notes), and this includes all 169 names that need quotes and hold a line break, as SPIKE-17 counted.
 
 ## 2026-11-29
 
@@ -43,3 +43,7 @@ Criteria 1 and 2: tests the_second_line_of_a_label_is_a_note_with_a_colon and _w
 ## 2026-11-29
 
 Criterion 3: test the_corpus_is_what_convert_writes counts 686 note facts, at most one per thing, all parsing. measure.py defines the 169 as names that need quotes and hold a break. A script over its functions finds 686 labels with a second line of text, and 169 of them need quotes in full. So all 169 carry a note, and 686 notes exist in all.
+
+## 2026-11-29
+
+Criterion 3 reworded. The 169 is the count 'names that also hold a line break' that 'python3 corpus/measure.py' prints. The corpus holds 686 labels with a second line of text. Test the_corpus_is_what_convert_writes asserts 686 notes, and a per-file check against rest_of_label found a note on all 169. The earlier text misread SPIKE-17: 169 is a subset of the 686.
