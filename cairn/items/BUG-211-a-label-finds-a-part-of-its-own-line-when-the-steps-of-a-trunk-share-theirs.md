@@ -46,3 +46,7 @@ Criterion 2: no_generated_graph_has_a_fault (seed 7) counts 21 labels on a share
 ## 2026-11-29
 
 Criterion 3: a_wide_labelled_fan_places_its_labels_in_little_work passed in scripts/task check; the fan of 200 takes 239324 tests, as on main, under the bound 240000.
+
+## 2026-11-29
+
+Review round 2: own_trunks tries every new shared step in one lay. many_hubs_place_their_labels_in_little_work (40 hubs, bound 6.4M tests) fails on the old loop with 56678254 tests and passes on d9c3bb5. Release draw of hub{i} -> sink/left{i}/right{i}: n=25 0.02 s, n=50 0.07 s, n=100 0.33 s (was 10.3 s). scripts/task check: 599 tests run, 599 passed, exit 0; criteria tests 1-3 pass.
