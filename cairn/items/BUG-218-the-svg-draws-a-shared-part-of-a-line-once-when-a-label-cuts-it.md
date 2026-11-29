@@ -3,8 +3,10 @@ id: 218
 uid: 863acb04-6699-4fd3-88d1-fa3e9a7296e8
 title: The SVG draws a shared part of a line once when a label cuts it
 type: bug
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 created: 2026-11-29
 updated: 2026-11-29
 priority: p2

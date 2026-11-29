@@ -263,17 +263,31 @@ fn fan(n: usize, labelled: bool) -> String {
 // each label a part of the line that only its own link uses (BUG-180), and
 // the size is held here at the size of the product (picture::STYLE): at most
 // twice the same fan with no label, and at most 400,000 bytes. At 12 px the
-// layout still cannot do this and the backend cuts every link at every
-// label; BUG-218 holds that case.
+// layout gives each label a part of its own line too (BUG-218): the fan of
+// 400 links each way drew 2,048,427 bytes at 12 px before that.
 #[test]
 fn the_svg_of_a_wide_labelled_fan_stays_small() {
-    let size = |labelled| {
+    let size = |labelled, style| {
         let model = model(&fan(400, labelled));
-        draw(&lens::draw(&model, &FLOW, None, picture::STYLE), "fan").len()
+        draw(&lens::draw(&model, &FLOW, None, style), "fan").len()
     };
-    let (labelled, bare) = (size(true), size(false));
+    let (labelled, bare) = (size(true, picture::STYLE), size(false, picture::STYLE));
     assert!(labelled <= 2 * bare, "{labelled} bytes against {bare}");
     assert!(labelled <= 400_000, "{labelled} bytes");
+    let small = Style { size: 12.0 };
+    let (labelled, bare) = (size(true, small), size(false, small));
+    assert!(
+        labelled <= 2 * bare,
+        "{labelled} bytes against {bare} at 12 px"
+    );
+}
+
+// The same fan, smaller, at 12 px: no link line crosses the text of a label.
+#[test]
+fn a_fan_at_12_px_draws_no_line_across_a_label() {
+    let model = model(&fan(40, true));
+    let scene = lens::draw(&model, &FLOW, None, Style { size: 12.0 });
+    assert_eq!(drawn_across_labels(&scene, 80), []);
 }
 
 /// Each link and the text of each label of two names that the drawn line of
