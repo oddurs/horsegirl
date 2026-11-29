@@ -37,8 +37,8 @@ The picture is ASCII by default, with an option for box-drawing characters, and 
 
 ## Acceptance criteria
 
-- [ ] `horsegirl draw --to text examples/checkout.horse -o -` prints the flow top to bottom, at most 45 columns wide, and a snapshot test holds it.
-- [ ] In `examples/checkout.horse` and the ten files of `spikes/layered-layout/corpus`, drawn with a width limit of 300 columns, every name is inside its box with a space at each side, and no label covers a box, a border, an arrow head or the line of another link. A test checks each cell.
+- [x] `horsegirl draw --to text examples/checkout.horse -o -` prints the flow top to bottom, at most 45 columns wide, and a snapshot test holds it.
+- [x] In `examples/checkout.horse` and the ten files of `spikes/layered-layout/corpus`, drawn with a width limit of 300 columns, every name is inside its box with a space at each side, and no label covers a box, a border, an arrow head or the line of another link. A test checks each cell.
 - [x] The text backend reads only the scene: its module uses nothing from `layout`, `lens` or `model`.
 - [x] An option draws with box-drawing characters, and a snapshot holds the reference file in ASCII and in box-drawing characters.
 - [x] A picture wider than its width limit (100 columns, or the number that an option gives) gives no picture and an error that names its width and the limit.
@@ -87,3 +87,7 @@ Review round 3: a label on cells that still lies on a cell of another link's lin
 ## 2026-11-29
 
 Review round 3, generated flows (3 to 6 nodes, 2 to 7 links, ASCII and CJK labels, a group in a quarter of them; two seeds, 12000 flows): a label on a cell of another link's line went from 272 flows to 79 (0.66%). All 79 lie on a stretch of the label's own line that another link shares, where the joins and splits are too close for a stretch of its own: with shared cells allowed, 0 flows. More room along the rank does not help those, and 6 rounds give the same count as 3. The corpus, checkout and SMALL have none. BUG-232 holds the rest.
+
+## 2026-11-29
+
+Review round 4, at a16d714: horsegirl draw --to text examples/checkout.horse -o - printed 68 rows, at most 42 columns, the same bytes as crates/horsegirl/tests/golden/checkout.txt; the row under the top border of Services reads ': |      | Services :', clear of both lines. cargo test -p horsegirl-core --test terminal: 10 passed, including the per-cell test over checkout, the ten corpus files and 13 SMALL inputs, which now checks group names against every line. scripts/task check exited 0. The retry keeps a later round only when it is no wider than the first round plus the longest covering label: the review flow 'Ee -> B: retries after a timeout ...' gave 79 columns then 109 columns, and now draws from round 0; with the bound off, more_room_for_a_label_never_widens_a_flow_past_the_label fails at 109 columns. A 60-node, 160-link flow draws as text in 0.08 s (release build, 3 runs), against 0.02 s as SVG. BUG-238 holds a group name across a line that arrives off the middle of a box.
