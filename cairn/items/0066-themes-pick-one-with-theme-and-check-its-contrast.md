@@ -3,14 +3,14 @@ id: 66
 uid: 24181aa5-2e29-47f7-ac51-d1119752bdbc
 title: 'Themes: pick one with --theme and check its contrast'
 type: feature
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 depends_on:
 - 35
 created: 2026-11-25
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: medium
 surface: theme
