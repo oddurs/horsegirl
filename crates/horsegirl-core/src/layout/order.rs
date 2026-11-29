@@ -253,32 +253,35 @@ pub(super) fn crossed(gap: &[(f64, f64)]) -> usize {
     let mut steps = gap.to_vec();
     steps.sort_by(|p, q| p.0.total_cmp(&q.0).then(p.1.total_cmp(&q.1)));
     let mut ends: Vec<f64> = steps.iter().map(|step| step.1).collect();
-    inversions(&mut ends)
+    let mut merged = vec![0.0; ends.len()];
+    inversions(&mut ends, &mut merged)
 }
 
 /// Sorts the values and returns how many pairs were in the wrong order. A
 /// merge sort counts them in fewer steps than a look at every pair.
-fn inversions(values: &mut [f64]) -> usize {
+/// `merged` is room for the merge, as long as `values`: the pass search
+/// counts the steps of a corridor after each move, and one allocation for
+/// each merge cost more than the count.
+fn inversions(values: &mut [f64], merged: &mut [f64]) -> usize {
     if values.len() < 2 {
         return 0;
     }
-    let (left, right) = values.split_at_mut(values.len() / 2);
-    let mut count = inversions(left) + inversions(right);
-    let mut merged = Vec::with_capacity(left.len() + right.len());
+    let half = values.len() / 2;
+    let (left, right) = values.split_at_mut(half);
+    let (room_left, room_right) = merged.split_at_mut(half);
+    let mut count = inversions(left, room_left) + inversions(right, room_right);
     let (mut i, mut j) = (0, 0);
-    while i < left.len() && j < right.len() {
-        if right[j] < left[i] {
+    for slot in merged.iter_mut() {
+        if j == right.len() || (i < left.len() && right[j] >= left[i]) {
+            *slot = left[i];
+            i += 1;
+        } else {
             // Every value that is left in the first half is larger.
             count += left.len() - i;
-            merged.push(right[j]);
+            *slot = right[j];
             j += 1;
-        } else {
-            merged.push(left[i]);
-            i += 1;
         }
     }
-    merged.extend_from_slice(&left[i..]);
-    merged.extend_from_slice(&right[j..]);
-    values.copy_from_slice(&merged);
+    values.copy_from_slice(merged);
     count
 }

@@ -18,20 +18,25 @@
 //! every rank of that group.
 //!
 //! A move changes some ranks, and the search counts again the steps that
-//! start or end in those ranks only. A group takes another place only when a
-//! link passes through it or through a group under the same parent. So a
-//! large net with few passes costs little. A large net with hundreds of
-//! passes that no order removes gives two moves for each pass in each round.
-//! The search has a limit on its work, so such a net can keep a pass that a
-//! longer search removes.
+//! start or end in those ranks only. It counts the passes first, and a move
+//! that adds a pass fails before the crossings are counted. A move that
+//! fails takes back the counts from before it, and the next round skips it
+//! while the ranks that it reads keep their order. A group takes another
+//! place only when a link passes through it or through a group under the
+//! same parent. So a large net with few passes costs little. A large net
+//! with hundreds of passes that no order removes gives two moves for each
+//! pass in each round. The search has a limit on its work, so such a net can
+//! keep a pass that a longer search removes.
 
-use super::order::{arrange, crossed, positions};
+use std::collections::BTreeMap;
+
+use super::order::{crossed, positions};
 use super::{Group, Item, Net, real, shared};
 
 /// A change to the order of the ranks. Each one keeps the two rules of the
 /// order phase: a group is in one piece in each rank, and the groups under
 /// one parent have one order in every rank.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Move {
     /// A group takes another place among the groups under its parent, in
     /// every rank.
@@ -66,9 +71,10 @@ struct Check {
     turned: bool,
 }
 
-/// The most work that one search does. The unit is one item or one step of
-/// a rank that the search counts again, and one group or one item that a
-/// move copies before it runs. A dense net of 100 nodes in 10 groups with
+/// The most work that one search does. The unit is one item that the search
+/// places again, one step of a rank whose crossings it counts again, one
+/// group or one item that a move copies before it runs, and one rank that
+/// the search reads to decide whether to skip a move. A dense net of 100 nodes in 10 groups with
 /// 390 links needs many times the limit to end. The limit is a count and
 /// not a time, so the same input gives the same order on every machine.
 const LIMIT: usize = 1_000_000;
@@ -97,6 +103,10 @@ struct Search<'a> {
     crossings: Vec<usize>,
     /// The passes, then the crossings.
     cost: (usize, usize),
+    /// Each check that the last `recount` turned or turned back, by its
+    /// corridor and its index there, so that a move that fails can be undone
+    /// without a second count.
+    flipped: Vec<(usize, usize)>,
     /// The work so far, in the unit of `LIMIT`.
     work: usize,
 }
@@ -161,14 +171,26 @@ pub(super) fn keep_out(net: &mut Net, groups: &[Group], keys: &[f64]) -> usize {
         top: vec![f64::INFINITY; groups.len() * net.layers.len()],
         crossings: vec![0; net.layers.len()],
         cost: (0, 0),
+        flipped: Vec::new(),
         work: 0,
         net,
     };
-    search.recount(0, last);
+    search.recount(0, last, usize::MAX);
     if search.cost.0 == 0 {
         return search.work;
     }
     let mut tried = 0;
+    // A move that failed fails again while the ranks that it reads keep
+    // their order, unless a move elsewhere changed another step of a link
+    // that it can clear. The next round skips it: a search with hundreds of
+    // passes tries most moves in every round, and few of them change. Each
+    // kept move has a number, and each rank the number of the last kept move
+    // that changed it. A `Shift` reads the places of the groups too, and
+    // every kept `Shift` changes those.
+    let mut kept = 0;
+    let mut kept_at = vec![0; search.net.layers.len()];
+    let mut shifted = 0;
+    let mut failed: BTreeMap<Move, usize> = BTreeMap::new();
     loop {
         let before = search.cost;
         for change in search.moves() {
@@ -176,37 +198,30 @@ pub(super) fn keep_out(net: &mut Net, groups: &[Group], keys: &[f64]) -> usize {
             if search.work > LIMIT {
                 return search.work;
             }
-            let cost = search.cost;
             let (low, high) = search.ranks(change);
-            let layers = search.net.layers[low..=high].to_vec();
-            let places = search.places.clone();
-            // A move that changes no rank still costs these copies, so each
-            // move counts before it runs. A net with hundreds of groups in
-            // a line gives one `Shift` for each pair, and most change nothing.
-            search.work += places.len() + layers.iter().map(Vec::len).sum::<usize>();
+            // The count of a move reads the corridors on each side of its
+            // ranks.
+            let read = low.saturating_sub(1)..=(high + 1).min(last);
+            search.work += read.end() - read.start() + 1;
+            if let Some(&when) = failed.get(&change) {
+                let still = kept_at[read].iter().all(|&at| at <= when);
+                if still && !(matches!(change, Move::Shift { .. }) && shifted > when) {
+                    continue;
+                }
+            }
             tried += 1;
             debug_assert!(
-                tried * places.len() <= LIMIT + places.len(),
+                tried * search.places.len() <= LIMIT + search.places.len(),
                 "the limit does not count a move that the search tried"
             );
-            search.apply(change);
-            // Most moves change few of the ranks that they can change.
-            let changed = |rank: &usize| search.net.layers[*rank] != layers[*rank - low];
-            let ends = (low..=high).find(changed).zip((low..=high).rfind(changed));
-            let Some((first, last)) = ends else {
-                search.places = places;
-                continue;
-            };
-            search.recount(first, last);
-            debug_assert_eq!(
-                search.cost,
-                search.count(),
-                "the cost of the ranks of a move is not the whole cost"
-            );
-            if search.cost >= cost {
-                search.net.layers[first..=last].clone_from_slice(&layers[first - low..=last - low]);
-                search.places = places;
-                search.recount(first, last);
+            if let Some((first, end)) = search.attempt(change, low, high) {
+                kept += 1;
+                kept_at[first..=end].fill(kept);
+                if matches!(change, Move::Shift { .. }) {
+                    shifted = kept;
+                }
+            } else {
+                failed.insert(change, kept);
             }
         }
         if search.cost == before {
@@ -216,35 +231,57 @@ pub(super) fn keep_out(net: &mut Net, groups: &[Group], keys: &[f64]) -> usize {
 }
 
 impl Search<'_> {
+    /// Makes a move that changes the ranks from `low` to `high` at most, and
+    /// keeps it when the cost falls. The result is the first and the last
+    /// rank that a kept move changed, or `None` when the move is undone.
+    fn attempt(&mut self, change: Move, low: usize, high: usize) -> Option<(usize, usize)> {
+        let cost = self.cost;
+        let layers = self.net.layers[low..=high].to_vec();
+        let places = self.places.clone();
+        // A move that changes no rank still costs these copies, so each move
+        // counts before it runs. A net with hundreds of groups in a line
+        // gives one `Shift` for each pair, and most change nothing.
+        self.work += places.len() + layers.iter().map(Vec::len).sum::<usize>();
+        self.apply(change);
+        // Most moves change few of the ranks that they can change.
+        let changed = |rank: &usize| self.net.layers[*rank] != layers[*rank - low];
+        let Some((first, end)) = (low..=high).find(changed).zip((low..=high).rfind(changed)) else {
+            self.places = places;
+            return None;
+        };
+        let crossings = self.crossings[first.saturating_sub(1)..=end].to_vec();
+        let whole = self.recount(first, end, cost.0);
+        debug_assert!(
+            !whole || self.cost == self.count(),
+            "the cost of the ranks of a move is not the whole cost"
+        );
+        if whole && self.cost < cost {
+            return Some((first, end));
+        }
+        self.net.layers[first..=end].clone_from_slice(&layers[first - low..=end - low]);
+        self.places = places;
+        self.undo(first, end, cost, &crossings);
+        debug_assert_eq!(cost, self.count(), "an undone move leaves another cost");
+        None
+    }
+
     /// Counts again what an order of the ranks from `low` to `high` changes:
     /// the positions in those ranks, and the passes and the crossings of the
     /// steps that start or end there. So a move costs what it touches, and
     /// not the whole net.
-    fn recount(&mut self, low: usize, high: usize) {
+    ///
+    /// A move with more passes than `most` fails whatever its crossings, so
+    /// the count then stops before the crossings, and the result is false.
+    /// The cost is then whole for the passes only, and `undo` must follow.
+    fn recount(&mut self, low: usize, high: usize, most: usize) -> bool {
         let ranks = self.net.layers.len();
+        self.flipped.clear();
         for rank in low..=high {
-            for group in 0..self.groups.len() {
-                self.top[group * ranks + rank] = f64::INFINITY;
-            }
-            for (index, &i) in self.net.layers[rank].iter().enumerate() {
-                self.at[i] = real(index);
-                for &g in &self.net.items[i].chain {
-                    let slot = &mut self.top[g * ranks + rank];
-                    *slot = slot.min(real(index));
-                }
-            }
+            self.place(rank);
         }
-        for gap in low.saturating_sub(1)..=high {
-            self.work += self.gaps[gap].len() + self.net.layers[gap].len();
-            let steps = self.gaps[gap].iter();
-            let now = crossed(
-                &steps
-                    .map(|&(a, b)| (self.at[a], self.at[b]))
-                    .collect::<Vec<_>>(),
-            );
-            self.cost.1 = self.cost.1 + now - self.crossings[gap];
-            self.crossings[gap] = now;
-            for check in &mut self.checks[gap] {
+        let gaps = low.saturating_sub(1)..=high;
+        for gap in gaps.clone() {
+            for (index, check) in self.checks[gap].iter_mut().enumerate() {
                 let group = self.pairs[check.pair].1;
                 let above = |i: usize, rank: usize| self.at[i] < self.top[group * ranks + rank];
                 let turned = above(check.from, gap) != above(check.to, gap + 1);
@@ -252,6 +289,7 @@ impl Search<'_> {
                     continue;
                 }
                 check.turned = turned;
+                self.flipped.push((gap, index));
                 let turns = &mut self.turns[check.pair];
                 if turned {
                     *turns += 1;
@@ -262,6 +300,63 @@ impl Search<'_> {
                 }
             }
         }
+        if self.cost.0 > most {
+            return false;
+        }
+        // The crossings of a corridor take a sort of its steps, and most of
+        // the time of a search.
+        for gap in gaps {
+            self.work += self.gaps[gap].len();
+            let steps = self.gaps[gap].iter();
+            let now = crossed(
+                &steps
+                    .map(|&(a, b)| (self.at[a], self.at[b]))
+                    .collect::<Vec<_>>(),
+            );
+            self.cost.1 = self.cost.1 + now - self.crossings[gap];
+            self.crossings[gap] = now;
+        }
+        true
+    }
+
+    /// Writes the position of each item of a rank, and the first position of
+    /// each group in it.
+    fn place(&mut self, rank: usize) {
+        let ranks = self.net.layers.len();
+        self.work += self.net.layers[rank].len();
+        for group in 0..self.groups.len() {
+            self.top[group * ranks + rank] = f64::INFINITY;
+        }
+        for (index, &i) in self.net.layers[rank].iter().enumerate() {
+            self.at[i] = real(index);
+            for &g in &self.net.items[i].chain {
+                let slot = &mut self.top[g * ranks + rank];
+                *slot = slot.min(real(index));
+            }
+        }
+    }
+
+    /// Undoes the last `recount` once the ranks from `low` to `high` have
+    /// their order back. A count of the crossings sorts every step of a
+    /// corridor, so the corridors take back the counts from before, and each
+    /// check that turned turns back.
+    fn undo(&mut self, low: usize, high: usize, cost: (usize, usize), crossings: &[usize]) {
+        for rank in low..=high {
+            self.place(rank);
+        }
+        self.crossings[low.saturating_sub(1)..=high].copy_from_slice(crossings);
+        for &(gap, index) in &self.flipped {
+            let check = &mut self.checks[gap][index];
+            check.turned = !check.turned;
+            let turns = &mut self.turns[check.pair];
+            if check.turned {
+                *turns += 1;
+            } else {
+                *turns -= 1;
+            }
+        }
+        self.flipped.clear();
+        self.cost = cost;
     }
 
     /// The passes, then the crossings, counted from nothing. It checks
@@ -375,9 +470,23 @@ impl Search<'_> {
                     self.places[g] = value;
                 }
                 let (low, high) = self.net.spans[group].unwrap_or((0, 0));
+                let chain = &self.chains[group];
                 for layer in &mut self.net.layers[low..=high] {
-                    let value: Vec<f64> = (0..layer.len()).map(real).collect();
-                    arrange(layer, &value, items, self.groups, &self.places);
+                    #[cfg(debug_assertions)]
+                    let mut sorted = layer.clone();
+                    reorder(layer, items, &chain[..chain.len() - 1], &self.places);
+                    #[cfg(debug_assertions)]
+                    {
+                        let value: Vec<f64> = (0..sorted.len()).map(real).collect();
+                        super::order::arrange(
+                            &mut sorted,
+                            &value,
+                            items,
+                            self.groups,
+                            &self.places,
+                        );
+                        debug_assert_eq!(*layer, sorted, "reorder does not sort as arrange does");
+                    }
                 }
             }
             Move::Side { link, group, above } => {
@@ -406,6 +515,64 @@ impl Search<'_> {
             }
         }
     }
+}
+
+/// Puts the groups under one parent in the order of `places`, in one rank.
+/// `outside` is the chain around those groups.
+///
+/// The result is the order that `arrange` gives from the positions of the
+/// rank, at less cost. The rank holds the two rules of the order phase, so
+/// only the groups under that parent can move. Each takes the mean position
+/// of the group that had its place in the order, and an item beside them
+/// keeps its position.
+fn reorder(layer: &mut [usize], items: &[Item], outside: &[usize], places: &[f64]) {
+    let depth = outside.len();
+    let inside = |j: &usize| items[*j].chain.starts_with(outside);
+    let Some(start) = layer.iter().position(inside) else {
+        return;
+    };
+    let end = layer
+        .iter()
+        .rposition(inside)
+        .map_or(start, |last| last + 1);
+    // An entry is an item beside the groups, or every item of one group:
+    // its group, if any, and its first position and the position after it.
+    let mut entries: Vec<(Option<usize>, usize, usize)> = Vec::new();
+    for at in start..end {
+        let group = items[layer[at]].chain.get(depth).copied();
+        match entries.last_mut() {
+            Some((last, _, to)) if group.is_some() && *last == group => *to = at + 1,
+            _ => entries.push((group, at, at + 1)),
+        }
+    }
+    let mean = |from: usize, to: usize| (from..to).map(real).sum::<f64>() / real(to - from);
+    let mut family: Vec<usize> = entries.iter().filter_map(|entry| entry.0).collect();
+    let mut means: Vec<f64> = entries
+        .iter()
+        .filter(|entry| entry.0.is_some())
+        .map(|&(_, from, to)| mean(from, to))
+        .collect();
+    family.sort_by(|&a, &b| places[a].total_cmp(&places[b]).then(a.cmp(&b)));
+    means.sort_by(f64::total_cmp);
+    // The second number settles equal values as `arrange` does: a group by
+    // its place in the order, an item after every group.
+    let key = |&(group, from, _): &(Option<usize>, usize, usize)| match group {
+        Some(g) => {
+            let index = family.iter().position(|&f| f == g).unwrap_or(0);
+            (means[index], index)
+        }
+        None => (real(from), layer.len() + from),
+    };
+    let mut keyed: Vec<((f64, usize), (usize, usize))> = entries
+        .iter()
+        .map(|entry| (key(entry), (entry.1, entry.2)))
+        .collect();
+    keyed.sort_by(|(a, _), (b, _)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let region: Vec<usize> = keyed
+        .iter()
+        .flat_map(|&(_, (from, to))| layer[from..to].iter().copied())
+        .collect();
+    layer[start..end].copy_from_slice(&region);
 }
 
 /// Puts item `i` next to a group, above it or below it. `chain` is the chain

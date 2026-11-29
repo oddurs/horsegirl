@@ -3,10 +3,12 @@ id: 155
 uid: 58847d0c-5e48-4d0f-a4b8-6e4829e89751
 title: The pass search of the order phase takes less than 50 ms on a graph of 100 nodes
 type: chore
-status: planned
+status: done
 milestone: v0.2
+assignee: Oddur Sigurdsson
 created: 2026-11-25
-updated: 2026-11-28
+updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: low
 surface: none
@@ -50,12 +52,12 @@ Make a move that fails cost less. `recount` runs a second time to undo a move: k
 
 ## Acceptance criteria
 
-- [ ] The slowest `layout` call on the 200 graphs of scale 4 takes less than 50 ms in a release build.
-- [ ] The slowest `layout` call on the 200 graphs of scale 8 takes less than 1 s in a release build.
-- [ ] `tests/layout.positions` does not change.
-- [ ] The passes on the 3000 graphs of seed 1 at scale 1 do not rise above 640.
+- [x] The slowest `layout` call on the 200 graphs of scale 4 takes less than 50 ms in a release build.
+- [x] The slowest `layout` call on the 200 graphs of scale 8 takes less than 1 s in a release build.
+- [x] `tests/layout.positions` does not change.
+- [x] The passes on the 3000 graphs of seed 1 at scale 1 do not rise above 640.
 
-- [ ] An ignored test `pass_search_timings` prints the timing and pass tables for a given scale, and the pull request shows its output. A pass is a `Kind::LinkThroughGroup` collision, and the positions file is `crates/horsegirl-core/tests/layout.positions`.
+- [x] An ignored test `pass_search_timings` prints the timing and pass tables for a given scale, and the pull request shows its output. A pass is a `Kind::LinkThroughGroup` collision, and the positions file is `crates/horsegirl-core/tests/layout.positions`.
 
 ## 2026-11-25
 
@@ -76,3 +78,11 @@ From the reviews of #67 (item 0122), release build, random links, no group unles
 ## 2026-11-26
 
 Triage: v0.2 at p1. The playground (0068) lays out on every key press, in WebAssembly.
+
+## 2026-11-29
+
+Release build, pass_search_timings, least of 5 runs (1 run for scale 1), machine load 7 to 10. Slowest layout call, main 8c3d36f then this branch: scale 1 (3000 graphs) 11.69 ms (noise) / 1.69 ms; scale 2 10.62 / 5.52 ms; scale 4 138.20 / 25.92 ms; scale 8 154.45 / 99.39 ms. No search: 1.64, 3.62, 15.60, 83.30 ms. Passes / graphs with a pass / crossings, main then branch: scale 1 439/190/18882 both; scale 4 4031/110/28128 and 4019/110/28068; scale 8 24923/147/103893 and 24024/147/103093. cargo test -p horsegirl-core --test layout: 41 passed, 1 ignored, with no HORSEGIRL_BLESS and no diff in tests/layout.positions. scripts/task check exit 0. Copies of 10-platform draw byte for byte the same SVG on main and the branch.
+
+## 2026-11-29
+
+What changed (commit 659e955): undo from a record of flipped checks instead of a second recount; passes counted before crossings, so a move that adds a pass fails before any corridor sort; Shift uses reorder, which a debug build compares with arrange; a round skips a move that failed while no kept move changed the ranks it reads. The skip saves about 15 % at scale 4 and changed no pass count.
