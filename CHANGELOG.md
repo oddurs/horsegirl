@@ -7,6 +7,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `horsegirl query QUESTION [FILE]` answers four questions: `paths A to B`,
+  `reaches X`, `from X` and `owners of S`. A path follows links, never a `-x`
+  rule, and holds no thing twice. `reaches` starts each path at a thing that
+  no link reaches. `owners of S` lists the owners of a story in step order. A
+  question that is none of the forms exits 2 and lists them.
+  `horsegirl_core::query` holds the questions and their answers.
 - A first line `graph TD`, `flowchart LR` or `graph` alone, with any direction
   (`TD`, `TB`, `BT`, `LR`, `RL`), is a Mermaid header. It gives `N0101` with a safe
   fix that removes the line, and no `W0107`. The same words on a later line, or in

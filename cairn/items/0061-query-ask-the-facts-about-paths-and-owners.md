@@ -3,14 +3,16 @@ id: 61
 uid: 334851c8-15b5-47b9-8819-7662e899d9d2
 title: 'query: ask the facts about paths and owners'
 type: feature
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 depends_on:
 - 25
 - 37
 - 55
 created: 2026-11-25
-updated: 2026-11-28
+updated: 2026-11-29
 priority: p1
 risk: medium
 surface: cli

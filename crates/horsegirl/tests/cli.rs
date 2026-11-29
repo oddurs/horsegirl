@@ -58,6 +58,7 @@ fn every_help_fits_on_one_screen() {
         &["add"],
         &["draw"],
         &["describe"],
+        &["query"],
         &["theme"],
         &["mcp"],
     ] {
@@ -794,8 +795,13 @@ const CHECKOUT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/chec
 /// The output of `horsegirl describe` with `args` on the reference file is
 /// the committed snapshot `name`. `HORSEGIRL_BLESS=1` writes it.
 fn describe_matches(args: &[&str], name: &str) {
+    snapshot_matches(&[&["describe"], args].concat(), name);
+}
+
+/// The output of `horsegirl` with `args` and then the reference file is the
+/// committed snapshot `name`. `HORSEGIRL_BLESS=1` writes it.
+fn snapshot_matches(args: &[&str], name: &str) {
     let out = horsegirl()
-        .arg("describe")
         .args(args)
         .arg(CHECKOUT)
         .output()
@@ -813,6 +819,66 @@ fn describe_matches(args: &[&str], name: &str) {
         got == want,
         "{name} moved; read the diff, then run HORSEGIRL_BLESS=1 cargo test -p horsegirl --test cli. It is now:\n{got}"
     );
+}
+
+#[test]
+fn query_reaches_lists_each_path_from_a_thing_no_link_reaches() {
+    snapshot_matches(&["query", "reaches Postgres"], "checkout.query-reaches.txt");
+}
+
+#[test]
+fn query_owners_lists_the_owners_of_a_story_in_step_order() {
+    snapshot_matches(
+        &["query", "owners of checkout"],
+        "checkout.query-owners.txt",
+    );
+}
+
+#[test]
+fn query_names_the_four_forms_for_a_text_that_is_no_question() {
+    for question in [
+        "foo",
+        "paths Web app",
+        "owners checkout",
+        "reaches \"Web app",
+    ] {
+        let out = run(&["query", question, CHECKOUT], "");
+        assert_eq!(out.status.code(), Some(2), "{question}");
+        assert_eq!(text(&out.stdout), "", "{question}");
+        let error = text(&out.stderr);
+        assert!(error.contains(horsegirl_core::query::FORMS), "{error}");
+    }
+}
+
+#[test]
+fn query_help_states_the_four_forms() {
+    let out = run(&["query", "--help"], "");
+    assert!(text(&out.stdout).contains(horsegirl_core::query::FORMS));
+}
+
+#[test]
+fn query_exits_2_for_a_name_that_is_no_thing_and_names_the_closest() {
+    let out = run(&["query", "from Postgress", CHECKOUT], "");
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(
+        text(&out.stderr),
+        "horsegirl query: No thing is named Postgress. Did you mean Postgres?\n"
+    );
+}
+
+#[test]
+fn query_gives_no_answer_for_a_file_with_an_error() {
+    let out = run(&["query", "from A"], "A -> B\nshow flwo\n");
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(text(&out.stdout), "");
+    assert!(text(&out.stderr).contains("so it gives no answer"));
+}
+
+#[test]
+fn query_reads_standard_input() {
+    let out = run(&["query", "paths A to C", "-"], "A -> B\nB -> C\nA -x C\n");
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(text(&out.stdout), "A -> B -> C\n");
 }
 
 #[test]

@@ -64,7 +64,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
 - [ ] [`LENS-58`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-58-lanes.md) lanes <sup>lens · p0 · lens</sup>
 - [ ] [`0060`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0060-suggest-which-lenses-these-facts-support.md) suggest: which lenses these facts support <sup>feature · p1 · describe</sup>
-- [ ] [`0061`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0061-query-ask-the-facts-about-paths-and-owners.md) query: ask the facts about paths and owners <sup>feature · p1 · describe</sup>
 - [ ] [`0063`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0063-a-text-backend-for-terminals.md) A text backend for terminals <sup>feature · p1 · render</sup>
 - [ ] [`0064`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0064-read-mermaid-flowcharts.md) Read Mermaid flowcharts <sup>feature · p0 · interop</sup>
 - [ ] [`0065`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0065-write-mermaid-for-hosts-that-do-not-know-horsegirl.md) Write Mermaid for hosts that do not know horsegirl <sup>feature · p0 · interop</sup>
@@ -88,6 +87,7 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`BUG-200`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-200-two-pictures-on-one-page-each-draw-their-own-arrow-heads.md) Two pictures on one page each draw their own arrow heads <sup>bug · p2 · render</sup>
 - [ ] [`0203`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0203-the-layered-layout-ranks-top-to-bottom-on-a-grid-of-whole-cells.md) The layered layout ranks top to bottom on a grid of whole cells <sup>feature · p1 · layout</sup>
 - [ ] [`BUG-211`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-211-a-label-finds-a-part-of-its-own-line-when-the-steps-of-a-trunk-share-theirs.md) A label finds a part of its own line when the steps of a trunk share theirs <sup>bug · p2 · layout</sup>
+- [ ] [`0061`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0061-query-ask-the-facts-about-paths-and-owners.md) query: ask the facts about paths and owners <sup>feature · p1 · describe</sup>
 
 ## v0.3 — Canter
 

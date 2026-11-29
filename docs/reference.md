@@ -387,6 +387,51 @@ Drawn size: 568.58 by 96 pixels.
 the `show` lines. `picture` names the lens of the picture, and
 `deepest_path`, `busiest` and `handoffs` hold the names.
 
+### query
+
+`horsegirl query QUESTION [FILE]` answers a question about the paths and the
+owners of a file. Read it to learn what a file states without reading every
+line. A question is one of four forms:
+
+| Form | Answer |
+| --- | --- |
+| `paths A to B` | Every path from `A` to `B`. |
+| `reaches X` | Every path to `X` from a thing that no link reaches. |
+| `from X` | Every path from `X` to a thing that links to nothing. |
+| `owners of S` | Each `owner` of a thing in story `S`, with its things. |
+
+A name is written as in a file. A bare name has one space between its words.
+A name in double quotes is its exact text. A name that holds the word `to`
+needs double quotes in `paths`, as in `paths "Path to prod" to Postgres`.
+
+A path follows links. It never follows a `-x` rule, and it holds no thing
+twice. A loop ends a path: in `reaches`, a path also starts at a thing whose
+every link in comes from the path, and in `from`, it ends at a thing whose
+every link out goes back onto the path. The paths come in the order the file
+states the links. An answer lists at most 100 paths, and then a line that
+says it stops.
+
+`owners of S` lists the owners in the order their first thing appears in the
+steps. Each line names an owner and its things in that story, in step order.
+A line `No owner:` comes last and names the things with no `owner`.
+
+```text
+$ horsegirl query 'reaches Postgres' checkout.horse
+Web app -> API gateway -> Orders -> Postgres
+Mobile app -> API gateway -> Orders -> Postgres
+$ horsegirl query 'owners of checkout' checkout.horse
+Apps: Web app
+Platform: API gateway, Postgres, Events
+Commerce: Orders, Payments
+Growth: Notify
+External: Email provider
+```
+
+A name that needs quotes in a file has them in the answer. A file with an
+error gives no answer: `query` names each error and exits 1. A question that
+is none of the four forms exits 2 and lists them. A name that is no thing, or
+no story, exits 2 and names the closest one.
+
 ### theme
 
 `horsegirl theme check THEME` measures a theme in light and in dark mode. Text

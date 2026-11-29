@@ -878,7 +878,7 @@ fn budgets(model: &Model) -> Vec<Diagnostic> {
 /// The number of edits between two names: a character added, removed or
 /// changed, or two neighbours swapped. A swap is one edit because it is the
 /// most common slip of the fingers.
-fn distance(a: &str, b: &str) -> usize {
+pub(crate) fn distance(a: &str, b: &str) -> usize {
     let a: Vec<char> = a.chars().collect();
     let b: Vec<char> = b.chars().collect();
     // Three rows of the optimal string alignment table.
