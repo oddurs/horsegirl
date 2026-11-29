@@ -34,6 +34,24 @@ guard_attribution() {
   fi
 }
 
+# Push the branch, then ask the remote for it. The pre-push check can outlast
+# an idle SSH connection, and GitHub then drops it; a keepalive prevents that.
+# A caller's own GIT_SSH_COMMAND, GIT_SSH or core.sshCommand is kept: git ranks
+# GIT_SSH_COMMAND above the other two, so the default must not hide them. A push that exits 0 must still leave
+# the remote at the local head, or the command fails and names both commits.
+push_branch() {
+  branch=$1
+  shift
+  if [ -z "${GIT_SSH_COMMAND:-}${GIT_SSH:-}" ] && ! git -C "$here" config --get core.sshCommand >/dev/null; then
+    export GIT_SSH_COMMAND="ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=40"
+  fi
+  git -C "$here" push --quiet "$@" origin "$branch"
+  local_head=$(git -C "$here" rev-parse HEAD)
+  remote_head=$(git -C "$here" ls-remote origin "refs/heads/$branch" | cut -f 1)
+  [ "$remote_head" = "$local_head" ] ||
+    die "the push of $branch did not arrive. Local head: $local_head. Remote head: ${remote_head:-none}. Run this command again."
+}
+
 # Untracked local files live only in the primary checkout. Link each literal
 # path named in info/exclude into a new worktree. A pattern names no file that
 # exists, so only literal paths are linked.
@@ -142,7 +160,7 @@ cmd_pr() {
   [ "$branch" != "$def" ] || die "you are on $def; start a branch with: scripts/agent start <type>/<slug>"
   [ -n "${checked:-}" ] || cmd_check
   say "pushing $branch"
-  git -C "$here" push --quiet -u origin "$branch"
+  push_branch "$branch" -u
   if url=$(cd "$here" && gh pr view --json url -q .url 2>/dev/null); then
     say "the pull request already exists"
   else
@@ -236,7 +254,7 @@ cmd_land() {
     rebase_onto_default
     if [ "$(git -C "$here" rev-parse HEAD)" != "$(git -C "$here" rev-parse --verify --quiet "origin/$branch")" ]; then
       say "pushing $branch"
-      git -C "$here" push --quiet --force-with-lease origin "$branch"
+      push_branch "$branch" --force-with-lease
     fi
     (cd "$here" && gh pr merge --auto --squash >/dev/null 2>&1) || true
     # Poll, so that a moved default branch is noticed at once and not after CI.

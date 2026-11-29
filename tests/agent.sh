@@ -50,6 +50,79 @@ scripts/agent start chore/links >/dev/null 2>&1 && fail "an existing branch was 
 git worktree remove "$wt"
 [ -f LOCAL.md ] && [ -f .localdir/file ] || fail "removing the worktree removed the primary's files"
 
+# A push must carry a keepalive, keep a caller's own setting, and fail when the
+# remote head differs from the local head. No test reaches the network: ssh is a
+# stub that runs the remote command on this machine.
+mkdir "$tmp/sshbin"
+cat >"$tmp/sshbin/ssh" <<'SSH'
+#!/bin/sh
+echo "$*" >>"$SSH_LOG"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) shift 2 ;;
+    -*) shift ;;
+    *) break ;;
+  esac
+done
+shift # the host
+exec sh -c "$*"
+SSH
+cat >"$tmp/sshbin/gh" <<'GH'
+#!/bin/sh
+case "$1 $2" in
+  "pr view") exit 1 ;;
+  "pr create") echo "https://example.invalid/pr/1" ;;
+esac
+GH
+chmod +x "$tmp/sshbin/ssh" "$tmp/sshbin/gh"
+SSH_LOG=$tmp/ssh.log
+export SSH_LOG
+
+cd "$tmp/repo"
+git remote set-url origin "ssh://host$tmp/origin.git"
+git checkout -q -b chore/push
+echo one >push.txt
+git add push.txt
+git commit -q -m "chore: push"
+(unset GIT_SSH_COMMAND; PATH=$tmp/sshbin:$PATH checked=1 scripts/agent pr >/dev/null 2>&1) ||
+  fail "pr failed with GIT_SSH_COMMAND unset"
+grep -q "ServerAliveInterval=15" "$SSH_LOG" || fail "the push set no keepalive"
+
+echo two >push.txt
+git commit -q -am "chore: push again"
+: >"$SSH_LOG"
+(GIT_SSH_COMMAND="ssh -o ServerAliveInterval=99" PATH=$tmp/sshbin:$PATH checked=1 scripts/agent pr >/dev/null 2>&1) ||
+  fail "pr failed with GIT_SSH_COMMAND set"
+grep -q "ServerAliveInterval=99" "$SSH_LOG" || fail "the caller's GIT_SSH_COMMAND was not used"
+grep -q "ServerAliveInterval=15" "$SSH_LOG" && fail "the caller's GIT_SSH_COMMAND was replaced"
+
+echo 2b >push.txt
+git commit -q -am "chore: push with core.sshCommand"
+: >"$SSH_LOG"
+git config core.sshCommand "ssh -o ServerAliveInterval=77"
+(unset GIT_SSH_COMMAND; PATH=$tmp/sshbin:$PATH checked=1 scripts/agent pr >/dev/null 2>&1) ||
+  fail "pr failed with core.sshCommand set"
+grep -q "ServerAliveInterval=77" "$SSH_LOG" || fail "core.sshCommand was not used"
+grep -q "ServerAliveInterval=15" "$SSH_LOG" && fail "core.sshCommand was replaced"
+git config --unset core.sshCommand
+
+# A remote that moves the branch back after a push that exits 0.
+cat >"$tmp/origin.git/hooks/post-receive" <<HOOK
+#!/bin/sh
+git update-ref refs/heads/chore/push $(git rev-parse HEAD~1)
+HOOK
+chmod +x "$tmp/origin.git/hooks/post-receive"
+echo three >push.txt
+git commit -q -am "chore: push a third time"
+local_head=$(git rev-parse HEAD)
+out=$(PATH=$tmp/sshbin:$PATH checked=1 scripts/agent pr 2>&1) && fail "pr accepted a push the remote did not keep"
+echo "$out" | grep -q "chore/push" || fail "the message lacks the branch"
+echo "$out" | grep -q "$local_head" || fail "the message lacks the local head"
+echo "$out" | grep -q "$(git rev-parse HEAD~2)" || fail "the message lacks the remote head"
+rm "$tmp/origin.git/hooks/post-receive"
+git checkout -q main
+git remote set-url origin "$tmp/origin.git"
+
 # take and finish need the backlog tool. CI has it; a contributor may not.
 if command -v cairn >/dev/null 2>&1; then
   cp "$src/cairn.toml" .

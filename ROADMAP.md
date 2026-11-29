@@ -45,7 +45,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 41 done · due 2027-03-31
+`··········` 0% · 0 of 40 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -82,7 +82,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`BUG-177`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-177-the-svg-of-a-wide-labelled-fan-grows-with-the-square-of-the-fan.md) The SVG of a wide labelled fan grows with the square of the fan <sup>bug · p2 · render</sup>
 - [ ] [`BUG-180`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-180-each-label-sits-on-a-part-of-the-line-that-only-its-own-link-uses.md) Each label sits on a part of the line that only its own link uses <sup>bug · p1 · layout</sup>
 - [ ] [`0182`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0182-a-mermaid-header-line-such-as-graph-td-gets-a-note-with-a-fix-that-removes-it.md) A Mermaid header line such as graph TD gets a note with a fix that removes it <sup>feature · p2 · check</sup>
-- [ ] [`0183`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0183-a-push-survives-a-pre-push-check-that-outlasts-the-idle-ssh-connection.md) A push survives a pre-push check that outlasts the idle SSH connection <sup>chore · p1 · workflow</sup>
 - [ ] [`0185`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0185-show-of-names-a-story-that-exists-and-a-story-keeps-the-right-fix-for-a-colon.md) show of names a story that exists, and a story keeps the right fix for a colon <sup>feature · p0 · model</sup>
 - [ ] [`SPIKE-186`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-186-what-does-the-scene-hold-for-steps-lifelines-and-lanes-and-is-it-one-solver-or-two.md) What does the scene hold for steps, lifelines and lanes, and is it one solver or two? <sup>spike · p0 · layout</sup>
 - [ ] [`SPIKE-187`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-187-can-a-terminal-picture-of-the-reference-file-fit-in-100-columns-and-how.md) Can a terminal picture of the reference file fit in 100 columns, and how? <sup>spike · p1 · render</sup>
