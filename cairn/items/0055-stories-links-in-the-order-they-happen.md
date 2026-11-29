@@ -83,3 +83,7 @@ Fix round 2: a show line in a story now gives W0012, and the lines of a nested s
 ## 2026-11-29
 
 Fix round 3: rebased onto be97dc0 (#114). Only CHANGELOG.md conflicted; both Unreleased entries now sit under one Changed heading. Rendered ROADMAP.md. scripts/task check exited 0 on the rebased tree. Criterion 5 stays unticked: it waits for the owner to rule on the proposal in the 2026-11-29 note.
+
+## 2026-11-29
+
+Lead decision after review round 4: fixed findings 2 to 4 in 985b7c5. A story in group braces now lowers with the group scope; for 'G { story s { A -> B } } show flow', check printed '1 error, 0 warnings' (before: '1 error, 1 warning', W0107). a_story_inside_braces_is_no_story_and_keeps_its_links now expects parts(G) == [C, D]. The W0012 text reads 'A fact on a thing stays a fact, and a bare key: value states nothing.' and reference.md has the comma. scripts/task check exited 0. Criterion 5 stays unticked; the item is held for the owner's ruling on the proposal in the 2026-11-29 note.
