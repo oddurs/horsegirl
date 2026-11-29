@@ -1354,6 +1354,18 @@ fn show_of_a_name_that_is_no_story_lists_the_stories() {
 }
 
 #[test]
+fn show_of_a_story_lens_in_a_file_with_no_story_says_so() {
+    for lens in ["sequence", "lanes"] {
+        let source = format!("A -> B\nshow {lens} of nothing\n");
+        let diagnostics = check(&source);
+        assert_eq!(codes(&diagnostics), ["E0303"], "{lens}");
+        let (error, _) = only(&source, &diagnostics, "E0303");
+        assert!(error.message.contains("no story"), "{}", error.message);
+        assert!(error.message.contains("story <name>"), "{}", error.message);
+    }
+}
+
+#[test]
 fn show_of_a_thing_for_a_lens_that_draws_no_story_gives_no_e0303() {
     let source = "A -> B\nshow rings from Nothing\n";
     assert!(!codes(&check(source)).contains(&"E0303"));
@@ -1381,6 +1393,14 @@ fn the_fix_for_a_colon_in_a_story_quotes_the_left_side_of_the_link() {
     assert_eq!(
         fixed("story s {\n  A, Sensors: wind -> Hub\n}\n"),
         "story s {\n  A, \"Sensors: wind\" -> Hub\n}\n"
+    );
+    assert_eq!(
+        fixed("story s {\n  Sensors: wind, B -> Hub\n}\n"),
+        "story s {\n  \"Sensors: wind\", B -> Hub\n}\n"
+    );
+    assert_eq!(
+        fixed("story s {\n  Sensors: wind, Pumps: oil -> Hub\n}\n"),
+        "story s {\n  \"Sensors: wind\", Pumps: oil -> Hub\n}\n"
     );
     assert_eq!(
         fixed("group {\n  Sensors: wind -> Hub\n}\n"),

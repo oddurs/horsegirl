@@ -822,12 +822,10 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
 }
 
 /// E0303: a `show` line of a lens that draws a story, whose name after `of`
-/// is no story of the file. A file with no story gets E0301 instead, so the
-/// message here always has stories to list.
+/// is no story of the file. A file with no story gets the same code, with a
+/// message that says how to add one. `needs` cannot say it, because it skips a
+/// lens that the crate does not know yet.
 fn stories(model: &Model) -> Vec<Diagnostic> {
-    if model.stories.is_empty() {
-        return Vec::new();
-    }
     let names: Vec<String> = model
         .stories
         .iter()
@@ -845,11 +843,18 @@ fn stories(model: &Model) -> Vec<Diagnostic> {
         found.push(Diagnostic {
             code: "E0303",
             span: span.clone(),
-            message: format!(
-                "`{name}` is no story of this file, so `show {}` has nothing to draw. The stories of this file are: {}. Write one of them after `of`.",
-                show.lens,
-                names.join(", ")
-            ),
+            message: if names.is_empty() {
+                format!(
+                    "`{name}` is no story of this file, because this file has no story, so `show {}` has nothing to draw. Add a story with `story <name> {{ ... }}`, and write its name after `of`.",
+                    show.lens
+                )
+            } else {
+                format!(
+                    "`{name}` is no story of this file, so `show {}` has nothing to draw. The stories of this file are: {}. Write one of them after `of`.",
+                    show.lens,
+                    names.join(", ")
+                )
+            },
             fix: None,
         });
     }

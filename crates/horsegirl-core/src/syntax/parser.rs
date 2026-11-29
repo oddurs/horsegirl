@@ -1081,26 +1081,33 @@ impl<'s> Parser<'s> {
     /// Checks a list that holds a fact. The list ends its line, and it holds
     /// facts only.
     fn facts(&self, entries: &[Entry]) -> Result<(), Diagnostic> {
+        // A story holds links, so `Sensors: wind -> Hub` is a link from a name
+        // that holds a colon. The quotes go round that name, and not round the
+        // value, which would make a fact. The first such name gets them, and
+        // the list may hold more names after it: `Sensors: wind, B -> Hub`.
+        if self.in_story
+            && matches!(
+                self.kind_at(self.skip(self.pos)),
+                Some(TokenKind::Arrow | TokenKind::Cross)
+            )
+            && let Some(at) = entries.iter().position(|entry| entry.value.is_some())
+        {
+            let mut end = match entries.get(at + 1) {
+                Some(next) => self.last_token(next.start),
+                None => self.last_token(self.pos),
+            };
+            if self.kind_at(end) == Some(TokenKind::Comma) {
+                end = self.last_token(end);
+            }
+            let span = self.span_at(entries[at].start).start..self.span_at(end).end;
+            return Err(self.needs_quotes(span, Text::Name));
+        }
         let last_value = entries.last().and_then(|entry| entry.value);
         if let Some(value) = last_value
             && !self.at_line_end()
             && self.next() != Some(TokenKind::At)
             && !self.is_guess(self.skip(self.pos))
         {
-            // A story holds links, so `Sensors: wind -> Hub` is a link from
-            // a name that holds a colon. The quotes go round that name, and
-            // not round the value, which would make a fact.
-            if self.in_story
-                && matches!(
-                    self.kind_at(self.skip(self.pos)),
-                    Some(TokenKind::Arrow | TokenKind::Cross)
-                )
-                && let Some(entry) = entries.last()
-            {
-                let span =
-                    self.span_at(entry.start).start..self.span_at(self.last_token(self.pos)).end;
-                return Err(self.needs_quotes(span, Text::Name));
-            }
             return Err(self.quotes_or_unexpected(value, Text::Value, self.skip(self.pos)));
         }
         let Some(name) = entries.iter().position(|entry| entry.value.is_none()) else {
