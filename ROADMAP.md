@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 30 done
+`··········` 0% · 0 of 32 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -46,10 +46,12 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`0201`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0201-the-mcp-draw-tool-takes-a-theme.md) The MCP draw tool takes a theme <sup>feature · p2 · mcp</sup>
 - [ ] [`0204`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0204-a-terminal-picture-gives-a-wide-character-two-cells.md) A terminal picture gives a wide character two cells <sup>feature · p2 · render</sup>
 - [ ] [`0205`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0205-a-theme-in-another-face-draws-its-labels-at-their-natural-width.md) A theme in another face draws its labels at their natural width <sup>feature · p2 · layout</sup>
+- [ ] [`0206`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0206-the-benchmark-states-the-intent-of-every-task-whose-lens-draws.md) The benchmark states the intent of every task whose lens draws <sup>chore · p2 · bench</sup>
+- [ ] [`0207`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0207-describe-states-labels-group-members-and-x-rules.md) describe states labels, group members and -x rules <sup>feature · p2 · describe</sup>
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 35 done · due 2027-03-31
+`··········` 0% · 0 of 34 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -85,7 +87,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0182`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0182-a-mermaid-header-line-such-as-graph-td-gets-a-note-with-a-fix-that-removes-it.md) A Mermaid header line such as graph TD gets a note with a fix that removes it <sup>feature · p2 · check</sup>
 - [ ] [`0185`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0185-show-of-names-a-story-that-exists-and-a-story-keeps-the-right-fix-for-a-colon.md) show of names a story that exists, and a story keeps the right fix for a colon <sup>feature · p0 · model</sup>
 - [ ] [`SPIKE-186`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-186-what-does-the-scene-hold-for-steps-lifelines-and-lanes-and-is-it-one-solver-or-two.md) What does the scene hold for steps, lifelines and lanes, and is it one solver or two? <sup>spike · p0 · layout</sup>
-- [ ] [`SPIKE-188`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-188-how-does-the-benchmark-state-an-intent-and-score-a-read-back-against-it-with-no-judge.md) How does the benchmark state an intent and score a read-back against it with no judge? <sup>spike · p1 · bench</sup>
 - [ ] [`SPIKE-194`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-194-how-do-the-parts-of-a-mermaid-sequence-diagram-map-to-a-story.md) How do the parts of a Mermaid sequence diagram map to a story? <sup>spike · p1 · interop</sup>
 - [ ] [`0195`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0195-read-mermaid-sequence-diagrams-into-a-story.md) Read Mermaid sequence diagrams into a story <sup>feature · p1 · interop</sup>
 
