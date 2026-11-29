@@ -247,6 +247,10 @@ struct Chart {
     found: Vec<String>,
     pending: Option<Pending>,
     diagnostics: Vec<Diagnostic>,
+    /// The nodes of `order` whose label the current line set.
+    labelled: Vec<usize>,
+    /// The ids that the current line put in a subgraph.
+    placed: Vec<String>,
 }
 
 impl Chart {
@@ -264,6 +268,8 @@ impl Chart {
             found: Vec::new(),
             pending: None,
             diagnostics: Vec::new(),
+            labelled: Vec::new(),
+            placed: Vec::new(),
         }
     }
 
@@ -352,8 +358,9 @@ impl Chart {
             self.node_id();
         }
         if let Some(&index) = self.seen.get(&id) {
-            if self.order[index].1.is_none() {
+            if self.order[index].1.is_none() && label.is_some() {
                 self.order[index].1 = label;
+                self.labelled.push(index);
             }
         } else {
             self.seen.insert(id.clone(), self.order.len());
@@ -365,6 +372,7 @@ impl Chart {
             && id != *group
         {
             self.parent.insert(id.clone(), group.clone());
+            self.placed.push(id.clone());
         }
         Some(id)
     }
@@ -511,6 +519,9 @@ impl Chart {
             return;
         }
         let start = self.pos;
+        let mark = (self.order.len(), self.edges.len(), self.diagnostics.len());
+        self.labelled.clear();
+        self.placed.clear();
         if self.nodes() {
             loop {
                 // A link may start on the next line, so look past one newline.
@@ -532,6 +543,7 @@ impl Chart {
                 let line = self.rest_of_line();
                 let span = start.min(line.start)..line.end;
                 let text = self.text[span.clone()].trim().to_owned();
+                self.forget(mark);
                 self.diagnostics.push(Diagnostic {
                     code: "W0600",
                     span,
@@ -544,6 +556,25 @@ impl Chart {
             Some(c) if self.pos == start => self.pos += c.len_utf8(),
             _ => {}
         }
+    }
+
+    /// Removes the nodes, labels, subgraph places, links and warnings that
+    /// the current line added since `mark`. W0600 says that the line states
+    /// nothing, so a part of it read before the failure must not stay.
+    fn forget(&mut self, (nodes, edges, diagnostics): (usize, usize, usize)) {
+        for (id, _) in self.order.drain(nodes..) {
+            self.seen.remove(&id);
+        }
+        for index in self.labelled.drain(..) {
+            if let Some(node) = self.order.get_mut(index) {
+                node.1 = None;
+            }
+        }
+        for id in self.placed.drain(..) {
+            self.parent.remove(&id);
+        }
+        self.edges.truncate(edges);
+        self.diagnostics.truncate(diagnostics);
     }
 
     fn parse(&mut self) {
@@ -1235,14 +1266,64 @@ mod tests {
             ("A[\"x ==> y\"] --> B", "\"x ==> y\" -> B\n"),
             ("A[\"a --- b\"] --> B", "\"a --- b\" -> B\n"),
             ("A[\"a ~~~ b\"] --> B", "\"a ~~~ b\" -> B\n"),
+            // The reader ends an arrow at a `|` as well as at a space.
+            ("A[\"p ---|q\"] --> B", "\"p ---|q\" -> B\n"),
+            ("A[\"p --x|q\"] --> B", "\"p --x|q\" -> B\n"),
+            ("A[\"p --o|q\"] --> B", "\"p --o|q\" -> B\n"),
+            ("A[\"p ~~~|q\"] --> B", "\"p ~~~|q\" -> B\n"),
+            ("A[\"p ==>|q\"] --> B", "\"p ==>|q\" -> B\n"),
             (
                 "subgraph s1 [x ~~~ y]\nC --> D\nend",
                 "C -> D\n\n\"x ~~~ y\" { C, D }\n",
+            ),
+            (
+                "subgraph s1 [x ---|y]\nC --> D\nend",
+                "C -> D\n\n\"x ---|y\" { C, D }\n",
             ),
         ] {
             let converted = text(&format!("graph TD\n{source}\n"));
             assert_eq!(converted, want, "{source:?}");
             let found = check(&converted);
+            assert!(found.is_empty(), "{source:?}: {found:?}");
+        }
+    }
+
+    #[test]
+    fn a_name_that_ends_in_a_semicolon_keeps_its_quotes() {
+        for (source, want) in [
+            ("A --> B[\";\"]", "A -> \";\"\n"),
+            ("A --> B[\"b;\"]", "A -> \"b;\"\n"),
+            ("A -->|x ;| B", "A -> B: \"x ;\"\n"),
+        ] {
+            let converted = text(&format!("graph TD\n{source}\n"));
+            assert_eq!(converted, want, "{source:?}");
+            let found = check(&converted);
+            assert!(found.is_empty(), "{source:?}: {found:?}");
+        }
+    }
+
+    /// The reader gives back each name that `quoted` writes, bare or quoted.
+    #[test]
+    fn the_reader_gives_back_each_quoted_name() {
+        let names = [
+            "a", "a b", ";", "b;", "a ;", "a;b", "?", "a ?", "a?b", "-x", "a -x", "#a", "a #b",
+            "show", "show x", "story", "a -> b", "a->b", "a, b", "a: b", "a{b}", "a@b", "a ---|b",
+            "a --x|b", "a --o|b", "a ~~~|b", "a ==>|b", "a --- b", "a ~~~ b", "a ==> b", "a <-> b",
+            "a -.-> b", "a | b", "a|b", "|", "---", "a -- b", "a - b", "a 'b'", "x y z",
+        ];
+        for name in names {
+            let source = format!("{} -> {}: {}\n", quoted(name), quoted("end"), quoted(name));
+            let parsed = parse(&source);
+            assert!(
+                parsed.diagnostics.is_empty(),
+                "{name:?}: {:?}",
+                parsed.diagnostics
+            );
+            let model = lower(&parsed.tree);
+            let found: Vec<_> = model.things.iter().map(|t| t.name.as_str()).collect();
+            assert_eq!(found, [name, "end"], "{source:?}");
+            assert_eq!(model.links[0].labels, [name], "{source:?}");
+            let found = check(&source);
             assert!(found.is_empty(), "{source:?}: {found:?}");
         }
     }
@@ -1282,6 +1363,25 @@ mod tests {
         assert_eq!(text(source), "A -> B\nC -> D\n");
         // An arrow with no target states no link, so it gets no W0601.
         assert_eq!(warnings("graph TD\nA --x |open\n"), [("W0600", 2)]);
+    }
+
+    #[test]
+    fn a_line_convert_does_not_understand_states_nothing() {
+        for (source, want) in [
+            ("A --> B junk junk [", "P -> Q\n"),
+            ("A -->|\"x ---|y\"| B", "P -> Q\n"),
+            ("A --- B junk [", "P -> Q\n"),
+            // A node that a line before names keeps its place and its label.
+            ("P[Web] --> C junk [", "P -> Q\n"),
+            // The subgraph line is understood, and the failed line puts no
+            // node in it.
+            ("subgraph S\nP[Web] junk [\nend", "P -> Q\n\nS\n"),
+        ] {
+            let source = format!("graph TD\nP --> Q\n{source}\n");
+            assert_eq!(text(&source), want, "{source:?}");
+            let codes: Vec<_> = warnings(&source).into_iter().map(|w| w.0).collect();
+            assert_eq!(codes, ["W0600"], "{source:?}");
+        }
     }
 
     #[test]

@@ -130,7 +130,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `fmt` and the `N0101` fix keep the quotes on a name that holds a Mermaid
   arrow word such as `==>`, `---`, `~~~`, `--x` or `--o`, as in
   `"x ==> y" -> B`. Before, they removed the quotes, and check then refused
-  the line with E0010.
+  the line with E0010. A word such as `---|q` holds an arrow too, because the
+  reader ends the arrow at the `|`.
+- `fmt` keeps the quotes on a name or a label that ends in `;`, as in
+  `A -> "b;"`. Before, `fmt` wrote `A -> b;`, which reads as `b`.
+- `horsegirl draw -o` refuses a path that names the input file in another
+  spelling, such as `./shop.horse`. Before, it replaced the input.
 - An arrow after a group, as in `Services { Orders } -> Postgres`, gives an E0001
   message that says a link cannot hold a group and to write the group on its own
   line. Before, the message said only that it could not read the arrow.

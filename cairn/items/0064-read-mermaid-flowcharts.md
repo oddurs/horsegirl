@@ -70,3 +70,7 @@ Round 2, after the rebase on main 7dab9ec: corpus/convert.py is gone (ls: No suc
 ## 2026-11-29
 
 Round 2: a lone \r is space to the reader (ID_STOP, skip_space), so 'graph TD\r\nB[Bee] --> C\r\nA --> B\r' gives 3 things. bare() in format.rs and bare_is_safe() in the parser keep quotes on a name with a Mermaid arrow word (==>, ---, ~~~, --x, --o), so convert, fmt and the N0101 fix no longer write a line that check refuses with E0010. scripts/task check exited 0.
+
+## 2026-11-29
+
+Round 3: scripts/task check exited 0 (nextest 540 tests passed). convert of graph TD with A["p ---|q"] --> B, B[";"], B["b;"] and -->|x ;| now writes quoted names, and check on each gives 0 errors, 0 warnings. convert ow.mmd -o ./ow.mmd and draw ow.mmd -o ./ow.mmd exit 2 and leave ow.mmd unchanged. A W0600 line now adds no node or link: A --> B junk junk [ writes nothing.

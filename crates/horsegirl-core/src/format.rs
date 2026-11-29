@@ -402,12 +402,21 @@ pub(crate) fn bare(text: &str) -> bool {
         && !text.starts_with('#')
         // A bare name that ends in `?` at the end of a line gives W0111.
         && !text.ends_with('?')
+        // A `;` at the end of a line is a mark, not part of the name.
+        && !text.ends_with(';')
         && !words.iter().any(|word| word.is_empty() || ["-x", "?"].contains(word))
-        // A Mermaid arrow such as `==>`, `---` or `~~~` reads as a second arrow.
-        && !words.iter().any(|word| foreign(word).is_some())
+        // A Mermaid arrow such as `==>`, `---` or `~~~` reads as a second
+        // arrow. The reader ends that arrow at a `|`, as in `---|q`.
+        && !words.iter().any(|word| foreign(arrow_part(word)).is_some())
         // `show` and `story` start a line of their own.
         && !["show", "story"].contains(&words[0])
         && !header_text(text)
+}
+
+/// The part of a word that the reader tests for a Mermaid arrow: the part
+/// before the first `|`.
+pub(crate) fn arrow_part(word: &str) -> &str {
+    word.split('|').next().unwrap_or(word)
 }
 
 /// A label. A label of one quoted text keeps that text exactly, as the model

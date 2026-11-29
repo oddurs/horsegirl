@@ -742,7 +742,7 @@ fn convert(options: &Options) -> ExitCode {
     match options.value("-o") {
         None | Some("-") => print!("{text}"),
         Some(out) => {
-            if input.path.as_deref() == Some(Path::new(out)) {
+            if is_input(input, Path::new(out)) {
                 eprintln!(
                     "horsegirl convert: the result would overwrite {}; name another path with -o",
                     input.label
@@ -821,9 +821,21 @@ fn draw(mut options: Options) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Whether `out` is the input file. Two paths such as `in.mmd` and
+/// `./in.mmd` name one file, so the test compares the files when both exist.
+fn is_input(input: &Input, out: &Path) -> bool {
+    let Some(path) = input.path.as_deref() else {
+        return false;
+    };
+    match (std::fs::canonicalize(path), std::fs::canonicalize(out)) {
+        (Ok(path), Ok(out)) => path == out,
+        _ => path == out,
+    }
+}
+
 /// Writes one picture to `out`, and says so unless `--json` holds the stream.
 fn write_picture(input: &Input, out: &Path, picture: &str, json: bool) -> ExitCode {
-    if input.path.as_deref() == Some(out) {
+    if is_input(input, out) {
         eprintln!(
             "horsegirl draw: the picture would overwrite {}; name another path with -o",
             input.label

@@ -1195,6 +1195,24 @@ mod convert {
     }
 
     #[test]
+    fn o_never_overwrites_the_input_by_another_spelling() {
+        let dir = scratch("convert_o_input");
+        let source = "graph LR\nA --> B\n";
+        std::fs::write(dir.join("ow.mmd"), source).unwrap();
+        for command in ["convert", "draw"] {
+            let out = super::horsegirl()
+                .args([command, "ow.mmd", "-o", "./ow.mmd"])
+                .current_dir(&dir)
+                .output()
+                .unwrap();
+            assert_eq!(out.status.code(), Some(2), "{command}");
+            let error = text(&out.stderr);
+            assert!(error.contains("would overwrite"), "{command}: {error}");
+            assert_eq!(std::fs::read_to_string(dir.join("ow.mmd")).unwrap(), source);
+        }
+    }
+
+    #[test]
     fn draw_reads_a_mermaid_file_by_its_extension() {
         let dir = scratch("convert_draw");
         let mmd = dir.join("shop.mmd");
