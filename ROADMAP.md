@@ -77,9 +77,9 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>
 - [ ] [`0074`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0074-a-reference-page-for-every-lens.md) A reference page for every lens <sup>docs · p1 · site</sup>
 - [ ] [`0203`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0203-the-layered-layout-ranks-top-to-bottom-on-a-grid-of-whole-cells.md) The layered layout ranks top to bottom on a grid of whole cells <sup>feature · p1 · layout</sup>
-- [ ] [`0214`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0214-the-scene-holds-a-link-for-each-step-lifelines-activation-bars-and-lanes.md) The scene holds a link for each step, lifelines, activation bars and lanes <sup>feature · p0 · render</sup>
 - [ ] [`0215`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0215-the-layered-layout-takes-pinned-ranks-and-lanes.md) The layered layout takes pinned ranks and lanes <sup>feature · p0 · layout</sup>
 - [ ] [`0219`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0219-a-lanes-picture-of-a-long-story-stays-within-a-width-budget.md) A lanes picture of a long story stays within a width budget <sup>feature · p2 · lens</sup>
+- [ ] [`0214`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0214-the-scene-holds-a-link-for-each-step-lifelines-activation-bars-and-lanes.md) The scene holds a link for each step, lifelines, activation bars and lanes <sup>feature · p0 · render</sup>
 
 ## v0.3 — Canter
 
