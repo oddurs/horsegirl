@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="horsegirl" role="img" width="368.42" height="128" viewBox="-16 -16 368.42 128" font-size="14">
 <title>quoted-names</title>
-<desc>3 things, 0 groups and 2 links.</desc>
+<desc>3 things, 0 groups and 2 links.
+Deepest path: &quot;Sensors: wind&quot; -&gt; &quot;Hub, main&quot;, 1 link.
+Busiest thing: &quot;Hub, main&quot;, 2 links.
+0 handoffs.
+Drawn size: 336.42 by 96 pixels.
+0 overlaps and 0 crossings.</desc>
 <style>
 .horsegirl{color-scheme:var(--hg-scheme,light dark);font-family:var(--hg-font,Arial,"Liberation Sans",Helvetica,sans-serif)}
 .horsegirl .page{fill:var(--hg-paper,light-dark(#FFFFFF,#15171B))}

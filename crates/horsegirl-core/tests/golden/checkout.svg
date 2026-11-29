@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="horsegirl" role="img" width="1225.66" height="202" viewBox="-16 -16 1225.66 202" font-size="14">
 <title>checkout</title>
-<desc>9 things, 1 group and 9 links.</desc>
+<desc>9 things, 1 group and 9 links.
+Deepest path: Mobile app -&gt; API gateway -&gt; Orders -&gt; Payments -&gt; Notify -&gt; Events -&gt; Email provider, 6 links.
+Busiest thing: API gateway, 4 links.
+8 handoffs: Web app -&gt; API gateway (Apps to Platform), Mobile app -&gt; API gateway (Apps to Platform), API gateway -&gt; Payments (Platform to Commerce), API gateway -&gt; Orders (Platform to Commerce), Orders -&gt; Postgres (Commerce to Platform), Payments -&gt; Notify (Commerce to Growth), Notify -&gt; Events (Growth to Platform), Events -&gt; Email provider (Platform to External).
+Drawn size: 1193.66 by 170 pixels.
+0 overlaps and 0 crossings.</desc>
 <style>
 .horsegirl{color-scheme:var(--hg-scheme,light dark);font-family:var(--hg-font,Arial,"Liberation Sans",Helvetica,sans-serif)}
 .horsegirl .page{fill:var(--hg-paper,light-dark(#FFFFFF,#15171B))}
