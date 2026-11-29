@@ -37,3 +37,7 @@ scripts/task check passed (exit 0), including cargo tests in core natively and i
 ## 2026-11-29
 
 Audit of other safe fixes in the parser: N0101 (arrow, semicolon, quote removal, colon space) and E0004 (quotes) keep meaning in the fixture tests. W0111 does not: A -> Archive? (firm link to 'Archive?') becomes a guess to 'Archive'. Filed as BUG-196.
+
+## 2026-11-29
+
+Fix round 1: a chain with a pipe label gets no safe split (E0010 stays, no fix). Test now runs fix_all on each whole corpus file; it failed on 0147.mmd before the change and passes after. scripts/task check passed after rebase on origin/main.

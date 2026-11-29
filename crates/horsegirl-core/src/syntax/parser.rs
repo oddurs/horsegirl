@@ -555,7 +555,10 @@ impl<'s> Parser<'s> {
                 wrap(into, from, NodeKind::Names);
                 let colon = self.next() == Some(TokenKind::Colon);
                 // A line with a label already has no second one to write.
-                let piped = if mermaid && !colon && dashed.is_none() {
+                // A chain is split later, from the names as written. An edit to
+                // the first link would leave the rest naming `|yes| B`.
+                let chained = matches!(self.next(), Some(TokenKind::Arrow | TokenKind::Cross));
+                let piped = if mermaid && !colon && dashed.is_none() && !chained {
                     self.piped_label(first)
                 } else {
                     None
@@ -1128,6 +1131,15 @@ impl<'s> Parser<'s> {
                 || text.ends_with(';')
                 || text.rsplit([' ', '\t', ',']).next() == Some("?")
         }) {
+            return None;
+        }
+        // A Mermaid label `|yes| B` after an arrow is not part of the name.
+        // The split would copy it to the next line as a name.
+        if lists
+            .iter()
+            .skip(1)
+            .any(|(_, list)| self.source[list.clone()].starts_with('|'))
+        {
             return None;
         }
         let names: Vec<Range<usize>> = lists.into_iter().map(|(_, list)| list).collect();

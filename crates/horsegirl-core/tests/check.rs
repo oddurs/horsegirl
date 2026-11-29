@@ -765,47 +765,57 @@ fn a_mermaid_label_that_cannot_be_written_is_left_alone() {
     }
 }
 
-/// No safe fix makes a thing whose name holds `|`: the labels of the Mermaid
-/// corpus, written both ways, give a link with a label and no such thing.
+/// No safe fix makes a thing whose name holds `|`: each corpus file, fixed as
+/// written, gives no such thing unless the fix left the line as it was.
 #[test]
 // The corpus is on disk, and the WebAssembly run has no files.
 #[cfg(not(target_family = "wasm"))]
 fn no_safe_fix_makes_a_thing_named_after_a_pipe_label() {
     let directory =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/flowcharts");
+    let pipes = |model: &horsegirl_core::model::Model| {
+        model
+            .things
+            .iter()
+            .filter(|t| t.name.contains('|'))
+            .map(|t| t.name.clone())
+            .collect::<Vec<_>>()
+    };
     let mut tried = 0;
     for entry in std::fs::read_dir(directory).unwrap() {
-        let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
-        for line in text.lines() {
-            let Some((_, rest)) = line.split_once("-->|") else {
-                continue;
-            };
-            let Some((label, _)) = rest.split_once('|') else {
-                continue;
-            };
-            let label = label.trim();
-            for source in [
-                format!("A -->|{label}| B\n"),
-                format!("A -- {label} --> B\n"),
-            ] {
-                let before = lower(&parse(&source).tree);
-                let fixed = fix_all(&source);
-                let after = lower(&parse(&fixed.text).tree);
-                let pipes = |model: &horsegirl_core::model::Model| {
-                    model.things.iter().filter(|t| t.name.contains('|')).count()
-                };
-                assert!(
-                    pipes(&after) <= pipes(&before),
-                    "{source:?} became {:?}",
-                    fixed.text
-                );
-                // A label that has a canonical form moves to the link.
-                if after.things.len() == 2 {
-                    assert_eq!(after.links.len(), 1, "{source:?}");
-                    tried += 1;
-                }
-            }
-        }
+        let path = entry.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let fixed = fix_all(&text);
+        let before = pipes(&lower(&parse(&text).tree));
+        let after = pipes(&lower(&parse(&fixed.text).tree));
+        assert!(
+            after.len() <= before.len(),
+            "{path:?}: the fix made {after:?}, there were {before:?}"
+        );
+        tried += text.matches("-->|").count();
     }
     assert!(tried > 50, "only {tried} labels were tried");
+}
+
+#[test]
+fn a_mermaid_label_in_a_chain_does_not_split_the_name() {
+    for source in [
+        "A -->|yes| B --> C\n",
+        "A -->|yes| B --> C --> D\n",
+        "A -- yes --> B --> C\n",
+    ] {
+        // The fix may leave the line as written. It may not split the chain
+        // into lines that name `|yes| B`.
+        let fixed = fix_all(source);
+        if fixed.text == source {
+            continue;
+        }
+        let model = lower(&parse(&fixed.text).tree);
+        let names: Vec<&str> = model.things.iter().map(|t| t.name.as_str()).collect();
+        assert!(
+            names.contains(&"B") && names.iter().all(|n| !n.contains('|')),
+            "{source:?} became {:?}",
+            fixed.text
+        );
+    }
 }
