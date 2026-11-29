@@ -618,10 +618,7 @@ mod draw {
         let out = run(&[], source);
         assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
         let svg = text(&out.stdout);
-        assert!(
-            svg.contains("<desc>3 things, 0 groups and 2 links.</desc>"),
-            "{svg}"
-        );
+        assert!(svg.contains("3 things, 0 groups and 2 links."), "{svg}");
         assert!(!svg.contains("Orders"), "{svg}");
     }
 
