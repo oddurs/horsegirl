@@ -1,0 +1,34 @@
+{
+  "name": "horsegirl",
+  "description": "An agent-first diagram language: state the facts once, choose a lens. The core, in WebAssembly.",
+  "license": "MIT OR Apache-2.0",
+  "homepage": "https://github.com/oddurs/horsegirl",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oddurs/horsegirl.git",
+    "directory": "crates/horsegirl-wasm/package"
+  },
+  "keywords": [
+    "diagram",
+    "diagrams-as-code",
+    "svg",
+    "webassembly",
+    "agents"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./horsegirl.wasm": "./horsegirl.wasm"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "horsegirl.wasm",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "sideEffects": false
+}

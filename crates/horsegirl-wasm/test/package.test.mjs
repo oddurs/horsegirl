@@ -1,0 +1,139 @@
+// The packed package, in Node, against the native command.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { before, test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { consumer, horsegirl, load, root, sha256 } from "./setup.mjs";
+
+let hg;
+let dir;
+
+before(async () => {
+  dir = consumer("node");
+  hg = await load(dir);
+  await hg.init();
+});
+
+const checkout = "examples/checkout.horse";
+const read = (path) => readFileSync(join(root, path), "utf8");
+
+test("the packed tarball draws examples/checkout.horse as the command does", () => {
+  const native = horsegirl(["draw", "-o", "-", checkout]);
+  assert.equal(native.status, 0, native.stderr);
+  const { diagnostics, pictures } = hg.draw(read(checkout), { title: "checkout" });
+  assert.deepEqual(
+    diagnostics.filter((d) => d.severity === "error"),
+    [],
+  );
+  assert.equal(pictures.length, 1);
+  assert.equal(pictures[0].label, "flow");
+  assert.match(pictures[0].svg, /^<svg /);
+  assert.equal(sha256(pictures[0].svg), sha256(native.stdout));
+});
+
+test("every corpus file gives the SVG of the command, or no picture when the command gives none", () => {
+  const dir = "corpus/horse";
+  const files = readdirSync(join(root, dir)).filter((name) => name.endsWith(".horse"));
+  assert.ok(files.length > 200, `only ${files.length} corpus files`);
+  let drawn = 0;
+  for (const name of files) {
+    const path = `${dir}/${name}`;
+    const native = horsegirl(["draw", "-o", "-", path]);
+    const { diagnostics, pictures } = hg.draw(read(path), { title: basename(name, ".horse") });
+    if (native.status === 0) {
+      assert.equal(pictures.length, 1, path);
+      assert.equal(sha256(pictures[0].svg), sha256(native.stdout), path);
+      drawn += 1;
+    } else {
+      assert.equal(native.status, 1, `${path}: ${native.stderr}`);
+      assert.deepEqual(pictures, [], path);
+      assert.ok(
+        diagnostics.some((d) => d.severity === "error"),
+        path,
+      );
+    }
+  }
+  // Most of the corpus draws, so the equality above is not vacuous.
+  assert.ok(drawn > 200, `only ${drawn} of ${files.length} corpus files drew`);
+});
+
+test("check gives the JSON lines of check --json", () => {
+  for (const path of [checkout, "corpus/horse/0142.horse"]) {
+    const native = horsegirl(["check", "--json", path]);
+    const lines = hg.check(read(path)).map((d) => `${JSON.stringify(d)}\n`);
+    assert.equal(lines.join(""), native.stdout, path);
+  }
+});
+
+test("fix applies the safe fixes as fix does", () => {
+  const source = "Web app -> API@v2\n";
+  const native = horsegirl(["fix", "--json"], source);
+  const fixed = hg.fix(source);
+  assert.equal(fixed.text, native.stdout);
+  assert.equal(fixed.applied, 1);
+  assert.equal(fixed.diagnostics.map((d) => `${JSON.stringify(d)}\n`).join(""), native.stderr);
+});
+
+test("describe gives the read-back of describe and describe --json", () => {
+  const source = read(checkout);
+  const [picture] = hg.describe(source).pictures;
+  const json = horsegirl(["describe", "--json", checkout]).stdout;
+  assert.equal(
+    `{"picture":"${picture.label}",${JSON.stringify(picture.description).slice(1)}\n`,
+    json,
+  );
+  assert.equal(`${picture.text}\n`, horsegirl(["describe", checkout]).stdout);
+});
+
+test("a theme gives the SVG of draw --theme", () => {
+  const native = horsegirl(["draw", "--theme", "ink", "-o", "-", checkout]);
+  const [picture] = hg.draw(read(checkout), { title: "checkout", theme: "ink" }).pictures;
+  assert.equal(sha256(picture.svg), sha256(native.stdout));
+});
+
+test("an unknown theme throws and names the themes", () => {
+  assert.throws(
+    () => hg.draw("A -> B\n", { theme: "neon" }),
+    /`neon` is not a theme\. The themes are: plain, rosette, blueprint, ink\./,
+  );
+});
+
+test("a source larger than the first memory grows the memory and still draws", () => {
+  const comments = "# a comment that makes the source large\n".repeat(100_000);
+  const memory = hg.draw("A -> B\n").pictures[0].svg;
+  const { pictures } = hg.draw(`${comments}A -> B\n`);
+  assert.ok(comments.length >= 4_000_000);
+  assert.equal(pictures[0].svg, memory);
+});
+
+test("a call that traps throws, and the next call works", () => {
+  // V8 caps the memory of the module at 16 MiB, so a source of 600 kB runs
+  // out of memory in a few milliseconds instead of at 2 GiB.
+  const script = `
+    const hg = await import(${JSON.stringify(pathToFileURL(join(dir, "api.mjs")).href)});
+    await hg.init();
+    try {
+      hg.check("A -> \\n".repeat(100000));
+      console.log("no trap");
+    } catch (error) {
+      console.log(error.message);
+      console.log(error.cause.constructor.name);
+    }
+    console.log(JSON.stringify(hg.check("A -> B\\n")));
+    console.log(hg.draw("A -> B\\n").pictures.length);
+  `;
+  const run = spawnSync(
+    process.execPath,
+    ["--wasm-max-mem-pages=256", "--input-type=module", "--eval", script],
+    { encoding: "utf8" },
+  );
+  assert.equal(run.status, 0, run.stderr);
+  const [message, cause, checked, drawn] = run.stdout.trim().split("\n");
+  assert.match(message, /^horsegirl: check stopped with RuntimeError: unreachable\. /);
+  assert.match(message, /The module is loaded again, so the next call works\.$/);
+  assert.equal(cause, "RuntimeError");
+  assert.equal(checked, "[]");
+  assert.equal(drawn, "1");
+});
