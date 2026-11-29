@@ -378,6 +378,19 @@ fn name(node: &Node<'_>) -> String {
     bare_name
 }
 
+/// Whether `text` is a Mermaid header: `graph` or `flowchart`, then an
+/// optional direction. Bare on the first line of a file it reads as a header
+/// and states no thing, so the name keeps its quotes.
+pub(crate) fn header_text(text: &str) -> bool {
+    let mut words = text.split(' ');
+    matches!(words.next(), Some("graph" | "flowchart"))
+        && match (words.next(), words.next()) {
+            (None, _) => true,
+            (Some(direction), None) => ["TD", "TB", "BT", "LR", "RL"].contains(&direction),
+            _ => false,
+        }
+}
+
 /// Whether `text` reads back as one name when it has no quotes. It is a
 /// one-line text of words with single spaces.
 pub(crate) fn bare(text: &str) -> bool {
@@ -392,6 +405,7 @@ pub(crate) fn bare(text: &str) -> bool {
         && !words.iter().any(|word| word.is_empty() || ["-x", "?"].contains(word))
         // `show` and `story` start a line of their own.
         && !["show", "story"].contains(&words[0])
+        && !header_text(text)
 }
 
 /// A label. A label of one quoted text keeps that text exactly, as the model

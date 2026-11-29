@@ -90,7 +90,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "N0101",
-        summary: "A line is written the way Mermaid writes it: `-->`, quotes that a name does not need, a space before the colon of a label, or a `;` at the end. The fix writes the canonical form.",
+        summary: "A line is written the way Mermaid writes it: `-->`, quotes that a name does not need, a space before the colon of a label, or a `;` at the end, or a first line `graph` or `flowchart` with an optional direction. The fix writes the canonical form, or removes the header line.",
     },
     Code {
         code: "N0200",
