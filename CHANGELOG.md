@@ -140,6 +140,17 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   turn `A -> Archive?`, a firm link to a thing named `Archive?`, into a guess
   to `Archive`. That changed what the line means. Now `fix` leaves the line as
   it is, and `check` still gives `W0111` with the fix for an agent to choose.
+- `horsegirl convert` reads six more kinds of Mermaid input. `A--text-->B` is
+  one link with the label `text`, not two links through a thing named `text`;
+  four files of `corpus/horse` change. A file may start with a byte order mark.
+  `flowchart-elk` is a flowchart header. A line that fails after a link that
+  wraps from the line before gives W0600 for that line alone, and the facts of
+  the line before stay. `A@{` with no `}` on its line gives W0600 for that
+  line, where before the lines up to the next `}` were lost. A subgraph that
+  would hold itself, directly or through another, gives W0600 for its line,
+  where before the file that convert wrote failed `check` with E0420.
+- `horsegirl check` is fast on a file of deeply nested groups. A file of 200
+  nested groups took four seconds, and takes less than a tenth of one now.
 - `horsegirl convert` puts a node that two subgraphs name in the one whose `end`
   comes first, as Mermaid does. Before, the first subgraph to open held it, so
   an inner subgraph could lose its nodes to the one around it. It also writes

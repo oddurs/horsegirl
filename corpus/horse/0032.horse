@@ -1,7 +1,5 @@
-VoteBot -> REST
-REST -> EmojiUI
-EmojiUI -> gRPC
-gRPC -> EmojiSvc
-gRPC -> EmojiVoting
+VoteBot -> EmojiUI: REST
+EmojiUI -> EmojiSvc: gRPC
+EmojiUI -> EmojiVoting: gRPC
 
-EmojiVoto { VoteBot, REST, EmojiUI, gRPC, EmojiSvc, EmojiVoting }
+EmojiVoto { VoteBot, EmojiUI, EmojiSvc, EmojiVoting }
