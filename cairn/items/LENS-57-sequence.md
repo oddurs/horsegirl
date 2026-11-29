@@ -86,3 +86,7 @@ lens::SEQUENCE (x: thing, y: step, needs story, Solver::Sequence) draws the stor
 ## 2026-11-29
 
 Round 2: committed review fixes as 7c9dbfd and pushed (ls-remote shows 7c9dbfd). scripts/task check exit 0: 717 tests run, 717 passed, 1 skipped. check of empty story gives E0301; where clause keeping no step gives E0304; group-to-part link under show sequence gives 0 warnings and draws 3 steps.
+
+## 2026-11-29
+
+Round 3: E0303 fix for a show line with no of now quotes a story name that holds a show clause word. horsegirl fix on story "pay where ok" and story "a at depth 1" wrote show sequence of "pay where ok" / "a at depth 1", and check printed 0 errors, 0 warnings, 0 notes. Test the_fix_for_show_sequence_quotes_a_story_name_that_starts_a_clause fails on fd25b6f and passes on c7c35dd. scripts/task check exit 0.
