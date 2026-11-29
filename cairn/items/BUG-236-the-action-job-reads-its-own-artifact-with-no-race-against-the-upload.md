@@ -3,12 +3,12 @@ id: 236
 uid: 24d8eb21-a039-4c39-ad20-3d5f5f80d889
 title: The action job reads its own artifact with no race against the upload
 type: bug
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 created: 2026-11-29
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: low
 surface: none
