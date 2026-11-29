@@ -175,7 +175,7 @@ names `sequence`, `lanes`, `matrix`, `rings` and `seams` for later versions.
 `draw` refuses a lens that it cannot draw with `E0302`, and names the lenses that it can.
 `show flow` needs at least one link, or `check` gives `E0301`.
 
-The first `show` line picks the lens. A file with no `show` line draws as
+Each `show` line gives one picture. A file with no `show` line draws as
 flow. [Lenses](lenses.md) states what the flow lens does.
 
 ## The commands
@@ -253,9 +253,16 @@ $ echo $?
 ### draw
 
 `horsegirl draw [--to svg] [-o OUT] [--json] [FILE]` draws the file through the
-lens of its first `show` line. It writes the picture beside the file with the
-extension `.svg`, or to `OUT`. `-o -`, or standard input with no `-o`, prints
-the picture. SVG is the only format. A file with an error gives no picture:
+lens of each `show` line. A file with one `show` line, or none, gives one
+picture. It goes beside the file with the extension `.svg`, or to `OUT`. `-o -`,
+or standard input with no `-o`, prints the picture.
+
+A file with more than one `show` line gives one picture for each line, in the
+order of the lines. `draw` writes `<stem>-<lens>.svg` for each, beside the file.
+A second line of the same lens gives `<stem>-<lens>-2.svg`, a third gives `-3`.
+`-o` then names a directory, which `draw` makes when it is missing. Standard
+input has the stem `diagram`. Several pictures cannot go to standard output, so
+`-o -` and standard input with no `-o` exit 2 and name the fix. SVG is the only format. A file with an error gives no picture:
 `draw` names each error and exits 1.
 
 ```text
@@ -290,7 +297,7 @@ from it.
 | `E0010` | Write each link on its own line. The fix does it. |
 | `E0300` | Write a lens that exists. The fix replaces a name that is one edit away. |
 | `E0301` | Add a link, or remove the `show` line. |
-| `E0302` | Change the first `show` line to a lens that this version draws. The message names them. |
+| `E0302` | Change that `show` line to a lens that this version draws. The message names them. |
 | `E0412` | Write the name that you meant. The fix does it when only one name is near. |
 | `E0420` | Keep the thing in one group, and write a part in the braces after one name. The suggested fix removes the later name; apply it only when the two mentions mean one thing. |
 | `E0500` | Remove the link, or remove the rule if it no longer holds. |

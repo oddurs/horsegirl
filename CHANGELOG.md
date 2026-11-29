@@ -5,6 +5,14 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `horsegirl draw` and the MCP `draw` tool draw each `show` line, not only the
+  first. The command writes `<stem>-<lens>.svg` for each line, and `-o` names a
+  directory. The MCP result adds `pictures`, one entry with a `label` and an
+  `svg` for each line. `svg` stays the first picture. `E0302` now names any
+  `show` line that this version cannot draw.
+
 ## [0.1.0] - 2026-11-27
 
 ### Changed

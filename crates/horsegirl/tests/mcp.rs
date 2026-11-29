@@ -424,10 +424,30 @@ fn draw_returns_the_svg_that_the_command_line_prints() {
 }
 
 #[test]
+fn draw_returns_one_picture_for_each_show_line() {
+    let source = "A -> B\nshow flow\nshow flow of A\n";
+    let answers = session(&[call("draw", &json!({ "source": source }))]);
+    let result = structured(&answers[0]);
+    let pictures = result["pictures"].as_array().unwrap();
+    let labels: Vec<&str> = pictures
+        .iter()
+        .map(|p| p["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(labels, ["flow", "flow-2"], "{result}");
+    assert!(
+        pictures
+            .iter()
+            .all(|p| p["svg"].as_str().unwrap().starts_with("<svg"))
+    );
+    assert_eq!(result["svg"], pictures[0]["svg"]);
+}
+
+#[test]
 fn draw_of_a_file_with_an_error_returns_no_svg_and_the_diagnostics() {
     let answers = session(&[call("draw", &json!({ "source": MIXED }))]);
     let result = structured(&answers[0]);
     assert_eq!(result["svg"], Value::Null);
+    assert_eq!(result["pictures"], json!([]));
     assert_eq!(result["diagnostics"], cli_diagnostics(MIXED));
 }
 

@@ -170,11 +170,24 @@ struct FixResult {
     notes: usize,
 }
 
+/// The picture of one `show` line.
+#[derive(Debug, Serialize, JsonSchema)]
+struct DrawnPicture {
+    /// The lens name, and `-2`, `-3` after it for a repeated lens. The command
+    /// line names its file `<stem>-<label>.svg`.
+    label: String,
+    svg: String,
+}
+
 /// The `structuredContent` of a `draw` result.
 #[derive(Debug, Serialize, JsonSchema)]
 struct DrawResult {
+    /// The picture of the first `show` line, as before `pictures` existed.
     #[schemars(schema_with = "text_or_null")]
     svg: Option<String>,
+    /// One picture for each `show` line, in the order of the lines. Empty when
+    /// the file has an error.
+    pictures: Vec<DrawnPicture>,
     /// Every diagnostic of the file.
     diagnostics: Vec<Diagnostic>,
     #[schemars(schema_with = "count")]
@@ -335,20 +348,28 @@ impl Horsegirl {
     }
 
     #[tool(
-        description = "Draw the text of a horsegirl file as SVG, through the lens of its first show line, or through flow when it has none. A file with an error gives no picture: svg is null, and the diagnostics say what to fix."
+        description = "Draw the text of a horsegirl file as SVG, with one picture for each show line in pictures, or one flow picture when it has none. svg is the first picture. A file with an error gives no picture: svg is null, pictures is empty, and the diagnostics say what to fix."
     )]
     fn draw(
         &self,
         Parameters(Source { source }): Parameters<Source>,
     ) -> Result<Json<DrawResult>, String> {
         let checked = CheckResult::of(&source, &check(&source));
-        let svg = if checked.errors == 0 {
-            Some(crate::picture(&source, "diagram").map_err(|d| d.message)?)
+        let pictures: Vec<DrawnPicture> = if checked.errors == 0 {
+            crate::pictures(&source, "diagram")
+                .map_err(|d| d.message)?
+                .into_iter()
+                .map(|p| DrawnPicture {
+                    label: p.label,
+                    svg: p.svg,
+                })
+                .collect()
         } else {
-            None
+            Vec::new()
         };
         Ok(Json(DrawResult {
-            svg,
+            svg: pictures.first().map(|p| p.svg.clone()),
+            pictures,
             diagnostics: checked.diagnostics,
             errors: checked.errors,
             warnings: checked.warnings,
