@@ -3,13 +3,15 @@ id: 55
 uid: 79beeb54-06ff-4612-bce4-9b923a5ef9ef
 title: 'Stories: links in the order they happen'
 type: feature
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 depends_on:
 - 25
 - 184
 created: 2026-11-25
-updated: 2026-11-28
+updated: 2026-11-29
 priority: p0
 risk: medium
 surface: language
@@ -31,12 +33,32 @@ The rules for a nested story, a story inside braces, `A, B -> C`, two stories wi
 
 ## Acceptance criteria
 
-- [ ] `examples/checkout.horse` lowers to one story `checkout` with 7 steps in source order. A test in `crates/horsegirl-core/tests/model.rs` holds this.
-- [ ] A link written twice in one story is two steps and one link. The same test file holds this.
-- [ ] `horsegirl check examples/checkout.horse` gives no W0010.
-- [ ] Each form that ADR-184 names gives the diagnostic it decides, and a test holds each one.
+- [x] `examples/checkout.horse` lowers to one story `checkout` with 7 steps in source order. A test in `crates/horsegirl-core/tests/model.rs` holds this.
+- [x] A link written twice in one story is two steps and one link. The same test file holds this.
+- [x] `horsegirl check examples/checkout.horse` gives no W0010.
+- [x] Each form that ADR-184 names gives the diagnostic it decides, and a test holds each one.
 - [ ] A benchmark run is in `bench/runs`, and its scores are not lower than the last run.
 
 ## 2026-11-25
 
 From the review of item 23 (PR #27): inside braces, the fix for 'Sensors: wind -> Hub' is 'Sensors: "wind -> Hub"', a fact. In a story block the author meant a link, so the fix there must be '"Sensors: wind" -> Hub'.
+
+## 2026-11-29
+
+Criterion 1: cargo test -p horsegirl-core --test model printed 'the_reference_file_lowers_to_one_story_in_source_order ... ok' (one story checkout, 7 steps in source order); tests/checkout.model now holds the stories field.
+
+## 2026-11-29
+
+Criterion 2: 'a_link_written_twice_in_a_story_is_two_steps_and_one_link ... ok' in tests/model.rs (A -> B twice: links ['A -> B: ask | ask again', 'B -> A: answer'], three steps, steps 0 and 2 share one link).
+
+## 2026-11-29
+
+Criterion 3: cargo run -p horsegirl -- check examples/checkout.horse printed 'examples/checkout.horse: 0 errors, 0 warnings, 0 notes'. The parser no longer gives W0010; it stays in the catalogue.
+
+## 2026-11-29
+
+Criterion 4: tests/check.rs passes a_story_inside_a_story_is_an_error_with_no_fix (E0011), a_story_inside_the_braces_of_a_group_is_an_error_with_no_fix (E0011), two_stories_with_one_name_are_an_error_that_names_both_lines (E0012, 'line 1 and line 4'), a_fact_in_a_story_is_a_warning_and_stays_a_fact (W0012 for A { owner: X }, A: note, A -x C and C) and a_list_in_a_story_gives_no_diagnostic; tests/model.rs passes a_list_in_a_story_expands_sources_outside_and_targets_inside (A, B -> C gives A -> C then B -> C; D -> E, F gives D -> E then D -> F). Choice: a rule and a bare name in a story also give W0012, because a story holds links only; a bare key: value in a story states nothing, as it does at the top level.
+
+## 2026-11-29
+
+Criterion 5 left unticked. The run in bench/runs/story (cargo run --release -p horsegirl-bench -- run --name story ...) printed: valid on the first try 99 of 100, valid after one fix 99 of 100, every expected fact 96 of 100. The last run printed 99, 100 and 95. The score after one fix is one lower: task 056 (A guess and a rule) writes '-x Accounts -> Frontend', which is E0006 with no fix; in the last run the same task was fixed. The story tasks 061-072 are all valid with every fact, no reply hits W0010, E0011, E0012 or W0012, and 15 replies hit W0010 in the last run.
