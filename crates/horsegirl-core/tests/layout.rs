@@ -1764,6 +1764,45 @@ fn a_group_that_holds_no_node_has_no_box() {
     assert_eq!(picture.bends, [[]]);
 }
 
+#[test]
+fn a_pinned_lane_that_holds_no_node_has_no_box() {
+    let node = |group| Node {
+        width: 50.0,
+        height: 36.0,
+        group: Some(group),
+    };
+    let top = Group {
+        parent: None,
+        width: 0.0,
+    };
+    let graph = Graph {
+        nodes: vec![node(0), node(2)],
+        groups: vec![top, top, top],
+        links: between_nodes([(0, 1)]),
+        labels: Vec::new(),
+        pin: Some(Pin { ranks: vec![0, 1] }),
+    };
+    let picture = layout(&graph, None);
+    assert_eq!(picture.groups[1], None);
+    assert!(holds(&picture.groups[0].unwrap(), &picture.nodes[0]));
+    assert!(holds(&picture.groups[2].unwrap(), &picture.nodes[1]));
+}
+
+#[test]
+fn a_pinned_graph_with_no_node_lays_out_an_empty_lane() {
+    let graph = Graph {
+        nodes: Vec::new(),
+        groups: vec![Group {
+            parent: None,
+            width: 0.0,
+        }],
+        links: Vec::new(),
+        labels: Vec::new(),
+        pin: Some(Pin { ranks: Vec::new() }),
+    };
+    assert_eq!(layout(&graph, None).groups, [None]);
+}
+
 /// How many points two links cross at: a level part of one path and an
 /// upright part of another, each strictly inside the other.
 fn crossings(picture: &Layout) -> usize {

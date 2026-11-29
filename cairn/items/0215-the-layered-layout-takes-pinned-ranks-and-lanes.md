@@ -71,3 +71,7 @@ Criterion 3: the_lanes_of_checkout_span_the_picture_in_the_order_of_the_story pa
 ## 2026-11-29
 
 Criterion 4: a_pinned_graph_gives_the_same_positions_on_two_runs passes natively and in wasm32-wasip1 under scripts/task test:core (exit 0).
+
+## 2026-11-29
+
+Review round 1: a pinned graph widened a top-level group with no node to every rank, so the group got a box, and an empty pinned graph panicked in add_markers. build() now widens only a span that is set. New tests a_pinned_lane_that_holds_no_node_has_no_box and a_pinned_graph_with_no_node_lays_out_an_empty_lane fail without the fix (2 failed) and pass with it; cargo test --test layout: 53 passed, 1 ignored; scripts/task check exit 0.

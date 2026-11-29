@@ -737,7 +737,8 @@ fn build(
     if lanes {
         let last = ranks.iter().copied().max().unwrap_or(0);
         for (span, group) in spans.iter_mut().zip(&graph.groups) {
-            if group.parent.is_none() {
+            // A lane that holds no node keeps no span, so it draws no box.
+            if group.parent.is_none() && span.is_some() {
                 *span = Some((0, last));
             }
         }
