@@ -24,10 +24,22 @@ Item 0064 reads Mermaid flowcharts. A sequence diagram needs the story order fro
 
 ## Proposal
 
-`horsegirl convert` reads `sequenceDiagram` and writes one story whose steps are the messages in order. Each other construct follows the table in the spike's Answer.
+`horsegirl convert` reads `sequenceDiagram` and writes one story whose steps are the messages in order. Each other construct follows the table in the Answer of SPIKE-194. In short:
+
+- A message is a step. The arrow kind is dropped, and the sequence lens infers a reply.
+- A participant is a thing, written first in the order of its column. An alias is the name.
+- A `Note` is the fact `note` on the first thing it names.
+- A `box` is a group. A `title` is the name of the story.
+- `alt`, `opt`, `loop`, `par`, `critical` and `break` keep their steps and give a warning. `-x` and `--x` keep the step and give a warning, because `-x` forbids a link in horsegirl.
+- A line the reader does not know gives a warning.
+- `activate`, `deactivate`, `autonumber`, `rect`, `destroy` and comments are dropped without a diagnostic.
+
+The file ends with `show sequence of <story>`. A label follows the quoting of ADR-119.
 
 ## Acceptance criteria
 
-- [ ] `horsegirl convert corpus/sequence/0001.mmd` writes a story with the same messages in the same order. A golden file holds the output.
-- [ ] Every file in `corpus/sequence/` converts, and the result passes `check` with no error.
-- [ ] Each construct the spike marks as a warning gives a warning that names its line.
+- [ ] `horsegirl convert corpus/sequence/0001.mmd` writes a story with the same 22 messages in the same order. A golden file holds the output.
+- [ ] Every file in `corpus/sequence/` converts, and the result passes `check` with no error. The steps of each story are as many as the messages of its file (257 in all).
+- [ ] The 16 files give 36 warnings, each with its line: 19 for blocks and 17 for lost messages. A test holds the count.
+- [ ] A hand-written fixture covers `box`, `title`, `create` and a line the reader does not know. `box` gives a group, `title` names the story, and the unknown line gives a warning with its line.
+- [ ] `-x` is never written in the output. A test holds this for the lost messages in `corpus/sequence`.

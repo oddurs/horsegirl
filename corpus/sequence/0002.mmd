@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant Client
+    participant API Gateway
+    participant Auth Service
+    participant Internal Service
+
+    Client->>API Gateway: GET /sse/notifications
+    Note over API Gateway: Authentication via decode-token-middleware
+    Note over API Gateway: req.user already populated
+    API Gateway->>API Gateway: Create SSE connection
+    API Gateway-->>Client: SSE connection established
+
+    Internal Service->>API Gateway: Publish to sse.out.user123.notifications
+    API Gateway->>Client: Send SSE event
+
+    Internal Service->>API Gateway: Publish to sse.out.*.notifications
+    API Gateway->>Client: Broadcast to all clients on notifications channel

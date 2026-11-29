@@ -1,0 +1,29 @@
+sequenceDiagram
+    participant Client
+    participant Server
+
+    Note over Client,Server: 1. Capability Negotiation
+    Client->>Server: tools/call (with io.modelcontextprotocol/tasks capability)
+
+    Note over Client,Server: 2. Task Creation
+    Server-->>Client: CreateTaskResult (taskId, status: working)
+
+    Note over Client,Server: 3. Polling
+    loop Poll until terminal
+        Client->>Server: tasks/get (taskId)
+        Server-->>Client: Task (status: working)
+    end
+
+    Note over Client,Server: 4. Mid-flight Input
+    Client->>Server: tasks/get (taskId)
+    Server-->>Client: Task (status: input_required, inputRequests)
+    Client->>Server: tasks/update (taskId, inputResponses)
+    Server-->>Client: ack
+
+    Note over Client,Server: 5. Completion
+    loop Poll until terminal
+        Client->>Server: tasks/get (taskId)
+        Server-->>Client: Task (status: working)
+    end
+    Client->>Server: tasks/get (taskId)
+    Server-->>Client: Task (status: completed, result)

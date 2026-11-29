@@ -1,0 +1,25 @@
+sequenceDiagram
+  participant Adapt as Adapter
+  participant Env as AGENT_FI_star
+  participant Host as OpenCode_or_xiaoO
+  participant Hook as plugin_hooker
+  participant Eng as rewrite_engine_or_TS表
+  participant LLM as Provider
+
+  Adapt->>Env: runtime_plan_to_json 按 submode 过滤
+  Adapt->>Host: spawn 带 AGENT_FI_RUN_ID / FAULT_SKILL / RAW_DIR / INJECTION_RUNTIME
+  Host->>Hook: 官方 hook
+  Hook->>Eng: 按 op 族取第一条匹配
+  alt tool_result
+    Host->>Hook: tool 已真实执行
+    Hook->>Host: 只改 output 再回灌
+  else prompt / messages
+    Hook->>LLM: 改 system 或历史后再请求
+  else assistant 文本
+    LLM->>Hook: 完整回复
+    Hook->>Host: 改文本再落入会话
+  else assistant tool_call 仅 OpenCode
+    LLM->>Hook: provider fetch 响应
+    Hook->>Host: 改 arguments 再让宿主发 tool
+  end
+  Hook->>Hook: events.jsonl fault.injection.applied

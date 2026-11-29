@@ -1,0 +1,22 @@
+sequenceDiagram
+    autonumber
+    participant Origin as Local origin server
+    participant Client as h2tunnel client
+    participant Server as h2tunnel server
+    actor Ext as External client
+
+    Client->>Server: Open TLS tunnel (mTLS)
+    Server->>Client: Establish HTTP/2 session through tunnel
+    Note over Server,Client: Persistent tunnel ready
+
+    Ext->>Server: Connect to public proxy port
+    Server->>Client: Open HTTP/2 stream
+    Client->>Origin: Connect to local origin port
+    Client-->>Server: HTTP/2 200 response
+
+    Ext->>Server: Application data
+    Server->>Client: Forward over HTTP/2 stream
+    Client->>Origin: Forward to local origin
+    Origin->>Client: Response data
+    Client->>Server: Forward over HTTP/2 stream
+    Server->>Ext: Return response data
