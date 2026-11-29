@@ -3,15 +3,15 @@ id: 73
 uid: d64153e0-329b-469c-947b-84eccbbaf5ad
 title: Select what a lens shows with where
 type: feature
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 depends_on:
 - 36
 - 190
 created: 2026-11-25
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p2
 risk: low
 surface: language

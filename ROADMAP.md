@@ -59,7 +59,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 26 done · due 2027-03-31
+`··········` 0% · 0 of 25 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -88,7 +88,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`BUG-220`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-220-the-mermaid-reader-drops-or-misreads-seven-kinds-of-input.md) The Mermaid reader drops or misreads seven kinds of input <sup>bug · p1 · interop</sup>
 - [ ] [`BUG-221`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-221-convert-o-writes-over-its-input-through-a-hard-link.md) convert -o writes over its input through a hard link <sup>bug · p1 · cli</sup>
 - [ ] [`BUG-224`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-224-the-default-fuzz-round-finishes-in-under-15-seconds-in-a-debug-build.md) The default fuzz round finishes in under 15 seconds in a debug build <sup>bug · p1 · language</sup>
-- [ ] [`0073`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0073-select-what-a-lens-shows-with-where.md) Select what a lens shows with where <sup>feature · p2 · lens</sup>
 
 ## v0.3 — Canter
 
