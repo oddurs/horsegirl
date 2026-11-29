@@ -3,12 +3,12 @@ id: 180
 uid: 0e73288b-980b-48c4-bb2d-f6e598492eb5
 title: Each label sits on a part of the line that only its own link uses
 type: bug
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 created: 2026-11-26
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: low
 surface: svg
