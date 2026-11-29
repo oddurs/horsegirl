@@ -49,3 +49,7 @@ Criterion 2: no_label_of_the_eleven_files_sits_on_a_line_that_two_links_use (tes
 ## 2026-11-29
 
 Criterion 3: no_generated_graph_has_a_fault holds the counts and names the causes: 36 labels on the line of a link the other way round (BUG-147) and 109 labels on the shared line of a trunk (BUG-211), against 66 and 569 with the detector and the route phase of main. LinkOnLabel stays at 1 (graph 17, BUG-176). no_generated_graph_with_links_to_groups_has_a_fault (seed 3) holds 12 and 10. Corpus gate: 162 clean with the detector alone, 205 with this change; BASELINE set to 205. scripts/task check exited 0.
+
+## 2026-11-29
+
+Fix round 1: removed the loose fallback in corridor_of and the strict flag (391942d). scripts/task check exit 0; corpus: 205 of 239 files draw clean (baseline 205); layout.positions unchanged.
