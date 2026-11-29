@@ -272,7 +272,16 @@ fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
     } = parts;
     let (centres, edges) = place::place(net, &graph.groups, chains);
     let keep_out = label_bands(graph, net, chains, &edges);
-    let routes = route::route(net, &centres, &label_sizes(graph, net), &keep_out);
+    let mut looped = vec![0; graph.nodes.len()];
+    for &ends in &graph.links {
+        if let (End::Node(from), End::Node(to)) = ends
+            && from == to
+        {
+            looped[from] += 1;
+        }
+    }
+    let labels = label_sizes(graph, net);
+    let routes = route::route(net, &centres, &labels, &keep_out, &looped);
     let columns = columns(net, &graph.groups, chains, &routes.gaps);
     let (nodes, groups) = boxes(net, &centres, &edges, &columns, loops);
     let (paths, mut labels) = paths(
