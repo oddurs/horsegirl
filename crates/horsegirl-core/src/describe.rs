@@ -34,6 +34,21 @@ pub struct Description {
     pub overlaps: usize,
     /// How many points two links cross at, from [`overlap::crossings`].
     pub crossings: usize,
+    /// What a picture of a story adds: `None` for a flow.
+    pub story: Option<StoryRead>,
+}
+
+/// A picture of a story, read back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StoryRead {
+    /// The name of the story.
+    pub name: String,
+    /// The steps that the picture draws, replies included.
+    pub steps: usize,
+    /// The steps that answer an open call.
+    pub replies: usize,
+    /// The names of the head boxes, from left to right.
+    pub columns: Vec<String>,
 }
 
 /// A link from a thing of one owner to a thing of another.
@@ -102,6 +117,29 @@ pub fn describe(scene: &Scene) -> Description {
         height: scene.height,
         overlaps: overlap::overlaps(scene).len(),
         crossings: overlap::crossings(scene),
+        story: scene.story.as_ref().map(|name| story(scene, name)),
+    }
+}
+
+/// The story that `scene` draws: its steps, its replies and its columns.
+fn story(scene: &Scene, name: &str) -> StoryRead {
+    let steps = scene
+        .shapes
+        .iter()
+        .filter(|s| s.role == Role::Link)
+        .filter_map(|s| s.step);
+    let (steps, replies) = steps.fold((0, 0), |(n, r), step| (n + 1, r + usize::from(step.reply)));
+    let mut heads: Vec<&crate::scene::Shape> = scene
+        .shapes
+        .iter()
+        .filter(|s| s.role == Role::Thing)
+        .collect();
+    heads.sort_by(|a, b| a.rect.x.total_cmp(&b.rect.x));
+    StoryRead {
+        name: name.to_owned(),
+        steps,
+        replies,
+        columns: heads.iter().filter_map(|s| s.of.first().cloned()).collect(),
     }
 }
 
@@ -281,8 +319,15 @@ fn noun(n: usize, one: &str, many: &str) -> String {
 impl Description {
     /// The read-back as lines of text, with no newline after the last. Each
     /// name is written as a file writes it.
+    ///
+    /// A picture of a story reads as its story: the steps, the things in
+    /// column order and the replies, in place of the paths and the handoffs
+    /// of a flow.
     #[must_use]
     pub fn text(&self) -> String {
+        if let Some(story) = &self.story {
+            return self.story_text(story);
+        }
         let mut out = format!(
             "{}, {} and {}.\n",
             noun(self.things, "thing", "things"),
@@ -333,14 +378,44 @@ impl Description {
                 .collect();
             write(&mut out, format!("{handoffs}: {}.", each.join(", ")));
         }
-        write(
-            &mut out,
-            format!(
-                "Drawn size: {} by {} pixels.",
-                number(self.width),
-                number(self.height)
-            ),
+        self.size_text(&mut out);
+        out
+    }
+
+    fn story_text(&self, story: &StoryRead) -> String {
+        let columns: Vec<String> = story.columns.iter().map(|n| written(n)).collect();
+        let mut out = format!(
+            "Sequence of {}: {} between {}.\n",
+            written(&story.name),
+            noun(story.steps, "step", "steps"),
+            noun(story.columns.len(), "thing", "things"),
         );
+        // A story with no step has no column, and the check gives E0301 or
+        // E0304 for it, so the read-back leaves the line out.
+        if !columns.is_empty() {
+            writeln!(out, "Columns: {}.", columns.join(", ")).expect("a String takes any write");
+        }
+        // Each reply closes one call, and the pair is one bar.
+        writeln!(
+            out,
+            "{} and {}.",
+            noun(story.replies, "reply", "replies"),
+            noun(story.replies, "activation bar", "activation bars")
+        )
+        .expect("a String takes any write");
+        self.size_text(&mut out);
+        out
+    }
+
+    /// The last two lines of each read-back: the size and the collisions.
+    fn size_text(&self, out: &mut String) {
+        writeln!(
+            out,
+            "Drawn size: {} by {} pixels.",
+            number(self.width),
+            number(self.height)
+        )
+        .expect("a String takes any write");
         write!(
             out,
             "{} and {}.",
@@ -348,7 +423,6 @@ impl Description {
             noun(self.crossings, "crossing", "crossings"),
         )
         .expect("a String takes any write");
-        out
     }
 
     /// The read-back as one JSON object on one line. The fields come in a
@@ -376,9 +450,19 @@ impl Description {
                 )
             })
             .collect();
+        // A flow keeps the fields it had before stories.
+        let story = self.story.as_ref().map_or_else(String::new, |story| {
+            format!(
+                ",\"story\":{{\"name\":{},\"steps\":{},\"replies\":{},\"columns\":{}}}",
+                json_string(&story.name),
+                story.steps,
+                story.replies,
+                strings(&story.columns)
+            )
+        });
         format!(
             "{{\"things\":{},\"groups\":{},\"links\":{},\"deepest_path\":{},\"busiest\":{busiest},\
-             \"handoffs\":[{}],\"width\":{},\"height\":{},\"overlaps\":{},\"crossings\":{}}}",
+             \"handoffs\":[{}],\"width\":{},\"height\":{},\"overlaps\":{},\"crossings\":{}{story}}}",
             self.things,
             self.groups,
             self.links,

@@ -64,7 +64,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 15 done · due 2027-03-31
+`··········` 0% · 0 of 16 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -76,7 +76,8 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0235`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0235-the-mcp-draw-tool-and-the-webassembly-package-draw-text-pictures.md) The MCP draw tool and the WebAssembly package draw text pictures <sup>feature · p2 · mcp</sup>
 - [ ] [`0237`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0237-the-overlap-detector-finds-a-label-across-a-lifeline-or-an-activation-bar.md) The overlap detector finds a label across a lifeline or an activation bar <sup>feature · p2 · check</sup>
 - [ ] [`BUG-238`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-238-down-on-cells-a-group-name-lies-across-a-line-that-arrives-off-the-middle-of-its-box.md) Down on cells, a group name lies across a line that arrives off the middle of its box <sup>bug · p1 · layout</sup>
-- [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
+- [ ] [`BUG-239`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-239-the-sequence-diagnostics-name-the-wrong-story-drop-quotes-and-switch-off-w0110-too-widely.md) The sequence diagnostics name the wrong story, drop quotes and switch off W0110 too widely <sup>bug · p1 · check</sup>
+- [ ] [`BUG-240`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-240-a-sequence-ignores-at-depth-and-other-keywords-without-a-word-and-mermaid-orders-its-participants-differently.md) A sequence ignores at depth and other keywords without a word, and Mermaid orders its participants differently <sup>bug · p1 · lens</sup>
 - [ ] [`LENS-58`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-58-lanes.md) lanes <sup>lens · p0 · lens</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 - [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>

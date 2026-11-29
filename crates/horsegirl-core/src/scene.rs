@@ -241,6 +241,8 @@ pub struct Scene {
     /// The key of the fact whose value picks the palette slot of a thing, as
     /// the lens binds `colour`. `None` draws every thing in one colour.
     pub colour: Option<String>,
+    /// The name of the story that the picture draws. `None` for a flow.
+    pub story: Option<String>,
     /// Every shape in the order to draw it: a later shape covers an earlier
     /// one. Lanes come first, then groups, outer before inner, then
     /// lifelines, activations, links, things, and then labels.
@@ -332,6 +334,7 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
     let groups = groups(model, placement);
     let leaves = leaves(model, placement);
     let steps = steps(model, placement);
+    let story = placement.story.and_then(|s| model.stories.get(s));
 
     let mut shapes: Vec<Shape> = placement.lanes.iter().map(lane).collect();
     for &(id, rect) in &groups {
@@ -416,6 +419,7 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
         height: 0.0,
         font_size: unit.font_size(),
         colour: None,
+        story: story.map(|story| story.name.clone()),
         shapes,
     })
 }
@@ -691,6 +695,9 @@ impl Scene {
         );
         if let Some(key) = &self.colour {
             writeln!(out, "  \"colour\": {},", string(key)).expect("a String takes any write");
+        }
+        if let Some(name) = &self.story {
+            writeln!(out, "  \"story\": {},", string(name)).expect("a String takes any write");
         }
         if self.shapes.is_empty() {
             out.push_str("  \"shapes\": []\n}\n");

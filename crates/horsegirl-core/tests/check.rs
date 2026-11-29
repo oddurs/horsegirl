@@ -504,8 +504,14 @@ fn every_lens_is_on_the_language_card() {
             "{lens} is not on the card"
         );
     }
+    // A lens that draws a story names it with `of`.
     for lens in LENSES {
-        let source = format!("A -> B\nshow {lens}\n");
+        let of = if ["sequence", "lanes"].contains(lens) {
+            " of s"
+        } else {
+            ""
+        };
+        let source = format!("story s {{\n  A -> B\n}}\nshow {lens}{of}\n");
         assert_eq!(codes(&check(&source)), [""; 0], "{lens}");
     }
 }
@@ -1414,4 +1420,91 @@ fn the_fix_for_a_colon_in_a_story_quotes_the_left_side_of_the_link() {
         fixed("group {\n  Sensors: wind -> Hub\n}\n"),
         "group {\n  Sensors: \"wind -> Hub\"\n}\n"
     );
+}
+
+// A sequence of a story with no step would be an empty picture.
+#[test]
+fn show_sequence_of_a_story_with_no_step_gives_e0301() {
+    let source = "A -> B\nstory s {\n}\nshow sequence of s\n";
+    let diagnostics = check(source);
+    assert_eq!(codes(&diagnostics), ["E0301"]);
+    let (error, text) = only(source, &diagnostics, "E0301");
+    assert_eq!(text, "s");
+    assert!(error.message.contains("has no step"), "{}", error.message);
+}
+
+// A step is drawn when `where` keeps both of its things.
+#[test]
+fn a_where_clause_that_keeps_no_step_of_the_story_gives_e0304() {
+    for source in [
+        "A { owner: x }\nB { owner: y }\nstory s {\n  A -> B\n}\nshow sequence of s where owner is y\n",
+        "A, B { owner: x }\nC\nstory s {\n  A -> C: one\n  C -> A: two\n}\nshow sequence of s where owner is x\n",
+    ] {
+        let diagnostics = check(source);
+        let (error, text) = only(source, &diagnostics, "E0304");
+        assert!(text.starts_with("owner is "), "{text}");
+        assert!(error.message.contains("keeps no step"), "{}", error.message);
+    }
+    let kept = "A { owner: x }\nB { owner: x }\nstory s {\n  A -> B\n}\nshow sequence of s where owner is x\n";
+    assert_eq!(codes(&check(kept)), Vec::<&str>::new());
+}
+
+// A picture draws one story, so a story lens names it with `of`.
+#[test]
+fn show_sequence_with_no_of_names_the_story_to_draw() {
+    let source = CHECKOUT.replace("show flow", "show sequence");
+    let diagnostics = check(&source);
+    assert_eq!(codes(&diagnostics), ["E0303"]);
+    let (error, text) = only(&source, &diagnostics, "E0303");
+    assert_eq!(text, "sequence");
+    assert!(
+        error.message.contains("Write `show sequence of checkout`"),
+        "{}",
+        error.message
+    );
+    let fix = error.fix.as_ref().unwrap();
+    assert_eq!(fix.confidence, Confidence::Safe);
+    let fixed = fix_all(&source).text;
+    assert!(fixed.ends_with("show sequence of checkout\n"), "{fixed}");
+    assert!(check(&fixed).is_empty(), "{:?}", check(&fixed));
+}
+
+#[test]
+fn show_sequence_with_no_of_and_two_stories_suggests_the_first() {
+    let source = "story a b {\n  A -> B\n}\nstory c {\n  C -> D\n}\nshow sequence\n";
+    let diagnostics = check(source);
+    let (error, _) = only(source, &diagnostics, "E0303");
+    assert!(error.message.contains("`a b`, `c`"), "{}", error.message);
+    let fix = error.fix.as_ref().unwrap();
+    assert_eq!(fix.confidence, Confidence::Suggested);
+    assert_eq!(fix.edits[0].text, " of a b");
+}
+
+// A bare name after `of` ends before `where` or `at depth`, so the safe fix
+// quotes a story name that holds one, and the fixed file has no error.
+#[test]
+fn the_fix_for_show_sequence_quotes_a_story_name_that_starts_a_clause() {
+    for (name, quoted) in [
+        ("pay where ok", "\"pay where ok\""),
+        ("a at depth 1", "\"a at depth 1\""),
+        ("x of y", "\"x of y\""),
+        ("a\u{a0}where b", "\"a\u{a0}where b\""),
+        ("a\twhere b", "\"a\twhere b\""),
+        (
+            "a\u{3000}at\u{2003}depth 1",
+            "\"a\u{3000}at\u{2003}depth 1\"",
+        ),
+        ("a at b", "a at b"),
+    ] {
+        let source = format!("story \"{name}\" {{\n  A -> B\n}}\nshow sequence\n");
+        let diagnostics = check(&source);
+        let (error, _) = only(&source, &diagnostics, "E0303");
+        assert_eq!(error.fix.as_ref().unwrap().confidence, Confidence::Safe);
+        let fixed = fix_all(&source).text;
+        assert!(
+            fixed.ends_with(&format!("show sequence of {quoted}\n")),
+            "{fixed}"
+        );
+        assert!(check(&fixed).is_empty(), "{name}: {:?}", check(&fixed));
+    }
 }

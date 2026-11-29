@@ -49,7 +49,8 @@ pub fn pictures(source: &str, title: &str, theme: &Theme) -> Result<Vec<Picture>
 ///
 /// # Errors
 ///
-/// E0302, as [`pictures`]. E0306: a picture is wider than `options.width`.
+/// E0302, as [`pictures`], and for a lens that draws in px only, such as
+/// `sequence`. E0306: a picture is wider than `options.width`.
 /// Its message names the width and the limit, and no picture is given.
 pub fn texts(
     source: &str,
@@ -58,6 +59,17 @@ pub fn texts(
     let model = lower(&parse(source).tree);
     let mut texts = Vec::new();
     for (label, show, lens) in shows(&model)? {
+        if !lens.draws_cells() {
+            return Err(Diagnostic {
+                code: "E0302",
+                span: show.map_or(0..0, |show| show.span.clone()),
+                message: format!(
+                    "`show {}` draws as SVG and as Mermaid, and not as text. Draw it without `--to text`, or with `--to mermaid`.",
+                    lens.name
+                ),
+                fix: None,
+            });
+        }
         let depth = show.and_then(|show| show.depth);
         let scene = lens::draw_in(&lens::shown(&model, show), lens, depth, Unit::Cell);
         match terminal::draw(&scene, options) {

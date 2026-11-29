@@ -2,6 +2,7 @@
   "width": 869.21,
   "height": 298.48,
   "font_size": 14,
+  "story": "checkout",
   "shapes": [
     {
       "role": "lifeline",

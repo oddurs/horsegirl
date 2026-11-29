@@ -8,7 +8,7 @@
 //! two stories with one name and a line in a story that is not a link.
 
 use crate::diagnostic::{Confidence, Diagnostic, Edit, Fix, Fixed, LineIndex, apply_safe};
-use crate::lens::Need;
+use crate::lens::{Need, Solver};
 use crate::model::{Model, Show, Thing, ThingId, Why, lower};
 use crate::syntax::{Element, Node, NodeKind, TokenKind, parse};
 
@@ -45,6 +45,7 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(needs(model));
     diagnostics.extend(stories(model));
     diagnostics.extend(selects(model));
+    diagnostics.extend(empty_stories(model));
     diagnostics.extend(budgets(model));
     sort(&mut diagnostics);
     diagnostics
@@ -347,8 +348,17 @@ fn inward_ends(model: &Model, from: ThingId, to: ThingId) -> Option<(ThingId, Th
 
 /// W0110: a link between a group and itself or a thing inside it. A picture
 /// draws a group as a box around its parts, so such a link would start and
-/// end in one box, and the flow lens leaves it out.
+/// end in one box, and the flow lens leaves it out. The sequence lens draws
+/// a group as a column like any other thing, so the link is drawn there, and
+/// a file whose `show` lines all pick such a lens gets no warning.
 fn inward(model: &Model) -> Vec<Diagnostic> {
+    let layered = model.shows.is_empty()
+        || model.shows.iter().any(|show| {
+            crate::lens::find(&show.lens).is_some_and(|lens| lens.solver == Solver::Layered)
+        });
+    if !layered {
+        return Vec::new();
+    }
     model
         .links
         .iter()
@@ -800,6 +810,11 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
             continue;
         };
         for need in lens.missing(model) {
+            // A line that names a story gets E0303 from `stories`, which
+            // says how to add one, so the line gets one error and not two.
+            if need == Need::Story && show.arg.is_some() {
+                continue;
+            }
             let message = match need {
                 Need::Links => format!(
                     "`show {}` orders things by their links, and this file has no link, so there is nothing to order. Add a link with `->`, as in `Web app -> API gateway`.",
@@ -824,7 +839,9 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
 /// E0303: a `show` line of a lens that draws a story, whose name after `of`
 /// is no story of the file. A file with no story gets the same code, with a
 /// message that says how to add one. `needs` cannot say it, because it skips a
-/// lens that the crate does not know yet.
+/// lens that the crate does not know yet. A line with no `of` in a file with a
+/// story gets the code too, with a fix that names the first story: a picture
+/// draws one story, and the line must say which.
 fn stories(model: &Model) -> Vec<Diagnostic> {
     let names: Vec<String> = model
         .stories
@@ -834,6 +851,10 @@ fn stories(model: &Model) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     for show in &model.shows {
         let draws_story = crate::suggest::draws_story(&show.lens);
+        if draws_story && show.arg.is_none() {
+            found.extend(unnamed_story(model, show));
+            continue;
+        }
         let (Some((_, name)), Some(span)) = (&show.arg, &show.arg_span) else {
             continue;
         };
@@ -859,6 +880,52 @@ fn stories(model: &Model) -> Vec<Diagnostic> {
         });
     }
     found
+}
+
+/// E0303 for a `show` line of a story lens with no `of`, when the file has
+/// a story. A file with no story gets E0301 from `needs` instead. The fix adds
+/// `of` and the first story after the lens name. It is safe when the file has
+/// one story, and an agent decides when it has more.
+fn unnamed_story(model: &Model, show: &Show) -> Option<Diagnostic> {
+    // A name after `of` ends before a word that starts a clause, such as
+    // `where`, so a name that holds one is written in quotes there.
+    let after_of = |name: &str| {
+        if crate::format::starts_clause(name) && crate::format::bare(name) {
+            format!("\"{name}\"")
+        } else {
+            crate::describe::written(name)
+        }
+    };
+    let first = model.stories.first()?;
+    let written = after_of(&first.name);
+    let names: Vec<String> = model
+        .stories
+        .iter()
+        .map(|story| format!("`{}`", after_of(&story.name)))
+        .collect();
+    let confidence = if names.len() == 1 {
+        Confidence::Safe
+    } else {
+        Confidence::Suggested
+    };
+    Some(Diagnostic {
+        code: "E0303",
+        span: show.span.clone(),
+        message: format!(
+            "`show {}` draws one story, and this line names none. The stories of this file are: {}. Write `show {} of {written}`.",
+            show.lens,
+            names.join(", "),
+            show.lens
+        ),
+        fix: Some(Fix {
+            confidence,
+            description: format!("Add `of {written}` after `{}`.", show.lens),
+            edits: vec![Edit {
+                span: show.span.end..show.span.end,
+                text: format!(" of {written}"),
+            }],
+        }),
+    })
 }
 
 /// E0304: a `where` clause whose field no thing states, or whose value no
@@ -907,6 +974,63 @@ fn selects(model: &Model) -> Vec<Diagnostic> {
             code: "E0304",
             span,
             message,
+            fix: None,
+        });
+    }
+    found
+}
+
+/// A `show` line of a drawn lens that draws a story, whose story has no step
+/// to draw. A story with no step gets E0301, because the file states no fact
+/// for the picture. A `where` clause that keeps no step gets E0304 at the
+/// clause, because a step is drawn only when the clause keeps both of its
+/// things. A clause that selects no thing at all gets
+/// E0304 from `selects` already, so it gets no second error here.
+fn empty_stories(model: &Model) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for show in &model.shows {
+        let Some(lens) = crate::lens::find(&show.lens) else {
+            continue;
+        };
+        let Some((_, name)) = &show.arg else {
+            continue;
+        };
+        if !lens.needs.contains(&Need::Story) {
+            continue;
+        }
+        let Some(story) = model.stories.iter().find(|story| &story.name == name) else {
+            continue;
+        };
+        let written = crate::describe::written(name);
+        if story.steps.is_empty() {
+            found.push(Diagnostic {
+                code: "E0301",
+                span: show.arg_span.clone().unwrap_or_else(|| show.span.clone()),
+                message: format!(
+                    "`show {}` draws the steps of the story `{written}`, and that story has no step, so the picture would be empty. Add a step inside its braces, as in `Web app -> API gateway: sign in`.",
+                    lens.name
+                ),
+                fix: None,
+            });
+            continue;
+        }
+        let Some(select) = &show.select else {
+            continue;
+        };
+        let (key, value) = (&select.fact.key, &select.fact.value);
+        if !model.values(key).contains(&value.as_str()) {
+            continue;
+        }
+        let shown = crate::lens::shown(model, Some(show));
+        if shown.stories.iter().any(|story| !story.steps.is_empty()) {
+            continue;
+        }
+        found.push(Diagnostic {
+            code: "E0304",
+            span: select.key.start..select.value.end,
+            message: format!(
+                "`where {key} is {value}` keeps no step of the story `{written}`, so the picture would be empty. A step is drawn when both of its things state `{key}: {value}`. Remove the clause, or write a value that both ends of a step state."
+            ),
             fix: None,
         });
     }

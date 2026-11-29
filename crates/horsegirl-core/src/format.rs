@@ -253,17 +253,26 @@ fn show(node: &Node<'_>) -> String {
 /// keeps or gets double quotes.
 fn show_text(node: &Node<'_>) -> String {
     let text = name(node);
-    let words: Vec<&str> = text.split(' ').collect();
-    let clause = words
-        .iter()
-        .any(|word| ["of", "from", "by", "where", "is"].contains(word))
-        || words.windows(2).any(|pair| pair == ["at", "depth"]);
     // Quotes cannot hold a `"`, so such a text stays as it is.
-    if clause && !text.contains('"') {
+    if starts_clause(&text) && !text.contains('"') {
         format!("\"{text}\"")
     } else {
         text
     }
+}
+
+/// Whether `text` holds a word that starts a clause of a `show` line, so a
+/// bare text there would end before that word.
+pub(crate) fn starts_clause(text: &str) -> bool {
+    // The words are split as the lexer splits them, so a name whose words are
+    // separated by a tab or a no-break space is still seen to start a clause.
+    let words: Vec<&str> = text
+        .split(|c: char| c.is_whitespace() || c == '\u{feff}')
+        .collect();
+    words
+        .iter()
+        .any(|word| ["of", "from", "by", "where", "is"].contains(word))
+        || words.windows(2).any(|pair| pair == ["at", "depth"])
 }
 
 /// A block, from its `{` to its `}`. `depth` is the level of the line that

@@ -7,6 +7,23 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `show sequence of S` draws the story `S` as a sequence. Each thing that a
+  step names has a column, a box at the top and a lifeline, in the order of
+  the file. Each step is an arrow on its own row. A step `B -> A` after an
+  open `A -> B` is a reply: a dashed arrow with the classes `link reply`, and
+  the pair gives an activation bar on `B`. `describe` reads a sequence back as
+  its story: the steps, the things in column order and the replies, and
+  `--json` and the MCP `describe` tool add `story`. The scene JSON has
+  `story`. `show sequence` in a file with no story, or of a story with no
+  step, gives `E0301`. A `where` clause that keeps no step of the story gives
+  `E0304`. A link between a group and its part gives no `W0110` when every
+  `show` line picks `sequence`, because the sequence draws it. A
+  `show sequence` line with no `of` gives `E0303`, with a fix that adds the
+  first story. `draw --to text` gives `E0302` for a sequence. In the library,
+  `lens::SEQUENCE`, `Channel::Y`, `Field::Thing`, `Field::Step`,
+  `Solver::Sequence`, `Lens::draws_cells`, `Scene::story` and
+  `describe::StoryRead` are new.
+
 - `horsegirl draw --to text` draws the flow as text for a terminal, a commit
   message or a code comment. The ranks run from top to bottom on character
   cells, so the reference file is 42 columns wide. The picture is ASCII, and
@@ -24,8 +41,7 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and `title` names the story. A block such as `alt` or `loop` keeps its steps
   and gives the new warning `W0603`. A lost message (`-x`) becomes a step with
   `->` and gives `W0601`. Before, a sequence diagram gave `E0600`. `draw`
-  draws a converted sequence diagram only with `--to mermaid`. As SVG it gives
-  `E0302`, because this version draws no `sequence` lens as SVG.
+  draws a converted sequence diagram as SVG and with `--to mermaid`.
 - `horsegirl convert` writes the lines of a Mermaid label after the first as a
   `note` fact on the thing, as in `api { note: "django :8000" }`. Before, it
   dropped them.

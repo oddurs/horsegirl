@@ -18,6 +18,8 @@ use crate::text::Style;
 pub enum Channel {
     /// The position from left to right.
     X,
+    /// The position from top to bottom.
+    Y,
     /// The box that holds a thing.
     Inside,
     /// The palette slot of a thing.
@@ -33,6 +35,10 @@ pub enum Field {
     Group,
     /// The value of the fact with this key, such as `owner`.
     Fact(&'static str),
+    /// Each thing that a step of the story names, in the order of the model.
+    Thing,
+    /// The place of a step in its story.
+    Step,
 }
 
 /// One binding of a field to a channel.
@@ -47,6 +53,9 @@ pub struct Dial {
 pub enum Solver {
     /// Ranks from left to right, as `horsegirl_core::layout` places them.
     Layered,
+    /// A column for each thing of a story and a row for each step, as
+    /// `layout::sequence` places them.
+    Sequence,
 }
 
 /// A fact that a lens cannot draw without.
@@ -101,8 +110,27 @@ pub const FLOW: Lens = Lens {
     budget: BUDGET,
 };
 
+/// The sequence lens: who calls whom, in what order.
+pub const SEQUENCE: Lens = Lens {
+    name: "sequence",
+    question: "Who calls whom, in what order.",
+    dials: &[
+        Dial {
+            channel: Channel::X,
+            field: Field::Thing,
+        },
+        Dial {
+            channel: Channel::Y,
+            field: Field::Step,
+        },
+    ],
+    needs: &[Need::Story],
+    solver: Solver::Sequence,
+    budget: BUDGET,
+};
+
 /// Every lens that this version draws.
-pub const DRAWN: &[Lens] = &[FLOW];
+pub const DRAWN: &[Lens] = &[FLOW, SEQUENCE];
 
 /// The lens that `show <name>` picks, when this version draws it.
 #[must_use]
@@ -134,7 +162,8 @@ impl Lens {
     #[must_use]
     pub fn unshown(&self) -> Option<Dial> {
         // The layered solver ranks along x by the links, so x can show depth
-        // alone, and it draws no other channel.
+        // alone. The sequence solver puts the things of a story along x and
+        // its steps down y, and draws no group and no colour.
         let shown = |dial: &&Dial| match self.solver {
             Solver::Layered => matches!(
                 (dial.channel, dial.field),
@@ -142,8 +171,19 @@ impl Lens {
                     | (Channel::Inside, Field::Group)
                     | (Channel::Colour, Field::Fact(_))
             ),
+            Solver::Sequence => matches!(
+                (dial.channel, dial.field),
+                (Channel::X, Field::Thing) | (Channel::Y, Field::Step)
+            ),
         };
         self.dials.iter().find(|dial| !shown(dial)).copied()
+    }
+
+    /// Whether the solver of this lens places in character cells, so the text
+    /// backend can draw it. The sequence solver places in px only.
+    #[must_use]
+    pub fn draws_cells(&self) -> bool {
+        self.solver == Solver::Layered
     }
 
     /// The needs of this lens that `model` does not meet, in the order of
@@ -564,14 +604,18 @@ pub fn select(model: &Model, fact: &Fact) -> Model {
 }
 
 /// The model that the picture of `show` draws: `model`, or the things that
-/// its `where` clause selects. A file with no `show` line draws all of
-/// `model`.
+/// its `where` clause selects, with only the story that `of` names. A file
+/// with no `show` line draws all of `model`.
 #[must_use]
 pub fn shown(model: &Model, show: Option<&Show>) -> Model {
-    match show.and_then(|show| show.select.as_ref()) {
+    let mut shown = match show.and_then(|show| show.select.as_ref()) {
         Some(select) => self::select(model, &select.fact),
         None => model.clone(),
+    };
+    if let Some((_, name)) = show.and_then(|show| show.arg.as_ref()) {
+        shown.stories.retain(|story| &story.name == name);
     }
+    shown
 }
 
 /// The picture of `model` through `lens`: fold, bind, solve, place, and mark
@@ -586,18 +630,26 @@ pub fn draw(model: &Model, lens: &Lens, depth: Option<usize>, style: Style) -> S
 /// backend. In cells it reads down with whole positions, for the text
 /// backend, because a terminal is wide enough for the widest rank of a flow
 /// and not for the sum of its ranks (SPIKE-187).
+///
+/// A lens of the sequence solver draws the first story of `model`, which
+/// [`shown`] leaves as the story that `of` names. A model with no story
+/// draws nothing.
+///
+/// # Panics
+///
+/// When the solver of `lens` is the sequence solver and `unit` is cells.
+/// That solver places in px only, and [`Lens::draws_cells`] says so.
 #[must_use]
 pub fn draw_in(model: &Model, lens: &Lens, depth: Option<usize>, unit: Unit) -> Scene {
-    let model = &fold(model, &folds(model, lens, depth).all());
-    let bound = bind_in(model, lens, unit);
-    let options = match unit {
-        Unit::Px(_) => &layout::Options::PIXELS,
-        Unit::Cell => &layout::Options::CELLS,
+    let mut scene = match lens.solver {
+        Solver::Layered => layered(model, lens, depth, unit),
+        Solver::Sequence => {
+            let Unit::Px(style) = unit else {
+                panic!("the sequence solver places in px only");
+            };
+            sequence(model, style)
+        }
     };
-    let picture = match lens.solver {
-        Solver::Layered => layout::layout(&bound.graph, options, None),
-    };
-    let mut scene = scene::build_in(model, &place(model, &bound, &picture), unit);
     scene.colour = match lens.field(Channel::Colour) {
         Some(Field::Fact(key)) => Some(key.to_owned()),
         _ => None,
@@ -605,10 +657,40 @@ pub fn draw_in(model: &Model, lens: &Lens, depth: Option<usize>, unit: Unit) -> 
     scene
 }
 
+/// The picture of the layered solver: fold, bind, solve and place.
+fn layered(model: &Model, lens: &Lens, depth: Option<usize>, unit: Unit) -> Scene {
+    let model = &fold(model, &folds(model, lens, depth).all());
+    let bound = bind_in(model, lens, unit);
+    let options = match unit {
+        Unit::Px(_) => &layout::Options::PIXELS,
+        Unit::Cell => &layout::Options::CELLS,
+    };
+    let picture = layout::layout(&bound.graph, options, None);
+    scene::build_in(model, &place(model, &bound, &picture), unit)
+}
+
+/// The picture of the sequence solver: the first story of `model`, with a
+/// head box for each thing that it names. A lens of this solver binds no
+/// `inside`, so no thing is a group: a group that a step names is a column
+/// like any other thing.
+fn sequence(model: &Model, style: Style) -> Scene {
+    let mut flat = model.clone();
+    for thing in &mut flat.things {
+        thing.parent = None;
+    }
+    let placement = if flat.stories.is_empty() {
+        Placement::default()
+    } else {
+        layout::sequence::place(&flat, 0, style)
+    };
+    scene::build(&flat, &placement, style)
+}
+
 impl fmt::Display for Channel {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::X => "x",
+            Self::Y => "y",
             Self::Inside => "inside",
             Self::Colour => "colour",
         })
@@ -621,6 +703,8 @@ impl fmt::Display for Field {
             Self::Depth => "depth",
             Self::Group => "group",
             Self::Fact(key) => key,
+            Self::Thing => "thing",
+            Self::Step => "step",
         })
     }
 }
@@ -635,6 +719,7 @@ impl fmt::Display for Solver {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Layered => "layered",
+            Self::Sequence => "sequence",
         })
     }
 }

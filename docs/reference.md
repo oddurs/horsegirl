@@ -119,7 +119,8 @@ show flow
 
 A link can start or end at a group, as in `Web app -> Services`. The picture
 draws it to the border of the group box. A link between a group and a thing
-inside it gives the warning `W0110`, and the picture leaves it out.
+inside it gives the warning `W0110`, and the flow picture leaves it out. The
+sequence lens draws such a link.
 
 ### Stories
 
@@ -183,10 +184,14 @@ show flow
 
 ### The `show` line
 
-`show` and a lens name pick the lens. This version draws `flow` only. The card
-names `sequence`, `lanes`, `matrix`, `rings` and `seams` for later versions.
-`draw` refuses a lens that it cannot draw with `E0302`, and names the lenses that it can.
-`show flow` needs at least one link, or `check` gives `E0301`.
+`show` and a lens name pick the lens. This version draws `flow` and
+`sequence`. The card names `lanes`, `matrix`, `rings` and `seams` for later
+versions. `draw` refuses a lens that it cannot draw with `E0302`, and names the
+lenses that it can. `show flow` needs at least one link, and `show sequence`
+needs a story with a step, or `check` gives `E0301`. `show sequence of S`
+draws the story `S`, and a `where` clause that keeps no step of it gives
+`E0304`. A `show sequence` line with no `of` gives `E0303`, with a fix that adds
+the first story of the file.
 
 Each `show` line gives one picture. A file with no `show` line draws as
 flow. [Lenses](lenses.md) states what the flow lens does.
@@ -374,7 +379,9 @@ $ horsegirl draw --to mermaid shop.horse
 horsegirl draw: wrote shop.mmd
 ```
 
-`--to text` draws the flow as text, for a terminal, a commit message or a
+`--to text` draws the flow as text. A `show sequence` line gives `E0302` with
+`--to text`, because the sequence draws in pixels only. The text is for a
+terminal, a commit message or a
 code comment. The ranks run from top to bottom on a grid of character cells,
 because a terminal is wide enough for the widest rank of a flow and not for
 all its ranks side by side. A box is its name with a border and a space at
@@ -424,8 +431,7 @@ cannot join `--to text`, and `--width` and `--chars` need it.
 `.mmd`, or with `--from mermaid`. It converts the file as `convert` does, prints
 the warnings of `convert`, and draws the result. The diagnostics of `check` then
 name the lines of the converted text. A converted sequence diagram ends with
-`show sequence of` its story. This version draws the `sequence` lens only with
-`--to mermaid`. As SVG, the `show` line gives `E0302` and `draw` exits 1.
+`show sequence of` its story, and draws as a sequence.
 
 ### convert
 
@@ -519,6 +525,22 @@ Drawn size: 568.58 by 96 pixels.
 `--json` prints each picture as one JSON object on one line, in the order of
 the `show` lines. `picture` names the lens of the picture, and
 `deepest_path`, `busiest` and `handoffs` hold the names.
+
+A picture of a story reads as its story. The first line names the story and
+counts its steps and its things. The next lines list the things in column
+order, from left to right, and count the replies and the activation bars. The
+size and the overlaps follow, as for a flow. With `--json`, `story` holds the
+`name`, `steps`, `replies` and `columns`. Here `checkout.horse` is
+`examples/checkout.horse` with the line `show sequence of checkout`:
+
+```text
+$ horsegirl describe checkout.horse
+Sequence of checkout: 7 steps between 8 things.
+Columns: Web app, API gateway, Payments, Postgres, Orders, Notify, Events, Email provider.
+0 replies and 0 activation bars.
+Drawn size: 869.21 by 298.48 pixels.
+0 overlaps and 0 crossings.
+```
 
 ### query
 
@@ -635,9 +657,9 @@ from it.
 | `E0012` | Move the story to the top level of the file, or write its links without the `story` line. |
 | `E0013` | Rename one of the stories, or write the links of both in one story. |
 | `E0300` | Write a lens that exists. The fix replaces a name that is one edit away. |
-| `E0301` | Add a link, or remove the `show` line. |
+| `E0301` | Add the facts that the lens needs: a link for `flow`, a story for `sequence`. Or remove the `show` line. |
 | `E0302` | Change that `show` line to a lens that this version draws. The message names them. |
-| `E0303` | Write the name of a story that the file has. The message lists them. |
+| `E0303` | Write `of` and the name of a story that the file has. The message lists them. |
 | `E0304` | Write a field and a value that a thing in the file states. The message lists them. |
 | `E0305` | Write `at depth 1` or more. The suggested fix writes 1. |
 | `E0306` | Give `draw --to text` a larger `--width`, draw the picture as SVG, or draw a part of it with `at depth` or `where`. |

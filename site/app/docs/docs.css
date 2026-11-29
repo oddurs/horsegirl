@@ -37,6 +37,9 @@
   border: 1px solid var(--line);
   border-radius: var(--r2);
 }
+.docs .table {
+  overflow-x: auto;
+}
 .docs table {
   border-collapse: collapse;
 }

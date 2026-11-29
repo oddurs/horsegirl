@@ -552,6 +552,17 @@
               "minimum": 0,
               "type": "integer"
             },
+            "story": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/StoryRead"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The story that a sequence draws. Absent for a flow."
+            },
             "text": {
               "description": "The read-back as lines of text, as `horsegirl describe` prints it.",
               "type": "string"
@@ -723,6 +734,37 @@
           "required": [
             "start",
             "end"
+          ],
+          "type": "object"
+        },
+        "StoryRead": {
+          "properties": {
+            "columns": {
+              "description": "The names of the things, from the left column to the right.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            },
+            "replies": {
+              "description": "The steps that answer an open call. Each gives an activation bar.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "steps": {
+              "description": "The steps that the picture draws, replies included.",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "name",
+            "steps",
+            "replies",
+            "columns"
           ],
           "type": "object"
         }

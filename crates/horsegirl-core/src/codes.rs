@@ -74,19 +74,19 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "E0301",
-        summary: "A `show` line picks a lens that needs facts the file does not state, such as `show flow` in a file with no link. The message names the missing facts.",
+        summary: "A `show` line picks a lens that needs facts the file does not state, such as `show flow` in a file with no link, or `show sequence` in a file with no story or of a story with no step. The message names the missing facts.",
     },
     Code {
         code: "E0302",
-        summary: "A `show` line names a lens of the language card that this version does not draw, so `draw` gives no picture. The message names the lenses this version draws.",
+        summary: "A `show` line names a lens of the language card that this version does not draw, so `draw` gives no picture. The message names the lenses this version draws. `draw --to text` gives it for `show sequence` too, because the sequence draws in pixels only.",
     },
     Code {
         code: "E0303",
-        summary: "A `show` line of a lens that draws a story names no story: the name after `of` is not the name of a story of the file. The message lists the stories the file has. There is no fix, because the writer must choose the story.",
+        summary: "A `show` line of a lens that draws a story names no story: the name after `of` is not the name of a story of the file. The message lists the stories the file has. There is no fix, because the writer must choose the story. A line with no `of` in a file with a story gets the code too, because a picture draws one story. Its fix adds `of` and the first story: safe when the file has one story, suggested when it has more.",
     },
     Code {
         code: "E0304",
-        summary: "A `where` clause on a `show` line selects nothing: no thing states a fact with its field, or no thing states its value for that field. The message lists the fields of the file, or the values of that field.",
+        summary: "A `where` clause on a `show` line selects nothing: no thing states a fact with its field, or no thing states its value for that field. The message lists the fields of the file, or the values of that field. A clause on a `show` line of a story lens gets the code too when it keeps no step of the story, because a step is drawn only when the clause keeps both of its things.",
     },
     Code {
         code: "E0305",
@@ -150,7 +150,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "W0110",
-        summary: "A link joins a group to itself or to a thing inside it, at any depth. A picture draws a group as a box around its parts, so the flow lens leaves the link out. A link between a group and a thing outside it is drawn, and meets the border of the group box.",
+        summary: "A link joins a group to itself or to a thing inside it, at any depth. A picture draws a group as a box around its parts, so the flow lens leaves the link out. A link between a group and a thing outside it is drawn, and meets the border of the group box. The sequence lens draws a group as a column and draws the link, so a file whose `show` lines all pick `sequence` gets no warning.",
     },
     Code {
         code: "W0111",

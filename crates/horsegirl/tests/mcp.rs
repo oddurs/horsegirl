@@ -478,7 +478,7 @@ fn a_tool_that_cannot_run_returns_is_error_with_the_reason() {
     let lens = &answers[0]["result"];
     assert_eq!(lens["isError"], true, "{lens}");
     let reason = lens["content"][0]["text"].as_str().unwrap();
-    assert!(reason.contains("`show matrix`") && reason.contains("It draws: flow."));
+    assert!(reason.contains("`show matrix`") && reason.contains("It draws: flow, sequence."));
     let missing = &answers[1]["result"];
     assert_eq!(missing["isError"], true, "{missing}");
     assert!(
@@ -737,15 +737,7 @@ fn checkout() -> String {
 #[test]
 fn describe_returns_the_json_and_the_text_that_the_command_line_prints() {
     let source = checkout();
-    let result = structured(&session(&[call("describe", &json!({ "source": source }))])[0]);
-    let json_line = text(&horsegirl(&["describe", "--json"], &source).stdout);
-    let mut want: Value = serde_json::from_str(json_line.trim_end()).unwrap();
-    let label = want.as_object_mut().unwrap().remove("picture").unwrap();
-    let printed = text(&horsegirl(&["describe"], &source).stdout);
-    want["label"] = label;
-    want["text"] = json!(printed.trim_end_matches('\n'));
-    assert_eq!(result["pictures"], json!([want]));
-    assert_eq!(result["errors"], 0);
+    let (result, json_line) = described_as_on_the_command_line(&source);
     // The size keeps the digits of the command line.
     assert!(
         json_line.contains("\"width\":1181.66,\"height\":170,"),
@@ -753,6 +745,36 @@ fn describe_returns_the_json_and_the_text_that_the_command_line_prints() {
     );
     let wire = serde_json::to_string(&result["pictures"][0]).unwrap();
     assert!(wire.contains("\"height\":170,"), "{wire}");
+}
+
+/// The result of the `describe` tool for `source`, checked against what
+/// `horsegirl describe` and `describe --json` print, and the JSON line.
+fn described_as_on_the_command_line(source: &str) -> (Value, String) {
+    let result = structured(&session(&[call("describe", &json!({ "source": source }))])[0]);
+    let json_line = text(&horsegirl(&["describe", "--json"], source).stdout);
+    let mut want: Value = serde_json::from_str(json_line.trim_end()).unwrap();
+    let label = want.as_object_mut().unwrap().remove("picture").unwrap();
+    let printed = text(&horsegirl(&["describe"], source).stdout);
+    want["label"] = label;
+    want["text"] = json!(printed.trim_end_matches('\n'));
+    assert_eq!(result["pictures"], json!([want]));
+    assert_eq!(result["errors"], 0);
+    (result, json_line)
+}
+
+#[test]
+fn describe_returns_the_story_of_a_sequence() {
+    let source = checkout().replace("show flow", "show sequence of checkout");
+    let (result, _) = described_as_on_the_command_line(&source);
+    let picture = &result["pictures"][0];
+    assert_eq!(picture["story"]["name"], "checkout");
+    assert_eq!(picture["story"]["steps"], 7);
+    assert_eq!(picture["story"]["columns"][0], "Web app");
+    let text = picture["text"].as_str().unwrap();
+    assert!(
+        text.starts_with("Sequence of checkout: 7 steps between 8 things.\nColumns: Web app,"),
+        "{text}"
+    );
 }
 
 #[test]

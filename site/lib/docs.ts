@@ -117,7 +117,13 @@ export function renderPages(pages: Page[]): RenderedPage[] {
         },
       },
     });
-    return { ...page, html: marked.parser(lexed.get(page.file) ?? []) };
+    // A wide table scrolls inside its box, as a code block does, so the box
+    // takes keyboard focus and the page keeps the width of a phone.
+    const html = marked
+      .parser(lexed.get(page.file) ?? [])
+      .replaceAll("<table>", '<div class="table" tabindex="0"><table>')
+      .replaceAll("</table>", "</table></div>");
+    return { ...page, html };
   });
 
   function resolveLink(page: Page, href: string): string {
