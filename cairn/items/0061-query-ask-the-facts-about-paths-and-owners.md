@@ -53,3 +53,7 @@ Criterion 3: horsegirl query foo examples/checkout.horse printed the four forms 
 ## Result
 
 horsegirl query answers paths A to B, reaches X, from X and owners of S; horsegirl_core::query holds parse and answer, with no I/O, so the MCP tool of 0069 can call it. A path follows links, never a rule, holds no thing twice, and a loop ends it; an answer lists at most 100 paths.
+
+## 2026-11-29
+
+Fix round 2: merged origin/main f71f8a5 (d033a0d), ROADMAP.md re-rendered; cairn check: ok, 213 items, 0 warnings; scripts/task check exit 0; pushed, ls-remote shows d033a0d.
