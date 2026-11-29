@@ -45,3 +45,7 @@ Fix round 1: a chain with a pipe label gets no safe split (E0010 stays, no fix).
 ## 2026-11-29
 
 Round 2: test now fixes each corpus line alone; it failed on 27 lines before the change and passes after. scripts/task check passed.
+
+## 2026-11-29
+
+Lead round: rebased on origin/main. refused_pipe now ends its span at the last name: 'A --> |a| B, C' gives E0011 quoting '|a| B, C' and exits 1 (it panicked with exit 101). The refusals use the new code E0011. 'A -- yes, no --> B' and 'F(vanilla-drylus) -- CSS, JS --> E' are refused; the corpus test now reads ' -- ' lines and fails without the parser change. scripts/task check exit 0. Filed BUG-198 (colon or @ in a dashed label) and BUG-199 (one comma rule, one helper); noted the dotted arrow on 0142.
