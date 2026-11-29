@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 26 done
+`··········` 0% · 0 of 27 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -42,13 +42,16 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`BUG-178`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-178-three-or-more-loops-of-one-node-draw-no-line-through-the-label-of-another-loop.md) Three or more loops of one node draw no line through the label of another loop <sup>bug · p3 · layout</sup>
 - [ ] [`0181`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0181-a-host-sets-the-margin-of-a-drawing.md) A host sets the margin of a drawing <sup>feature · p2 · cli</sup>
 - [ ] [`ADR-192`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-192-whether-a-file-can-define-a-theme-and-in-what-syntax.md) Whether a file can define a theme, and in what syntax <sup>decision · p2 · language</sup>
+- [ ] [`BUG-196`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-196-the-safe-fix-for-w0111-turns-a-firm-link-to-a-name-ending-in-into-a-guess.md) The safe fix for W0111 turns a firm link to a name ending in ? into a guess <sup>bug · p2 · check</sup>
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 36 done · due 2027-03-31
+`··········` 0% · 0 of 37 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
+- [ ] [`BUG-198`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-198-the-quote-fix-for-a-dashed-mermaid-label-makes-a-thing-named-after-the-label.md) The quote fix for a dashed Mermaid label makes a thing named after the label <sup>bug · p1 · language</sup>
+- [ ] [`BUG-199`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-199-the-pipe-and-dashed-forms-of-a-mermaid-label-use-different-rules-for-a-comma.md) The pipe and dashed forms of a Mermaid label use different rules for a comma <sup>bug · p1 · language</sup>
 - [ ] [`0055`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0055-stories-links-in-the-order-they-happen.md) Stories: links in the order they happen <sup>feature · p0 · model</sup>
 - [ ] [`0056`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0056-the-grid-solver.md) The grid solver <sup>feature · p0 · layout</sup>
 - [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
@@ -82,7 +85,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`SPIKE-186`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-186-what-does-the-scene-hold-for-steps-lifelines-and-lanes-and-is-it-one-solver-or-two.md) What does the scene hold for steps, lifelines and lanes, and is it one solver or two? <sup>spike · p0 · layout</sup>
 - [ ] [`SPIKE-187`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-187-can-a-terminal-picture-of-the-reference-file-fit-in-100-columns-and-how.md) Can a terminal picture of the reference file fit in 100 columns, and how? <sup>spike · p1 · render</sup>
 - [ ] [`SPIKE-188`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-188-how-does-the-benchmark-state-an-intent-and-score-a-read-back-against-it-with-no-judge.md) How does the benchmark state an intent and score a read-back against it with no judge? <sup>spike · p1 · bench</sup>
-- [ ] [`BUG-193`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-193-the-safe-fix-for-a-mermaid-label-in-pipes-makes-a-thing-named-after-the-label.md) The safe fix for a Mermaid label in pipes makes a thing named after the label <sup>bug · p0 · check</sup>
 - [ ] [`SPIKE-194`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-194-how-do-the-parts-of-a-mermaid-sequence-diagram-map-to-a-story.md) How do the parts of a Mermaid sequence diagram map to a story? <sup>spike · p1 · interop</sup>
 - [ ] [`0195`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0195-read-mermaid-sequence-diagrams-into-a-story.md) Read Mermaid sequence diagrams into a story <sup>feature · p1 · interop</sup>
 
