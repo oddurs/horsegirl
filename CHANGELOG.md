@@ -14,7 +14,10 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the pair gives an activation bar on `B`. `describe` reads a sequence back as
   its story: the steps, the things in column order and the replies, and
   `--json` and the MCP `describe` tool add `story`. The scene JSON has
-  `story`. `show sequence` in a file with no story gives `E0301`. A
+  `story`. `show sequence` in a file with no story, or of a story with no
+  step, gives `E0301`. A `where` clause that keeps no step of the story gives
+  `E0304`. A link between a group and its part gives no `W0110` when every
+  `show` line picks `sequence`, because the sequence draws it. A
   `show sequence` line with no `of` gives `E0303`, with a fix that adds the
   first story. `draw --to text` gives `E0302` for a sequence. In the library,
   `lens::SEQUENCE`, `Channel::Y`, `Field::Thing`, `Field::Step`,

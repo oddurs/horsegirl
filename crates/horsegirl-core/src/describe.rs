@@ -390,7 +390,11 @@ impl Description {
             noun(story.steps, "step", "steps"),
             noun(story.columns.len(), "thing", "things"),
         );
-        writeln!(out, "Columns: {}.", columns.join(", ")).expect("a String takes any write");
+        // A story with no step has no column, and the check gives E0301 or
+        // E0304 for it, so the read-back leaves the line out.
+        if !columns.is_empty() {
+            writeln!(out, "Columns: {}.", columns.join(", ")).expect("a String takes any write");
+        }
         // Each reply closes one call, and the pair is one bar.
         writeln!(
             out,

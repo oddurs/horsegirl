@@ -74,7 +74,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "E0301",
-        summary: "A `show` line picks a lens that needs facts the file does not state, such as `show flow` in a file with no link, or `show sequence` in a file with no story. The message names the missing facts.",
+        summary: "A `show` line picks a lens that needs facts the file does not state, such as `show flow` in a file with no link, or `show sequence` in a file with no story or of a story with no step. The message names the missing facts.",
     },
     Code {
         code: "E0302",
@@ -86,7 +86,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "E0304",
-        summary: "A `where` clause on a `show` line selects nothing: no thing states a fact with its field, or no thing states its value for that field. The message lists the fields of the file, or the values of that field.",
+        summary: "A `where` clause on a `show` line selects nothing: no thing states a fact with its field, or no thing states its value for that field. The message lists the fields of the file, or the values of that field. A clause on a `show` line of a story lens gets the code too when it keeps no step of the story, because a step is drawn only when the clause keeps both of its things.",
     },
     Code {
         code: "E0305",
@@ -150,7 +150,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "W0110",
-        summary: "A link joins a group to itself or to a thing inside it, at any depth. A picture draws a group as a box around its parts, so the flow lens leaves the link out. A link between a group and a thing outside it is drawn, and meets the border of the group box.",
+        summary: "A link joins a group to itself or to a thing inside it, at any depth. A picture draws a group as a box around its parts, so the flow lens leaves the link out. A link between a group and a thing outside it is drawn, and meets the border of the group box. The sequence lens draws a group as a column and draws the link, so a file whose `show` lines all pick `sequence` gets no warning.",
     },
     Code {
         code: "W0111",

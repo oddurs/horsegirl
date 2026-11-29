@@ -119,7 +119,8 @@ show flow
 
 A link can start or end at a group, as in `Web app -> Services`. The picture
 draws it to the border of the group box. A link between a group and a thing
-inside it gives the warning `W0110`, and the picture leaves it out.
+inside it gives the warning `W0110`, and the flow picture leaves it out. The
+sequence lens draws such a link.
 
 ### Stories
 
@@ -187,8 +188,9 @@ show flow
 `sequence`. The card names `lanes`, `matrix`, `rings` and `seams` for later
 versions. `draw` refuses a lens that it cannot draw with `E0302`, and names the
 lenses that it can. `show flow` needs at least one link, and `show sequence`
-needs a story, or `check` gives `E0301`. `show sequence of S` draws the story
-`S`. A `show sequence` line with no `of` gives `E0303`, with a fix that adds
+needs a story with a step, or `check` gives `E0301`. `show sequence of S`
+draws the story `S`, and a `where` clause that keeps no step of it gives
+`E0304`. A `show sequence` line with no `of` gives `E0303`, with a fix that adds
 the first story of the file.
 
 Each `show` line gives one picture. A file with no `show` line draws as

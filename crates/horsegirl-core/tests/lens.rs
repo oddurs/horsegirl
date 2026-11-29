@@ -896,6 +896,23 @@ fn a_group_that_a_step_names_is_a_column_of_a_sequence() {
     assert_eq!(names(&scene, Role::Group), Vec::<String>::new());
     assert_eq!(names(&scene, Role::Thing), ["Services", "Orders", "Web"]);
     assert_eq!(names(&scene, Role::Lifeline).len(), 3);
+    let codes: Vec<&str> = check(source).iter().map(|d| d.code).collect();
+    assert_eq!(codes, Vec::<&str>::new());
+}
+
+// The sequence lens draws a link from a group to its part, so W0110, which
+// says the picture leaves it out, is wrong there. A `show flow` line beside
+// it leaves the link out of its picture, and the warning stays.
+#[test]
+fn a_step_from_a_group_to_its_part_gives_no_w0110_in_a_sequence() {
+    let source = "G { X, Y }\nstory s {\n  A -> G\n  G -> X\n  X -> A\n}\nshow sequence of s\n";
+    let [scene] = shown(source).try_into().unwrap();
+    assert_eq!(names(&scene, Role::Link), ["A -> G", "G -> X", "X -> A"]);
+    let codes: Vec<&str> = check(source).iter().map(|d| d.code).collect();
+    assert!(!codes.contains(&"W0110"), "{codes:?}");
+    let both = format!("{source}show flow\n");
+    let codes: Vec<&str> = check(&both).iter().map(|d| d.code).collect();
+    assert!(codes.contains(&"W0110"), "{codes:?}");
 }
 
 #[test]

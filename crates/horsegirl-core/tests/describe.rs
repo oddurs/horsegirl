@@ -208,6 +208,26 @@ fn a_sequence_reads_back_as_its_story_and_its_columns() {
     );
 }
 
+// The check refuses a sequence with no step, and the read-back of such a
+// picture still says so in whole sentences, with no empty column list.
+#[test]
+fn a_sequence_with_no_step_reads_back_with_no_columns_line() {
+    let source = "A -> B\nstory s {\n}\nshow sequence of s\n";
+    let model = lower(&parse(source).tree);
+    let scene = lens::draw(
+        &lens::shown(&model, model.shows.first()),
+        &SEQUENCE,
+        None,
+        STYLE,
+    );
+    let text = describe(&scene).text();
+    assert!(
+        text.starts_with("Sequence of s: 0 steps between 0 things.\n0 replies"),
+        "{text}"
+    );
+    assert!(!text.contains("Columns"), "{text}");
+}
+
 #[test]
 fn a_flow_reads_back_with_no_story() {
     let read = describe(&draw("A -> B\n"));

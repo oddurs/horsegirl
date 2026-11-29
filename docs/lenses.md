@@ -127,9 +127,14 @@ A label never lies across a lifeline or a bar. It takes the free gap nearest
 the middle of its arrow, and a column moves right until a gap holds the label.
 
 The sequence lens draws no group and no colour. A group that a step names is
-a column like any other thing. A thing that no step names is not drawn.
+a column like any other thing. A thing that no step names is not drawn. A
+step between a group and a thing inside it is drawn, so a file whose `show`
+lines all pick `sequence` gets no `W0110`.
 
-`show sequence` with no story in the file gives `E0301`. A `show sequence`
+`show sequence` with no story in the file gives `E0301`, and so does
+`show sequence of S` when the story `S` has no step. A `where` clause that
+keeps no step gives `E0304`: a step is drawn only when the clause keeps both
+of its things. A `show sequence`
 line must name its story with `of`: with no `of`, `check` gives `E0303` and a
 fix that adds the first story. The lens draws in pixels only, so
 `draw --to text` gives `E0302` for it.

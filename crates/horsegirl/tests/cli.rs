@@ -1013,6 +1013,42 @@ fn describe_heads_each_picture_of_several_show_lines_with_its_lens() {
     );
 }
 
+// The read-back of a sequence names its story, its columns and its replies,
+// as text and as a `story` object in the JSON.
+#[test]
+fn describe_reads_a_sequence_back_as_its_story() {
+    let source = "story s {\n  A -> B: ask\n  B -> A: answer\n}\nshow sequence of s\n";
+    let out = run(&["describe"], source);
+    assert_eq!(out.status.code(), Some(0));
+    let got = text(&out.stdout);
+    assert!(
+        got.starts_with(
+            "Sequence of s: 2 steps between 2 things.\nColumns: A, B.\n1 reply and 1 activation bar.\n"
+        ),
+        "{got}"
+    );
+    let json = text(&run(&["describe", "--json"], source).stdout);
+    assert!(
+        json.contains(r#""story":{"name":"s","steps":2,"replies":1,"columns":["A","B"]"#),
+        "{json}"
+    );
+}
+
+// A sequence with no step is an error, so no empty picture is read back.
+#[test]
+fn describe_gives_no_read_back_of_a_sequence_with_no_step() {
+    for source in [
+        "A -> B\nstory s {\n}\nshow sequence of s\n",
+        "A { owner: x }\nB { owner: y }\nstory s {\n  A -> B\n}\nshow sequence of s where owner is y\n",
+    ] {
+        let out = run(&["describe"], source);
+        assert_eq!(out.status.code(), Some(1), "{source}");
+        assert_eq!(text(&out.stdout), "", "{source}");
+        let out = run(&["draw"], source);
+        assert_eq!(out.status.code(), Some(1), "{source}");
+    }
+}
+
 #[test]
 fn describe_gives_no_read_back_of_a_file_with_an_error() {
     let out = run(&["describe"], "A -> \n");

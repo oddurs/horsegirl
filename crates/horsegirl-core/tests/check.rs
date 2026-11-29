@@ -1422,6 +1422,33 @@ fn the_fix_for_a_colon_in_a_story_quotes_the_left_side_of_the_link() {
     );
 }
 
+// A sequence of a story with no step would be an empty picture.
+#[test]
+fn show_sequence_of_a_story_with_no_step_gives_e0301() {
+    let source = "A -> B\nstory s {\n}\nshow sequence of s\n";
+    let diagnostics = check(source);
+    assert_eq!(codes(&diagnostics), ["E0301"]);
+    let (error, text) = only(source, &diagnostics, "E0301");
+    assert_eq!(text, "s");
+    assert!(error.message.contains("has no step"), "{}", error.message);
+}
+
+// A step is drawn when `where` keeps both of its things.
+#[test]
+fn a_where_clause_that_keeps_no_step_of_the_story_gives_e0304() {
+    for source in [
+        "A { owner: x }\nB { owner: y }\nstory s {\n  A -> B\n}\nshow sequence of s where owner is y\n",
+        "A, B { owner: x }\nC\nstory s {\n  A -> C: one\n  C -> A: two\n}\nshow sequence of s where owner is x\n",
+    ] {
+        let diagnostics = check(source);
+        let (error, text) = only(source, &diagnostics, "E0304");
+        assert!(text.starts_with("owner is "), "{text}");
+        assert!(error.message.contains("keeps no step"), "{}", error.message);
+    }
+    let kept = "A { owner: x }\nB { owner: x }\nstory s {\n  A -> B\n}\nshow sequence of s where owner is x\n";
+    assert_eq!(codes(&check(kept)), Vec::<&str>::new());
+}
+
 // A picture draws one story, so a story lens names it with `of`.
 #[test]
 fn show_sequence_with_no_of_names_the_story_to_draw() {

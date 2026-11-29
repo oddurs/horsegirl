@@ -8,7 +8,7 @@
 //! two stories with one name and a line in a story that is not a link.
 
 use crate::diagnostic::{Confidence, Diagnostic, Edit, Fix, Fixed, LineIndex, apply_safe};
-use crate::lens::Need;
+use crate::lens::{Need, Solver};
 use crate::model::{Model, Show, Thing, ThingId, Why, lower};
 use crate::syntax::{Element, Node, NodeKind, TokenKind, parse};
 
@@ -45,6 +45,7 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(needs(model));
     diagnostics.extend(stories(model));
     diagnostics.extend(selects(model));
+    diagnostics.extend(empty_stories(model));
     diagnostics.extend(budgets(model));
     sort(&mut diagnostics);
     diagnostics
@@ -347,8 +348,17 @@ fn inward_ends(model: &Model, from: ThingId, to: ThingId) -> Option<(ThingId, Th
 
 /// W0110: a link between a group and itself or a thing inside it. A picture
 /// draws a group as a box around its parts, so such a link would start and
-/// end in one box, and the flow lens leaves it out.
+/// end in one box, and the flow lens leaves it out. The sequence lens draws
+/// a group as a column like any other thing, so the link is drawn there, and
+/// a file whose `show` lines all pick such a lens gets no warning.
 fn inward(model: &Model) -> Vec<Diagnostic> {
+    let layered = model.shows.is_empty()
+        || model.shows.iter().any(|show| {
+            crate::lens::find(&show.lens).is_some_and(|lens| lens.solver == Solver::Layered)
+        });
+    if !layered {
+        return Vec::new();
+    }
     model
         .links
         .iter()
@@ -955,6 +965,63 @@ fn selects(model: &Model) -> Vec<Diagnostic> {
             code: "E0304",
             span,
             message,
+            fix: None,
+        });
+    }
+    found
+}
+
+/// A `show` line of a drawn lens that draws a story, whose story has no step
+/// to draw. A story with no step gets E0301, because the file states no fact
+/// for the picture. A `where` clause that keeps no step gets E0304 at the
+/// clause, because a step is drawn only when the clause keeps both of its
+/// things. A clause that selects no thing at all gets
+/// E0304 from `selects` already, so it gets no second error here.
+fn empty_stories(model: &Model) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for show in &model.shows {
+        let Some(lens) = crate::lens::find(&show.lens) else {
+            continue;
+        };
+        let Some((_, name)) = &show.arg else {
+            continue;
+        };
+        if !lens.needs.contains(&Need::Story) {
+            continue;
+        }
+        let Some(story) = model.stories.iter().find(|story| &story.name == name) else {
+            continue;
+        };
+        let written = crate::describe::written(name);
+        if story.steps.is_empty() {
+            found.push(Diagnostic {
+                code: "E0301",
+                span: show.arg_span.clone().unwrap_or_else(|| show.span.clone()),
+                message: format!(
+                    "`show {}` draws the steps of the story `{written}`, and that story has no step, so the picture would be empty. Add a step inside its braces, as in `Web app -> API gateway: sign in`.",
+                    lens.name
+                ),
+                fix: None,
+            });
+            continue;
+        }
+        let Some(select) = &show.select else {
+            continue;
+        };
+        let (key, value) = (&select.fact.key, &select.fact.value);
+        if !model.values(key).contains(&value.as_str()) {
+            continue;
+        }
+        let shown = crate::lens::shown(model, Some(show));
+        if shown.stories.iter().any(|story| !story.steps.is_empty()) {
+            continue;
+        }
+        found.push(Diagnostic {
+            code: "E0304",
+            span: select.key.start..select.value.end,
+            message: format!(
+                "`where {key} is {value}` keeps no step of the story `{written}`, so the picture would be empty. A step is drawn when both of its things state `{key}: {value}`. Remove the clause, or write a value that both ends of a step state."
+            ),
             fix: None,
         });
     }
