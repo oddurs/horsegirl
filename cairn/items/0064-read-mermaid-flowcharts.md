@@ -3,14 +3,16 @@ id: 64
 uid: 01e42e8b-e19c-44b9-8546-ff78ae83c181
 title: Read Mermaid flowcharts
 type: feature
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 depends_on:
 - 37
 - 55
 - 119
 created: 2026-11-25
-updated: 2026-11-28
+updated: 2026-11-29
 priority: p0
 risk: high
 surface: cli
@@ -35,11 +37,11 @@ Port the line parser of `corpus/measure.py` to Rust as a module of `horsegirl-co
 
 ## Acceptance criteria
 
-- [ ] `horsegirl convert` exits 0 for each of the 239 files in `corpus/flowcharts`.
-- [ ] `horsegirl check` gives no error on any converted file.
-- [ ] Two nodes labelled `true` in one flowchart become two things. A unit test holds this.
+- [x] `horsegirl convert` exits 0 for each of the 239 files in `corpus/flowcharts`.
+- [x] `horsegirl check` gives no error on any converted file.
+- [x] Two nodes labelled `true` in one flowchart become two things. A unit test holds this.
 - [ ] `corpus/convert.py` is deleted, and `examples/corpus.rs` reads the output of `convert`. BASELINE stays at 225 or more.
-- [ ] `horsegirl convert` on a `pie` file exits 1, and the message lists `flowchart`, `graph` and `sequenceDiagram`.
+- [x] `horsegirl convert` on a `pie` file exits 1, and the message lists `flowchart`, `graph` and `sequenceDiagram`.
 
 ## 2026-11-25
 
@@ -48,3 +50,11 @@ From item 0040: corpus/convert.py is a stand-in converter that writes corpus/hor
 ## 2026-11-26
 
 From 0165, dropped: two Mermaid nodes that share a label must stay two things after conversion. The stand-in corpus/convert.py merged them, which hid E0420 in 11 corpus files and cost two clean files (0031, 0207). Check the converted corpus for this case.
+
+## 2026-11-29
+
+scripts/task check exit 0 at 556662c (518 tests passed, 1 skipped). Criterion 1: horsegirl convert on each of the 239 files of corpus/flowcharts exited 0 (exit0=239 nonzero=0); test convert::the_corpus_is_what_convert_writes in crates/horsegirl/tests/cli.rs holds it. Criterion 2: horsegirl check --json on each converted file printed no error (files_with_error=0); the same test asserts it. The stand-in left 12 files refused (E0420 from merged labels, E0412 in 0036). Criterion 3: unit test mermaid::tests::two_nodes_labelled_true_are_two_things: 'A{x} -->|yes| T1[true]' and 'A --> T2[true]' give 'x -> true: yes' and 'x -> true T2', 3 things, 2 links. Criterion 5: horsegirl convert pie.mmd printed error[E0600] naming pie, flowchart, graph and sequenceDiagram, and exited 1; test convert::a_pie_chart_exits_1_and_names_what_convert_reads.
+
+## 2026-11-29
+
+Criterion 4 left unticked. corpus/convert.py is deleted, scripts/task no longer runs it, and corpus/horse is the output of horsegirl convert (the cli test fails on any difference), which examples/corpus.rs reads. The corpus example printed 'corpus: 212 of 239 files draw with zero overlaps and every link'; BASELINE is now 212, up from 205 on main. The criterion asks for 225 or more, the baseline at 34eca40. Main lowered it to 205 when the overlap detector began to report a label on a line that two links use (26 files have one now), so 225 is a layout target, not a convert target. A reviewer should decide whether to restate the criterion as 'BASELINE does not fall' and close the item.
