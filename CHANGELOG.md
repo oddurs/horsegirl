@@ -127,6 +127,10 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   is 363,408 bytes, not 2.2 MB. A label on a line that many links share no
   longer cuts the line of each of them. A test holds the size at 400,000 bytes
   or less.
+- `fmt` and the `N0101` fix keep the quotes on a name that holds a Mermaid
+  arrow word such as `==>`, `---`, `~~~`, `--x` or `--o`, as in
+  `"x ==> y" -> B`. Before, they removed the quotes, and check then refused
+  the line with E0010.
 - An arrow after a group, as in `Services { Orders } -> Postgres`, gives an E0001
   message that says a link cannot hold a group and to write the group on its own
   line. Before, the message said only that it could not read the arrow.

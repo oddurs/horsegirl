@@ -29,7 +29,8 @@ pub struct Converted {
 /// `E0600` when the first line of `source` is not `flowchart` or `graph`.
 pub fn convert(source: &str) -> Result<Converted, Diagnostic> {
     // A `\r` before a line end is space to Mermaid. A space of the same
-    // length keeps each span on the bytes of `source`.
+    // length keeps each span on the bytes of `source`. A `\r` that is left,
+    // as at the end of a file with no final line feed, is space to the reader.
     let source = &source.replace("\r\n", " \n");
     let header = header(source)?;
     let mut chart = Chart::new(blank(source, &header));
@@ -192,7 +193,7 @@ const SKIP_WORDS: [&str; 11] = [
 ];
 
 /// The characters that end a node id.
-const ID_STOP: &[u8] = b" \t\n;[](){}<>|&:\"'@";
+const ID_STOP: &[u8] = b" \t\r\n;[](){}<>|&:\"'@";
 
 /// What an arrow states, in horsegirl terms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -282,7 +283,7 @@ impl Chart {
 
     fn skip_space(&mut self, newlines: bool) {
         while let Some(b) = self.byte(self.pos) {
-            if b == b' ' || b == b'\t' || (newlines && b == b'\n') {
+            if b == b' ' || b == b'\t' || b == b'\r' || (newlines && b == b'\n') {
                 self.pos += 1;
             } else {
                 break;
@@ -1182,6 +1183,28 @@ mod tests {
     }
 
     #[test]
+    fn a_crlf_file_with_no_final_line_feed_converts_as_an_lf_file() {
+        let crlf = "graph TD\r\nB[Bee] --> C\r\nA --> B\r";
+        let converted = text(crlf);
+        assert_eq!(converted, text("graph TD\nB[Bee] --> C\nA --> B"));
+        assert_eq!(converted, "Bee -> C\nA -> Bee\n");
+        assert_eq!(lower(&parse(&converted).tree).things.len(), 3);
+    }
+
+    #[test]
+    fn a_lone_carriage_return_is_space() {
+        for source in [
+            "graph TD\n\rA --> B\n",
+            "graph TD\nA --> B\r \n",
+            "graph TD\nA\r-->B\n",
+            "graph TD\nA \r --> B\n",
+        ] {
+            assert_eq!(text(source), "A -> B\n", "{source:?}");
+            assert!(warnings(source).is_empty(), "{source:?}");
+        }
+    }
+
+    #[test]
     fn a_label_is_written_as_check_fixes_it() {
         // `fix` writes these two lines as `A -> B: yes` (BUG-193).
         for line in [
@@ -1204,6 +1227,24 @@ mod tests {
             text("graph TD\nA[Sensors: wind] -->|a, b| B[\"Done?\"]\n"),
             "\"Sensors: wind\" -> \"Done?\": \"a, b\"\n"
         );
+    }
+
+    #[test]
+    fn a_name_that_holds_a_mermaid_arrow_keeps_its_quotes() {
+        for (source, want) in [
+            ("A[\"x ==> y\"] --> B", "\"x ==> y\" -> B\n"),
+            ("A[\"a --- b\"] --> B", "\"a --- b\" -> B\n"),
+            ("A[\"a ~~~ b\"] --> B", "\"a ~~~ b\" -> B\n"),
+            (
+                "subgraph s1 [x ~~~ y]\nC --> D\nend",
+                "C -> D\n\n\"x ~~~ y\" { C, D }\n",
+            ),
+        ] {
+            let converted = text(&format!("graph TD\n{source}\n"));
+            assert_eq!(converted, want, "{source:?}");
+            let found = check(&converted);
+            assert!(found.is_empty(), "{source:?}: {found:?}");
+        }
     }
 
     #[test]

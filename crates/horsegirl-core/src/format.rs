@@ -23,7 +23,7 @@
 //! that states the same things. The formatter returns that file as it is, and
 //! [`unquotable_name`] gives the name.
 
-use crate::syntax::{Diagnostic, Element, Node, NodeKind, Token, TokenKind, parse};
+use crate::syntax::{Diagnostic, Element, Node, NodeKind, Token, TokenKind, foreign, parse};
 
 /// Prints `source` in its canonical form.
 ///
@@ -403,6 +403,8 @@ pub(crate) fn bare(text: &str) -> bool {
         // A bare name that ends in `?` at the end of a line gives W0111.
         && !text.ends_with('?')
         && !words.iter().any(|word| word.is_empty() || ["-x", "?"].contains(word))
+        // A Mermaid arrow such as `==>`, `---` or `~~~` reads as a second arrow.
+        && !words.iter().any(|word| foreign(word).is_some())
         // `show` and `story` start a line of their own.
         && !["show", "story"].contains(&words[0])
         && !header_text(text)

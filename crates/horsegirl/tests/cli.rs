@@ -1075,6 +1075,8 @@ fn the_reference_page_shows_what_suggest_prints_for_its_example() {
         page.contains(&format!("$ horsegirl suggest shop.horse\n{got}```")),
         "docs/reference.md does not show this output of `suggest`:\n{got}"
     );
+}
+
 mod convert {
     use super::{scratch, text};
     use std::path::{Path, PathBuf};

@@ -40,7 +40,7 @@ Port the line parser of `corpus/measure.py` to Rust as a module of `horsegirl-co
 - [x] `horsegirl convert` exits 0 for each of the 239 files in `corpus/flowcharts`.
 - [x] `horsegirl check` gives no error on any converted file.
 - [x] Two nodes labelled `true` in one flowchart become two things. A unit test holds this.
-- [ ] `corpus/convert.py` is deleted, and `examples/corpus.rs` reads the output of `convert`. BASELINE stays at 225 or more.
+- [x] `corpus/convert.py` is deleted, and `examples/corpus.rs` reads the output of `convert`. BASELINE stays at 225 or more.
 - [x] `horsegirl convert` on a `pie` file exits 1, and the message lists `flowchart`, `graph` and `sequenceDiagram`.
 
 ## 2026-11-25
@@ -62,3 +62,11 @@ Criterion 4 left unticked. corpus/convert.py is deleted, scripts/task no longer 
 ## 2026-11-29
 
 Review round 1. Fixed: a double quote is rewritten as ' inside names() before the uniqueness check; a CRLF line end is read as a space before the line end; a name that is its id now gets the id after it when E0412 flags it, and a name flagged again gets a number, so distinct() no longer stops with E0412 in the output. New unit tests a_crlf_file_converts_as_an_lf_file, two_labels_that_differ_only_in_a_double_quote_are_two_things and a_name_that_is_its_id_and_one_edit_from_another_carries_its_id failed on the previous code (3 failed, 14 passed) and pass now (17 passed). The cli test draw_reads_a_mermaid_file_by_its_extension now sends 'graph TD\nA -> B' to draw and asserts N0101 and no W0600. corpus/horse is unchanged; the corpus example printed 'corpus: 212 of 239 files draw with zero overlaps and every link (baseline 212)'. scripts/task check exited 0. Criterion 4 stays unticked: it asks for BASELINE 225 or more, and needs the owner to restate it.
+
+## 2026-11-29
+
+Round 2, after the rebase on main 7dab9ec: corpus/convert.py is gone (ls: No such file), and cargo run --release -p horsegirl --example corpus printed 'corpus: 229 of 239 files draw with zero overlaps and every link (baseline 229)' and 'files that check refuses to draw: 0'. BASELINE is 229.
+
+## 2026-11-29
+
+Round 2: a lone \r is space to the reader (ID_STOP, skip_space), so 'graph TD\r\nB[Bee] --> C\r\nA --> B\r' gives 3 things. bare() in format.rs and bare_is_safe() in the parser keep quotes on a name with a Mermaid arrow word (==>, ---, ~~~, --x, --o), so convert, fmt and the N0101 fix no longer write a line that check refuses with E0010. scripts/task check exited 0.

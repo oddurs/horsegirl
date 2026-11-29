@@ -2492,6 +2492,8 @@ fn bare_is_safe(text: &str) -> bool {
                 .contains(|c: char| c.is_whitespace() || c == '\u{feff}' || ",:{}@\";".contains(c))
             && !matches!(word, "?" | "-x")
             && !word.contains("->")
+            // A Mermaid arrow such as `==>`, `---` or `~~~` reads as a second arrow.
+            && foreign(word).is_none()
     });
     // A bare name that ends in `?` at the end of a line gives W0111, whose fix
     // makes the `?` a guess mark. The quotes keep the `?` in the name.
