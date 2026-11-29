@@ -54,7 +54,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 31 done · due 2027-03-31
+`··········` 0% · 0 of 30 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -88,7 +88,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0185`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0185-show-of-names-a-story-that-exists-and-a-story-keeps-the-right-fix-for-a-colon.md) show of names a story that exists, and a story keeps the right fix for a colon <sup>feature · p0 · model</sup>
 - [ ] [`SPIKE-186`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-186-what-does-the-scene-hold-for-steps-lifelines-and-lanes-and-is-it-one-solver-or-two.md) What does the scene hold for steps, lifelines and lanes, and is it one solver or two? <sup>spike · p0 · layout</sup>
 - [ ] [`0195`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0195-read-mermaid-sequence-diagrams-into-a-story.md) Read Mermaid sequence diagrams into a story <sup>feature · p1 · interop</sup>
-- [ ] [`0142`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0142-say-what-to-do-with-mermaid-arrows-that-horsegirl-has-no-form-for.md) Say what to do with Mermaid arrows that horsegirl has no form for <sup>feature · p2 · language</sup>
 
 ## v0.3 — Canter
 
