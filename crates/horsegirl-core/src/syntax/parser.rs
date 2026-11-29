@@ -530,7 +530,7 @@ impl<'s> Parser<'s> {
                         // the good lines after it.
                         Some(TokenKind::Open) if self.opens_block(start) => {
                             if depth < MAX_DEPTH {
-                                self.block(depth, &mut children);
+                                self.block_nested(depth, &mut children);
                             } else {
                                 self.skip_block(&mut children);
                             }
@@ -749,7 +749,7 @@ impl<'s> Parser<'s> {
             Some(TokenKind::Open) => {
                 wrap(into, 0, NodeKind::Names);
                 self.spaces(into);
-                self.open(depth, into)?;
+                self.open_nested(depth, into)?;
                 Ok(NodeKind::Things)
             }
             Some(TokenKind::Colon) => Err(self.colon_outside_braces(&entries)),
@@ -2100,6 +2100,21 @@ impl<'s> Parser<'s> {
         self.in_story = outer;
         opened?;
         Ok(NodeKind::Story)
+    }
+
+    /// Reads the block of a thing or a group. W0012 says such a block states
+    /// what it states outside a story, so the story fix must not reach into it.
+    fn open_nested(&mut self, depth: usize, into: &mut Children<'s>) -> Result<(), Diagnostic> {
+        let outer = std::mem::replace(&mut self.in_story, false);
+        let opened = self.open(depth, into);
+        self.in_story = outer;
+        opened
+    }
+
+    fn block_nested(&mut self, depth: usize, into: &mut Children<'s>) {
+        let outer = std::mem::replace(&mut self.in_story, false);
+        self.block(depth, into);
+        self.in_story = outer;
     }
 
     /// Reads a block, unless the braces are too deep.

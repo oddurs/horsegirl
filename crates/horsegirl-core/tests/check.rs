@@ -1403,6 +1403,14 @@ fn the_fix_for_a_colon_in_a_story_quotes_the_left_side_of_the_link() {
         "story s {\n  \"Sensors: wind\", Pumps: oil -> Hub\n}\n"
     );
     assert_eq!(
+        fixed("story s {\n  A -> B\n  Hub {\n    note: wind -> Hub\n  }\n}\n"),
+        "story s {\n  A -> B\n  Hub {\n    note: \"wind -> Hub\"\n  }\n}\n"
+    );
+    assert_eq!(
+        fixed("story s {\n  A -> B\n  group g {\n    note: wind -> Hub\n  }\n}\n"),
+        "story s {\n  A -> B\n  group g {\n    note: \"wind -> Hub\"\n  }\n}\n"
+    );
+    assert_eq!(
         fixed("group {\n  Sensors: wind -> Hub\n}\n"),
         "group {\n  Sensors: \"wind -> Hub\"\n}\n"
     );
