@@ -320,6 +320,30 @@ fn two_links_with_no_end_in_common_do_not_lie_on_each_other() {
     assert_eq!(found(vec![first, after]), []);
 }
 
+// From item 0147: `a -> b` and `b -> a` on one line read as one link, and a
+// label on that line names neither of them.
+#[test]
+fn two_links_between_the_same_two_things_do_not_lie_on_each_other() {
+    let there = link("a", "b", &[(60.0, 18.0), (200.0, 18.0)]);
+    let back = link("b", "a", &[(200.0, 18.0), (60.0, 18.0)]);
+    assert_eq!(found(vec![there.clone(), back]), [(Kind::Links, 0, 1)]);
+    let again = link("a", "b", &[(60.0, 18.0), (130.0, 18.0), (130.0, 30.0)]);
+    assert_eq!(found(vec![there.clone(), again]), [(Kind::Links, 0, 1)]);
+    let apart = link("b", "a", &[(200.0, 24.0), (60.0, 24.0)]);
+    assert_eq!(found(vec![there.clone(), apart]), []);
+    let scene = Scene {
+        width: 300.0,
+        height: 100.0,
+        font_size: 12.0,
+        colour: None,
+        shapes: vec![there, link("b", "a", &[(200.0, 18.0), (60.0, 18.0)])],
+    };
+    assert_eq!(
+        overlaps(&scene)[0].describe(&scene),
+        "link `a -> b` lies on link `b -> a`"
+    );
+}
+
 #[test]
 fn a_collision_reads_as_a_sentence_with_both_names() {
     let scene = Scene {
