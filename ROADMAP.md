@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 40 done
+`··········` 0% · 0 of 41 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -56,10 +56,11 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`0217`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0217-convert-is-an-mcp-tool-and-a-function-of-the-npm-package.md) convert is an MCP tool and a function of the npm package <sup>feature · p2 · interop</sup>
 - [ ] [`BUG-222`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-222-a-command-whose-reader-closes-the-pipe-exits-quietly.md) A command whose reader closes the pipe exits quietly <sup>bug · p2 · cli</sup>
 - [ ] [`0223`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0223-the-mcp-draw-tool-and-the-npm-package-write-mermaid.md) The MCP draw tool and the npm package write Mermaid <sup>feature · p2 · interop</sup>
+- [ ] [`BUG-227`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-227-a-report-of-many-diagnostics-on-one-long-line-stays-small.md) A report of many diagnostics on one long line stays small <sup>bug · p2 · cli</sup>
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 25 done · due 2027-03-31
+`··········` 0% · 0 of 24 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -85,7 +86,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0215`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0215-the-layered-layout-takes-pinned-ranks-and-lanes.md) The layered layout takes pinned ranks and lanes <sup>feature · p0 · layout</sup>
 - [ ] [`BUG-218`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-218-the-svg-draws-a-shared-part-of-a-line-once-when-a-label-cuts-it.md) The SVG draws a shared part of a line once when a label cuts it <sup>bug · p2 · render</sup>
 - [ ] [`0219`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0219-a-lanes-picture-of-a-long-story-stays-within-a-width-budget.md) A lanes picture of a long story stays within a width budget <sup>feature · p2 · lens</sup>
-- [ ] [`BUG-220`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-220-the-mermaid-reader-drops-or-misreads-seven-kinds-of-input.md) The Mermaid reader drops or misreads seven kinds of input <sup>bug · p1 · interop</sup>
 - [ ] [`BUG-221`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-221-convert-o-writes-over-its-input-through-a-hard-link.md) convert -o writes over its input through a hard link <sup>bug · p1 · cli</sup>
 - [ ] [`BUG-224`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-224-the-default-fuzz-round-finishes-in-under-15-seconds-in-a-debug-build.md) The default fuzz round finishes in under 15 seconds in a debug build <sup>bug · p1 · language</sup>
 
