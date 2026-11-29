@@ -5,7 +5,7 @@
 //! draws text through [`texts`].
 
 use crate::diagnostic::Diagnostic;
-use crate::lens::{self, Lens};
+use crate::lens::{self, Lens, Solver};
 use crate::model::{Model, Show, lower};
 use crate::scene::{Scene, Unit};
 use crate::svg;
@@ -50,7 +50,7 @@ pub fn pictures(source: &str, title: &str, theme: &Theme) -> Result<Vec<Picture>
 /// # Errors
 ///
 /// E0302, as [`pictures`], and for a lens that draws in px only, such as
-/// `sequence`. E0306: a picture is wider than `options.width`.
+/// `sequence` and `lanes`. E0306: a picture is wider than `options.width`.
 /// Its message names the width and the limit, and no picture is given.
 pub fn texts(
     source: &str,
@@ -60,11 +60,20 @@ pub fn texts(
     let mut texts = Vec::new();
     for (label, show, lens) in shows(&model)? {
         if !lens.draws_cells() {
+            // Mermaid has a sequence diagram, and no form for lanes.
+            let (forms, instead) = if lens.solver == Solver::Sequence {
+                (
+                    "as SVG and as Mermaid",
+                    "without `--to text`, or with `--to mermaid`",
+                )
+            } else {
+                ("as SVG only", "without `--to text`")
+            };
             return Err(Diagnostic {
                 code: "E0302",
                 span: show.map_or(0..0, |show| show.span.clone()),
                 message: format!(
-                    "`show {}` draws as SVG and as Mermaid, and not as text. Draw it without `--to text`, or with `--to mermaid`.",
+                    "`show {}` draws {forms}, and not as text. Draw it {instead}.",
                     lens.name
                 ),
                 fix: None,

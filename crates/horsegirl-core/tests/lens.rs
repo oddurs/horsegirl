@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 
 use horsegirl_core::check::check;
 use horsegirl_core::layout::{Graph, sequence};
-use horsegirl_core::lens::{self, Channel, Dial, FLOW, Field, Lens, Need, SEQUENCE, Solver};
+use horsegirl_core::lens::{self, Channel, Dial, FLOW, Field, LANES, Lens, Need, SEQUENCE, Solver};
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::overlap::overlaps;
 use horsegirl_core::picture::{self, pictures};
@@ -515,7 +515,8 @@ fn suggest_gives_one_state_for_each_lens_of_the_card() {
     assert_eq!(found[1].state, State::Missing(vec![Need::Story]));
     let with_story = suggest(&model("A -> B\nstory s {\n  A -> B\n}\n"));
     assert_eq!(with_story[1].state, State::Drawn);
-    assert_eq!(with_story[2].state, State::NotDrawn);
+    assert_eq!(with_story[2].state, State::Drawn);
+    assert_eq!(with_story[3].state, State::NotDrawn);
 }
 
 // 0073: `where field is value` selects the things that state the fact.
@@ -947,4 +948,249 @@ fn a_sequence_does_not_draw_as_text() {
     let error = picture::texts(source, horsegirl_core::terminal::Options::default()).unwrap_err();
     assert_eq!(error.code, "E0302");
     assert!(error.message.contains("--to mermaid"), "{}", error.message);
+}
+
+// LENS-58: lanes draws a story with a lane for each owner and a box for each
+// step.
+
+/// The story `fan`: `A -> B` three times, then `B -> A` three times, with A
+/// and B in two lanes. Three steps leave the first box of A, and three leave
+/// the last box of B.
+const FAN: &str = include_str!("stories/fan.horse");
+
+/// The one picture of `source` with the line `show lanes of <story>`.
+fn lanes_of(source: &str, story: &str) -> Scene {
+    let source = format!("{source}\nshow lanes of {story}\n");
+    let [scene] = shown(&source).try_into().unwrap();
+    scene
+}
+
+fn checkout_lanes() -> Scene {
+    let source = CHECKOUT.replace("show flow", "show lanes of checkout");
+    assert!(check(&source).is_empty(), "{:?}", check(&source));
+    let [scene] = shown(&source).try_into().unwrap();
+    scene
+}
+
+fn of_role(scene: &Scene, role: Role) -> Vec<&Shape> {
+    scene.shapes.iter().filter(|s| s.role == role).collect()
+}
+
+/// Whether the level or upright part from `a` to `b` passes through the
+/// inside of `rect`. A part along a border is not inside.
+fn through(a: Point, b: Point, rect: &scene::Rect) -> bool {
+    const SLACK: f64 = 0.01;
+    let (left, right) = (a.x.min(b.x), a.x.max(b.x));
+    let (top, bottom) = (a.y.min(b.y), a.y.max(b.y));
+    left < rect.x + rect.width - SLACK
+        && rect.x + SLACK < right.max(left + 2.0 * SLACK)
+        && top < rect.y + rect.height - SLACK
+        && rect.y + SLACK < bottom.max(top + 2.0 * SLACK)
+}
+
+#[test]
+fn the_lanes_lens_is_declared_as_dials() {
+    assert_eq!(LANES.solver, Solver::Layered);
+    let dials: Vec<String> = LANES.dials.iter().map(ToString::to_string).collect();
+    assert_eq!(dials, ["x: step", "y: owner"]);
+    assert_eq!(LANES.needs, [Need::Story]);
+    assert_eq!(lens::find("lanes"), Some(&LANES));
+    assert!(LANES.pins_steps() && !LANES.draws_cells());
+    assert!(REFERENCE.contains(
+        "| `lanes` | Where the handoffs between owners are. | `x: step`, `y: owner` | story | layered |"
+    ));
+}
+
+#[test]
+fn show_lanes_of_checkout_draws_five_lanes_in_story_order_with_no_overlap() {
+    let scene = checkout_lanes();
+    assert_eq!(
+        names(&scene, Role::Lane),
+        ["Apps", "Platform", "Commerce", "Growth", "External"]
+    );
+    let lanes = of_role(&scene, Role::Lane);
+    for pair in lanes.windows(2) {
+        let (upper, lower) = (pair[0].rect, pair[1].rect);
+        assert!(upper.y + upper.height <= lower.y, "{lanes:?}");
+    }
+    let count = |role: Role| of_role(&scene, role).len();
+    assert_eq!([Role::Thing, Role::Link].map(count), [8, 7]);
+    assert_eq!(overlaps(&scene), []);
+    assert_eq!(scene.story.as_deref(), Some("checkout"));
+    assert_eq!(scene.colour.as_deref(), Some("owner"));
+}
+
+#[test]
+fn each_step_label_starts_with_its_number_and_each_box_has_the_step_that_reaches_it() {
+    let scene = checkout_lanes();
+    let labels: Vec<(usize, &str)> = of_role(&scene, Role::Label)
+        .into_iter()
+        .filter_map(|s| Some((s.step?.number, s.text.as_str())))
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            (1, "1. POST /checkout"),
+            (2, "2. create"),
+            (3, "3. charge"),
+            (4, "4. save"),
+            (5, "5. paid"),
+            (6, "6. publish"),
+            (7, "7. send"),
+        ]
+    );
+    let boxes: Vec<(&str, Option<usize>)> = of_role(&scene, Role::Thing)
+        .into_iter()
+        .map(|s| (s.of[0].as_str(), s.step.map(|step| step.number)))
+        .collect();
+    assert_eq!(
+        boxes,
+        [
+            ("Web app", None),
+            ("API gateway", Some(1)),
+            ("Orders", Some(2)),
+            ("Payments", Some(3)),
+            ("Postgres", Some(4)),
+            ("Notify", Some(5)),
+            ("Events", Some(6)),
+            ("Email provider", Some(7)),
+        ]
+    );
+    // Each step ends on the box that has its number.
+    for link in of_role(&scene, Role::Link) {
+        let number = link.step.unwrap().number;
+        let end = *link.points.last().unwrap();
+        let target = of_role(&scene, Role::Thing)
+            .into_iter()
+            .find(|s| s.step.map(|step| step.number) == Some(number))
+            .unwrap();
+        let r = target.rect;
+        assert!(
+            (end.x - r.x).abs() < 0.01 && r.y <= end.y && end.y <= r.y + r.height,
+            "step {number} ends at {end:?}, its box is {r:?}"
+        );
+        assert_eq!(link.of[1], target.of[0]);
+    }
+}
+
+#[test]
+fn sign_in_draws_a_box_for_each_step_and_every_step_runs_to_the_right() {
+    let scene = lanes_of(SIGN_IN, "sign in");
+    let boxes = names(&scene, Role::Thing);
+    assert_eq!(boxes.len(), 12, "{boxes:?}");
+    assert_eq!(boxes.iter().filter(|name| *name == "Auth").count(), 6);
+    let links = of_role(&scene, Role::Link);
+    assert_eq!(links.len(), 11);
+    for link in links {
+        let (start, end) = (link.points[0], *link.points.last().unwrap());
+        assert!(
+            end.x > start.x,
+            "{:?} runs from {start:?} to {end:?}",
+            link.of
+        );
+    }
+    assert_eq!(overlaps(&scene), []);
+}
+
+// SPIKE-186 found 6 `Links` overlaps here: the steps that leave one box
+// shared one line.
+#[test]
+fn steps_that_leave_one_box_do_not_share_a_line() {
+    let scene = lanes_of(FAN, "fan");
+    assert_eq!(collisions(&scene), Vec::<String>::new());
+    let links = of_role(&scene, Role::Link);
+    for label in of_role(&scene, Role::Label) {
+        let Some(own) = label.step else {
+            continue;
+        };
+        for link in links.iter().filter(|link| link.step != Some(own)) {
+            for part in link.points.windows(2) {
+                assert!(
+                    !through(part[0], part[1], &label.rect),
+                    "label `{}` lies on the line of step {}",
+                    label.text,
+                    link.step.unwrap().number
+                );
+            }
+        }
+    }
+    // Steps 1 to 3 leave the first box of A, and steps 4 to 6 the last box
+    // of B, each at a height of its own: at least 4 px, the distance at
+    // which two lines read as one, from each other.
+    let starts: Vec<f64> = links.iter().map(|link| link.points[0].y).collect();
+    for fan in [&starts[..3], &starts[3..]] {
+        for (index, a) in fan.iter().enumerate() {
+            for b in &fan[index + 1..] {
+                assert!((a - b).abs() >= 4.0, "{starts:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_lanes_of_a_story_give_the_same_bytes_on_each_run() {
+    let checkout = CHECKOUT.replace("show flow", "");
+    for (source, story) in [
+        (&checkout[..], "checkout"),
+        (SIGN_IN, "sign in"),
+        (FAN, "fan"),
+    ] {
+        assert_eq!(
+            lanes_of(source, story).to_json(),
+            lanes_of(source, story).to_json()
+        );
+    }
+}
+
+#[test]
+fn lanes_in_a_file_with_no_story_says_to_write_one() {
+    let found = check("A -> B\nshow lanes\n");
+    let codes: Vec<&str> = found.iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["E0301"], "{found:?}");
+    assert!(
+        found[0].message.contains("`story <name> { ... }`"),
+        "{}",
+        found[0].message
+    );
+}
+
+#[test]
+fn a_thing_of_the_story_with_no_owner_gives_w0221_and_the_lane_no_owner() {
+    let source = "A { owner: X }\nstory s {\n  A -> B\n  B -> C\n}\nshow lanes of s\n";
+    let found = check(source);
+    let codes: Vec<&str> = found.iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["W0221"], "{found:?}");
+    let message = &found[0].message;
+    assert!(
+        message.contains("`B`, `C`") && message.contains("`no owner`"),
+        "{message}"
+    );
+    let [scene] = shown(source).try_into().unwrap();
+    assert_eq!(names(&scene, Role::Lane), ["X", "no owner"]);
+    assert_eq!(overlaps(&scene), []);
+    // A flow of the same file draws no lane, so it gets no warning.
+    let flow = source.replace("show lanes of s", "show flow");
+    assert!(check(&flow).is_empty(), "{:?}", check(&flow));
+}
+
+#[test]
+fn lanes_do_not_draw_as_text() {
+    let source = "story s {\n  A -> B\n}\nshow lanes of s\n";
+    let error = picture::texts(source, horsegirl_core::terminal::Options::default()).unwrap_err();
+    assert_eq!(error.code, "E0302");
+    assert!(
+        error.message.contains("as SVG only") && !error.message.contains("mermaid"),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn a_step_from_a_group_to_its_part_gives_no_w0110_in_lanes() {
+    let source = "G { X { owner: O } }\nA, G { owner: P }\nstory s {\n  A -> G\n  G -> X\n}\nshow lanes of s\n";
+    let codes: Vec<&str> = check(source).iter().map(|d| d.code).collect();
+    assert_eq!(codes, Vec::<&str>::new());
+    let [scene] = shown(source).try_into().unwrap();
+    assert_eq!(names(&scene, Role::Link), ["A -> G", "G -> X"]);
+    assert_eq!(names(&scene, Role::Group), Vec::<String>::new());
 }

@@ -110,7 +110,11 @@ pub(super) fn route(
     for (step, &(from, _)) in net.steps.iter().enumerate() {
         by_rank[net.items[from].rank].push(step);
     }
-    let (leave, arrive, partners) = lanes(net, centres, labels, loops);
+    let (leave, arrive, partners) = if net.lanes {
+        fans(net, centres, labels)
+    } else {
+        lanes(net, centres, labels, loops)
+    };
     for (into, by) in routes.into.iter_mut().zip(&arrive) {
         *into += by;
     }
@@ -385,6 +389,56 @@ fn lanes(
         }
     }
     (leave, arrive, partners)
+}
+
+/// [`lanes`] for a pinned graph. Each link of a pinned graph reaches a box
+/// of its own, so no two links share both ends. But a box can start several
+/// links, as when a story calls `A -> B` three times: those links would
+/// leave on one line and share one trunk, and the reader could not tell
+/// them apart, nor which line a label names. So each link that leaves a box
+/// with others leaves at a height of its own, and so has a trunk of its own.
+///
+/// The link whose next item is lowest leaves lowest. Two links that turn
+/// the same way then do not cross: [`tracks`] stands the one on the inside
+/// of the turn nearer the box. The heights are [`Spacing::bend_gap`] apart,
+/// or as far as a label keeps from a line if that is more, and stay
+/// [`Spacing::close`] inside the box. They are spread evenly round the
+/// middle of the box, but a link whose next item is level with the box
+/// keeps the middle.
+fn fans(
+    net: &Net,
+    centres: &[f64],
+    labels: &[Option<Size>],
+) -> (Vec<f64>, Vec<f64>, Vec<Option<usize>>) {
+    let mut by_box: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (link, path) in net.paths.iter().enumerate() {
+        if let [first, _, ..] = path.as_slice() {
+            by_box.entry(*first).or_default().push(link);
+        }
+    }
+    let count = net.steps.len();
+    let mut leave = vec![0.0; count];
+    for (&item, links) in by_box.iter_mut().filter(|(_, links)| links.len() > 1) {
+        let onward = |link: usize| centres[net.paths[link][1]];
+        links.sort_by(|&a, &b| onward(a).total_cmp(&onward(b)).then(a.cmp(&b)));
+        let tallest = links
+            .iter()
+            .filter_map(|&link| labels[net.first_steps[link]])
+            .map(|size| size.height / 2.0 + net.spacing.line_space)
+            .fold(net.spacing.bend_gap, f64::max);
+        let reach = net.items[item].height / 2.0 - net.spacing.close;
+        // A link whose next item is level with the box keeps the middle, so
+        // that its line stays straight.
+        let level = links
+            .iter()
+            .position(|&link| (onward(link) - centres[item]).abs() < net.spacing.close);
+        let middle = level.map_or(real(links.len() - 1) / 2.0, real);
+        let unit = tallest.min(reach / middle.max(real(links.len() - 1) - middle));
+        for (at, &link) in links.iter().enumerate() {
+            leave[net.first_steps[link]] = (real(at) - middle) * unit;
+        }
+    }
+    (leave, vec![0.0; count], vec![None; count])
 }
 
 /// Each step that joins the line of a label that found no place off every

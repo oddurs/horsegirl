@@ -74,11 +74,11 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "E0301",
-        summary: "A `show` line picks a lens that needs facts the file does not state, such as `show flow` in a file with no link, or `show sequence` in a file with no story or of a story with no step. The message names the missing facts.",
+        summary: "A `show` line picks a lens that needs facts the file does not state, such as `show flow` in a file with no link, or `show sequence` or `show lanes` in a file with no story or of a story with no step. The message names the missing facts.",
     },
     Code {
         code: "E0302",
-        summary: "A `show` line names a lens of the language card that this version does not draw, so `draw` gives no picture. The message names the lenses this version draws. `draw --to text` gives it for `show sequence` too, because the sequence draws in pixels only.",
+        summary: "A `show` line names a lens of the language card that this version does not draw, so `draw` gives no picture. The message names the lenses this version draws. `draw --to text` gives it for `show sequence` and `show lanes` too, because they draw in pixels only.",
     },
     Code {
         code: "E0303",
@@ -150,7 +150,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "W0110",
-        summary: "A link joins a group to itself or to a thing inside it, at any depth. A picture draws a group as a box around its parts, so the flow lens leaves the link out. A link between a group and a thing outside it is drawn, and meets the border of the group box. The sequence lens draws a group as a column and draws the link, so a file whose `show` lines all pick `sequence` gets no warning.",
+        summary: "A link joins a group to itself or to a thing inside it, at any depth. A picture draws a group as a box around its parts, so the flow lens leaves the link out. A link between a group and a thing outside it is drawn, and meets the border of the group box. The sequence and the lanes lens draw a group as a box like any other thing and draw the link, so a file whose `show` lines all pick `sequence` or `lanes` gets no warning.",
     },
     Code {
         code: "W0111",
@@ -159,6 +159,10 @@ pub const CATALOGUE: &[Code] = &[
     Code {
         code: "W0112",
         summary: "A line uses a Mermaid arrow that horsegirl has no form for: `<->` and `<-->` (an arrowhead at both ends), `-.->` (dotted), `==>` (thick), `---` (no arrowhead), `--x` (a cross), `--o` (a circle) and `~~~` (invisible). The line is read as a link from the names before the arrow to the names after it, with no rule. The message says what to write. The suggested fix writes two links for `<->` and `<-->`, and `->` for `-.->` and `==>`. A line with no arrowhead has no form, so it has no fix: the direction of the link is a guess.",
+    },
+    Code {
+        code: "W0221",
+        summary: "A thing in the story of a `show lanes` picture states no `owner`, so the picture puts it in the lane `no owner`. The warning lists each such thing once, at the `show` line. Add the fact in braces, as in `Payments { owner: Commerce }`.",
     },
     Code {
         code: "W0600",

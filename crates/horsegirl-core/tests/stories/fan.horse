@@ -1,0 +1,11 @@
+A { owner: X }
+B { owner: Y }
+
+story fan {
+  A -> B: one
+  A -> B: two
+  A -> B: three
+  B -> A: r3
+  B -> A: r2
+  B -> A: r1
+}

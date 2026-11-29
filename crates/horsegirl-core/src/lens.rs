@@ -10,7 +10,7 @@ use std::fmt;
 
 use crate::layout::{self, End, Graph, Group, Layout, Node};
 use crate::model::{Fact, Link, Model, Rule, Show, Step, Story, Thing, ThingId};
-use crate::scene::{self, Placement, Scene, Unit};
+use crate::scene::{self, Band, Occurrence, Placement, Routed, Scene, Unit};
 use crate::text::Style;
 
 /// A property of a picture that a field can set.
@@ -129,8 +129,27 @@ pub const SEQUENCE: Lens = Lens {
     budget: BUDGET,
 };
 
+/// The lanes lens: where the handoffs between owners are.
+pub const LANES: Lens = Lens {
+    name: "lanes",
+    question: "Where the handoffs between owners are.",
+    dials: &[
+        Dial {
+            channel: Channel::X,
+            field: Field::Step,
+        },
+        Dial {
+            channel: Channel::Y,
+            field: Field::Fact("owner"),
+        },
+    ],
+    needs: &[Need::Story],
+    solver: Solver::Layered,
+    budget: BUDGET,
+};
+
 /// Every lens that this version draws.
-pub const DRAWN: &[Lens] = &[FLOW, SEQUENCE];
+pub const DRAWN: &[Lens] = &[FLOW, SEQUENCE, LANES];
 
 /// The lens that `show <name>` picks, when this version draws it.
 #[must_use]
@@ -161,16 +180,20 @@ impl Lens {
     /// The first dial that the solver of this lens cannot show.
     #[must_use]
     pub fn unshown(&self) -> Option<Dial> {
-        // The layered solver ranks along x by the links, so x can show depth
-        // alone. The sequence solver puts the things of a story along x and
-        // its steps down y, and draws no group and no colour.
+        // The layered solver ranks along x by the links, so x can show depth.
+        // It can show the steps of a story too, when the lens pins each box
+        // to the rank of its step and each lane to a value of the fact on y.
+        // The sequence solver puts the things of a story along x and its
+        // steps down y, and draws no group and no colour.
+        let pins = self.pins_steps();
         let shown = |dial: &&Dial| match self.solver {
-            Solver::Layered => matches!(
-                (dial.channel, dial.field),
+            Solver::Layered => match (dial.channel, dial.field) {
                 (Channel::X, Field::Depth)
-                    | (Channel::Inside, Field::Group)
-                    | (Channel::Colour, Field::Fact(_))
-            ),
+                | (Channel::Inside, Field::Group)
+                | (Channel::Colour, Field::Fact(_)) => true,
+                (Channel::X, Field::Step) | (Channel::Y, Field::Fact(_)) => pins,
+                _ => false,
+            },
             Solver::Sequence => matches!(
                 (dial.channel, dial.field),
                 (Channel::X, Field::Thing) | (Channel::Y, Field::Step)
@@ -179,11 +202,20 @@ impl Lens {
         self.dials.iter().find(|dial| !shown(dial)).copied()
     }
 
+    /// Whether the lens binds x to the steps of a story, so that the layered
+    /// solver takes pinned ranks: a box for each step, in the rank of the
+    /// step, and a lane for each value of the fact on y.
+    #[must_use]
+    pub fn pins_steps(&self) -> bool {
+        self.field(Channel::X) == Some(Field::Step)
+    }
+
     /// Whether the solver of this lens places in character cells, so the text
-    /// backend can draw it. The sequence solver places in px only.
+    /// backend can draw it. The sequence solver and the lanes place in px
+    /// only.
     #[must_use]
     pub fn draws_cells(&self) -> bool {
-        self.solver == Solver::Layered
+        self.solver == Solver::Layered && !self.pins_steps()
     }
 
     /// The needs of this lens that `model` does not meet, in the order of
@@ -631,26 +663,34 @@ pub fn draw(model: &Model, lens: &Lens, depth: Option<usize>, style: Style) -> S
 /// backend, because a terminal is wide enough for the widest rank of a flow
 /// and not for the sum of its ranks (SPIKE-187).
 ///
-/// A lens of the sequence solver draws the first story of `model`, which
-/// [`shown`] leaves as the story that `of` names. A model with no story
-/// draws nothing.
+/// A lens of a story, such as sequence or lanes, draws the first story of
+/// `model`, which [`shown`] leaves as the story that `of` names. A model
+/// with no story draws nothing.
 ///
 /// # Panics
 ///
-/// When the solver of `lens` is the sequence solver and `unit` is cells.
-/// That solver places in px only, and [`Lens::draws_cells`] says so.
+/// When `lens` draws a story and `unit` is cells. Those pictures place in
+/// px only, and [`Lens::draws_cells`] says so.
 #[must_use]
 pub fn draw_in(model: &Model, lens: &Lens, depth: Option<usize>, unit: Unit) -> Scene {
-    let mut scene = match lens.solver {
-        Solver::Layered => layered(model, lens, depth, unit),
-        Solver::Sequence => {
-            let Unit::Px(style) = unit else {
-                panic!("the sequence solver places in px only");
-            };
-            sequence(model, style)
-        }
+    let px = |unit: Unit| match unit {
+        Unit::Px(style) => style,
+        Unit::Cell => panic!("the `{}` lens places in px only", lens.name),
     };
-    scene.colour = match lens.field(Channel::Colour) {
+    // A lane is coloured as the things of its owner are, so the fact on y
+    // picks the colour of a lanes picture.
+    let colour = match (lens.solver, lens.pins_steps()) {
+        (Solver::Layered, true) => lens.field(Channel::Y),
+        _ => lens.field(Channel::Colour),
+    };
+    let mut scene = match (lens.solver, colour) {
+        (Solver::Layered, Some(Field::Fact(key))) if lens.pins_steps() => {
+            lanes(model, key, px(unit))
+        }
+        (Solver::Layered, _) => layered(model, lens, depth, unit),
+        (Solver::Sequence, _) => sequence(model, px(unit)),
+    };
+    scene.colour = match colour {
         Some(Field::Fact(key)) => Some(key.to_owned()),
         _ => None,
     };
@@ -684,6 +724,123 @@ fn sequence(model: &Model, style: Style) -> Scene {
         layout::sequence::place(&flat, 0, style)
     };
     scene::build(&flat, &placement, style)
+}
+
+/// The lane of a thing that states no `key`, such as `no owner`.
+#[must_use]
+pub fn no_value(key: &str) -> String {
+    format!("no {key}")
+}
+
+/// The picture of the first story of `model` in lanes: a lane for each value
+/// of the fact `key`, from top to bottom in the order that the story first
+/// meets it, and a box for each step, in the rank of the step (SPIKE-186).
+///
+/// Rank 0 holds the source of the first step. Step `k`, from 1, runs from
+/// the latest box of its source to a new box of its target in rank `k`; a
+/// source with no box yet gets one in rank `k - 1`. So every step runs to
+/// the right, and a thing that the story reaches three times has three
+/// boxes. Each label starts with the number of its step, because a reader
+/// follows the numbers across the lanes.
+fn lanes(model: &Model, key: &str, style: Style) -> Scene {
+    let mut model = model.clone();
+    let Some(story) = model.stories.first_mut() else {
+        return scene::build(&model, &Placement::default(), style);
+    };
+    for (k, step) in story.steps.iter_mut().enumerate() {
+        step.label = Some(match &step.label {
+            Some(label) => format!("{}. {label}", k + 1),
+            None => format!("{}.", k + 1),
+        });
+    }
+    let model = &model;
+    let steps = &model.stories[0].steps;
+    // Each box: its thing, and the index of the step that reaches it, or
+    // `None` for the box of a source that no earlier step reached.
+    let mut boxes: Vec<(ThingId, Option<usize>, usize)> = Vec::new();
+    let mut links = Vec::with_capacity(steps.len());
+    let mut latest: Vec<Option<usize>> = vec![None; model.things.len()];
+    for (k, step) in steps.iter().enumerate() {
+        let link = &model.links[step.link];
+        let from = latest[link.from].unwrap_or_else(|| {
+            boxes.push((link.from, None, k));
+            boxes.len() - 1
+        });
+        latest[link.from] = Some(from);
+        boxes.push((link.to, Some(k), k + 1));
+        latest[link.to] = Some(boxes.len() - 1);
+        links.push((End::Node(from), End::Node(boxes.len() - 1)));
+    }
+    let value = |thing: ThingId| {
+        let facts = &model.things[thing].facts;
+        let fact = facts.iter().find(|fact| fact.key == key);
+        fact.map_or_else(|| no_value(key), |fact| fact.value.clone())
+    };
+    let mut values: Vec<String> = Vec::new();
+    for &(thing, _, _) in &boxes {
+        let value = value(thing);
+        if !values.contains(&value) {
+            values.push(value);
+        }
+    }
+    let unit = Unit::Px(style);
+    let graph = Graph {
+        nodes: boxes
+            .iter()
+            .map(|&(thing, _, _)| Node {
+                width: unit.measure(&model.things[thing].name).width + 2.0 * NAME_PAD,
+                height: BOX_HEIGHT,
+                group: values.iter().position(|v| *v == value(thing)),
+            })
+            .collect(),
+        groups: values
+            .iter()
+            .map(|value| Group {
+                parent: None,
+                width: unit.measure(value).width,
+            })
+            .collect(),
+        links,
+        labels: steps
+            .iter()
+            .map(|step| step.label.as_deref().map(|text| unit.measure(text)))
+            .collect(),
+        pin: Some(layout::Pin {
+            ranks: boxes.iter().map(|&(_, _, rank)| rank).collect(),
+        }),
+    };
+    let picture = layout::layout(&graph, &layout::Options::PIXELS, None);
+    let placement = Placement {
+        story: Some(0),
+        steps: picture
+            .paths
+            .iter()
+            .zip(&picture.labels)
+            .map(|(points, &label)| Routed {
+                points: points.clone(),
+                label,
+                reply: false,
+            })
+            .collect(),
+        // Every value names the lane of a box, so every lane has a box.
+        lanes: values
+            .iter()
+            .zip(&picture.groups)
+            .filter_map(|(owner, rect)| {
+                Some(Band {
+                    owner: owner.clone(),
+                    rect: (*rect)?,
+                })
+            })
+            .collect(),
+        occurrences: boxes
+            .iter()
+            .zip(&picture.nodes)
+            .map(|(&(thing, step, _), &rect)| Occurrence { thing, step, rect })
+            .collect(),
+        ..Placement::default()
+    };
+    scene::build(model, &placement, style)
 }
 
 impl fmt::Display for Channel {

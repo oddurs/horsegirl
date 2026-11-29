@@ -47,8 +47,10 @@ pub struct StoryRead {
     pub steps: usize,
     /// The steps that answer an open call.
     pub replies: usize,
-    /// The names of the head boxes, from left to right.
+    /// The names of the head boxes, from left to right. Empty for lanes.
     pub columns: Vec<String>,
+    /// The owner of each lane, from top to bottom. Empty for a sequence.
+    pub lanes: Vec<String>,
 }
 
 /// A link from a thing of one owner to a thing of another.
@@ -58,6 +60,8 @@ pub struct Handoff {
     pub to: String,
     pub from_owner: String,
     pub to_owner: String,
+    /// The number of the step that hands off, in a picture of a story.
+    pub step: Option<usize>,
 }
 
 /// Reads `scene` back.
@@ -71,34 +75,40 @@ pub struct Handoff {
 #[must_use]
 pub fn describe(scene: &Scene) -> Description {
     let count = |role: Role| scene.shapes.iter().filter(|s| s.role == role).count();
-    let links: Vec<(&str, &str)> = scene
+    let drawn: Vec<(&str, &str, Option<usize>)> = scene
         .shapes
         .iter()
         .filter(|s| s.role == Role::Link)
         .filter_map(|s| match s.of.as_slice() {
-            [from, to] => Some((from.as_str(), to.as_str())),
+            [from, to] => Some((from.as_str(), to.as_str(), s.step.map(|step| step.number))),
             _ => None,
         })
         .collect();
+    let links: Vec<(&str, &str)> = drawn.iter().map(|&(from, to, _)| (from, to)).collect();
+    // A lanes picture puts a thing with no owner in a lane of its own, so a
+    // step to it hands off too.
+    let lanes = scene.shapes.iter().any(|s| s.role == Role::Lane);
     let owner = |name: &str| {
         let shape = scene
             .shapes
             .iter()
             .find(|s| matches!(s.role, Role::Thing | Role::Group) && s.of == [name]);
         let facts = shape.into_iter().flat_map(|s| &s.facts);
-        facts
+        let stated = facts
             .filter(|fact| fact.key == "owner")
             .map(|fact| fact.value.clone())
-            .next()
+            .next();
+        stated.or_else(|| lanes.then(|| crate::lens::no_value("owner")))
     };
-    let handoffs = links
+    let handoffs = drawn
         .iter()
-        .filter_map(|&(from, to)| match (owner(from), owner(to)) {
+        .filter_map(|&(from, to, step)| match (owner(from), owner(to)) {
             (Some(from_owner), Some(to_owner)) if from_owner != to_owner => Some(Handoff {
                 from: from.to_owned(),
                 to: to.to_owned(),
                 from_owner,
                 to_owner,
+                step,
             }),
             _ => None,
         })
@@ -121,7 +131,8 @@ pub fn describe(scene: &Scene) -> Description {
     }
 }
 
-/// The story that `scene` draws: its steps, its replies and its columns.
+/// The story that `scene` draws: its steps, its replies, and its columns or
+/// its lanes.
 fn story(scene: &Scene, name: &str) -> StoryRead {
     let steps = scene
         .shapes
@@ -135,11 +146,24 @@ fn story(scene: &Scene, name: &str) -> StoryRead {
         .filter(|s| s.role == Role::Thing)
         .collect();
     heads.sort_by(|a, b| a.rect.x.total_cmp(&b.rect.x));
+    let lanes: Vec<String> = scene
+        .shapes
+        .iter()
+        .filter(|s| s.role == Role::Lane)
+        .filter_map(|s| s.of.first().cloned())
+        .collect();
+    // A lanes picture draws a box for each step, so its boxes are no columns.
+    let columns = if lanes.is_empty() {
+        heads.iter().filter_map(|s| s.of.first().cloned()).collect()
+    } else {
+        Vec::new()
+    };
     StoryRead {
         name: name.to_owned(),
         steps,
         replies,
-        columns: heads.iter().filter_map(|s| s.of.first().cloned()).collect(),
+        columns,
+        lanes,
     }
 }
 
@@ -383,6 +407,9 @@ impl Description {
     }
 
     fn story_text(&self, story: &StoryRead) -> String {
+        if !story.lanes.is_empty() {
+            return self.lanes_text(story);
+        }
         let columns: Vec<String> = story.columns.iter().map(|n| written(n)).collect();
         let mut out = format!(
             "Sequence of {}: {} between {}.\n",
@@ -403,6 +430,39 @@ impl Description {
             noun(story.replies, "activation bar", "activation bars")
         )
         .expect("a String takes any write");
+        self.size_text(&mut out);
+        out
+    }
+
+    /// A lanes picture: the steps, the owners and the handoffs between them,
+    /// each with the number of its step, so a reader finds it in the picture.
+    fn lanes_text(&self, story: &StoryRead) -> String {
+        let lanes: Vec<String> = story.lanes.iter().map(|n| written(n)).collect();
+        let mut out = format!(
+            "Lanes of {}: {} across {}. {}.\n",
+            written(&story.name),
+            noun(story.steps, "step", "steps"),
+            noun(story.lanes.len(), "owner", "owners"),
+            noun(self.handoffs.len(), "handoff", "handoffs"),
+        );
+        writeln!(out, "Lanes: {}.", lanes.join(", ")).expect("a String takes any write");
+        if !self.handoffs.is_empty() {
+            let each: Vec<String> = self
+                .handoffs
+                .iter()
+                .map(|h| {
+                    let number = h.step.map_or_else(String::new, |n| format!("{n}. "));
+                    format!(
+                        "{number}{} -> {} ({} to {})",
+                        written(&h.from),
+                        written(&h.to),
+                        written(&h.from_owner),
+                        written(&h.to_owner)
+                    )
+                })
+                .collect();
+            writeln!(out, "Handoffs: {}.", each.join(", ")).expect("a String takes any write");
+        }
         self.size_text(&mut out);
         out
     }
@@ -441,8 +501,12 @@ impl Description {
             .handoffs
             .iter()
             .map(|h| {
+                // A flow has no step, so its JSON keeps the fields it had.
+                let step = h
+                    .step
+                    .map_or_else(String::new, |n| format!(",\"step\":{n}"));
                 format!(
-                    "{{\"from\":{},\"to\":{},\"from_owner\":{},\"to_owner\":{}}}",
+                    "{{\"from\":{},\"to\":{},\"from_owner\":{},\"to_owner\":{}{step}}}",
                     json_string(&h.from),
                     json_string(&h.to),
                     json_string(&h.from_owner),
@@ -452,8 +516,14 @@ impl Description {
             .collect();
         // A flow keeps the fields it had before stories.
         let story = self.story.as_ref().map_or_else(String::new, |story| {
+            // A sequence keeps the fields it had before lanes.
+            let lanes = if story.lanes.is_empty() {
+                String::new()
+            } else {
+                format!(",\"lanes\":{}", strings(&story.lanes))
+            };
             format!(
-                ",\"story\":{{\"name\":{},\"steps\":{},\"replies\":{},\"columns\":{}}}",
+                ",\"story\":{{\"name\":{},\"steps\":{},\"replies\":{},\"columns\":{}{lanes}}}",
                 json_string(&story.name),
                 story.steps,
                 story.replies,

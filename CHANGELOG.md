@@ -7,6 +7,21 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `show lanes of S` draws the story `S` in lanes: a band for each `owner`,
+  from top to bottom in the order that the story first meets it, and a box
+  for each step, so every step runs to the right. Each step label starts
+  with its number, as in `1. POST /checkout`. Steps that leave one box leave
+  at heights of their own, so no two steps share a line. A thing of the
+  story with no `owner` goes in the lane `no owner`, and the new warning
+  `W0221` names it. `describe` reads lanes back as the steps, the owners and
+  each handoff with its step: `--json` and the MCP `describe` tool add
+  `story.lanes`, and a handoff in a picture of a story has `step`.
+  `show lanes` in a file with no story gives `E0301`, a `show lanes` line
+  with no `of` gives `E0303`, and `draw --to text` gives `E0302`. A link
+  between a group and its part gives no `W0110` when every `show` line picks
+  `sequence` or `lanes`. `suggest` lists `lanes` as drawn. In the library,
+  `lens::LANES`, `lens::no_value` and `Lens::pins_steps` are new.
+
 - `show sequence of S` draws the story `S` as a sequence. Each thing that a
   step names has a column, a box at the top and a lifeline, in the order of
   the file. Each step is an arrow on its own row. A step `B -> A` after an

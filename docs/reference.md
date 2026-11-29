@@ -120,7 +120,7 @@ show flow
 A link can start or end at a group, as in `Web app -> Services`. The picture
 draws it to the border of the group box. A link between a group and a thing
 inside it gives the warning `W0110`, and the flow picture leaves it out. The
-sequence lens draws such a link.
+sequence and the lanes lens draw such a link.
 
 ### Stories
 
@@ -184,14 +184,15 @@ show flow
 
 ### The `show` line
 
-`show` and a lens name pick the lens. This version draws `flow` and
-`sequence`. The card names `lanes`, `matrix`, `rings` and `seams` for later
+`show` and a lens name pick the lens. This version draws `flow`, `sequence`
+and `lanes`. The card names `matrix`, `rings` and `seams` for later
 versions. `draw` refuses a lens that it cannot draw with `E0302`, and names the
 lenses that it can. `show flow` needs at least one link, and `show sequence`
-needs a story with a step, or `check` gives `E0301`. `show sequence of S`
-draws the story `S`, and a `where` clause that keeps no step of it gives
-`E0304`. A `show sequence` line with no `of` gives `E0303`, with a fix that adds
-the first story of the file.
+and `show lanes` need a story with a step, or `check` gives `E0301`.
+`show sequence of S` draws the story `S`, and a `where` clause that keeps no
+step of it gives `E0304`. A `show sequence` or `show lanes` line with no `of`
+gives `E0303`, with a fix that adds the first story of the file.
+`show lanes of S` gives `W0221` when a thing of the story states no `owner`.
 
 Each `show` line gives one picture. A file with no `show` line draws as
 flow. [Lenses](lenses.md) states what the flow lens does.
@@ -379,8 +380,8 @@ $ horsegirl draw --to mermaid shop.horse
 horsegirl draw: wrote shop.mmd
 ```
 
-`--to text` draws the flow as text. A `show sequence` line gives `E0302` with
-`--to text`, because the sequence draws in pixels only. The text is for a
+`--to text` draws the flow as text. A `show sequence` or `show lanes` line
+gives `E0302` with `--to text`, because those pictures draw in pixels only. The text is for a
 terminal, a commit message or a
 code comment. The ranks run from top to bottom on a grid of character cells,
 because a terminal is wide enough for the widest rank of a flow and not for
@@ -542,6 +543,21 @@ Drawn size: 869.21 by 298.48 pixels.
 0 overlaps and 0 crossings.
 ```
 
+A lanes picture reads as its story too. The first line counts the steps, the
+owners and the handoffs. The next lines list the lanes from top to bottom,
+and each handoff with the number of its step. With `--json`, `story` also
+holds `lanes`, and each handoff holds its `step`. Here `checkout.horse` has
+the line `show lanes of checkout`:
+
+```text
+$ horsegirl describe checkout.horse
+Lanes of checkout: 7 steps across 5 owners. 6 handoffs.
+Lanes: Apps, Platform, Commerce, Growth, External.
+Handoffs: 1. Web app -> API gateway (Apps to Platform), 2. API gateway -> Orders (Platform to Commerce), 4. Orders -> Postgres (Commerce to Platform), 5. Payments -> Notify (Commerce to Growth), 6. Notify -> Events (Growth to Platform), 7. Events -> Email provider (Platform to External).
+Drawn size: 1288.7 by 496 pixels.
+0 overlaps and 0 crossings.
+```
+
 ### query
 
 `horsegirl query QUESTION [FILE]` answers a question about the paths and the
@@ -604,7 +620,7 @@ API gateway -> Postgres
 $ horsegirl suggest shop.horse
 flow: drawn. What depends on what.
 sequence: needs a story. Add one with `story <name> { ... }`. Who calls whom, in what order.
-lanes: needs a story. Add one with `story <name> { ... }`. Who does each step of a story.
+lanes: needs a story. Add one with `story <name> { ... }`. Where the handoffs between owners are.
 matrix: not drawn by this version. Which thing links to which.
 rings: not drawn by this version. What lies within n links of a thing.
 seams: not drawn by this version. Where links cross from one owner to another.
@@ -657,7 +673,7 @@ from it.
 | `E0012` | Move the story to the top level of the file, or write its links without the `story` line. |
 | `E0013` | Rename one of the stories, or write the links of both in one story. |
 | `E0300` | Write a lens that exists. The fix replaces a name that is one edit away. |
-| `E0301` | Add the facts that the lens needs: a link for `flow`, a story for `sequence`. Or remove the `show` line. |
+| `E0301` | Add the facts that the lens needs: a link for `flow`, a story for `sequence` and `lanes`. Or remove the `show` line. |
 | `E0302` | Change that `show` line to a lens that this version draws. The message names them. |
 | `E0303` | Write `of` and the name of a story that the file has. The message lists them. |
 | `E0304` | Write a field and a value that a thing in the file states. The message lists them. |
@@ -679,6 +695,7 @@ from it.
 | `W0110` | Link a thing outside the group to the group, or link two things inside it. The picture leaves the link out. |
 | `W0111` | Write a space before the `?` to mark a guess, or write the name in double quotes to keep the `?` in it. The suggested fix adds the space. `fix` does not apply it. |
 | `W0112` | Write `->` for a link. For `<->` write one link for each direction; the suggested fix does it. For `-.->` and `==>` the suggested fix writes `->`. A line with no arrowhead (`---`, `--o`, `~~~`) and a `--x` line have no fix: write `->` if the direction is true, or remove the line. Do not write `-x` for a cross. |
+| `W0221` | Add an `owner` in braces to each thing that the warning names, as in `Payments { owner: Commerce }`. |
 | `W0600` | Write the facts of the quoted Mermaid line in horsegirl by hand. |
 | `W0601` | Read the link that `convert` wrote. Turn it around when its direction is wrong. For `~~~`, write `->` when the two names are linked. |
 | `W0602` | Nothing in the file: it keeps the rule, the fact, the citation or the clause. Say it in words beside the Mermaid picture when its reader needs it. |

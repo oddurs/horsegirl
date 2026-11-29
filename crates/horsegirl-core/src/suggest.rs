@@ -28,7 +28,6 @@ pub struct Suggestion {
 /// The question and the needs of each lens on the card that this version does
 /// not draw. A drawn lens states its own, in [`lens::Lens`].
 const PLANNED: &[(&str, &str, &[Need])] = &[
-    ("lanes", "Who does each step of a story.", &[Need::Story]),
     ("matrix", "Which thing links to which.", &[]),
     ("rings", "What lies within n links of a thing.", &[]),
     ("seams", "Where links cross from one owner to another.", &[]),

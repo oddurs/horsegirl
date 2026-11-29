@@ -561,7 +561,7 @@
                   "type": "null"
                 }
               ],
-              "description": "The story that a sequence draws. Absent for a flow."
+              "description": "The story that a sequence or lanes picture draws. Absent for a flow."
             },
             "text": {
               "description": "The read-back as lines of text, as `horsegirl describe` prints it.",
@@ -680,6 +680,11 @@
             "from_owner": {
               "type": "string"
             },
+            "step": {
+              "description": "The number of the step that hands off. Absent for a flow.",
+              "minimum": 0,
+              "type": "integer"
+            },
             "to": {
               "type": "string"
             },
@@ -740,7 +745,14 @@
         "StoryRead": {
           "properties": {
             "columns": {
-              "description": "The names of the things, from the left column to the right.",
+              "description": "The names of the things, from the left column to the right. Empty for lanes.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "lanes": {
+              "description": "The owner of each lane, from top to bottom. Absent for a sequence.",
               "items": {
                 "type": "string"
               },

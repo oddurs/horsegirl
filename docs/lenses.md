@@ -12,6 +12,7 @@ This page lists each lens that this version draws. A test makes the table from
 | --- | --- | --- | --- | --- |
 | `flow` | What depends on what. | `x: depth`, `inside: group`, `colour: owner` | links | layered |
 | `sequence` | Who calls whom, in what order. | `x: thing`, `y: step` | story | sequence |
+| `lanes` | Where the handoffs between owners are. | `x: step`, `y: owner` | story | layered |
 <!-- lenses: end -->
 
 ## Channels and fields
@@ -138,3 +139,42 @@ of its things. A `show sequence`
 line must name its story with `of`: with no `of`, `check` gives `E0303` and a
 fix that adds the first story. The lens draws in pixels only, so
 `draw --to text` gives `E0302` for it.
+
+## lanes
+
+The lanes lens answers the question "where are the handoffs between owners".
+It draws one story. Each `owner` has a lane: a band across the picture. The
+lanes stand from top to bottom in the order that the story first meets each
+owner. Each step runs from left to right, so the picture reads along x in
+the order of the steps.
+
+```horsegirl
+Web app { owner: Apps }
+API gateway { owner: Platform }
+Orders { owner: Commerce }
+story checkout {
+  Web app -> API gateway: POST /checkout
+  API gateway -> Orders: create
+}
+show lanes of checkout
+```
+
+The lens draws a box for each step, not a box for each thing. The first box
+is the thing that the first step starts at. Step `k` runs from the latest box
+of its thing to a new box of the thing that it reaches, in column `k`. So a
+thing that the story reaches three times has three boxes, and no step runs
+back to the left. Each label starts with the number of its step, as in
+`1. POST /checkout`, so a reader can follow the steps from lane to lane.
+When several steps leave one box, each leaves at a height of its own, so no
+two steps share a line.
+
+A handoff between two lanes that are not neighbours crosses the lanes
+between them. That is no overlap. A thing with no `owner` goes in the lane
+`no owner`, and `check` gives `W0221`, which names each such thing. The lens
+draws no group. A step between a group and a thing inside it is drawn, so a
+file whose `show` lines all pick `lanes` gets no `W0110`.
+
+`show lanes` with no story in the file gives `E0301`. A `show lanes` line
+must name its story with `of`, as a `show sequence` line must. The lens
+draws in pixels only, so `draw --to text` gives `E0302` for it. A wide story
+gives a wide picture: the width grows with the steps.

@@ -478,7 +478,9 @@ fn a_tool_that_cannot_run_returns_is_error_with_the_reason() {
     let lens = &answers[0]["result"];
     assert_eq!(lens["isError"], true, "{lens}");
     let reason = lens["content"][0]["text"].as_str().unwrap();
-    assert!(reason.contains("`show matrix`") && reason.contains("It draws: flow, sequence."));
+    assert!(
+        reason.contains("`show matrix`") && reason.contains("It draws: flow, sequence, lanes.")
+    );
     let missing = &answers[1]["result"];
     assert_eq!(missing["isError"], true, "{missing}");
     assert!(
@@ -773,6 +775,21 @@ fn describe_returns_the_story_of_a_sequence() {
     let text = picture["text"].as_str().unwrap();
     assert!(
         text.starts_with("Sequence of checkout: 7 steps between 8 things.\nColumns: Web app,"),
+        "{text}"
+    );
+}
+
+#[test]
+fn describe_returns_the_lanes_and_the_step_of_each_handoff() {
+    let source = checkout().replace("show flow", "show lanes of checkout");
+    let (result, _) = described_as_on_the_command_line(&source);
+    let picture = &result["pictures"][0];
+    assert_eq!(picture["story"]["lanes"][0], "Apps");
+    assert_eq!(picture["story"]["columns"], json!([]));
+    assert_eq!(picture["handoffs"][2]["step"], 4);
+    let text = picture["text"].as_str().unwrap();
+    assert!(
+        text.starts_with("Lanes of checkout: 7 steps across 5 owners. 6 handoffs.\n"),
         "{text}"
     );
 }
