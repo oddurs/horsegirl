@@ -633,6 +633,24 @@ fn the_marker_id_is_the_same_for_the_same_input() {
     assert_eq!(head_ids(&checkout()), head_ids(&checkout()));
 }
 
+/// The id hashes the drawn picture, not the scene: a field of the scene that
+/// the backend does not draw must not move the id of every picture again.
+#[test]
+fn a_change_the_backend_does_not_draw_keeps_the_marker_id() {
+    let flow = scene(CHECKOUT);
+    let mut moved = flow.clone();
+    let link = moved
+        .shapes
+        .iter_mut()
+        .find(|shape| shape.role == Role::Link)
+        .unwrap();
+    link.rect.x += 1.0;
+    assert_ne!(format!("{flow:?}"), format!("{moved:?}"));
+    let (first, second) = (draw(&flow, "checkout"), draw(&moved, "checkout"));
+    assert_eq!(first, second, "the backend draws the points of a link");
+    assert_eq!(head_ids(&first).0.len(), 1);
+}
+
 fn at(x: f64, y: f64) -> Point {
     Point { x, y }
 }

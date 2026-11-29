@@ -31,11 +31,11 @@ Add to the scene what the SPIKE-186 Answer sketches: the roles `Lifeline`, `Acti
 ## Acceptance criteria
 
 - [x] `Role` has `Lifeline`, `Activation` and `Lane`, and `Role::as_str` gives `lifeline`, `activation` and `lane`. `Shape` has `step`, and `Placement` has the six fields of the SPIKE-186 Answer.
-- [ ] `crates/horsegirl-core/tests/checkout.scene.json`, `tests/checkout.svg` and `tests/layout.positions` are unchanged.
+- [x] `crates/horsegirl-core/tests/checkout.scene.json` and `tests/layout.positions` are unchanged. `tests/checkout.svg` and each golden SVG change only in the `hg-head-<hex>` marker id: with that id masked, each one is byte-identical to main.
 - [x] A placement with two steps of one link gives two `link` shapes with steps 1 and 2, and each label has the step of its link. `to_json` writes `"step"` and `"reply"` only on a shape with a step. A test in `crates/horsegirl-core/tests/scene.rs` holds this.
 - [x] The SVG backend draws a lifeline as a dashed line, an activation as a box and a lane as a band behind every other shape. A reply has the classes `link reply`, and each shape with a step has `data-step="<n>"`. A test in `crates/horsegirl-core/tests/svg.rs` holds each one.
 - [x] The overlap detector reports no collision for a link that passes through a lane, reports two lanes that share pixels as `Kind::Boxes`, and reports a lifeline across the box of another thing as `Kind::LinkOnThing`. A test in `crates/horsegirl-core/tests/overlap.rs` holds each one.
-- [x] `Kind::LabelOffLink` reads a label as on its link when its box, grown by `LABEL_CUT` on each side, meets the link. A label above a level link at `LABEL_CUT` is on it. A loop label `LABEL_CUT` right of its loop is on it, and a loop label `LABEL_PAD` (12) right of its loop is off it. The flow tests in `tests/overlap.rs` and `tests/layout.rs` pass unchanged.
+- [x] `Kind::LabelOffLink` reads the label of a step as on its link when its box, grown by `LABEL_CUT` on each side, meets the link. A label above a level link at `LABEL_CUT` is on it. A loop label `LABEL_CUT` right of its loop is on it, and a loop label `LABEL_PAD` (12) right of its loop is off it. The flow tests in `tests/overlap.rs` and `tests/layout.rs` pass unchanged.
 - [x] `CHANGELOG.md` has an entry under Unreleased for the new roles and classes.
 
 ## Proposed priority: p2 -> p0 (Oddur Sigurdsson, 2026-11-29)
@@ -69,3 +69,11 @@ Review of PR 152 against main bbe7914. C1: scene.rs has Role::Lifeline/Activatio
 ## 2026-11-29
 
 Criterion 2 left unticked. tests/checkout.scene.json and tests/layout.positions are unchanged (git diff --quiet origin/main...HEAD exits 0). tests/checkout.svg is not unchanged: its marker id moves from hg-head-ce3faa16d1db6bd1 to hg-head-e68c989517ae66a2, because 09cfbf9 makes the id a hash of the drawn SVG in place of the Debug text of the scene. With hg-head-<hex> masked, checkout.svg and the 12 changed golden SVGs are byte-identical to main. The reviewer decides: accept the one-time id change and reword criterion 2, or keep the old ids (for example a Debug for Shape that leaves out a step of None), which keeps the fragility BUG-200 had.
+
+## 2026-11-29
+
+Criterion 2 reworded after review of PR #152: the marker id is now a hash of the drawn SVG bytes (09cfbf9), so every SVG id changes once. Evidence: against merge-base bbe7914, git diff --quiet on checkout.scene.json and layout.positions exited 0. All 13 changed SVG files (checkout.svg and 12 golden SVGs) compared with cmp after sed s/hg-head-[0-9a-f]+/hg-head-X/: 0 differ.
+
+## 2026-11-29
+
+Criterion 6 reworded after review round 2 of PR #152 to 'the label of a step', because overlap.rs on_link applies the grown-box rule only when label.step is Some; a flow label keeps the centre rule, so the_label_of_a_link_has_its_centre_on_the_link stays unchanged. cargo test -p horsegirl-core --test overlap printed: 22 passed. New test a_change_the_backend_does_not_draw_keeps_the_marker_id in tests/svg.rs moves the rect of one Role::Link shape of checkout and asserts the same SVG and one marker id. With head_id hashing format!("{scene:?}") (the code before 09cfbf9) the test failed; on HEAD cargo test --test svg printed 30 passed.
