@@ -1113,3 +1113,35 @@ fn a_fact_in_a_story_is_a_warning_and_stays_a_fact() {
     let model = lower(&parse("story s {\n  A -> B\n  A { owner: X }\n}\n").tree);
     assert_eq!(model.owners(), ["X"]);
 }
+
+#[test]
+fn a_show_line_in_a_story_is_a_warning() {
+    let source = "story s {\n  A -> B\n  show flow\n}\n";
+    let diagnostics = check(source);
+    assert_eq!(codes(&diagnostics), ["W0012"]);
+    let (warning, text) = only(source, &diagnostics, "W0012");
+    assert_eq!(text, "show flow");
+    assert!(
+        warning.message.contains("is no link") && warning.message.contains("story `s`"),
+        "{}",
+        warning.message
+    );
+}
+
+#[test]
+fn a_line_in_a_nested_story_names_the_story_that_holds_it() {
+    let source = "story s {\n  A -> B\n  story t {\n    C { owner: X }\n    C -> D\n  }\n}\n";
+    let diagnostics = check(source);
+    assert_eq!(codes(&diagnostics), ["E0012", "W0012"]);
+    let (warning, text) = only(source, &diagnostics, "W0012");
+    assert_eq!(text, "C { owner: X }");
+    assert!(
+        warning.message.contains("story `s`") && !warning.message.contains("story `t`"),
+        "{}",
+        warning.message
+    );
+    // In the braces of a group, a nested story holds no story, so its lines
+    // give no W0012.
+    let source = "X -> G\nG {\n  story t {\n    A { owner: X }\n    A -> B\n  }\n}\n";
+    assert_eq!(codes(&check(source)), ["E0012"]);
+}

@@ -4,7 +4,8 @@
 //! error from the parser. The checks read the model and report a typo, a thing
 //! with no link, a part that the model leaves out of a group, a link that
 //! breaks a `-x` rule, a link between a group and what it holds, a guess, an unknown lens and a lens whose facts the
-//! file does not state.
+//! file does not state. They also report a story that is not at the top level,
+//! two stories with one name and a line in a story that is not a link.
 
 use crate::diagnostic::{Confidence, Diagnostic, Edit, Fix, Fixed, LineIndex, apply_safe};
 use crate::lens::Need;
@@ -577,13 +578,16 @@ fn story_lines_in<'a>(node: &'a Node<'a>, holder: Holder<'a>, found: &mut Vec<Di
         Element::Token(_) => None,
     }) {
         let inner = match line.kind {
-            NodeKind::Story => {
-                if let Some(diagnostic) = nested_story(line, holder) {
+            NodeKind::Story => match nested_story(line, holder) {
+                // A story that is not at the top level is no story, so its
+                // lines belong to what holds it.
+                Some(diagnostic) => {
                     found.push(diagnostic);
+                    holder
                 }
-                Holder::Story(line)
-            }
-            NodeKind::Things | NodeKind::Facts | NodeKind::Rule => {
+                None => Holder::Story(line),
+            },
+            NodeKind::Things | NodeKind::Facts | NodeKind::Rule | NodeKind::Show => {
                 if let Holder::Story(story) = holder
                     && let Some(diagnostic) = not_a_step(line, story)
                 {

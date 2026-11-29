@@ -78,7 +78,8 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   story, and its links are plain links.
 - `E0013`: two stories with one name. The message names both lines.
 - `W0012`: a line in a story that is not a link, such as `A { owner: X }`. It
-  is no step, and it states what it would state outside the story.
+  is no step, and it states what it would state outside the story, so a bare
+  `key: value` states nothing.
 - The language card gains the line "A story holds links only, at the top
   level."
 

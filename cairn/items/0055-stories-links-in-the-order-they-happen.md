@@ -75,3 +75,7 @@ Proposal for the owner: criterion 5 cannot be met reliably as written, because o
 ## 2026-11-29
 
 Fix round 1, second rebase onto 06ce86b: #108 took E0011 for a Mermaid label that cannot move. The story codes move up by one: a story inside a story or inside braces is now E0012, and two stories with one name is now E0013. W0012 is unchanged. The catalogue, check.rs, the tests, docs/diagnostics.md, docs/reference.md and CHANGELOG.md use the new codes; cargo test -p horsegirl-core passed.
+
+## 2026-11-29
+
+Fix round 2: a show line in a story now gives W0012, and the lines of a nested story that gives E0012 belong to what holds it. Tests a_show_line_in_a_story_is_a_warning and a_line_in_a_nested_story_names_the_story_that_holds_it failed on 18928ea and pass with the change. scripts/task check exited 0. Criterion 5 stays unticked: no new benchmark run, because the owner's ruling on the proposal decides it.

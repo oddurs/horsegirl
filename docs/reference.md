@@ -164,8 +164,9 @@ A story holds links only, at the top level:
   `E0012`. It is no story, and its links are plain links.
 - Two stories with one name is the error `E0013`.
 - A line in a story that is not a link, such as `A { owner: X }`, `A: note`
-  or `A -x B`, gives the warning `W0012`. It is no step, and it states what it
-  would state outside the story.
+  `A -x B` or `show flow`, gives the warning `W0012`. It is no step, and it
+  states what it would state outside the story, so a bare `key: value` states
+  nothing.
 
 A line that holds `,` `:` `{` or `->` and starts with `show` or `story` is not a
 `show` line or a story. It is a link.

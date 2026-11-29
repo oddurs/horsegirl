@@ -114,7 +114,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "W0012",
-        summary: "A line in a story is not a link: a fact, a rule or a name, as in `A { owner: X }` or `A: note`. It is no step, and it states what it would state outside the story, so a bare `key: value` states nothing. The message says to move the line outside the story.",
+        summary: "A line in a story is not a link: a fact, a rule, a name or a `show` line, as in `A { owner: X }` or `A: note`. It is no step, and it states what it would state outside the story, so a bare `key: value` states nothing. The message says to move the line outside the story.",
     },
     Code {
         code: "W0107",
