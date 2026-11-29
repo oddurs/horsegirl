@@ -3,10 +3,12 @@ id: 211
 uid: 314a6d23-57ac-4fef-bdb3-6f582d290de9
 title: A label finds a part of its own line when the steps of a trunk share theirs
 type: bug
-status: planned
+status: done
 milestone: v0.2
+assignee: Oddur Sigurdsson
 created: 2026-11-29
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p2
 risk: low
 surface: svg
@@ -29,6 +31,18 @@ Give a labelled step that has no part of its own line a track of its own in the 
 
 ## Acceptance criteria
 
-- [ ] `each_link_label_sits_on_its_path_and_overlaps_no_box` allows no `LabelOnSharedLine` on `10-platform`.
-- [ ] `no_generated_graph_has_a_fault` holds fewer than 109 labels on a shared line that are not of two links between the same two things the other way round.
-- [ ] `a_wide_labelled_fan_places_its_labels_in_little_work` passes with its bound.
+- [x] `each_link_label_sits_on_its_path_and_overlaps_no_box` allows no `LabelOnSharedLine` on `10-platform`.
+- [x] `no_generated_graph_has_a_fault` holds fewer than 109 labels on a shared line that are not of two links between the same two things the other way round.
+- [x] `a_wide_labelled_fan_places_its_labels_in_little_work` passes with its bound.
+
+## 2026-11-29
+
+Criterion 1: each_link_label_sits_on_its_path_and_overlaps_no_box now asserts no LabelOnSharedLine on every file, 10-platform included, and passed in scripts/task check (exit 0). horsegirl describe on a labelled 10-platform: 6 -> 2 overlaps, 21 -> 21 crossings, width 3284 -> 3584 px.
+
+## 2026-11-29
+
+Criterion 2: no_generated_graph_has_a_fault (seed 7) counts 21 labels on a shared line of a trunk, against 88 on main at 54c890c and 109 at 34eca40; the bound is now 21, and labels on the line of a link back stay 0. no_generated_graph_with_links_to_groups_has_a_fault (seed 3) went 10 -> 2. Link crossings over the 300 graphs: 2135 -> 2141. Passed in scripts/task check.
+
+## 2026-11-29
+
+Criterion 3: a_wide_labelled_fan_places_its_labels_in_little_work passed in scripts/task check; the fan of 200 takes 239324 tests, as on main, under the bound 240000.
