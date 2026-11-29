@@ -96,6 +96,16 @@ git commit -q -am "chore: push again"
 grep -q "ServerAliveInterval=99" "$SSH_LOG" || fail "the caller's GIT_SSH_COMMAND was not used"
 grep -q "ServerAliveInterval=15" "$SSH_LOG" && fail "the caller's GIT_SSH_COMMAND was replaced"
 
+echo 2b >push.txt
+git commit -q -am "chore: push with core.sshCommand"
+: >"$SSH_LOG"
+git config core.sshCommand "ssh -o ServerAliveInterval=77"
+(unset GIT_SSH_COMMAND; PATH=$tmp/sshbin:$PATH checked=1 scripts/agent pr >/dev/null 2>&1) ||
+  fail "pr failed with core.sshCommand set"
+grep -q "ServerAliveInterval=77" "$SSH_LOG" || fail "core.sshCommand was not used"
+grep -q "ServerAliveInterval=15" "$SSH_LOG" && fail "core.sshCommand was replaced"
+git config --unset core.sshCommand
+
 # A remote that moves the branch back after a push that exits 0.
 cat >"$tmp/origin.git/hooks/post-receive" <<HOOK
 #!/bin/sh

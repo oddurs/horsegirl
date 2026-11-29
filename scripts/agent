@@ -36,13 +36,15 @@ guard_attribution() {
 
 # Push the branch, then ask the remote for it. The pre-push check can outlast
 # an idle SSH connection, and GitHub then drops it; a keepalive prevents that.
-# A caller's own GIT_SSH_COMMAND is kept. A push that exits 0 must still leave
+# A caller's own GIT_SSH_COMMAND, GIT_SSH or core.sshCommand is kept: git ranks
+# GIT_SSH_COMMAND above the other two, so the default must not hide them. A push that exits 0 must still leave
 # the remote at the local head, or the command fails and names both commits.
 push_branch() {
   branch=$1
   shift
-  : "${GIT_SSH_COMMAND:=ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=40}"
-  export GIT_SSH_COMMAND
+  if [ -z "${GIT_SSH_COMMAND:-}${GIT_SSH:-}" ] && ! git -C "$here" config --get core.sshCommand >/dev/null; then
+    export GIT_SSH_COMMAND="ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=40"
+  fi
   git -C "$here" push --quiet "$@" origin "$branch"
   local_head=$(git -C "$here" rev-parse HEAD)
   remote_head=$(git -C "$here" ls-remote origin "refs/heads/$branch" | cut -f 1)
