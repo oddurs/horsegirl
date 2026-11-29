@@ -1393,3 +1393,40 @@ fn fix_leaves_no_header_on_a_pasted_flowchart() {
     assert!(!fixed.starts_with("flowchart"), "{fixed}");
     assert_eq!(fixed, MERMAID_FLOWCHART.split_once('\n').unwrap().1);
 }
+
+/// The names of the things in `source`, in model order.
+fn names(source: &str) -> Vec<String> {
+    horsegirl_core::model::lower(&parse(source).tree)
+        .things
+        .iter()
+        .map(|t| t.name.clone())
+        .collect()
+}
+
+#[test]
+fn fmt_keeps_a_header_line_whole_and_is_a_fixed_point() {
+    for header in ["graph TD", "flowchart LR;", "graph", "graph TD;"] {
+        let source = format!("{header}\nA -> B\n");
+        let once = horsegirl_core::format::format(&source).unwrap();
+        assert_eq!(once, source, "{header:?}");
+        assert_eq!(names(&once), ["A", "B"], "{header:?}");
+        assert_eq!(horsegirl_core::format::format(&once).unwrap(), once);
+    }
+}
+
+#[test]
+fn a_quoted_header_word_on_line_one_survives_fix_and_fmt() {
+    for name in ["graph TD", "graph", "flowchart LR"] {
+        let source = format!("\"{name}\"\nA -> B\n");
+        let before = names(&source);
+        assert_eq!(before, [name, "A", "B"]);
+        let fixed = horsegirl_core::check::fix_all(&source).text;
+        assert_eq!(names(&fixed), before, "fix of {source:?} gave {fixed:?}");
+        let formatted = horsegirl_core::format::format(&source).unwrap();
+        assert_eq!(names(&formatted), before, "fmt of {source:?}");
+        assert_eq!(
+            horsegirl_core::format::format(&formatted).unwrap(),
+            formatted
+        );
+    }
+}

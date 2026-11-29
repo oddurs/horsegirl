@@ -463,8 +463,14 @@ impl<'s> Parser<'s> {
         let mut end = start;
         while !matches!(self.kind(), None | Some(TokenKind::Newline)) {
             end = self.span_at(self.pos).end;
-            self.bump_as(Some(TokenKind::Comment), into);
+            self.pos += 1;
         }
+        // One token, so the formatter keeps the line whole.
+        into.push(Element::Token(Token {
+            kind: TokenKind::Comment,
+            text: &self.source[start..end],
+            start,
+        }));
         let line_end = if self.kind().is_some() { end + 1 } else { end };
         self.diagnostics.push(Diagnostic {
             fix: Some(Fix {
@@ -2501,5 +2507,6 @@ fn bare_is_safe(text: &str) -> bool {
         && !text.starts_with('#')
         && !text.starts_with("show")
         && !text.starts_with("story")
+        && !crate::format::header_text(text)
         && !text.contains("->")
 }

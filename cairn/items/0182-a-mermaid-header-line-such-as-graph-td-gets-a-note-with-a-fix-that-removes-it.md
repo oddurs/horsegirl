@@ -40,3 +40,7 @@ For criterion 3, copy corpus/flowcharts/0001.mmd into the tests as the fixture. 
 ## 2026-11-29
 
 scripts/task check passed. New tests in crates/horsegirl-core/tests/syntax.rs: a_mermaid_header_gets_a_note_whose_fix_removes_the_line (graph TD, flowchart LR, graph, graph TD;), a_header_word_later_or_in_quotes_stays_a_thing, fix_leaves_no_header_on_a_pasted_flowchart (corpus/flowcharts/0001.mmd). By hand: horsegirl check on 'graph TD', 'flowchart LR', 'graph' each printed one N0101 note with a safe fix and 0 warnings; horsegirl fix on the corpus file removed the 'flowchart TB' line. Bench hand report blessed for the new N0101 summary.
+
+## 2026-11-29
+
+Fix round 1: header is one Comment token; fmt keeps 'graph TD' whole and is a fixed point; a quoted header word keeps its quotes in fmt and in the N0101 unquote check. scripts/task check passed; new tests in crates/horsegirl-core/tests/syntax.rs pass.
