@@ -136,6 +136,11 @@ jobs:
           svgs=$(find pictures -name '*.svg' | wc -l)
           echo "$files files, $svgs pictures in the artifact, $PICTURES by the action"
           test "$files" -eq 10 && test "$svgs" -eq 10 && test "$PICTURES" -eq 10
+      - uses: ./
+        with:
+          path: tests/action-bad
+          horsegirl: target/debug/horsegirl
+          artifact: horsegirl-bad
 
   # Not in `required`: a pull request skips it. The check job already builds
   # the site, so `required` covers the build.
