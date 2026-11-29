@@ -52,8 +52,11 @@ runs:
       env:
         HORSEGIRL: ${{ steps.install.outputs.binary }}
         SOURCE: ${{ inputs.path }}
-        OUT: ${{ runner.temp }}/horsegirl-pictures
-      run: sh "$GITHUB_ACTION_PATH/scripts/action-draw" "$HORSEGIRL" "$SOURCE" "$OUT"
+        OUT: ${{ runner.temp }}/horsegirl-pictures/${{ inputs.artifact }}
+      # A job that runs the action twice keeps each set of pictures apart.
+      run: |
+        rm -rf "$OUT"
+        sh "$GITHUB_ACTION_PATH/scripts/action-draw" "$HORSEGIRL" "$SOURCE" "$OUT"
     # The pictures of the files that drew are kept when another file fails,
     # so a reader sees both.
     - name: Upload the pictures
@@ -61,5 +64,5 @@ runs:
       uses: actions/upload-artifact@v7
       with:
         name: ${{ inputs.artifact }}
-        path: ${{ runner.temp }}/horsegirl-pictures
+        path: ${{ runner.temp }}/horsegirl-pictures/${{ inputs.artifact }}
         if-no-files-found: warn
