@@ -107,6 +107,10 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The SVG of a fan of 400 labelled links out of one thing and 400 into another
+  is 363,408 bytes, not 2.2 MB. A label on a line that many links share no
+  longer cuts the line of each of them. A test holds the size at 400,000 bytes
+  or less.
 - An arrow after a group, as in `Services { Orders } -> Postgres`, gives an E0001
   message that says a link cannot hold a group and to write the group on its own
   line. Before, the message said only that it could not read the arrow.
