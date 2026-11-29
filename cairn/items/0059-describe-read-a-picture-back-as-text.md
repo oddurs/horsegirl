@@ -57,3 +57,7 @@ Criterion 4: the_desc_of_each_golden_picture_is_the_read_back_of_its_source in t
 ## 2026-11-29
 
 Choices: the deepest path drops a link that closes a loop with the links before it, then takes the longest chain, ties to the first in sort order. A handoff needs an owner on both ends. Names that need quotes in a file are quoted in the text. Drawn size is the scene size, without the SVG margin.
+
+## 2026-11-29
+
+Review round 1: deepest() now expands a group end to the things inside its box, as layout::orient does. 'G { A, B } / A -> C / C -> G / G -> D / show flow' prints 'Deepest path: A -> C, 1 link.' (was A -> C -> G -> D, 3 links); webshot shows two columns. Chain search now iterative, one (length, next) per name. Release draw of a 6000-link chain: 3282 ms, peak 14156 KB. Unit test reads a 100000-link chain. scripts/task check exit 0; criteria 1-4 still hold (golden tests pass).
