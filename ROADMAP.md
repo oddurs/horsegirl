@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 34 done
+`··········` 0% · 0 of 35 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -50,10 +50,11 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`0207`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0207-describe-states-labels-group-members-and-x-rules.md) describe states labels, group members and -x rules <sup>feature · p2 · describe</sup>
 - [ ] [`ADR-208`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-208-how-a-story-keeps-the-place-of-a-note-among-its-steps.md) How a story keeps the place of a note among its steps <sup>decision · p2 · language</sup>
 - [ ] [`ADR-209`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-209-how-a-story-says-that-a-step-happens-only-sometimes.md) How a story says that a step happens only sometimes <sup>decision · p2 · language</sup>
+- [ ] [`0210`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0210-a-show-line-draws-one-folded-group-alone.md) A show line draws one folded group alone <sup>feature · p2 · lens</sup>
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 33 done · due 2027-03-31
+`··········` 0% · 0 of 32 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -75,7 +76,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0069`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0069-mcp-tools-for-describe-suggest-query-and-add.md) MCP tools for describe, suggest, query and add <sup>feature · p0 · mcp</sup>
 - [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>
 - [ ] [`0071`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0071-a-github-action-that-checks-and-draws-every-file.md) A GitHub Action that checks and draws every file <sup>feature · p0 · workflow</sup>
-- [ ] [`0072`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0072-a-picture-budget-that-folds-groups.md) A picture budget that folds groups <sup>feature · p1 · lens</sup>
 - [ ] [`0073`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0073-select-what-a-lens-shows-with-where.md) Select what a lens shows with where <sup>feature · p2 · lens</sup>
 - [ ] [`0074`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0074-a-reference-page-for-every-lens.md) A reference page for every lens <sup>docs · p1 · site</sup>
 - [ ] [`0121`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0121-convert-mermaid-labels-that-a-bare-name-cannot-hold.md) Convert Mermaid labels that a bare name cannot hold <sup>feature · p2 · interop</sup>
