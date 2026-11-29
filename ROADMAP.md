@@ -64,7 +64,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 14 done · due 2027-03-31
+`··········` 0% · 0 of 15 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -73,10 +73,11 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`BUG-232`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-232-down-on-cells-no-label-covers-the-line-of-another-link.md) Down on cells, no label covers the line of another link <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-233`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-233-the-linear-time-parse-tests-hold-under-a-loaded-machine.md) The linear-time parse tests hold under a loaded machine <sup>bug · p2 · language</sup>
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
+- [ ] [`0235`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0235-the-mcp-draw-tool-and-the-webassembly-package-draw-text-pictures.md) The MCP draw tool and the WebAssembly package draw text pictures <sup>feature · p2 · mcp</sup>
+- [ ] [`BUG-238`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-238-down-on-cells-a-group-name-lies-across-a-line-that-arrives-off-the-middle-of-its-box.md) Down on cells, a group name lies across a line that arrives off the middle of its box <sup>bug · p1 · layout</sup>
 - [ ] [`0056`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0056-the-sequence-solver-a-column-for-each-thing-and-a-row-for-each-step.md) The sequence solver: a column for each thing and a row for each step <sup>feature · p0 · layout</sup>
 - [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
 - [ ] [`LENS-58`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-58-lanes.md) lanes <sup>lens · p0 · lens</sup>
-- [ ] [`0063`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0063-a-text-backend-for-terminals.md) A text backend for terminals <sup>feature · p1 · render</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 - [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>
 - [ ] [`0074`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0074-a-reference-page-for-every-lens.md) A reference page for every lens <sup>docs · p1 · site</sup>

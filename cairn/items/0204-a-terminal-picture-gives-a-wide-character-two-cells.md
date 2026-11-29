@@ -28,3 +28,11 @@ Count the cells of a character with a table of East Asian wide and fullwidth ran
 
 - [ ] `支付 -> Orders` drawn as text gives a box for `支付` that holds its name with one space on each side, and a snapshot holds it.
 - [ ] A name of ASCII characters gives the same picture as before.
+
+## 2026-11-29
+
+PR #155 (0063, review round 2) counts terminal columns with a hand-written table of the common wide and combining ranges in scene::columns, and sizes boxes, labels and the E0306 width by it. What this item still asks: a table generated from Unicode data, and a snapshot of 支付 -> Orders.
+
+## 2026-11-29
+
+PR #155 (0063, review round 4) adds U+1F680-1F6FF and U+1FA70-1FAFF as wide and the skin tones U+1F3FB-1F3FF as 0 columns in scene::columns. A symbol from U+2600 to U+27BF, such as a check mark, still counts as 1; this item holds it.

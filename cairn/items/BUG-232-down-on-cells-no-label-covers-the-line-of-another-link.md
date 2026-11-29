@@ -40,3 +40,15 @@ Down, keep room along the rank for each label: let the place phase spread the it
 - [ ] The three inputs above are in the fixtures of `no_box_covers_a_group_name_and_no_label_covers_a_head_or_a_line_down` in `crates/horsegirl-core/tests/cells.rs`, and the test passes.
 - [ ] A test over at least 300 generated flows down on cells finds no label on the line of another link, or states the count it allows and why.
 - [ ] `crates/horsegirl-core/tests/layout.positions` does not change.
+
+## 2026-11-29
+
+PR #155 (0063, review round 1) lets a label on cells move along the rank off the middle of its line, to the cell beside it. The second and third inputs above now draw with no label on another line: 'one, three ||two' and 'go ||back'. The fan-out input is not checked.
+
+## 2026-11-29
+
+PR #155 (0063, review round 2): on cells each end of a labelled step keeps room along the rank for half the label (label_rooms in layout.rs), an end of a lane keeps room for the whole label, and place_label tries places beside the line at each place on a level line. With the round 2 review generator: 3000 flows, a label on another link's line that is not on its own line went from 366 to 0; 20000 flows, 3 remain (cases 9717, 14099, 19226 of that generator). About 2% of flows have a label on a line that its own link shares with another link. This item does not close: its criteria name tests/cells.rs fixtures and a generated-flow test in the repository.
+
+## 2026-11-29
+
+PR #155 (0063, review round 3): down_on_cells lays a flow on cells out again with more room for each label that lies on another link's line. Generated flows, 12000: 272 had such a label before, 79 after, and all 79 lie on a stretch of their own line that another link shares (a join or a split too close to the label). That case needs taller corridors, not more room along the rank.

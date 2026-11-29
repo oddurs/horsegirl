@@ -6,8 +6,9 @@ use horsegirl_core::add::add;
 use horsegirl_core::check::{check, fix_all};
 use horsegirl_core::diagnostic::{Diagnostic, LineIndex, Severity};
 use horsegirl_core::model::lower;
-use horsegirl_core::picture::{Picture, pictures};
+use horsegirl_core::picture::{Picture, pictures, texts};
 use horsegirl_core::syntax::parse;
+use horsegirl_core::terminal::{self, Charset};
 use horsegirl_core::theme::{self, Theme};
 use horsegirl_core::{describe, format, mermaid, model, query, suggest as lenses, syntax};
 
@@ -30,7 +31,7 @@ Commands:
   fix        Apply every safe fix to a file
   fmt        Print a file in its one canonical form
   add        Append a fact to a file and change no other byte
-  draw       Draw a file as SVG
+  draw       Draw a file as SVG, Mermaid or text
   convert    Write a Mermaid flowchart or sequence diagram in horsegirl
   describe   Print what each picture of a file shows, and its faults
   query      Answer a question about the paths and the owners of a file
@@ -88,27 +89,27 @@ It exits 1, and leaves FILE as it is, when FILE has an error, when the fact
 has one, or when the fact gives a key a second value.";
 
 const DRAW_USAGE: &str = "\
-Usage: horsegirl draw [--to svg|mermaid] [-o OUT] [--theme THEME]
-                      [--from mermaid] [--json] [FILE]
+Usage: horsegirl draw [--to svg|mermaid|text] [-o OUT] [--theme THEME]
+         [--width N] [--chars ascii|boxes] [--from mermaid] [--json] [FILE]
 
 Draws FILE through the lens of each `show` line, or through flow when it has
 none. A FILE that ends in .mmd, or any FILE with --from mermaid, is Mermaid:
-draw converts it as convert does, then draws the result. A converted sequence
-diagram draws only with --to mermaid. As svg it gives E0302.
-Writes the picture beside FILE with the extension .svg, or to OUT.
-`-o -`, or standard input with no -o, prints the picture. A file with several
-`show` lines gives one picture each, named <stem>-<lens>.svg, and OUT is then
-a directory.
-A file with an error gives no picture: draw names each error and exits 1.
+draw converts it, then draws the result. A converted sequence diagram draws
+only with --to mermaid. As svg it gives E0302. Writes the picture beside FILE,
+or to OUT. `-o -`, or standard input with no -o, prints it. A file with several
+`show` lines gives one picture each, named <stem>-<lens>, and OUT is then a
+directory. A file with an error gives no picture: draw names each error and
+exits 1.
 
-  --to svg|mermaid
-                 The format of the picture: svg (the default), or mermaid for
-                 a host that renders Mermaid. mermaid writes the flow and
-                 sequence lenses with the extension .mmd, and warns for each
-                 rule, fact and clause that Mermaid has no form for.
+  --to FORMAT    svg (the default, .svg); mermaid (.mmd) for a host that
+                 renders Mermaid, with a warning for each rule, fact and clause
+                 it has no form for; or text (.txt): the flow drawn from top
+                 to bottom on character cells, for a terminal or a commit.
   -o OUT         The path to write the picture to.
   --theme THEME  plain (the default), rosette, blueprint, ink, or a theme
                  file. A theme changes colours and the font, never a place.
+  --width N      Text: the most columns, 100 when absent. Wider gives E0306.
+  --chars SET    Text: ascii (the default), or boxes for box-drawing glyphs.
   --from mermaid Read FILE as Mermaid.
   --json         Print each diagnostic as one JSON object on one line.";
 
@@ -204,7 +205,7 @@ fn main() -> ExitCode {
         Some("draw") => run(
             "draw",
             DRAW_USAGE,
-            &["--to", "-o", "--theme", "--from"],
+            &["--to", "-o", "--theme", "--from", "--width", "--chars"],
             rest,
             draw,
         ),
@@ -327,15 +328,8 @@ fn run(
                 }
                 // Checked before the input is read, so a mistake in the
                 // command line is named first.
-                if key == "--to" && value != "svg" && value != "mermaid" {
-                    return usage_error(format!(
-                        "`--to {value}` is not a format; the formats are svg and mermaid"
-                    ));
-                }
-                if key == "--from" && value != "mermaid" {
-                    return usage_error(format!(
-                        "`--from {value}` is not a format; mermaid is the only one"
-                    ));
+                if let Some(message) = bad_value(key, &value) {
+                    return usage_error(message);
                 }
                 values.push((key, value));
             }
@@ -350,15 +344,8 @@ fn run(
     if write && check {
         return usage_error("`--write` and `--check` cannot be used together".to_owned());
     }
-    if values
-        .iter()
-        .any(|(key, value)| *key == "--to" && value == "mermaid")
-        && values.iter().any(|(key, _)| *key == "--theme")
-    {
-        return usage_error(
-            "`--theme` colours an SVG picture, and a Mermaid block has no theme; remove `--theme`"
-                .to_owned(),
-        );
+    if let Some(message) = clash(&values) {
+        return usage_error(message);
     }
     if write && path.is_none() {
         return usage_error("`--write` needs a FILE, not standard input".to_owned());
@@ -390,6 +377,53 @@ fn run(
             source,
         },
     })
+}
+
+/// What is wrong with `value` for the option `key`, when something is.
+fn bad_value(key: &str, value: &str) -> Option<String> {
+    match key {
+        "--to" if !["svg", "mermaid", "text"].contains(&value) => Some(format!(
+            "`--to {value}` is not a format; the formats are svg, mermaid and text"
+        )),
+        "--width" if !value.parse::<usize>().is_ok_and(|n| n > 0) => Some(format!(
+            "`--width {value}` is not a number of columns; write a whole number above 0, such as `--width 100`"
+        )),
+        "--chars" if value != "ascii" && value != "boxes" => Some(format!(
+            "`--chars {value}` is not a set of characters; the sets are ascii and boxes"
+        )),
+        "--from" if value != "mermaid" => Some(format!(
+            "`--from {value}` is not a format; mermaid is the only one"
+        )),
+        _ => None,
+    }
+}
+
+/// Two options that cannot be used together, or an option that needs
+/// another, when the command line has one.
+fn clash(values: &[(&'static str, String)]) -> Option<String> {
+    let to = values
+        .iter()
+        .find(|(key, _)| *key == "--to")
+        .map(|(_, value)| value.as_str());
+    let given = |name: &str| values.iter().any(|(key, _)| *key == name);
+    if to == Some("mermaid") && given("--theme") {
+        return Some(
+            "`--theme` colours an SVG picture, and a Mermaid block has no theme; remove `--theme`"
+                .to_owned(),
+        );
+    }
+    if to == Some("text") && given("--theme") {
+        return Some(
+            "`--theme` colours an SVG picture, and a text picture has no colour; remove `--theme`"
+                .to_owned(),
+        );
+    }
+    ["--width", "--chars"]
+        .into_iter()
+        .find(|option| to != Some("text") && given(option))
+        .map(|option| {
+            format!("`{option}` sets a text picture; add `--to text`, or remove `{option}`")
+        })
 }
 
 /// The diagnostics of `input`: one JSON object on each line, or the text form
@@ -655,6 +689,27 @@ fn mermaid_blocks(options: &Options) -> Result<(String, Vec<(String, String)>), 
     }
 }
 
+/// The text pictures of the input, labelled as pictures are.
+fn text_pictures(options: &Options) -> Result<(String, Vec<(String, String)>), ExitCode> {
+    let input = &options.input;
+    let title = checked("draw", options)?;
+    let charset = match options.value("--chars") {
+        Some("boxes") => Charset::Boxes,
+        _ => Charset::Ascii,
+    };
+    let width = options
+        .value("--width")
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(terminal::WIDTH);
+    match texts(&input.source, terminal::Options { charset, width }) {
+        Ok(texts) => Ok((title, texts)),
+        Err(diagnostic) => {
+            eprint!("{}", report(input, &[diagnostic], options.json));
+            Err(ExitCode::FAILURE)
+        }
+    }
+}
+
 fn describe(options: &Options) -> ExitCode {
     let pictures = match drawn("describe", options) {
         Ok((_, pictures)) => pictures,
@@ -829,9 +884,11 @@ fn draw(mut options: Options) -> ExitCode {
     }
     let options = &options;
     let input = &options.input;
-    let mermaid = options.value("--to") == Some("mermaid");
-    let drawn = if mermaid {
+    let to = options.value("--to").unwrap_or("svg");
+    let drawn = if to == "mermaid" {
         mermaid_blocks(options)
+    } else if to == "text" {
+        text_pictures(options)
     } else {
         drawn("draw", options).map(|(title, pictures)| {
             let pictures = pictures.into_iter();
@@ -842,7 +899,11 @@ fn draw(mut options: Options) -> ExitCode {
         Ok(drawn) => drawn,
         Err(code) => return code,
     };
-    let extension = if mermaid { "mmd" } else { "svg" };
+    let extension = match to {
+        "mermaid" => "mmd",
+        "text" => "txt",
+        _ => "svg",
+    };
     let out = match (options.value("-o"), &input.path) {
         (Some("-"), _) | (None, None) => None,
         (Some(out), _) => Some(PathBuf::from(out)),
