@@ -6,10 +6,10 @@ type: lens
 status: backlog
 milestone: v0.3
 depends_on:
-- 56
 - 59
+- 216
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-11-29
 priority: p1
 risk: low
 surface: language
