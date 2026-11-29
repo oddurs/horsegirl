@@ -35,3 +35,7 @@ Resolve the name after `of` against the stories of the model. A name that is no 
 ## 2026-11-29
 
 scripts/task check passed (exit 0). New tests in crates/horsegirl-core/tests/check.rs: show_of_a_name_that_is_no_story_lists_the_stories, the_fix_for_a_colon_in_a_story_quotes_the_left_side_of_the_link. E0303 is in codes.rs and the generated catalogue in docs/diagnostics.md.
+
+## 2026-11-29
+
+Fix round 1: scripts/task check exit 0 after rebase on 1b43ce0; check.rs tests 85 passed incl. two new story-fix inputs and the no-story E0303 test.
