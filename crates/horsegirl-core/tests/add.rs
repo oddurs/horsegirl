@@ -146,3 +146,20 @@ fn a_story_name_with_other_steps_is_refused() {
     let file = "A -> B\nstory S {\nA -> B\n}\n";
     assert!(add(file, "story S {\nB -> A\n}").is_err());
 }
+
+#[test]
+fn a_quoted_story_name_in_the_file_matches_the_canonical_one() {
+    let file = "A -> B\nstory \"Check out\" {\nA -> B\n}\n";
+    let again = add(file, "story Check out {\nA -> B\n}").expect("same story");
+    assert_eq!(again.text, file);
+    assert_eq!(again.present.len(), 1);
+}
+
+#[test]
+fn a_story_with_a_comment_and_tight_spacing_in_the_file_matches() {
+    let file = "Web -> API\nAPI -> DB\nstory S {\n  # why\n  Web->API\n  API->DB\n  # last\n}\n";
+    let again = add(file, "story S {\nWeb -> API\nAPI -> DB\n}").expect("same story");
+    assert_eq!(again.text, file);
+    assert_eq!(again.present.len(), 1);
+    assert_eq!(again.present[0].1, Some(3));
+}

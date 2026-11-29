@@ -11,7 +11,7 @@ use crate::check::{check, fix_all};
 use crate::diagnostic::{Diagnostic, LineIndex, Severity};
 use crate::format::{format, unquotable_name};
 use crate::model::{Model, lower};
-use crate::syntax::{Element, NodeKind, parse};
+use crate::syntax::{Element, Node, NodeKind, TokenKind, parse};
 
 /// What [`add`] did.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -149,28 +149,46 @@ fn story_of(statement: &str) -> Option<(String, String)> {
     stories(statement).into_iter().next()
 }
 
-/// Each story of `text`: its name, and its steps with the spacing removed.
+/// Each story of `text`: its canonical name, and its steps in canonical
+/// form. A story is printed with [`format`] first, so spacing and quoting do
+/// not matter, and its comments are dropped.
 fn stories(text: &str) -> Vec<(String, String)> {
     let tree = parse(text).tree;
     tree.children
         .iter()
         .filter_map(|element| match element {
-            Element::Node(node) if node.kind == NodeKind::Story => Some(node),
+            Element::Node(node) if node.kind == NodeKind::Story => Some(node.to_string()),
             _ => None,
         })
-        .filter_map(|story| {
+        .filter_map(|raw| {
+            let canonical = format(&raw).unwrap_or(raw);
+            let parsed = parse(&canonical).tree;
+            let story = parsed.children.iter().find_map(|e| match e {
+                Element::Node(n) if n.kind == NodeKind::Story => Some(n),
+                _ => None,
+            })?;
             let name = story.children.iter().find_map(|e| match e {
                 Element::Node(n) if n.kind == NodeKind::Name => Some(n.to_string()),
                 _ => None,
             })?;
-            let steps = story
-                .to_string()
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" ");
-            Some((name, steps))
+            let mut words = Vec::new();
+            words_of(story, &mut words);
+            Some((name, words.join(" ")))
         })
         .collect()
+}
+
+/// The words of `node` in order, without comments.
+fn words_of<'s>(node: &Node<'s>, words: &mut Vec<&'s str>) {
+    for element in &node.children {
+        match element {
+            Element::Node(inner) => words_of(inner, words),
+            Element::Token(token) if token.kind != TokenKind::Comment => {
+                words.extend(token.text.split_whitespace());
+            }
+            Element::Token(_) => {}
+        }
+    }
 }
 
 /// The line where `text` starts the story `name`, counted from 1.
