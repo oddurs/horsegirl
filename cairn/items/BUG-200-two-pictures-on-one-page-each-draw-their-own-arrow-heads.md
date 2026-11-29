@@ -3,7 +3,7 @@ id: 200
 uid: ed5fa6cf-ca42-4602-9c00-4f8041fdcf4b
 title: Two pictures on one page each draw their own arrow heads
 type: bug
-status: backlog
+status: planned
 milestone: v0.2
 created: 2026-11-29
 updated: 2026-11-29

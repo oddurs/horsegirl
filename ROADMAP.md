@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 36 done
+`··········` 0% · 0 of 35 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -42,7 +42,6 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`BUG-178`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-178-three-or-more-loops-of-one-node-draw-no-line-through-the-label-of-another-loop.md) Three or more loops of one node draw no line through the label of another loop <sup>bug · p3 · layout</sup>
 - [ ] [`0181`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0181-a-host-sets-the-margin-of-a-drawing.md) A host sets the margin of a drawing <sup>feature · p2 · cli</sup>
 - [ ] [`ADR-192`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-192-whether-a-file-can-define-a-theme-and-in-what-syntax.md) Whether a file can define a theme, and in what syntax <sup>decision · p2 · language</sup>
-- [ ] [`BUG-196`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-196-the-safe-fix-for-w0111-turns-a-firm-link-to-a-name-ending-in-into-a-guess.md) The safe fix for W0111 turns a firm link to a name ending in ? into a guess <sup>bug · p2 · check</sup>
 - [ ] [`0201`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0201-the-mcp-draw-tool-takes-a-theme.md) The MCP draw tool takes a theme <sup>feature · p2 · mcp</sup>
 - [ ] [`0204`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0204-a-terminal-picture-gives-a-wide-character-two-cells.md) A terminal picture gives a wide character two cells <sup>feature · p2 · render</sup>
 - [ ] [`0205`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0205-a-theme-in-another-face-draws-its-labels-at-their-natural-width.md) A theme in another face draws its labels at their natural width <sup>feature · p2 · layout</sup>
@@ -55,15 +54,10 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 28 done · due 2027-03-31
+`··········` 0% · 0 of 29 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
-- [ ] [`BUG-198`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-198-the-quote-fix-for-a-dashed-mermaid-label-makes-a-thing-named-after-the-label.md) The quote fix for a dashed Mermaid label makes a thing named after the label <sup>bug · p1 · language</sup>
-- [ ] [`BUG-199`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-199-the-pipe-and-dashed-forms-of-a-mermaid-label-use-different-rules-for-a-comma.md) The pipe and dashed forms of a Mermaid label use different rules for a comma <sup>bug · p1 · language</sup>
-- [ ] [`BUG-200`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-200-two-pictures-on-one-page-each-draw-their-own-arrow-heads.md) Two pictures on one page each draw their own arrow heads <sup>bug · p2 · render</sup>
-- [ ] [`0203`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0203-the-layered-layout-ranks-top-to-bottom-on-a-grid-of-whole-cells.md) The layered layout ranks top to bottom on a grid of whole cells <sup>feature · p2 · layout</sup>
-- [ ] [`BUG-211`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-211-a-label-finds-a-part-of-its-own-line-when-the-steps-of-a-trunk-share-theirs.md) A label finds a part of its own line when the steps of a trunk share theirs <sup>bug · p2 · layout</sup>
 - [ ] [`0055`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0055-stories-links-in-the-order-they-happen.md) Stories: links in the order they happen <sup>feature · p0 · model</sup>
 - [ ] [`0056`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0056-the-grid-solver.md) The grid solver <sup>feature · p0 · layout</sup>
 - [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
@@ -87,6 +81,12 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0185`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0185-show-of-names-a-story-that-exists-and-a-story-keeps-the-right-fix-for-a-colon.md) show of names a story that exists, and a story keeps the right fix for a colon <sup>feature · p0 · model</sup>
 - [ ] [`SPIKE-186`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-186-what-does-the-scene-hold-for-steps-lifelines-and-lanes-and-is-it-one-solver-or-two.md) What does the scene hold for steps, lifelines and lanes, and is it one solver or two? <sup>spike · p0 · layout</sup>
 - [ ] [`0195`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0195-read-mermaid-sequence-diagrams-into-a-story.md) Read Mermaid sequence diagrams into a story <sup>feature · p1 · interop</sup>
+- [ ] [`BUG-196`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-196-the-safe-fix-for-w0111-turns-a-firm-link-to-a-name-ending-in-into-a-guess.md) The safe fix for W0111 turns a firm link to a name ending in ? into a guess <sup>bug · p1 · check</sup>
+- [ ] [`BUG-198`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-198-the-quote-fix-for-a-dashed-mermaid-label-makes-a-thing-named-after-the-label.md) The quote fix for a dashed Mermaid label makes a thing named after the label <sup>bug · p1 · language</sup>
+- [ ] [`BUG-199`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-199-the-pipe-and-dashed-forms-of-a-mermaid-label-use-different-rules-for-a-comma.md) The pipe and dashed forms of a Mermaid label use different rules for a comma <sup>bug · p1 · language</sup>
+- [ ] [`BUG-200`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-200-two-pictures-on-one-page-each-draw-their-own-arrow-heads.md) Two pictures on one page each draw their own arrow heads <sup>bug · p2 · render</sup>
+- [ ] [`0203`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0203-the-layered-layout-ranks-top-to-bottom-on-a-grid-of-whole-cells.md) The layered layout ranks top to bottom on a grid of whole cells <sup>feature · p1 · layout</sup>
+- [ ] [`BUG-211`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-211-a-label-finds-a-part-of-its-own-line-when-the-steps-of-a-trunk-share-theirs.md) A label finds a part of its own line when the steps of a trunk share theirs <sup>bug · p2 · layout</sup>
 
 ## v0.3 — Canter
 

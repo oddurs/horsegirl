@@ -3,12 +3,12 @@ id: 203
 uid: 39c915ed-a36c-41cb-9303-6d913798f12a
 title: The layered layout ranks top to bottom on a grid of whole cells
 type: feature
-status: backlog
+status: planned
 milestone: v0.2
 created: 2026-11-29
 updated: 2026-11-29
-priority: p2
-risk: low
+priority: p1
+risk: medium
 surface: none
 effort: m
 area: layout
@@ -42,3 +42,11 @@ The text backend 0063 is p1 in v0.2 and cannot fit 100 columns without this layo
 ## Proposed risk: low -> medium (Oddur Sigurdsson, 2026-11-29)
 
 It changes the signature of layout::layout and every px constant of the layout; the held positions catch a slip, but a review must read each phase.
+
+## Accepted risk: medium (Oddur Sigurdsson, 2026-11-29)
+
+Proposed by Oddur Sigurdsson on 2026-11-29.
+
+## Accepted priority: p1 (Oddur Sigurdsson, 2026-11-29)
+
+Proposed by Oddur Sigurdsson on 2026-11-29.

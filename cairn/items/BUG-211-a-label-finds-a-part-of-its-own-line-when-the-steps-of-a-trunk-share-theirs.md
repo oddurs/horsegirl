@@ -3,7 +3,7 @@ id: 211
 uid: 314a6d23-57ac-4fef-bdb3-6f582d290de9
 title: A label finds a part of its own line when the steps of a trunk share theirs
 type: bug
-status: backlog
+status: planned
 milestone: v0.2
 created: 2026-11-29
 updated: 2026-11-29
