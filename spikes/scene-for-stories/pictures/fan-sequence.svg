@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="153.25" height="297.84" viewBox="-16 -16 153.25 297.84" font-size="14" font-family="Arial,'Liberation Sans',Helvetica,sans-serif">
+<title>fan, as sequence</title>
+<defs><marker id="head" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1A73E8"/></marker></defs>
+<rect x="-16" y="-16" width="153.25" height="297.84" fill="#FFFFFF"/>
+<path class="lifeline" d="M18.67,36 L18.67,265.84" stroke="#8C959F" stroke-dasharray="4 4" fill="none"/>
+<path class="lifeline" d="M102.58,36 L102.58,265.84" stroke="#8C959F" stroke-dasharray="4 4" fill="none"/>
+<rect class="activation" data-step="1" x="97.58" y="68.64" width="10" height="163.2" fill="#FFFFFF" stroke="#57606A"/>
+<rect class="activation" data-step="2" x="102.58" y="101.28" width="10" height="97.92" fill="#FFFFFF" stroke="#57606A"/>
+<rect class="activation" data-step="3" x="107.58" y="133.92" width="10" height="32.64" fill="#FFFFFF" stroke="#57606A"/>
+<path class="link" data-step="1" d="M18.67,68.64 L97.58,68.64" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="2" d="M18.67,101.28 L102.58,101.28" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="3" d="M18.67,133.92 L107.58,133.92" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link reply" data-step="4" d="M107.58,166.56 L18.67,166.56" fill="none" stroke="#1F2328" stroke-dasharray="6 4" marker-end="url(#head)"/>
+<path class="link reply" data-step="5" d="M102.58,199.2 L18.67,199.2" fill="none" stroke="#1F2328" stroke-dasharray="6 4" marker-end="url(#head)"/>
+<path class="link reply" data-step="6" d="M97.58,231.84 L18.67,231.84" fill="none" stroke="#1F2328" stroke-dasharray="6 4" marker-end="url(#head)"/>
+<rect class="thing" x="0" y="0" width="37.34" height="36" rx="4" fill="#E8F0FE" stroke="#1A73E8"/>
+<rect class="thing" x="83.91" y="0" width="37.34" height="36" rx="4" fill="#FDF0E6" stroke="#C2620A"/>
+<text class="label" x="18.67" y="22.85" text-anchor="middle" fill="#1F2328" textLength="9.34" lengthAdjust="spacingAndGlyphs">A</text>
+<text class="label" x="102.58" y="22.85" text-anchor="middle" fill="#1F2328" textLength="9.34" lengthAdjust="spacingAndGlyphs">B</text>
+<text class="label" data-step="1" x="58.12" y="62.67" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="23.36" lengthAdjust="spacingAndGlyphs">one</text>
+<text class="label" data-step="2" x="60.62" y="95.31" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="21.79" lengthAdjust="spacingAndGlyphs">two</text>
+<text class="label" data-step="3" x="60.62" y="127.96" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="31.91" lengthAdjust="spacingAndGlyphs">three</text>
+<text class="label" data-step="4" x="60.62" y="160.6" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="12.45" lengthAdjust="spacingAndGlyphs">r3</text>
+<text class="label" data-step="5" x="60.62" y="193.24" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="12.45" lengthAdjust="spacingAndGlyphs">r2</text>
+<text class="label" data-step="6" x="58.12" y="225.88" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="12.45" lengthAdjust="spacingAndGlyphs">r1</text>
+</svg>

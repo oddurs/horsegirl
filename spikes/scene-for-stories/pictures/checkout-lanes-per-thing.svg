@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1385.08" height="528" viewBox="-16 -16 1385.08 528" font-size="14" font-family="Arial,'Liberation Sans',Helvetica,sans-serif">
+<title>checkout, as lanes-per-thing</title>
+<defs><marker id="head" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1A73E8"/></marker></defs>
+<rect x="-16" y="-16" width="1385.08" height="528" fill="#FFFFFF"/>
+<rect class="lane" x="0" y="0" width="1353.08" height="80" fill="#E8F0FE" fill-opacity="0.5" stroke="#D0D7DE"/>
+<rect class="lane" x="0" y="104" width="1353.08" height="80" fill="#FDF0E6" fill-opacity="0.5" stroke="#D0D7DE"/>
+<rect class="lane" x="0" y="208" width="1353.08" height="80" fill="#E9F5EC" fill-opacity="0.5" stroke="#D0D7DE"/>
+<rect class="lane" x="0" y="312" width="1353.08" height="80" fill="#E8F0FE" fill-opacity="0.5" stroke="#D0D7DE"/>
+<rect class="lane" x="0" y="416" width="1353.08" height="80" fill="#FDF0E6" fill-opacity="0.5" stroke="#D0D7DE"/>
+<path class="link" data-step="1" d="M97.78,48 L167.4,48 L167.4,152 L237.02,152" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="2" d="M343.62,152 L381.86,152 L381.86,256 L420.1,256" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="3" d="M490.89,256 L635.63,256" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="4" d="M490.89,256 L563.26,256 L563.26,170 L757.9,170 L757.9,152 L789.91,152" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="5" d="M725.88,256 L757.9,256 L757.9,342 L905.16,342 L905.16,360 L937.16,360" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="6" d="M1000.95,360 L1041.91,360 L1041.91,152 L1082.88,152" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="7" d="M1153.68,152 L1187.64,152 L1187.64,464 L1221.6,464" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<rect class="thing" x="14" y="30" width="83.78" height="36" rx="4" fill="#E8F0FE" stroke="#1A73E8"/>
+<rect class="thing" x="237.02" y="134" width="106.6" height="36" rx="4" fill="#FDF0E6" stroke="#C2620A"/>
+<rect class="thing" x="420.1" y="238" width="70.79" height="36" rx="4" fill="#E9F5EC" stroke="#1E8E3E"/>
+<rect class="thing" x="635.63" y="238" width="90.25" height="36" rx="4" fill="#E9F5EC" stroke="#1E8E3E"/>
+<rect class="thing" x="789.91" y="134" width="83.25" height="36" rx="4" fill="#FDF0E6" stroke="#C2620A"/>
+<rect class="thing" x="937.16" y="342" width="63.79" height="36" rx="4" fill="#E8F0FE" stroke="#1A73E8"/>
+<rect class="thing" x="1082.88" y="134" width="70.8" height="36" rx="4" fill="#FDF0E6" stroke="#C2620A"/>
+<rect class="thing" x="1221.6" y="446" width="117.48" height="36" rx="4" fill="#FDF0E6" stroke="#C2620A"/>
+<text class="label" x="23.96" y="20.67" text-anchor="middle" fill="#1F2328" textLength="31.91" lengthAdjust="spacingAndGlyphs">Apps</text>
+<text class="label" x="34.06" y="124.67" text-anchor="middle" fill="#1F2328" textLength="52.12" lengthAdjust="spacingAndGlyphs">Platform</text>
+<text class="label" x="42.23" y="228.67" text-anchor="middle" fill="#1F2328" textLength="68.46" lengthAdjust="spacingAndGlyphs">Commerce</text>
+<text class="label" x="30.56" y="332.67" text-anchor="middle" fill="#1F2328" textLength="45.12" lengthAdjust="spacingAndGlyphs">Growth</text>
+<text class="label" x="33.68" y="436.67" text-anchor="middle" fill="#1F2328" textLength="51.36" lengthAdjust="spacingAndGlyphs">External</text>
+<text class="label" x="55.89" y="52.85" text-anchor="middle" fill="#1F2328" textLength="55.78" lengthAdjust="spacingAndGlyphs">Web app</text>
+<text class="label" x="290.32" y="156.85" text-anchor="middle" fill="#1F2328" textLength="78.6" lengthAdjust="spacingAndGlyphs">API gateway</text>
+<text class="label" x="455.49" y="260.85" text-anchor="middle" fill="#1F2328" textLength="42.79" lengthAdjust="spacingAndGlyphs">Orders</text>
+<text class="label" x="680.75" y="260.85" text-anchor="middle" fill="#1F2328" textLength="62.25" lengthAdjust="spacingAndGlyphs">Payments</text>
+<text class="label" x="831.54" y="156.85" text-anchor="middle" fill="#1F2328" textLength="55.25" lengthAdjust="spacingAndGlyphs">Postgres</text>
+<text class="label" x="969.05" y="364.85" text-anchor="middle" fill="#1F2328" textLength="35.79" lengthAdjust="spacingAndGlyphs">Notify</text>
+<text class="label" x="1118.28" y="156.85" text-anchor="middle" fill="#1F2328" textLength="42.8" lengthAdjust="spacingAndGlyphs">Events</text>
+<text class="label" x="1280.34" y="468.85" text-anchor="middle" fill="#1F2328" textLength="89.48" lengthAdjust="spacingAndGlyphs">Email provider</text>
+<text class="label" data-step="1" x="167.4" y="98.03" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="117.24" lengthAdjust="spacingAndGlyphs">1. POST /checkout</text>
+<text class="label" data-step="2" x="381.86" y="202.03" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="54.48" lengthAdjust="spacingAndGlyphs">2. create</text>
+<text class="label" data-step="3" x="595.44" y="260.85" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="58.37" lengthAdjust="spacingAndGlyphs">3. charge</text>
+<text class="label" data-step="4" x="563.26" y="202.03" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="45.14" lengthAdjust="spacingAndGlyphs">4. save</text>
+<text class="label" data-step="5" x="757.9" y="303.85" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="42.03" lengthAdjust="spacingAndGlyphs">5. paid</text>
+<text class="label" data-step="6" x="1041.91" y="303.67" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="59.93" lengthAdjust="spacingAndGlyphs">6. publish</text>
+<text class="label" data-step="7" x="1187.64" y="306.03" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="45.92" lengthAdjust="spacingAndGlyphs">7. send</text>
+</svg>

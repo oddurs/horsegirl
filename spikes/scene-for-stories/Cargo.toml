@@ -1,0 +1,11 @@
+[package]
+name = "scene-for-stories-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A stand-alone package. The root crate and scripts/task do not build it.
+[workspace]
+
+[dependencies]
+horsegirl-core = { path = "../../crates/horsegirl-core" }
