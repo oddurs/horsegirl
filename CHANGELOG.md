@@ -7,6 +7,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The MCP `draw` tool takes `format` `text`, with `chars` and `width`, and
+  returns the same text as `horsegirl draw --to text`. Each picture and the
+  result have a `text` field, and `svg` is `null` when `format` is `text`.
+  The npm package draws text too: `draw(source, { format: "text", chars,
+  width })` gives `{ label, text }` for each picture. A picture wider than
+  `width` gives `E0306` as a diagnostic and no picture.
 - `show sequence of S` draws the story `S` as a sequence. Each thing that a
   step names has a column, a box at the top and a lifeline, in the order of
   the file. Each step is an arrow on its own row. A step `B -> A` after an

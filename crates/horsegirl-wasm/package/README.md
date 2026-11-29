@@ -23,6 +23,11 @@ console.log(pictures[0].svg);
 - `fix(source)` applies every safe fix and gives `{ text, applied, diagnostics }`.
 - `draw(source, { title, theme })` gives `{ diagnostics, pictures }`, with one
   `{ label, svg }` for each `show` line. A source with an error has no picture.
+- `draw(source, { format: "text", chars, width })` gives `{ diagnostics, pictures }`
+  with one `{ label, text }` for each `show` line: the flow drawn on character
+  cells, the same bytes as `horsegirl draw --to text`. `chars` is `ascii` (the
+  default) or `boxes`. `width` is the most columns, 100 by default. A picture
+  wider than `width` gives `E0306` in `diagnostics` and no picture.
 - `describe(source, { title, theme })` gives the read-back of each picture as
   an object and as text.
 
