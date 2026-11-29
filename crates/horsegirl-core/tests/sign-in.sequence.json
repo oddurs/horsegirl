@@ -1,0 +1,325 @@
+{
+  "width": 482.44,
+  "height": 445.05,
+  "font_size": 14,
+  "shapes": [
+    {
+      "role": "lifeline",
+      "of": ["Browser"],
+      "rect": [39.67, 36, 0, 409.05],
+      "points": [[39.67, 36], [39.67, 445.05]],
+      "facts": [["owner", "Web"]]
+    },
+    {
+      "role": "lifeline",
+      "of": ["Auth"],
+      "rect": [171.64, 36, 0, 409.05],
+      "points": [[171.64, 36], [171.64, 445.05]],
+      "facts": [["owner", "Identity"]]
+    },
+    {
+      "role": "lifeline",
+      "of": ["Sessions"],
+      "rect": [332.02, 36, 0, 409.05],
+      "points": [[332.02, 36], [332.02, 445.05]],
+      "facts": [["owner", "Identity"]]
+    },
+    {
+      "role": "lifeline",
+      "of": ["Users db"],
+      "rect": [440.43, 36, 0, 409.05],
+      "points": [[440.43, 36], [440.43, 445.05]],
+      "facts": [["owner", "Data"]]
+    },
+    {
+      "role": "activation",
+      "of": ["Auth"],
+      "rect": [166.64, 68.64, 10, 211.84],
+      "facts": [["owner", "Identity"]],
+      "step": 1,
+      "reply": false
+    },
+    {
+      "role": "activation",
+      "of": ["Users db"],
+      "rect": [435.43, 101.28, 10, 32.64],
+      "facts": [["owner", "Data"]],
+      "step": 2,
+      "reply": false
+    },
+    {
+      "role": "activation",
+      "of": ["Sessions"],
+      "rect": [327.02, 215.2, 10, 32.64],
+      "facts": [["owner", "Identity"]],
+      "step": 5,
+      "reply": false
+    },
+    {
+      "role": "activation",
+      "of": ["Auth"],
+      "rect": [166.64, 313.12, 10, 97.92],
+      "facts": [["owner", "Identity"]],
+      "step": 8,
+      "reply": false
+    },
+    {
+      "role": "activation",
+      "of": ["Sessions"],
+      "rect": [327.02, 345.77, 10, 32.64],
+      "facts": [["owner", "Identity"]],
+      "step": 9,
+      "reply": false
+    },
+    {
+      "role": "link",
+      "of": ["Browser", "Auth"],
+      "rect": [39.67, 68.64, 126.96, 0],
+      "points": [[39.67, 68.64], [166.64, 68.64]],
+      "facts": [],
+      "step": 1,
+      "reply": false
+    },
+    {
+      "role": "link",
+      "of": ["Auth", "Users db"],
+      "rect": [176.64, 101.28, 258.79, 0],
+      "points": [[176.64, 101.28], [435.43, 101.28]],
+      "facts": [],
+      "step": 2,
+      "reply": false
+    },
+    {
+      "role": "link",
+      "of": ["Users db", "Auth"],
+      "rect": [176.64, 133.92, 258.79, 0],
+      "points": [[435.43, 133.92], [176.64, 133.92]],
+      "facts": [],
+      "step": 3,
+      "reply": true
+    },
+    {
+      "role": "link",
+      "of": ["Auth", "Auth"],
+      "rect": [176.64, 166.56, 28, 16],
+      "points": [[176.64, 166.56], [204.64, 166.56], [204.64, 182.56], [176.64, 182.56]],
+      "facts": [],
+      "step": 4,
+      "reply": false
+    },
+    {
+      "role": "link",
+      "of": ["Auth", "Sessions"],
+      "rect": [176.64, 215.2, 150.38, 0],
+      "points": [[176.64, 215.2], [327.02, 215.2]],
+      "facts": [],
+      "step": 5,
+      "reply": false
+    },
+    {
+      "role": "link",
+      "of": ["Sessions", "Auth"],
+      "rect": [176.64, 247.84, 150.38, 0],
+      "points": [[327.02, 247.84], [176.64, 247.84]],
+      "facts": [],
+      "step": 6,
+      "reply": true
+    },
+    {
+      "role": "link",
+      "of": ["Auth", "Browser"],
+      "rect": [39.67, 280.48, 126.96, 0],
+      "points": [[166.64, 280.48], [39.67, 280.48]],
+      "facts": [],
+      "step": 7,
+      "reply": true
+    },
+    {
+      "role": "link",
+      "of": ["Browser", "Auth"],
+      "rect": [39.67, 313.12, 126.96, 0],
+      "points": [[39.67, 313.12], [166.64, 313.12]],
+      "facts": [],
+      "step": 8,
+      "reply": false
+    },
+    {
+      "role": "link",
+      "of": ["Auth", "Sessions"],
+      "rect": [176.64, 345.77, 150.38, 0],
+      "points": [[176.64, 345.77], [327.02, 345.77]],
+      "facts": [],
+      "step": 9,
+      "reply": false
+    },
+    {
+      "role": "link",
+      "of": ["Sessions", "Auth"],
+      "rect": [176.64, 378.41, 150.38, 0],
+      "points": [[327.02, 378.41], [176.64, 378.41]],
+      "facts": [],
+      "step": 10,
+      "reply": true
+    },
+    {
+      "role": "link",
+      "of": ["Auth", "Browser"],
+      "rect": [39.67, 411.05, 126.96, 0],
+      "points": [[166.64, 411.05], [39.67, 411.05]],
+      "facts": [],
+      "step": 11,
+      "reply": true
+    },
+    {
+      "role": "thing",
+      "of": ["Browser"],
+      "rect": [0, 0, 79.34, 36],
+      "facts": [["owner", "Web"]]
+    },
+    {
+      "role": "thing",
+      "of": ["Auth"],
+      "rect": [143.24, 0, 56.8, 36],
+      "facts": [["owner", "Identity"]]
+    },
+    {
+      "role": "thing",
+      "of": ["Sessions"],
+      "rect": [289.61, 0, 84.81, 36],
+      "facts": [["owner", "Identity"]]
+    },
+    {
+      "role": "thing",
+      "of": ["Users db"],
+      "rect": [398.42, 0, 84.02, 36],
+      "facts": [["owner", "Data"]]
+    },
+    {
+      "role": "label",
+      "of": ["Browser"],
+      "rect": [14, 10.18, 51.34, 15.64],
+      "text": "Browser",
+      "facts": [["owner", "Web"]]
+    },
+    {
+      "role": "label",
+      "of": ["Auth"],
+      "rect": [157.24, 10.18, 28.8, 15.64],
+      "text": "Auth",
+      "facts": [["owner", "Identity"]]
+    },
+    {
+      "role": "label",
+      "of": ["Sessions"],
+      "rect": [303.61, 10.18, 56.81, 15.64],
+      "text": "Sessions",
+      "facts": [["owner", "Identity"]]
+    },
+    {
+      "role": "label",
+      "of": ["Users db"],
+      "rect": [412.42, 10.18, 56.02, 15.64],
+      "text": "Users db",
+      "facts": [["owner", "Data"]]
+    },
+    {
+      "role": "label",
+      "of": ["Browser", "Auth"],
+      "rect": [61.54, 50, 75.22, 15.64],
+      "text": "POST /login",
+      "facts": [],
+      "step": 1,
+      "reply": false
+    },
+    {
+      "role": "label",
+      "of": ["Auth", "Users db"],
+      "rect": [227.48, 82.64, 53.7, 15.64],
+      "text": "find user",
+      "facts": [],
+      "step": 2,
+      "reply": false
+    },
+    {
+      "role": "label",
+      "of": ["Users db", "Auth"],
+      "rect": [244.71, 115.28, 27.23, 15.64],
+      "text": "user",
+      "facts": [],
+      "step": 3,
+      "reply": true
+    },
+    {
+      "role": "label",
+      "of": ["Auth", "Auth"],
+      "rect": [207.64, 166.74, 100.38, 15.64],
+      "text": "check password",
+      "facts": [],
+      "step": 4,
+      "reply": false
+    },
+    {
+      "role": "label",
+      "of": ["Auth", "Sessions"],
+      "rect": [228.37, 196.56, 38.91, 15.64],
+      "text": "create",
+      "facts": [],
+      "step": 5,
+      "reply": false
+    },
+    {
+      "role": "label",
+      "of": ["Sessions", "Auth"],
+      "rect": [238.7, 229.2, 34.25, 15.64],
+      "text": "token",
+      "facts": [],
+      "step": 6,
+      "reply": true
+    },
+    {
+      "role": "label",
+      "of": ["Auth", "Browser"],
+      "rect": [59.67, 261.84, 94.96, 15.64],
+      "text": "200 and cookie",
+      "facts": [],
+      "step": 7,
+      "reply": true
+    },
+    {
+      "role": "label",
+      "of": ["Browser", "Auth"],
+      "rect": [71.28, 294.48, 55.75, 15.64],
+      "text": "GET /me",
+      "facts": [],
+      "step": 8,
+      "reply": false
+    },
+    {
+      "role": "label",
+      "of": ["Auth", "Sessions"],
+      "rect": [229.54, 327.12, 36.57, 15.64],
+      "text": "check",
+      "facts": [],
+      "step": 9,
+      "reply": false
+    },
+    {
+      "role": "label",
+      "of": ["Sessions", "Auth"],
+      "rect": [241.43, 359.77, 28.79, 15.64],
+      "text": "valid",
+      "facts": [],
+      "step": 10,
+      "reply": true
+    },
+    {
+      "role": "label",
+      "of": ["Auth", "Browser"],
+      "rect": [95.48, 392.41, 23.36, 15.64],
+      "text": "200",
+      "facts": [],
+      "step": 11,
+      "reply": true
+    }
+  ]
+}
