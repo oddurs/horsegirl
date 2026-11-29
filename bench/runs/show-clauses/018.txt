@@ -1,0 +1,7 @@
+```
+Phone app -> Local database: write
+Sync engine -> Local database: read
+Sync engine -> Sync API: push
+Sync API -> Cloud database: save
+Sync engine { when: online }
+```

@@ -1,0 +1,9 @@
+```
+Gateway -> Search, Cart, Profile
+Cart -> Pricing
+Gateway { owner: Edge }
+Cart { owner: Shop }
+Pricing { owner: Shop }
+Search { owner: People }
+Profile { owner: People }
+```

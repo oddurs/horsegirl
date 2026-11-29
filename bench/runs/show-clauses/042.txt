@@ -1,0 +1,5 @@
+```
+Gateway -> Accounts, Reports
+Accounts { tier: gold }
+Reports { tier: bronze }
+```

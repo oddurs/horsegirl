@@ -1,0 +1,5 @@
+```
+Web, Mobile, Admin -> Auth
+Auth -> Users
+show rings from Auth
+```

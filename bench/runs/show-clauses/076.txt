@@ -1,0 +1,4 @@
+```
+Installer -> Registry
+Installer { note: "install, list" }
+```

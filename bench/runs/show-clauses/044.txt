@@ -1,0 +1,5 @@
+```
+Data platform { Kafka, Spark }
+Data platform { owner: Data }
+Kafka -> Spark: events
+```

@@ -1,0 +1,7 @@
+```
+story sync {
+  Phone -> Sync API: push
+  Sync API -> Store: save
+  Sync API -> Tablet: notify ?
+}
+```

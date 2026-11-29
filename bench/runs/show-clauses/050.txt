@@ -1,0 +1,5 @@
+```
+Billing -> Ledger
+Billing { oncall: billing-team }
+Ledger { oncall: finance-team }
+```
