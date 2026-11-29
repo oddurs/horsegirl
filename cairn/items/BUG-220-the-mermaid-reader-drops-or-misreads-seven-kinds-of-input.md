@@ -66,3 +66,7 @@ Criterion 5, release build, horsegirl convert wall time: 200 nested subgraphs (3
 ## 2026-11-29
 
 Criterion 6: HORSEGIRL_BLESS=1 cargo test -p horsegirl --test cli rewrote corpus/horse; 0032, 0033, 0091 and 0132 changed, each because a --text--> or <--text--> link is now one labelled link. cargo run --release -p horsegirl --example corpus printed 'corpus: 229 of 239 files draw with zero overlaps and every link (baseline 229)' before and after the change. scripts/task check exited 0.
+
+## 2026-11-29
+
+Fix round 1: the subgraph loop check now runs in settle on the final parents. Watched: input 'subgraph P/Y/end, subgraph X/Y/end, subgraph Y/X/end' converts to 'P { Y }', 'X', 'Y { X }' with no warning (the previous branch commit gave W0600 at line 9 and a bare Y). Test a_subgraph_inside_itself_or_its_own_part_converts_to_a_file_that_checks holds the case. scripts/task check printed exit 0.
