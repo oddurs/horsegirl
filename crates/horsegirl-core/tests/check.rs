@@ -283,8 +283,10 @@ fn a_question_mark_against_the_last_name_gets_a_fix_that_makes_a_guess() {
         warning.message
     );
     let fix = warning.fix.as_ref().expect("W0111 carries a fix");
-    assert_eq!(fix.confidence, Confidence::Safe);
-    let fixed = fix_all(source).text;
+    assert_eq!(fix.confidence, Confidence::Suggested);
+    // BUG-196: `fix` must not turn a firm link into a guess.
+    assert_eq!(fix_all(source).text, source);
+    let fixed = fix.apply(source);
     assert_eq!(fixed, "Scheduler -> Report job\nReport job -> Archive ?\n");
     assert_eq!(codes(&check(&fixed)), ["N0200"]);
     let model = lower(&parse(&fixed).tree);
@@ -293,18 +295,25 @@ fn a_question_mark_against_the_last_name_gets_a_fix_that_makes_a_guess() {
 }
 
 #[test]
-fn a_glued_question_mark_on_a_rule_a_list_or_a_citation_line_gets_the_fix() {
+fn a_glued_question_mark_on_a_rule_a_list_or_a_citation_line_gets_a_suggested_fix() {
     let cases = [
         ("A -x B?\n", "A -x B ?\n"),
         ("A -> B, Web app?\n", "A -> B, Web app ?\n"),
         ("A -> B? @ src/a.rs:3\n", "A -> B ? @ src/a.rs:3\n"),
         ("G {\n  A -> B?\n}\n", "G {\n  A -> B ?\n}\n"),
-        ("A -> B?;\n", "A -> B ?\n"),
     ];
     for (source, expected) in cases {
-        assert!(codes(&check(source)).contains(&"W0111"), "{source:?}");
-        assert_eq!(fix_all(source).text, expected, "{source:?}");
+        let diagnostics = check(source);
+        assert!(codes(&diagnostics).contains(&"W0111"), "{source:?}");
+        let (warning, _) = only(source, &diagnostics, "W0111");
+        let fix = warning.fix.as_ref().expect("W0111 carries a fix");
+        assert_eq!(fix.confidence, Confidence::Suggested, "{source:?}");
+        assert_eq!(fix.apply(source), expected, "{source:?}");
+        assert_eq!(fix_all(source).text, source, "{source:?}");
     }
+    // A trailing `;` has its own safe fix, which keeps the name. The line is
+    // then the line above, and the glued `?` still waits for a choice.
+    assert_eq!(fix_all("A -> B?;\n").text, "A -> B?\n");
 }
 
 #[test]
@@ -338,10 +347,92 @@ fn a_name_that_the_file_writes_with_its_question_mark_elsewhere_gives_no_warning
 }
 
 #[test]
-fn a_name_glued_to_its_question_mark_on_two_links_still_gets_the_fix() {
+fn a_name_glued_to_its_question_mark_on_two_links_still_gets_the_warning() {
     let source = "A -> Archive?\nB -> Archive?\n";
     assert_eq!(codes(&check(source)), ["W0111", "W0111"]);
-    assert_eq!(fix_all(source).text, "A -> Archive ?\nB -> Archive ?\n");
+    assert_eq!(fix_all(source).text, source);
+}
+
+/// What the model says, with no byte positions: a fix may move the text.
+#[cfg(not(target_family = "wasm"))]
+fn meaning(source: &str) -> String {
+    let model = lower(&parse(source).tree);
+    let things: Vec<_> = model
+        .things
+        .iter()
+        .map(|t| (&t.name, t.parent, &t.facts))
+        .collect();
+    let links: Vec<_> = model
+        .links
+        .iter()
+        .map(|l| (l.from, l.to, &l.labels, l.guess))
+        .collect();
+    let rules: Vec<_> = model
+        .rules
+        .iter()
+        .map(|r| (r.from, r.to, &r.reason, r.guess))
+        .collect();
+    let stories: Vec<_> = model
+        .stories
+        .iter()
+        .map(|s| {
+            (
+                &s.name,
+                s.steps
+                    .iter()
+                    .map(|x| (x.link, &x.label))
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .collect();
+    let shows: Vec<_> = model
+        .shows
+        .iter()
+        .map(|s| (&s.lens, &s.arg, s.depth, &s.select))
+        .collect();
+    format!("{things:?}\n{links:?}\n{rules:?}\n{stories:?}\n{shows:?}")
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn same_model_after_fix(name: &str, source: &str) {
+    assert_eq!(
+        meaning(source),
+        meaning(&fix_all(source).text),
+        "a safe fix changed the model of {name}"
+    );
+}
+
+// BUG-196: a safe fix must never change what a line means. A typo fix is
+// left out on purpose: it merges two things, and the corpus has none. The
+// N0101 fix for a Mermaid label in pipes or after `--` does change the model,
+// so `corpus/flowcharts` is left out until BUG-228 is done.
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn the_safe_fixes_leave_the_model_of_every_corpus_file_and_fixture_as_it_was() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../corpus/horse");
+    let mut paths: Vec<_> = std::fs::read_dir(root)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    paths.sort();
+    assert_eq!(paths.len(), 239);
+    for path in paths {
+        let source = std::fs::read_to_string(&path).unwrap();
+        same_model_after_fix(&path.display().to_string(), &source);
+    }
+    for source in [
+        CHECKOUT,
+        "A -> Archive?\n",
+        "A -x B?\n",
+        "A -> B, Web app?\n",
+        "A -> B? @ src/a.rs:3\n",
+        "G {\n  A -> B?\n}\n",
+        "graph TD\nA -> B\n",
+        "\"Web app\" --> \"API gateway\" : HTTPS;\n",
+        "A -> \"Archive?\"\n",
+    ] {
+        same_model_after_fix(source, source);
+    }
 }
 
 #[test]
