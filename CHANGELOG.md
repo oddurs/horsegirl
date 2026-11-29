@@ -17,12 +17,14 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   box. `show flow at depth 1` draws each top-level group as one box. A new
   error, `E0305`, names `at depth 0`, with a suggested fix that writes 1.
 - A picture draws at most 60 boxes, `lens::BUDGET`. A picture with more folds
-  the largest groups into one box each until it fits, and the new note `N0300`
+  the largest groups into one box each until it fits, inner groups before the
+  group around them, and the new note `N0300`
   names each folded group and each open group. Before, `draw` drew every box.
   `lens::draw` takes the depth as a new argument, and `lens::folds` and
   `lens::fold` say and make the folds.
 - `where <field> is <value>` is read into `Show::select`, and selects nothing
-  yet.
+  yet. The new warning `W0300` says so on each `show` line with the clause,
+  because the picture draws every thing.
 - `horsegirl fmt --write FILE` replaces the file with its canonical form. It
   writes only when the text changes, and it leaves a file with an error as it
   was and exits 1. It needs a file and cannot join `--check`.

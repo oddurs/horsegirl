@@ -607,7 +607,13 @@ fn a_show_line_reads_its_clauses_in_any_order() {
         "show flow at depth 10 of Sign up by email\n",
     ] {
         let (tree, codes) = read(source);
-        assert_eq!(codes, [""; 0], "{source:?}");
+        // Nothing selects by `where` yet, so the line warns.
+        let expected: &[&str] = if source.contains("where") {
+            &["W0300"]
+        } else {
+            &[]
+        };
+        assert_eq!(codes, expected, "{source:?}");
         assert_eq!(kinds(&parse(source).tree), [NodeKind::Show], "{tree}");
     }
     // A bare name ends before a clause that the line has not had.
@@ -618,6 +624,26 @@ fn a_show_line_reads_its_clauses_in_any_order() {
     assert!(tree.contains("Key \"team lead\""), "{tree}");
     assert!(tree.contains("Value \"Ann\""), "{tree}");
     assert!(tree.contains("Arg \"Arc\""), "{tree}");
+}
+
+// Before W0300, `show flow where owner is Nobody` passed `check` and drew
+// every thing, with nothing to say that the clause selected nothing.
+#[test]
+fn a_where_clause_warns_that_it_selects_nothing() {
+    let source = "show flow at depth 2 where owner is Nobody\n";
+    let warning = only(source);
+    assert_eq!(warning.code, "W0300");
+    assert_eq!(&source[warning.span.clone()], "where owner is Nobody");
+    assert!(
+        warning.message.contains("draws every thing"),
+        "{}",
+        warning.message
+    );
+    // A line that fails to read states no clause, so it has no warning.
+    assert_eq!(
+        read("show flow where owner is A at depth 1 at depth 2\n").1,
+        ["E0008"]
+    );
 }
 
 #[test]

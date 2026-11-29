@@ -194,7 +194,7 @@ show <lens> [of <name>] [at depth <n>] [where <field> is <value>]
   `E0305`.
 - `where <field> is <value>` names a field, written as a fact key, and a value,
   written as a fact value. This version reads the clause and does not yet
-  select by it.
+  select by it, so the picture draws every thing and `check` gives `W0300`.
 
 A bare name, field or value on a `show` line ends before a word that starts a
 clause the line does not have yet: `of`, `from`, `by`, `where`, or `at depth`.
@@ -211,7 +211,8 @@ A picture draws at most 60 boxes. This number is `lens::BUDGET`, and every
 lens has it. A thing is one box, and a group is one box around its parts.
 A picture with more boxes folds groups until it fits. It folds the open group
 with the most things inside first, and of two equal groups the one that the
-file mentions first. A folded group is one box, as with `at depth`, and the
+file mentions first. Only a group that holds no open group folds, so a group
+folds after the groups inside it. A folded group is one box, as with `at depth`, and the
 note `N0300` names each folded group and each open group, with the number of
 things inside each one. The folds of `at depth` come first, and the budget
 counts what they leave.
@@ -430,6 +431,7 @@ from it.
 | `W0109` | Write the second link on its own line, or write the label in double quotes. The suggested fix writes the two lines. |
 | `W0110` | Link a thing outside the group to the group, or link two things inside it. The picture leaves the link out. |
 | `W0111` | Write a space before the `?` to mark a guess, or write the name in double quotes to keep the `?` in it. The fix adds the space. |
+| `W0300` | Remove the `where` clause, or keep it and expect every thing in the picture. |
 
 These files each show one mistake:
 

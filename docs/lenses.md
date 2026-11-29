@@ -52,7 +52,8 @@ a link.
 A picture draws at most 60 boxes, the budget `lens::BUDGET`. A thing is
 one box, and a group is one box around its parts. Over the budget, the lens
 folds the group with the most things inside into one box, and folds again
-until the picture fits. A link to a thing inside a folded group ends at the
+until the picture fits. Only a group that holds no open group folds, so a
+group folds after the groups inside it. A link to a thing inside a folded group ends at the
 group box. Two links that then join the same two boxes are one link with the
 labels of both, and a link inside the folded group is not drawn. The note
 `N0300` names what was folded.

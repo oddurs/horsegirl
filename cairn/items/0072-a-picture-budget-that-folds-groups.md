@@ -62,3 +62,7 @@ Benchmark (as for 0055): cargo run --release -p horsegirl-bench -- run --name sh
 ## 2026-11-29
 
 scripts/task check passed (exit 0) after the lens table kept its five columns: a Budget column made docs/lenses 461px wide at 390px and failed check-a11y, so the budget is stated in prose. Follow-up filed: 0210 (a show line draws one folded group alone). where is read into Show::select and filters nothing until 0073.
+
+## 2026-11-29
+
+Review round 1: the budget now folds only open groups that hold no open group. lens test the_budget_folds_inner_groups_before_the_group_around_them ... ok: Outer { In0..In6 } with 10 things each would draw 78 boxes; it folds In0 and In1 and draws 58 (before the fix it folded Outer into one box). an_outer_group_folds_after_its_inner_groups ... ok. A where clause gives W0300 (syntax test a_where_clause_warns_that_it_selects_nothing ... ok); horsegirl check of 'show flow where owner is Nobody' prints warning[W0300] and 0 errors, 1 warning, 0 notes. N0300 offers 'show L at depth 1' only with more than one top-level thing. scripts/task check exit 0.

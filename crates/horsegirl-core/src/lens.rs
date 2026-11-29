@@ -268,7 +268,7 @@ pub struct Folds {
     /// first mention.
     pub depth: Vec<ThingId>,
     /// The groups that keep the picture within the budget of its lens, in
-    /// the order of folding: largest first. Each has the number of things
+    /// the order of folding: innermost, then largest, first. Each has the number of things
     /// inside it that the picture would draw without the fold.
     pub budget: Vec<(ThingId, usize)>,
     /// The groups that stay open, in the order of first mention, each with
@@ -292,8 +292,9 @@ impl Folds {
 /// `at depth n` draws `n` levels of things: a top-level thing is at level 1,
 /// and a group at level `n` is one box. Then, while the picture has more boxes
 /// than the budget of the lens, the open group with the most things inside
-/// folds, the first mentioned of equal groups first. A lens that draws no
-/// group folds nothing.
+/// folds, the first mentioned of equal groups first. Only a group that holds
+/// no open group can fold, so a group folds after the groups inside it. A lens
+/// that draws no group folds nothing.
 #[must_use]
 pub fn folds(model: &Model, lens: &Lens, depth: Option<usize>) -> Folds {
     let count = model.things.len();
@@ -340,11 +341,23 @@ pub fn folds(model: &Model, lens: &Lens, depth: Option<usize>) -> Folds {
         if now <= lens.budget {
             break;
         }
-        let open = groups.iter().copied().filter(|&group| {
-            !folded.contains(&group) && !ancestors[group].iter().any(|a| folded.contains(a))
-        });
+        let open: Vec<ThingId> = groups
+            .iter()
+            .copied()
+            .filter(|&group| {
+                !folded.contains(&group) && !ancestors[group].iter().any(|a| folded.contains(a))
+            })
+            .collect();
+        // A group counts the things of every group inside it, so an outer
+        // group would always win and fold the picture into one box. Only the
+        // innermost open groups can fold.
+        let innermost = open
+            .iter()
+            .copied()
+            .filter(|&group| !open.iter().any(|&inner| ancestors[inner].contains(&group)));
         // The first of equal groups wins, so the reverse of the id breaks a tie.
-        let Some(largest) = open.max_by_key(|&group| (inside[group], std::cmp::Reverse(group)))
+        let Some(largest) =
+            innermost.max_by_key(|&group| (inside[group], std::cmp::Reverse(group)))
         else {
             break;
         };

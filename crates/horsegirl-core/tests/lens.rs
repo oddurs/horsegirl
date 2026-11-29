@@ -315,6 +315,7 @@ fn a_picture_over_the_budget_folds_the_largest_group() {
     let message = &notes[0].message;
     assert!(message.contains("61 boxes"), "{message}");
     assert!(message.contains("`Stock` (15 things)"), "{message}");
+    assert!(message.contains("`show flow at depth 1`"), "{message}");
     for group in GROUPS {
         assert!(message.contains(&format!("`{group}`")), "{message}");
     }
@@ -341,6 +342,59 @@ fn a_file_with_no_show_line_folds_as_flow() {
         .collect();
     assert_eq!(notes.len(), 1, "{notes:?}");
     assert_eq!(notes[0].span, 0..0);
+}
+
+// An outer group counts every thing inside its inner groups. When the
+// largest group folded first, `Outer` folded and the picture was one box.
+#[test]
+fn the_budget_folds_inner_groups_before_the_group_around_them() {
+    let inner: Vec<String> = (0..7).map(|i| format!("In{i}")).collect();
+    let groups: Vec<&str> = inner.iter().map(String::as_str).collect();
+    let mut source = grouped(&groups, &[10; 7], "");
+    writeln!(source, "Outer {{ {} }}", inner.join(", ")).unwrap();
+    let model = model(&source);
+    assert!(check(&source).iter().all(|d| !d.code.starts_with('E')));
+    let folds = lens::folds(&model, &FLOW, None);
+    // 70 parts, seven inner groups and `Outer`.
+    assert_eq!(folds.boxes, 78);
+    let folded: Vec<&str> = folds
+        .budget
+        .iter()
+        .map(|&(group, _)| model.things[group].name.as_str())
+        .collect();
+    assert_eq!(folded, ["In0", "In1"]);
+    let scene = lens::draw(&model, &FLOW, None, STYLE);
+    assert_eq!(boxes(&scene), 58);
+    assert_eq!(
+        names(&scene, Role::Group),
+        ["Outer", "In2", "In3", "In4", "In5", "In6"]
+    );
+    assert_eq!(collisions(&scene), [""; 0]);
+    // `at depth 1` would draw `Outer` alone, so the note does not offer it.
+    let note = check(&source)
+        .into_iter()
+        .find(|d| d.code == "N0300")
+        .expect("the picture folds");
+    assert!(!note.message.contains("at depth"), "{}", note.message);
+}
+
+// When every inner group is folded and the picture is still too large, the
+// group around them folds too.
+#[test]
+fn an_outer_group_folds_after_its_inner_groups() {
+    let mut source = grouped(&["A", "B"], &[2, 2], "");
+    source.push_str("Outer { A, B }\n");
+    for i in 0..60 {
+        writeln!(source, "B 2 -> Loose {i}").unwrap();
+    }
+    let model = model(&source);
+    let folds = lens::folds(&model, &FLOW, None);
+    let folded: Vec<&str> = folds
+        .budget
+        .iter()
+        .map(|&(group, _)| model.things[group].name.as_str())
+        .collect();
+    assert_eq!(folded, ["A", "B", "Outer"]);
 }
 
 #[test]

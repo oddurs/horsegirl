@@ -98,7 +98,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "N0300",
-        summary: "A picture would draw more boxes than the budget of its lens, 60, where a thing and a group are one box each. It folds the open group with the most things inside into one box until the picture fits, and a link to a thing inside ends at the box. The note names each folded group and each open group with the things inside it.",
+        summary: "A picture would draw more boxes than the budget of its lens, 60, where a thing and a group are one box each. It folds the open group with the most things inside into one box until the picture fits, and only a group that holds no open group folds, and a link to a thing inside ends at the box. The note names each folded group and each open group with the things inside it.",
     },
     Code {
         code: "W0010",
@@ -123,6 +123,10 @@ pub const CATALOGUE: &[Code] = &[
     Code {
         code: "W0111",
         summary: "A bare name ends the line and ends in `?` with no space, as in `A -> Archive?`. Only a `?` on its own marks a guess, so the line states a firm link to a thing named `Archive?`. The safe fix adds the space and makes the link a guess. A name that must end in `?` is written in double quotes, as in `\"Archive?\"`. When the file writes the same name with its `?` where the `?` cannot be a guess, as in `Archive? -> Store` or `\"Archive?\"`, the name is a name and there is no warning.",
+    },
+    Code {
+        code: "W0300",
+        summary: "A `show` line has a `where` clause, and this version parses it and does not select by it, so the picture draws every thing.",
     },
 ];
 

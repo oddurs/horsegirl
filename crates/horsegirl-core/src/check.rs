@@ -697,16 +697,26 @@ fn budgets(model: &Model) -> Vec<Diagnostic> {
         } else {
             format!(" It keeps open: {}.", open.join(", "))
         };
+        // With one top-level thing, `at depth 1` draws one box, so the note
+        // does not offer it.
+        let top = model.things.iter().filter(|t| t.parent.is_none()).count();
+        let depth_hint = if top > 1 {
+            format!(
+                " `show {} at depth 1` folds every top-level group.",
+                lens.name
+            )
+        } else {
+            String::new()
+        };
         found.push(Diagnostic {
             code: "N0300",
             span,
             message: format!(
-                "The `{}` picture would draw {} boxes, and it draws at most {}. It folds the largest groups into one box each: {}.{open} To see inside a folded group, draw it from a file that holds that group and its links. `show {} at depth 1` folds every top-level group.",
+                "The `{}` picture would draw {} boxes, and it draws at most {}. It folds the largest groups, inner groups first, into one box each: {}.{open} To see inside a folded group, draw it from a file that holds that group and its links.{depth_hint}",
                 lens.name,
                 folds.boxes,
                 lens.budget,
                 folded.join(", "),
-                lens.name
             ),
             fix: None,
         });
