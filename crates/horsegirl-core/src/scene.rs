@@ -21,7 +21,7 @@
 
 use std::fmt::Write as _;
 
-use crate::model::{Fact, Model, ThingId};
+use crate::model::{Fact, Model, Story, ThingId};
 use crate::text::{self, Style};
 
 /// The room between the border of a group and the top-left corner of its
@@ -350,7 +350,7 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
     for bar in &placement.activations {
         if bar.thing < model.things.len() {
             let step = StepOf {
-                number: bar.call + 1,
+                number: step_number(story, bar.call),
                 reply: false,
             };
             shapes.push(thing(
@@ -533,9 +533,10 @@ fn leaves(model: &Model, placement: &Placement) -> Vec<(ThingId, Rect, Option<St
         .occurrences
         .iter()
         .filter(|o| o.thing < model.things.len());
+    let story = placement.story.and_then(|s| model.stories.get(s));
     let occurrences = occurrences.map(|o| {
         let step = o.step.map(|k| StepOf {
-            number: k + 1,
+            number: step_number(story, k),
             reply: false,
         });
         (o.thing, o.rect, step)
@@ -555,16 +556,24 @@ fn steps<'a>(
         .map_or(&[][..], |story| story.steps.as_slice())
         .iter()
         .zip(&placement.steps)
-        .enumerate()
-        .filter(|(_, (_, routed))| routed.points.len() >= 2)
-        .map(|(index, (step, routed))| {
+        .filter(|(_, routed)| routed.points.len() >= 2)
+        .map(|(step, routed)| {
             let mark = StepOf {
-                number: index + 1,
+                number: step.number,
                 reply: routed.reply,
             };
             (step.link, routed, step.label.as_deref(), mark)
         })
         .collect()
+}
+
+/// The number in its story of step `index` of `story`, which counts the
+/// steps that a selection dropped, or the position from 1 when the story
+/// does not hold that step.
+fn step_number(story: Option<&Story>, index: usize) -> usize {
+    story
+        .and_then(|story| story.steps.get(index))
+        .map_or(index + 1, |step| step.number)
 }
 
 /// The band of a lane. It has the fact `owner`, so a theme colours it as it

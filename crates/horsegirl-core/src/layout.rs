@@ -797,6 +797,34 @@ fn label(graph: &Graph, link: usize) -> Option<Size> {
     graph.labels.get(link).copied().flatten()
 }
 
+/// Grows each box of a pinned graph that starts several links, so that
+/// `route::fans` can leave them at heights a whole fan step apart: the
+/// space a label keeps from a line, and at least [`Spacing::bend_gap`].
+/// A box of the usual height has room for few such heights, and nearer
+/// heights put the label of one link on the lines of the others.
+fn fan_room(graph: &Graph, links: &[(usize, usize)], spacing: &Spacing, items: &mut [Item]) {
+    let mut fans = vec![(0_usize, spacing.bend_gap); items.len()];
+    for (link, &(from, _)) in links.iter().enumerate() {
+        let fan = &mut fans[from];
+        fan.0 += 1;
+        if let Some(size) = label(graph, link) {
+            fan.1 = fan.1.max(fan_step(size, spacing));
+        }
+    }
+    for (item, &(count, step)) in items.iter_mut().zip(&fans) {
+        if count > 1 {
+            let need = 2.0 * spacing.close + real(count - 1) * step;
+            item.height = item.height.max(need);
+        }
+    }
+}
+
+/// The distance between the heights of two links of a fan whose label has
+/// `size`: half the label, and the space a label keeps from a line.
+pub(crate) fn fan_step(size: Size, spacing: &Spacing) -> f64 {
+    size.height / 2.0 + spacing.line_space
+}
+
 /// The box of a label of `size` centred at `centre`.
 fn around_label(centre: Point, size: Size) -> Rect {
     Rect {
@@ -1170,6 +1198,7 @@ fn build(
     // band across every rank.
     let lanes = graph.pin.is_some();
     if lanes {
+        fan_room(graph, links, &options.spacing, &mut items);
         let last = ranks.iter().copied().max().unwrap_or(0);
         for (span, group) in spans.iter_mut().zip(&graph.groups) {
             // A lane that holds no node keeps no span, so it draws no box.

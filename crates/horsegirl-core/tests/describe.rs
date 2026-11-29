@@ -287,3 +287,27 @@ fn a_step_to_a_thing_with_no_owner_is_a_handoff_in_lanes() {
         "{text}"
     );
 }
+
+// The selection dropped step 1, and the handoffs once counted the drawn
+// steps, so the handoff of step 2 read as step 1.
+#[test]
+fn a_selection_keeps_the_number_of_each_step_in_its_story() {
+    let source = "A { owner: X, tier: a }\nB { owner: Y }\nC { owner: Z, tier: a }\n\
+                  D { owner: W, tier: a }\nstory s {\n  A -> B: one\n  C -> D: two\n}\n\
+                  show lanes of s where tier is a\n";
+    let model = lower(&parse(source).tree);
+    let scene = lens::draw(
+        &lens::shown(&model, model.shows.first()),
+        &LANES,
+        None,
+        STYLE,
+    );
+    let read = describe(&scene);
+    let text = read.text();
+    assert!(text.contains("\nHandoffs: 2. C -> D (Z to W).\n"), "{text}");
+    let json = read.to_json();
+    assert!(
+        json.contains(r#""from_owner":"Z","to_owner":"W","step":2}"#),
+        "{json}"
+    );
+}

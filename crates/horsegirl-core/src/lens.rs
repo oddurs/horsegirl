@@ -747,10 +747,10 @@ fn lanes(model: &Model, key: &str, style: Style) -> Scene {
     let Some(story) = model.stories.first_mut() else {
         return scene::build(&model, &Placement::default(), style);
     };
-    for (k, step) in story.steps.iter_mut().enumerate() {
+    for step in &mut story.steps {
         step.label = Some(match &step.label {
-            Some(label) => format!("{}. {label}", k + 1),
-            None => format!("{}.", k + 1),
+            Some(label) => format!("{}. {label}", step.number),
+            None => format!("{}.", step.number),
         });
     }
     let model = &model;

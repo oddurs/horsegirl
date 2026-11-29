@@ -1127,6 +1127,38 @@ fn steps_that_leave_one_box_do_not_share_a_line() {
     }
 }
 
+// A fan of three steps from one box once left the middle step at the
+// middle of the box and the others 7 px above and below it, where its label
+// lay on both their lines.
+#[test]
+fn the_label_of_a_step_in_a_fan_lies_on_no_other_line() {
+    let source = "Alpha { owner: Web }\nCharlie { owner: Core }\nEcho { owner: Web }\n\
+                  Foxtrot { owner: Core }\nstory s {\n  Alpha -> Charlie: x\n  Charlie -> Echo: x\n\
+                  Charlie -> Foxtrot: go\n  Charlie -> Foxtrot: x\n}\n";
+    let scene = lanes_of(source, "s");
+    assert_eq!(overlaps(&scene), []);
+}
+
+// The selection dropped step 1, and the labels once counted the drawn
+// steps, so the label of step 2 read `1. two`.
+#[test]
+fn a_selection_keeps_the_number_of_each_step_in_its_story() {
+    let source = "A { owner: X, tier: a }\nB { owner: Y }\nC { owner: Z, tier: a }\n\
+                  D { owner: W, tier: a }\nstory s {\n  A -> B: one\n  C -> D: two\n}\n\
+                  show lanes of s where tier is a\n";
+    let [scene] = shown(source).try_into().unwrap();
+    let labels: Vec<(usize, &str)> = of_role(&scene, Role::Label)
+        .into_iter()
+        .filter_map(|s| Some((s.step?.number, s.text.as_str())))
+        .collect();
+    assert_eq!(labels, [(2, "2. two")]);
+    let boxes: Vec<(&str, Option<usize>)> = of_role(&scene, Role::Thing)
+        .into_iter()
+        .map(|s| (s.of[0].as_str(), s.step.map(|step| step.number)))
+        .collect();
+    assert_eq!(boxes, [("C", None), ("D", Some(2))]);
+}
+
 #[test]
 fn the_lanes_of_a_story_give_the_same_bytes_on_each_run() {
     let checkout = CHECKOUT.replace("show flow", "");

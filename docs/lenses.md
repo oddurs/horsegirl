@@ -165,8 +165,12 @@ of its thing to a new box of the thing that it reaches, in column `k`. So a
 thing that the story reaches three times has three boxes, and no step runs
 back to the left. Each label starts with the number of its step, as in
 `1. POST /checkout`, so a reader can follow the steps from lane to lane.
-When several steps leave one box, each leaves at a height of its own, so no
-two steps share a line.
+The number counts every step of the story: when a `where` clause drops a
+step, the steps after it keep their numbers, so step 2 reads `2.` even if
+step 1 is not drawn. When several steps leave one box, each leaves at a
+height of its own, so no two steps share a line. The box grows when its
+steps need more room than its height, so no label lies on the line of
+another step.
 
 A handoff between two lanes that are not neighbours crosses the lanes
 between them. That is no overlap. A thing with no `owner` goes in the lane

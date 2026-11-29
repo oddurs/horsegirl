@@ -274,6 +274,7 @@ Model {
                         "POST /checkout",
                     ),
                     span: 328..366,
+                    number: 1,
                 },
                 Step {
                     link: 3,
@@ -281,6 +282,7 @@ Model {
                         "create",
                     ),
                     span: 369..398,
+                    number: 2,
                 },
                 Step {
                     link: 4,
@@ -288,6 +290,7 @@ Model {
                         "charge",
                     ),
                     span: 401..427,
+                    number: 3,
                 },
                 Step {
                     link: 5,
@@ -295,6 +298,7 @@ Model {
                         "save",
                     ),
                     span: 430..454,
+                    number: 4,
                 },
                 Step {
                     link: 6,
@@ -302,6 +306,7 @@ Model {
                         "paid",
                     ),
                     span: 457..481,
+                    number: 5,
                 },
                 Step {
                     link: 7,
@@ -309,6 +314,7 @@ Model {
                         "publish",
                     ),
                     span: 484..509,
+                    number: 6,
                 },
                 Step {
                     link: 8,
@@ -316,6 +322,7 @@ Model {
                         "send",
                     ),
                     span: 512..542,
+                    number: 7,
                 },
             ],
         },

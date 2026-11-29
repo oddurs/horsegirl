@@ -40,7 +40,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Kind, Net, Spacing, enters_box, real};
+use super::{Kind, Net, Spacing, enters_box, fan_step, real};
 use crate::scene::Point;
 use crate::text::Size;
 
@@ -402,9 +402,9 @@ fn lanes(
 /// the same way then do not cross: [`tracks`] stands the one on the inside
 /// of the turn nearer the box. The heights are [`Spacing::bend_gap`] apart,
 /// or as far as a label keeps from a line if that is more, and stay
-/// [`Spacing::close`] inside the box. They are spread evenly round the
-/// middle of the box, but a link whose next item is level with the box
-/// keeps the middle.
+/// [`Spacing::close`] inside the box, which the layout grows to hold them.
+/// They are spread evenly round the middle of the box, but a link whose next
+/// item is level with the box keeps the middle when the box has room.
 fn fans(
     net: &Net,
     centres: &[f64],
@@ -421,19 +421,24 @@ fn fans(
     for (&item, links) in by_box.iter_mut().filter(|(_, links)| links.len() > 1) {
         let onward = |link: usize| centres[net.paths[link][1]];
         links.sort_by(|&a, &b| onward(a).total_cmp(&onward(b)).then(a.cmp(&b)));
-        let tallest = links
+        let unit = links
             .iter()
             .filter_map(|&link| labels[net.first_steps[link]])
-            .map(|size| size.height / 2.0 + net.spacing.line_space)
+            .map(|size| fan_step(size, &net.spacing))
             .fold(net.spacing.bend_gap, f64::max);
         let reach = net.items[item].height / 2.0 - net.spacing.close;
+        let last = real(links.len() - 1);
         // A link whose next item is level with the box keeps the middle, so
-        // that its line stays straight.
+        // that its line stays straight, when the box has room for the links
+        // on its far side. `layout::fan_room` grows the box to hold the fan
+        // spread evenly round its middle, never closer than `unit`: nearer
+        // heights put the label of one link on the lines of the others.
         let level = links
             .iter()
-            .position(|&link| (onward(link) - centres[item]).abs() < net.spacing.close);
-        let middle = level.map_or(real(links.len() - 1) / 2.0, real);
-        let unit = tallest.min(reach / middle.max(real(links.len() - 1) - middle));
+            .position(|&link| (onward(link) - centres[item]).abs() < net.spacing.close)
+            .map(real)
+            .filter(|&at| at.max(last - at) * unit <= reach);
+        let middle = level.unwrap_or(last / 2.0);
         for (at, &link) in links.iter().enumerate() {
             leave[net.first_steps[link]] = (real(at) - middle) * unit;
         }
