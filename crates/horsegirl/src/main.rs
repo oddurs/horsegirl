@@ -2,6 +2,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use horsegirl_core::add::add;
 use horsegirl_core::check::{check, fix_all};
 use horsegirl_core::diagnostic::{Diagnostic, LineIndex, Severity};
 use horsegirl_core::model::lower;
@@ -29,6 +30,7 @@ Commands:
   check      Print every diagnostic of a file, each with its fix
   fix        Apply every safe fix to a file
   fmt        Print a file in its one canonical form
+  add        Append a fact to a file and change no other byte
   draw       Draw a file as SVG
   describe   Print what each picture of a file shows, and its faults
   theme      Check the contrast and the owner colours of a theme
@@ -72,6 +74,16 @@ form, only when the text changes, and prints nothing. --write needs a FILE and
 cannot join --check. A file with an error has no canonical form: fmt
 names each error and exits 1. A bare name that needs quotes and holds a `\"`
 has none either: fmt names it and exits 1.";
+
+const ADD_USAGE: &str = "\
+Usage: horsegirl add FILE FACT
+
+Appends FACT to the end of FILE in canonical form, and changes no byte before
+it. The fact is fixed first, so `A -> B -> C` adds `A -> B` and `B -> C`.
+Prints each line added. A statement that FILE makes already is skipped, and
+the command prints the line where it is. Exits 0 for both.
+It exits 1, and leaves FILE as it is, when FILE has an error, when the fact
+has one, or when the fact gives a key a second value.";
 
 const DRAW_USAGE: &str = "\
 Usage: horsegirl draw [--to svg] [-o OUT] [--theme THEME] [--json] [FILE]
@@ -133,6 +145,7 @@ fn main() -> ExitCode {
         Some("fmt") => run("fmt", FMT_USAGE, &["--check", "--write"], rest, |options| {
             fmt(&options)
         }),
+        Some("add") => add_command(&rest),
         Some("draw") => run(
             "draw",
             DRAW_USAGE,
@@ -422,6 +435,66 @@ fn fmt(options: &Options) -> ExitCode {
     } else if text != input.source {
         eprintln!("horsegirl fmt: {label} would change");
         return ExitCode::FAILURE;
+    }
+    ExitCode::SUCCESS
+}
+
+/// `add FILE FACT`: the one command with two arguments, so it reads its own
+/// command line.
+fn add_command(args: &[String]) -> ExitCode {
+    let usage_error = |message: &str| {
+        eprintln!("horsegirl add: {message}\n\n{ADD_USAGE}");
+        ExitCode::from(2)
+    };
+    let [file, fact] = args else {
+        if matches!(args.first().map(String::as_str), Some("--help" | "-h")) {
+            println!("{ADD_USAGE}");
+            return ExitCode::SUCCESS;
+        }
+        return usage_error("give a file and a fact");
+    };
+    if file.starts_with('-') || fact.is_empty() {
+        return usage_error("give a file and a fact");
+    }
+    let source = match std::fs::read_to_string(file) {
+        Ok(source) => source,
+        Err(error) => {
+            eprintln!("horsegirl add: cannot read {file}: {error}");
+            return ExitCode::from(2);
+        }
+    };
+    let added = match add(&source, fact) {
+        Ok(added) => added,
+        Err(refusal) => {
+            let input = Input {
+                path: None,
+                label: file.clone(),
+                source: refusal.source,
+            };
+            eprint!("{}", report(&input, &refusal.diagnostics, false));
+            let separator = if refusal.diagnostics.is_empty() {
+                ""
+            } else {
+                "\n"
+            };
+            eprintln!("{separator}horsegirl add: {file}: {}", refusal.message);
+            return ExitCode::FAILURE;
+        }
+    };
+    if added.text != source
+        && let Err(error) = std::fs::write(file, &added.text)
+    {
+        eprintln!("horsegirl add: cannot write {file}: {error}");
+        return ExitCode::from(2);
+    }
+    for (line, text) in &added.added {
+        println!("{file}:{line}: added {text}");
+    }
+    for (text, line) in &added.present {
+        match line {
+            Some(line) => println!("{file}:{line}: already there: {text}"),
+            None => println!("{file}: already there: {text}"),
+        }
     }
     ExitCode::SUCCESS
 }

@@ -252,6 +252,28 @@ $ echo $?
 1
 ```
 
+### add
+
+`horsegirl add FILE FACT` appends the fact to the end of the file and changes
+no byte before it. The fact is fixed with the safe fixes and printed in
+canonical form first, so `A -> B -> C` adds `A -> B` and `B -> C`. The command
+prints each line it added.
+
+A statement that the file makes already is skipped: the same link with the
+same labels, the same rule, or the same key with the same value. The command
+prints the line where the file states it and exits 0. It exits 1, and leaves
+the file as it is, when the file has an error, when the fact has one, or when
+the fact gives a key a second value. Nothing is written unless every
+statement of the fact is accepted.
+
+```text
+$ horsegirl add shop.horse 'Orders -> Postgres'
+shop.horse:17: already there: Orders -> Postgres
+$ horsegirl add shop.horse 'Orders -> Cache -> Postgres'
+shop.horse:41: added Orders -> Cache
+shop.horse:42: added Cache -> Postgres
+```
+
 ### draw
 
 `horsegirl draw [--to svg] [-o OUT] [--theme THEME] [--json] [FILE]` draws the file through the

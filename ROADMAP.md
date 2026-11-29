@@ -48,7 +48,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 36 done · due 2027-03-31
+`··········` 0% · 0 of 35 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -61,7 +61,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`LENS-58`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-58-lanes.md) lanes <sup>lens · p0 · lens</sup>
 - [ ] [`0060`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0060-suggest-which-lenses-these-facts-support.md) suggest: which lenses these facts support <sup>feature · p1 · describe</sup>
 - [ ] [`0061`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0061-query-ask-the-facts-about-paths-and-owners.md) query: ask the facts about paths and owners <sup>feature · p1 · describe</sup>
-- [ ] [`0062`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0062-add-append-a-fact-without-rewriting-the-file.md) add: append a fact without rewriting the file <sup>feature · p1 · cli</sup>
 - [ ] [`0063`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0063-a-text-backend-for-terminals.md) A text backend for terminals <sup>feature · p1 · render</sup>
 - [ ] [`0064`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0064-read-mermaid-flowcharts.md) Read Mermaid flowcharts <sup>feature · p0 · interop</sup>
 - [ ] [`0065`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0065-write-mermaid-for-hosts-that-do-not-know-horsegirl.md) Write Mermaid for hosts that do not know horsegirl <sup>feature · p0 · interop</sup>

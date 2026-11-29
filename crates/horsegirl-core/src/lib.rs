@@ -12,6 +12,7 @@
 //! the read-back that states a scene as text, and the SVG backend that draws
 //! it.
 
+pub mod add;
 pub mod check;
 pub mod codes;
 pub mod describe;

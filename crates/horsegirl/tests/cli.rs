@@ -55,6 +55,7 @@ fn every_help_fits_on_one_screen() {
         &["check"],
         &["fix"],
         &["fmt"],
+        &["add"],
         &["draw"],
         &["describe"],
         &["theme"],
@@ -852,4 +853,77 @@ fn describe_gives_no_read_back_of_a_file_with_an_error() {
     let out = run(&["describe", "--json"], "A -> \n");
     assert_eq!(out.status.code(), Some(1));
     assert_eq!(text(&out.stdout), "");
+}
+
+mod add {
+    use super::*;
+
+    const CHECKOUT: &str = include_str!("../../../examples/checkout.horse");
+
+    /// A file of its own in a scratch directory.
+    fn file(test: &str, content: &str) -> String {
+        let path = scratch(test).join("f.horse");
+        std::fs::write(&path, content).expect("the file is written");
+        path.display().to_string()
+    }
+
+    #[test]
+    fn a_link_that_is_there_changes_nothing_and_names_its_line() {
+        let path = file("add_duplicate", CHECKOUT);
+        let out = run(&["add", &path, "Orders -> Postgres"], "");
+        assert_eq!(out.status.code(), Some(0));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), CHECKOUT);
+        assert_eq!(
+            text(&out.stdout),
+            format!("{path}:17: already there: Orders -> Postgres\n")
+        );
+    }
+
+    #[test]
+    fn a_chain_appends_one_link_per_line() {
+        let path = file("add_chain", "X -> Y");
+        let out = run(&["add", &path, "A -> B -> C"], "");
+        assert_eq!(out.status.code(), Some(0));
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "X -> Y\nA -> B\nB -> C\n"
+        );
+        assert_eq!(
+            text(&out.stdout),
+            format!("{path}:2: added A -> B\n{path}:3: added B -> C\n")
+        );
+    }
+
+    #[test]
+    fn a_key_with_another_value_exits_1_and_changes_nothing() {
+        let path = file("add_conflict", CHECKOUT);
+        let out = run(&["add", &path, "API gateway { owner: X }"], "");
+        assert_eq!(out.status.code(), Some(1));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), CHECKOUT);
+        assert!(text(&out.stderr).contains("owner: Platform"));
+    }
+
+    #[test]
+    fn a_file_with_an_error_exits_1_and_changes_nothing() {
+        let path = file("add_error", "A -> -> B\n");
+        let out = run(&["add", &path, "C -> D"], "");
+        assert_eq!(out.status.code(), Some(1));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "A -> -> B\n");
+        assert!(text(&out.stderr).contains("error[E0006]"));
+    }
+
+    #[test]
+    fn a_usage_mistake_exits_2() {
+        let path = file("add_usage", "A -> B\n");
+        for args in [
+            &["add"][..],
+            &["add", &path],
+            &["add", &path, "C -> D", "extra"],
+            &["add", "no/such/file", "C -> D"],
+        ] {
+            let out = run(args, "");
+            assert_eq!(out.status.code(), Some(2), "{args:?}");
+        }
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "A -> B\n");
+    }
 }
