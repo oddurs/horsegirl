@@ -518,7 +518,16 @@ impl<'s> Parser<'s> {
             NodeKind::Link | NodeKind::Rule if arrow => self.chain(start, index),
             // No arrow came before this one, so a `@` or a brace ended the
             // names too early.
-            NodeKind::Things if arrow => self.cut_short(index),
+            NodeKind::Things if arrow => {
+                let error = self.cut_short(index);
+                // The reader gives no fix when the braces hold a group, and a
+                // group is no name for a link.
+                if error.code == "E0001" && error.fix.is_none() && self.closes_group(index) {
+                    self.group_in_link(index)
+                } else {
+                    error
+                }
+            }
             // A link cannot hold a group, so a `{` after the last name is in
             // that name, as in `A -> GET /users/{id}`.
             NodeKind::Link | NodeKind::Rule if self.kind_at(index) == Some(TokenKind::Open) => {
@@ -1294,6 +1303,25 @@ impl<'s> Parser<'s> {
                 text: links.join(&format!("\n{indent}")),
             }],
         })
+    }
+
+    /// Whether the token before `index` is the `}` that ends a group.
+    fn closes_group(&self, index: usize) -> bool {
+        let mut before = index;
+        while before > 0 && self.kind_at(before - 1) == Some(TokenKind::Space) {
+            before -= 1;
+        }
+        before > 0 && self.kind_at(before - 1) == Some(TokenKind::Close)
+    }
+
+    /// The error for an arrow at `index` after a group. It has no fix: quotes
+    /// around the group would make one name of it and lose its parts.
+    fn group_in_link(&self, index: usize) -> Diagnostic {
+        diagnostic(
+            "E0001",
+            self.span_at(index),
+            "A link cannot hold a group, so this `->` cannot follow the braces. Write the group on its own line, as in `Services { Orders }`, and write the link on the next line with the names of the group, as in `Orders -> Postgres`.",
+        )
     }
 
     /// The error for the token at `index`, which ended a bare text too early.

@@ -63,6 +63,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- An arrow after a group, as in `Services { Orders } -> Postgres`, gives an E0001
+  message that says a link cannot hold a group and to write the group on its own
+  line. Before, the message said only that it could not read the arrow.
 - `horsegirl draw` and the MCP `draw` tool draw each `show` line, not only the
   first. The command writes `<stem>-<lens>.svg` for each line, and `-o` names a
   directory. The MCP result adds `pictures`, one entry with a `label` and an

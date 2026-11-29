@@ -365,11 +365,19 @@ fn braces_before_an_arrow_are_characters_only_around_one_word() {
         "Services {Orders, Payments} -> Postgres",
         "Services { Orders, Payments } -> Postgres",
         "G{ A } -> C",
+        "G{ A, B } -> C",
         "G {} -> C",
     ] {
         let error = only(source);
         assert_eq!((error.code, error.fix), ("E0001", None), "{source}");
         assert_eq!(&source[error.span], "->", "{source}");
+        // From BUG-167: the message says why, and what to do.
+        assert!(
+            error.message.contains("A link cannot hold a group")
+                && error.message.contains("on its own line"),
+            "{source}: {}",
+            error.message
+        );
     }
 }
 

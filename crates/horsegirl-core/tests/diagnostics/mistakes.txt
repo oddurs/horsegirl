@@ -25,7 +25,7 @@ error[E0004]: `B @ x` holds a character that a bare name cannot hold. Write the 
   |     ^^^^^
   = safe fix: Write the name in double quotes.
 
-error[E0001]: Cannot read `->` here. Write one fact on a line: a name, a link with `->`, or a name with braces.
+error[E0001]: A link cannot hold a group, so this `->` cannot follow the braces. Write the group on its own line, as in `Services { Orders }`, and write the link on the next line with the names of the group, as in `Orders -> Postgres`.
  --> mistakes.horse:4:13
   |
 4 | A { B @ x } -> C
