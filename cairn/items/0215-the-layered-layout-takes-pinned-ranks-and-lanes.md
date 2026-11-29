@@ -3,15 +3,15 @@ id: 215
 uid: 24076a04-4e78-4dd0-873a-b6f5fa49a732
 title: The layered layout takes pinned ranks and lanes
 type: feature
-status: backlog
+status: planned
 milestone: v0.2
 depends_on:
 - 33
 - 186
 created: 2026-11-29
 updated: 2026-11-29
-priority: p2
-risk: low
+priority: p0
+risk: medium
 surface: none
 effort: m
 area: layout
@@ -45,3 +45,11 @@ LENS-58 is p0 and depends on it
 ## Proposed risk: low -> medium (Oddur Sigurdsson, 2026-11-29)
 
 It changes the layered layout; with pin None the positions must not move
+
+## Accepted risk: medium (Oddur Sigurdsson, 2026-11-29)
+
+Proposed by Oddur Sigurdsson on 2026-11-29.
+
+## Accepted priority: p0 (Oddur Sigurdsson, 2026-11-29)
+
+Proposed by Oddur Sigurdsson on 2026-11-29.

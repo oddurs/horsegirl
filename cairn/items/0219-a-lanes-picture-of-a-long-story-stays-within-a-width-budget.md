@@ -3,7 +3,7 @@ id: 219
 uid: 80741ddc-c61c-40c6-b56e-e522ac324707
 title: A lanes picture of a long story stays within a width budget
 type: feature
-status: backlog
+status: planned
 milestone: v0.2
 depends_on:
 - 186

@@ -3,7 +3,7 @@ id: 220
 uid: 48eb2caa-a757-4a81-8932-fe0861e7bb43
 title: The Mermaid reader drops or misreads seven kinds of input
 type: bug
-status: backlog
+status: planned
 milestone: v0.2
 created: 2026-11-29
 updated: 2026-11-29
