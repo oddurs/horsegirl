@@ -57,6 +57,7 @@ fn every_help_fits_on_one_screen() {
         &["fmt"],
         &["draw"],
         &["describe"],
+        &["theme"],
         &["mcp"],
     ] {
         let out = run(&[command, &["--help"]].concat(), "");
@@ -629,6 +630,147 @@ mod draw {
             assert_eq!(text(&out.stdout), "", "{args:?}");
         }
         assert_eq!(std::fs::read_to_string(&path).unwrap(), SOURCE);
+    }
+
+    #[test]
+    fn a_theme_changes_the_style_and_no_shape() {
+        let plain = text(&run(&[], SOURCE).stdout);
+        let body = |svg: &str| svg[svg.find("</style>").unwrap()..].to_owned();
+        for theme in ["plain", "rosette", "blueprint", "ink"] {
+            let out = run(&["--theme", theme], SOURCE);
+            assert_eq!(out.status.code(), Some(0), "{theme}");
+            let svg = text(&out.stdout);
+            is_svg(&svg);
+            assert_eq!(body(&svg), body(&plain), "{theme}");
+        }
+        let rosette = text(&run(&["--theme", "rosette"], SOURCE).stdout);
+        assert!(rosette.contains("--hg-accent,light-dark(#D4246F,#FF5C9E)"));
+        let ink = text(&run(&["--theme", "ink"], SOURCE).stdout);
+        assert!(ink.contains("--hg-accent,light-dark(#000000,#FFFFFF)"));
+    }
+
+    #[test]
+    fn a_theme_file_sets_the_tokens_it_names() {
+        let dir = scratch("draw_theme_file");
+        let theme = dir.join("brand.json");
+        std::fs::write(
+            &theme,
+            r##"{"accent": ["#AA0000", "#FF8080"], "font": "Georgia, serif"}"##,
+        )
+        .unwrap();
+        let out = run(&["--theme", theme.to_str().unwrap()], SOURCE);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        let svg = text(&out.stdout);
+        assert!(svg.contains("--hg-accent,light-dark(#AA0000,#FF8080)"));
+        assert!(svg.contains("--hg-ink,light-dark(#1F2328,#E6E8EB)"));
+        assert!(svg.contains("font-family:var(--hg-font,Georgia, serif)"));
+    }
+
+    #[test]
+    fn an_unknown_theme_exits_2_and_names_the_themes() {
+        let out = run(&["--theme", "neon"], SOURCE);
+        assert_eq!(out.status.code(), Some(2));
+        assert_eq!(text(&out.stdout), "");
+        let stderr = text(&out.stderr);
+        assert!(stderr.contains("`neon` is not a theme"), "{stderr}");
+        assert!(
+            stderr.contains("plain, rosette, blueprint, ink"),
+            "{stderr}"
+        );
+    }
+}
+
+mod theme {
+    use super::{scratch, text};
+    use std::process::Output;
+
+    fn run(args: &[&str]) -> Output {
+        super::run(&[&["theme"], args].concat(), "")
+    }
+
+    #[test]
+    fn every_shipped_theme_passes() {
+        for theme in ["plain", "rosette", "blueprint", "ink"] {
+            let out = run(&["check", theme]);
+            assert_eq!(out.status.code(), Some(0), "{theme}: {}", text(&out.stdout));
+            assert_eq!(
+                text(&out.stdout),
+                format!("{theme}: 36 measures, 0 failed\n")
+            );
+        }
+    }
+
+    #[test]
+    fn grey_ink_on_white_paper_fails_at_4_48_to_1() {
+        let dir = scratch("theme_grey");
+        let path = dir.join("grey.json");
+        std::fs::write(&path, r##"{"ink": ["#777777", "#E6E8EB"]}"##).unwrap();
+        let file = path.to_str().unwrap();
+        let out = run(&["check", file]);
+        assert_eq!(out.status.code(), Some(1));
+        let stdout = text(&out.stdout);
+        assert!(
+            stdout.starts_with(&format!(
+                "{file}: light: ink #777777 on paper #FFFFFF is 4.48:1. Text needs 4.5:1."
+            )),
+            "{stdout}"
+        );
+        assert!(
+            stdout.ends_with(&format!("\n{file}: 36 measures, 5 failed\n")),
+            "{stdout}"
+        );
+    }
+
+    #[test]
+    fn a_theme_file_that_cannot_be_read_as_one_exits_2() {
+        let dir = scratch("theme_bad");
+        for (name, body, says) in [
+            (
+                "token.json",
+                r##"{"inc": ["#000000", "#FFFFFF"]}"##,
+                "`inc` is not a token",
+            ),
+            (
+                "colour.json",
+                r##"{"ink": ["black", "#FFFFFF"]}"##,
+                "`black` is not a colour",
+            ),
+            (
+                "pair.json",
+                r##"{"ink": "#000000"}"##,
+                "`ink` must be two colours",
+            ),
+            (
+                "font.json",
+                r#"{"font": "x}</style>"}"#,
+                "is not a font stack",
+            ),
+            ("list.json", "[1]", "one JSON object"),
+        ] {
+            let path = dir.join(name);
+            std::fs::write(&path, body).unwrap();
+            let out = run(&["check", path.to_str().unwrap()]);
+            assert_eq!(out.status.code(), Some(2), "{name}");
+            assert!(
+                text(&out.stderr).contains(says),
+                "{name}: {}",
+                text(&out.stderr)
+            );
+        }
+    }
+
+    #[test]
+    fn a_usage_mistake_exits_2() {
+        for args in [
+            &[][..],
+            &["check"],
+            &["lint", "plain"],
+            &["check", "plain", "ink"],
+        ] {
+            let out = run(args);
+            assert_eq!(out.status.code(), Some(2), "{args:?}");
+            assert_eq!(text(&out.stdout), "", "{args:?}");
+        }
     }
 }
 

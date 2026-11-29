@@ -1,31 +1,16 @@
-//! The plain theme: its contrast, and its listing in the reference.
+//! The themes: their contrast, the distance of their owner slots, and the
+//! listing of the plain theme in the reference.
 
 mod support;
 
 use horsegirl_core::svg::draw;
-use horsegirl_core::theme::{TOKENS, Token};
+use horsegirl_core::theme::{
+    FONT, NAMES, SLOT_DISTANCE, TEXT_CONTRAST, TOKENS, Theme, Token, check, contrast,
+};
 use support::scene;
 
 const CHECKOUT: &str = include_str!("../../../examples/checkout.horse");
 const REFERENCE: &str = include_str!("../../../docs/theme.md");
-
-/// The relative luminance of a `#RRGGBB` colour, as WCAG 2 defines it.
-fn luminance(hex: &str) -> f64 {
-    let channel = |at: usize| {
-        let v = f64::from(u8::from_str_radix(&hex[at..at + 2], 16).unwrap()) / 255.0;
-        if v <= 0.03928 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
-}
-
-fn contrast(a: &str, b: &str) -> f64 {
-    let (a, b) = (luminance(a), luminance(b));
-    (a.max(b) + 0.05) / (a.min(b) + 0.05)
-}
 
 fn token(name: &str) -> Token {
     *TOKENS.iter().find(|t| t.name == name).unwrap()
@@ -35,6 +20,103 @@ fn token(name: &str) -> Token {
 fn the_contrast_check_knows_black_on_white() {
     assert!((contrast("#000000", "#FFFFFF") - 21.0).abs() < 1e-9);
     assert!((contrast("#777777", "#FFFFFF") - 4.48).abs() < 0.01);
+}
+
+#[test]
+fn every_shipped_theme_passes_its_own_check() {
+    for name in NAMES {
+        let theme = Theme::named(name).unwrap();
+        for c in check(&theme) {
+            assert!(c.passes(), "{name}: {} is {}. {}", c.what, c.shown, c.hint);
+        }
+    }
+}
+
+// Every label is held to its width in FONT by `textLength`, so a shipped
+// theme in another face would draw each label squeezed or spread.
+#[test]
+fn every_shipped_theme_draws_in_the_face_the_core_measures() {
+    for name in NAMES {
+        assert_eq!(Theme::named(name).unwrap().font(), FONT, "{name}");
+    }
+}
+
+#[test]
+fn each_pair_of_owner_slots_stays_apart_under_each_colour_vision() {
+    // The threshold this item states: CIEDE2000 10, in fill or in stroke.
+    assert!((SLOT_DISTANCE - 10.0).abs() < f64::EPSILON);
+    for name in NAMES {
+        let checks = check(&Theme::named(name).unwrap());
+        for vision in ["deuteranopia", "protanopia", "tritanopia"] {
+            for mode in ["light", "dark"] {
+                let slots: Vec<_> = checks
+                    .iter()
+                    .filter(|c| c.what.starts_with(&format!("{mode}, {vision}: owner slot")))
+                    .collect();
+                assert_eq!(slots.len(), 3, "{name} {mode} {vision}: three pairs");
+                for c in slots {
+                    assert!(
+                        c.measured >= SLOT_DISTANCE,
+                        "{name}: {} is {}",
+                        c.what,
+                        c.shown
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_grey_ink_on_white_fails_at_4_48_to_1() {
+    let mut theme = Theme::plain();
+    theme.set("ink", "#777777", "#E6E8EB").unwrap();
+    let failed: Vec<_> = check(&theme).into_iter().filter(|c| !c.passes()).collect();
+    // Paper first; the tinted fills are darker still, so they fail too.
+    assert_eq!(failed.len(), 5, "{failed:?}");
+    assert_eq!(failed[0].what, "light: ink #777777 on paper #FFFFFF");
+    assert_eq!(failed[0].shown, "4.48:1");
+    assert!((failed[0].needed - TEXT_CONTRAST).abs() < f64::EPSILON);
+}
+
+#[test]
+fn a_failing_ratio_never_reads_as_the_threshold() {
+    // #607A8E on white is 4.4951:1, which two decimals would round to 4.50.
+    let mut theme = Theme::plain();
+    theme.set("ink", "#607A8E", "#E6E8EB").unwrap();
+    let c = &check(&theme)[0];
+    assert!(!c.passes());
+    assert_eq!(c.shown, "4.495:1");
+}
+
+#[test]
+fn a_theme_refuses_a_value_that_is_not_a_colour_or_a_token() {
+    let mut theme = Theme::plain();
+    assert!(theme.set("ink", "#77777", "#000000").is_err());
+    assert!(theme.set("ink", "red", "#000000").is_err());
+    assert!(
+        theme
+            .set("inc", "#777777", "#000000")
+            .unwrap_err()
+            .contains("ink, paper")
+    );
+    for bad in [
+        "x}</style><script>",
+        "Arial /* x",
+        "Arial) ; x",
+        "\"Arial",
+        "",
+        " ",
+    ] {
+        assert!(theme.set_font(bad).is_err(), "{bad}");
+    }
+    assert!(
+        theme
+            .set_font("\"Noto Sans JP\", 'Hiragino Kaku Gothic', sans-serif")
+            .is_ok()
+    );
+    assert!(theme.set_font("Georgia, serif").is_ok());
+    assert_eq!(theme.font(), "Georgia, serif");
 }
 
 #[test]
@@ -84,6 +166,25 @@ fn twelve_tokens_are_listed_in_the_reference_with_both_values() {
         let row = format!(
             "| `--hg-{}` | `{}` | `{}` | {} |",
             t.name, t.light, t.dark, t.role
+        );
+        assert!(REFERENCE.contains(&row), "docs/theme.md lacks: {row}");
+    }
+}
+
+#[test]
+fn each_other_theme_is_listed_in_the_reference_with_both_values() {
+    for t in TOKENS {
+        let cell = |name: &str| {
+            let theme = Theme::named(name).unwrap();
+            let (light, dark) = theme.value(t.name).unwrap();
+            format!("`{light}` / `{dark}`")
+        };
+        let row = format!(
+            "| `--hg-{}` | {} | {} | {} |",
+            t.name,
+            cell("rosette"),
+            cell("blueprint"),
+            cell("ink")
         );
         assert!(REFERENCE.contains(&row), "docs/theme.md lacks: {row}");
     }

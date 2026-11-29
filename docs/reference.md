@@ -254,7 +254,7 @@ $ echo $?
 
 ### draw
 
-`horsegirl draw [--to svg] [-o OUT] [--json] [FILE]` draws the file through the
+`horsegirl draw [--to svg] [-o OUT] [--theme THEME] [--json] [FILE]` draws the file through the
 lens of each `show` line. A file with one `show` line, or none, gives one
 picture. It goes beside the file with the extension `.svg`, or to `OUT`. `-o -`,
 or standard input with no `-o`, prints the picture.
@@ -273,6 +273,10 @@ horsegirl draw: wrote shop.svg
 ```
 
 `--json` prints each diagnostic as one JSON object on one line.
+
+`--theme` picks the colours and the font: `plain` (the default), `rosette`,
+`blueprint`, `ink`, or a theme file. A theme moves no shape. [The
+themes](theme.md) lists each one and states the theme file.
 
 ### describe
 
@@ -308,6 +312,23 @@ Drawn size: 568.58 by 96 pixels.
 `--json` prints each picture as one JSON object on one line, in the order of
 the `show` lines. `picture` names the lens of the picture, and
 `deepest_path`, `busiest` and `handoffs` hold the names.
+
+### theme
+
+`horsegirl theme check THEME` measures a theme in light and in dark mode. Text
+needs a contrast of 4.5:1 with each fill it sits on. Each pair of owner colours
+needs a CIEDE2000 distance of 10, in the fill or in the stroke, under typical
+vision, deuteranopia, protanopia and tritanopia. The command prints each
+measure that fails and what to change, then a count. It exits 0 when every
+measure passes, 1 when one fails, and 2 when it cannot read the theme.
+
+```text
+$ horsegirl theme check grey.json
+grey.json: light: ink #777777 on paper #FFFFFF is 4.48:1. Text needs 4.5:1. Make ink and paper further apart in lightness.
+...
+
+grey.json: 36 measures, 5 failed
+```
 
 ## The diagnostics
 

@@ -17,7 +17,7 @@ use crate::describe;
 use crate::overlap::{self, Meet};
 use crate::scene::{HEAD_LENGTH, LABEL_CUT, Point, Rect, Role, Scene, Shape, number};
 use crate::text::{self, Style};
-use crate::theme;
+use crate::theme::{self, Theme};
 
 /// The style of every picture. Each rule is scoped to the `horsegirl` class,
 /// so a page that holds the SVG inline keeps its own `.label` and `.link`.
@@ -29,8 +29,8 @@ use crate::theme;
 /// The first three values of the colour fact take the palette slots 1 to 3,
 /// and a fourth value takes slot 1 again. `color-scheme` lets `light-dark()` follow the reader's
 /// mode; a page sets `--hg-scheme` to `light` or `dark` to force one.
-fn style() -> String {
-    let v = theme::var;
+fn style(theme: &Theme) -> String {
+    let v = |name: &str| theme.var(name);
     let mut css = format!(
         ".horsegirl{{color-scheme:var(--hg-scheme,light dark);font-family:var(--hg-font,{})}}\n\
          .horsegirl .page{{fill:{}}}\n\
@@ -39,7 +39,7 @@ fn style() -> String {
          .horsegirl .link{{fill:none;stroke:{}}}\n\
          .horsegirl .head{{fill:{}}}\n\
          .horsegirl .label{{fill:{};white-space:pre}}\n",
-        theme::FONT,
+        theme.font(),
         v("paper"),
         v("c0"),
         v("line"),
@@ -68,13 +68,21 @@ fn style() -> String {
 /// [`describe::describe`]. The picture keeps `theme::MARGIN` clear on each side.
 #[must_use]
 pub fn draw(scene: &Scene, title: &str) -> String {
-    draw_with_margin(scene, title, theme::MARGIN)
+    draw_with(scene, title, &Theme::plain(), theme::MARGIN)
 }
 
 /// Draws `scene` as `draw` does, with `margin` pixels clear on each side. A
 /// host that shows the SVG with no padding of its own sets the room here.
 #[must_use]
 pub fn draw_with_margin(scene: &Scene, title: &str, margin: f64) -> String {
+    draw_with(scene, title, &Theme::plain(), margin)
+}
+
+/// Draws `scene` in the colours and the font of `theme`, with `margin` pixels
+/// clear on each side. The theme changes the `style` element and nothing
+/// else, so every shape keeps its place.
+#[must_use]
+pub fn draw_with(scene: &Scene, title: &str, theme: &Theme, margin: f64) -> String {
     let width = number(scene.width + 2.0 * margin);
     let height = number(scene.height + 2.0 * margin);
     let mut out = format!(
@@ -87,7 +95,7 @@ pub fn draw_with_margin(scene: &Scene, title: &str, margin: f64) -> String {
     writeln!(out, "<title>{}</title>", escape(title)).expect("a String takes any write");
     let desc = escape(&describe::describe(scene).text());
     writeln!(out, "<desc>{desc}</desc>").expect("a String takes any write");
-    writeln!(out, "<style>\n{}</style>", style()).expect("a String takes any write");
+    writeln!(out, "<style>\n{}</style>", style(theme)).expect("a String takes any write");
     let (n, half) = (number(HEAD_LENGTH), number(HEAD_LENGTH / 2.0));
     writeln!(
         out,

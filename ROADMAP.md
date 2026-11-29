@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 27 done
+`··········` 0% · 0 of 29 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -43,6 +43,8 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`0181`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0181-a-host-sets-the-margin-of-a-drawing.md) A host sets the margin of a drawing <sup>feature · p2 · cli</sup>
 - [ ] [`ADR-192`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-192-whether-a-file-can-define-a-theme-and-in-what-syntax.md) Whether a file can define a theme, and in what syntax <sup>decision · p2 · language</sup>
 - [ ] [`BUG-196`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-196-the-safe-fix-for-w0111-turns-a-firm-link-to-a-name-ending-in-into-a-guess.md) The safe fix for W0111 turns a firm link to a name ending in ? into a guess <sup>bug · p2 · check</sup>
+- [ ] [`0201`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0201-the-mcp-draw-tool-takes-a-theme.md) The MCP draw tool takes a theme <sup>feature · p2 · mcp</sup>
+- [ ] [`0205`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0205-a-theme-in-another-face-draws-its-labels-at-their-natural-width.md) A theme in another face draws its labels at their natural width <sup>feature · p2 · layout</sup>
 
 ## v0.2 — Trot
 
@@ -52,6 +54,7 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 
 - [ ] [`BUG-198`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-198-the-quote-fix-for-a-dashed-mermaid-label-makes-a-thing-named-after-the-label.md) The quote fix for a dashed Mermaid label makes a thing named after the label <sup>bug · p1 · language</sup>
 - [ ] [`BUG-199`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-199-the-pipe-and-dashed-forms-of-a-mermaid-label-use-different-rules-for-a-comma.md) The pipe and dashed forms of a Mermaid label use different rules for a comma <sup>bug · p1 · language</sup>
+- [ ] [`BUG-200`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-200-two-pictures-on-one-page-each-draw-their-own-arrow-heads.md) Two pictures on one page each draw their own arrow heads <sup>bug · p2 · render</sup>
 - [ ] [`0055`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0055-stories-links-in-the-order-they-happen.md) Stories: links in the order they happen <sup>feature · p0 · model</sup>
 - [ ] [`0056`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0056-the-grid-solver.md) The grid solver <sup>feature · p0 · layout</sup>
 - [ ] [`LENS-57`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-57-sequence.md) sequence <sup>lens · p0 · lens</sup>
@@ -62,7 +65,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0063`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0063-a-text-backend-for-terminals.md) A text backend for terminals <sup>feature · p1 · render</sup>
 - [ ] [`0064`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0064-read-mermaid-flowcharts.md) Read Mermaid flowcharts <sup>feature · p0 · interop</sup>
 - [ ] [`0065`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0065-write-mermaid-for-hosts-that-do-not-know-horsegirl.md) Write Mermaid for hosts that do not know horsegirl <sup>feature · p0 · interop</sup>
-- [ ] [`0066`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0066-themes-pick-one-with-theme-and-check-its-contrast.md) Themes: pick one with --theme and check its contrast <sup>feature · p1 · render</sup>
 - [ ] [`0067`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0067-a-webassembly-build-and-an-npm-package.md) A WebAssembly build and an npm package <sup>feature · p0 · wasm</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 - [ ] [`0069`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0069-mcp-tools-for-describe-suggest-query-and-add.md) MCP tools for describe, suggest, query and add <sup>feature · p0 · mcp</sup>
