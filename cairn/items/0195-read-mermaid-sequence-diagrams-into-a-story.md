@@ -49,3 +49,7 @@ The file ends with `show sequence of <story>`. A label follows the quoting of AD
 ## 2026-11-29
 
 cargo test -p horsegirl-core --test sequence: 5 passed. the_first_corpus_diagram_is_its_golden_story (22 steps match the 22 messages in order; golden tests/sequence/0001.horse), every_corpus_diagram_is_a_story_that_checks (16 files, 0 errors, steps = messages per file, 257 total), the_corpus_gives_a_warning_for_each_block_and_each_lost_message ((19, 17); each warning has its line), a_lost_message_is_never_a_rule (17 lost messages, no -x in output, 0 rules), a_box_a_title_a_create_and_an_unknown_line_convert (group Front end {Web app, User}, story Sign in, Store from create, W0600 at line 13). The CLI also gave 36 warnings by hand: 19 W0603 and 17 W0601. scripts/task check exit 0 (643 tests passed).
+
+## 2026-11-29
+
+Fix round 1: cargo test -p horsegirl --test cli draw_gives_e0302 passed (draw on corpus/sequence/0001.mmd exits 1 with E0302; --to mermaid exits 0). scripts/task check exited 0. Pushed d59ef8c.
