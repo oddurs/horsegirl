@@ -1,6 +1,7 @@
 # The MCP server
 
-`horsegirl mcp` serves four tools over MCP: `spec`, `check`, `fix` and `draw`.
+`horsegirl mcp` serves nine tools over MCP: `spec`, `check`, `fix`, `fmt`,
+`add`, `draw`, `describe`, `suggest` and `query`.
 An agent in an MCP client calls them and reads JSON. It does not run a shell
 and does not parse terminal text.
 
@@ -36,16 +37,23 @@ Each tool takes the whole text of one file, not a path:
 { "source": "Web app -> API\n" }
 ```
 
-`spec` takes no argument.
+`spec` takes no argument. `add` also takes `fact`, and `query` also takes
+`question`. No tool reads or writes a file. `fix`, `fmt` and `add` return the
+new text, and the agent writes it where it wants.
 
 | Tool | Returns |
 | --- | --- |
 | `spec` | The language card, as one text block. |
 | `check` | Every diagnostic of `source`, each with its fix, and the count of each severity. |
 | `fix` | `source` with every safe fix made, the number of fixes made, and every diagnostic that is left. |
+| `fmt` | `source` in its one canonical form, and every diagnostic of `source`. |
+| `add` | `source` with `fact` appended, each line added, and each statement that was there already. |
 | `draw` | The picture as SVG, and every diagnostic of `source`. |
+| `describe` | What each picture shows, as text and as counts, and every diagnostic of `source`. |
+| `suggest` | Each lens on the language card, and whether the facts of `source` draw it. |
+| `query` | The answer to `question` about the paths and the owners of `source`, and every diagnostic. |
 
-`check`, `fix` and `draw` return their result as `structuredContent`, and
+Every tool but `spec` returns its result as `structuredContent`, and
 each declares the matching `outputSchema`. The result also holds one text
 block with the same JSON. The keys of every object are sorted by name.
 
@@ -112,6 +120,143 @@ picture. For a file with one picture it is the same text that `horsegirl draw`
 prints for standard input. A file with an error gives no picture: `svg` is
 `null`, `pictures` is empty, and the diagnostics say what to fix.
 
+### `fmt`
+
+```json
+{
+  "diagnostics": [ diagnostic, ... ],
+  "errors": 0,
+  "notes": 0,
+  "source": "B -> C\n\nA -> B\n",
+  "warnings": 0
+}
+```
+
+`source` is the text that `horsegirl fmt` prints. It is `null` when the file
+has an error that stops the formatter, such as a `{` with no `}`.
+`diagnostics` and the counts are those of the text as it was given.
+
+### `add`
+
+```json
+{ "source": "Web app -> API\n", "fact": "API -> Orders\nWeb app -> API" }
+```
+
+```json
+{
+  "added": [ { "line": 2, "text": "API -> Orders" } ],
+  "present": [ { "line": 1, "text": "Web app -> API" } ],
+  "refusal": null,
+  "source": "Web app -> API\nAPI -> Orders\n"
+}
+```
+
+`add` does what `horsegirl add` does to a file. It fixes the fact, writes it in
+canonical form and appends each statement. Every byte of the old text starts
+the new `source`. `added` holds each new line and its number in `source`.
+`present` holds each statement that the file states already, and the line
+where it does, or `null` for the line when no one line states it.
+
+A refusal is a result: `isError` is `false`. `refusal` then holds why, and
+`source` is the text as it was given:
+
+```json
+{
+  "added": [],
+  "present": [],
+  "refusal": {
+    "checked": "",
+    "diagnostics": [],
+    "message": "`API` has `owner: Platform` already, and the fact gives it `owner: Commerce`. Nothing was added. ..."
+  },
+  "source": "API { owner: Platform }\n"
+}
+```
+
+`add` refuses a file with an error, a fact with an error that no safe fix
+removes, a fact that gives a key a second value, a story with the name of
+another story, and a fact that would give the file an error. `diagnostics`
+holds the errors that caused it. Their spans point into `checked`: the file,
+the fact after its fixes, or the file with the fact appended. `checked` is
+empty when no diagnostic caused the refusal.
+
+### `describe`
+
+```json
+{
+  "diagnostics": [ diagnostic, ... ],
+  "errors": 0,
+  "notes": 0,
+  "pictures": [ {
+    "busiest": { "links": 2, "name": "API" },
+    "crossings": 0,
+    "deepest_path": [ "Web app", "API", "Orders" ],
+    "groups": 0,
+    "handoffs": [ { "from": "Web app", "from_owner": "Apps", "to": "API", "to_owner": "Platform" } ],
+    "height": 36,
+    "label": "flow",
+    "links": 2,
+    "overlaps": 0,
+    "text": "3 things, 0 groups and 2 links.\nDeepest path: ...",
+    "things": 3,
+    "width": 333.13
+  }, ... ],
+  "warnings": 0
+}
+```
+
+`describe` reads back each picture that `draw` draws, in the same order and
+with the same `label`. `text` is what `horsegirl describe` prints for the
+picture. The other fields of a picture are the fields of the line that
+`horsegirl describe --json` prints, with `label` in place of `picture`. A test
+holds them to the same values. A good picture has 0 `overlaps`. A file with an
+error gives no picture: `pictures` is empty, and the diagnostics say what to
+fix.
+
+### `suggest`
+
+```json
+{
+  "lenses": [
+    { "lens": "flow", "missing": [], "question": "What depends on what.", "state": "drawn" },
+    { "lens": "sequence", "missing": [ "story" ], "question": "Who calls whom, in what order.", "state": "missing" },
+    ...
+  ]
+}
+```
+
+`lenses` holds one entry for each lens on the language card, in the order of
+the card. Each entry is the line that `horsegirl suggest --json` prints.
+`state` is `drawn` when `show <lens>` draws a picture, `missing` when the lens
+needs a fact that the file does not state, and `not-drawn` when this version
+does not draw the lens. `missing` names each fact the lens needs: `links` or
+`story`. `suggest` reads the facts that parse, so it answers for a file with an
+error too.
+
+### `query`
+
+```json
+{ "source": "Web app -> API\nAPI -> Orders\n", "question": "from \"Web app\"" }
+```
+
+```json
+{
+  "answer": "Web app -> API -> Orders",
+  "diagnostics": [],
+  "errors": 0,
+  "notes": 0,
+  "warnings": 0
+}
+```
+
+`question` is one of the forms that `horsegirl query` reads: `paths A to B`,
+`reaches X`, `from X` and `owners of S`. A name is written as a file writes it,
+in double quotes when it holds the word `to` or a `"`. `answer` is the text
+that `horsegirl query` prints, without the last line break. A path follows
+links, never a `-x` rule, and holds no thing twice. An answer lists at most
+100 paths. A file with an error gives no answer: `answer` is `null`, and the
+diagnostics say what to fix.
+
 ## When a tool cannot run
 
 A diagnostic is a result, not a failure. `isError` is `false` when the tool
@@ -121,8 +266,12 @@ ran, also when the file has errors.
 `structuredContent`, when the tool cannot run:
 
 - An argument is missing, such as `source`.
-- `draw` is given a clean file in which a `show` line names a lens that this
-  version does not draw. The text names the lenses it draws.
+- `draw` or `describe` is given a clean file in which a `show` line names a
+  lens that this version does not draw. The text names the lenses it draws.
+- `fmt` is given a file with a name that needs quotes and holds a `"`. Such a
+  file has no canonical form, and the text names the name.
+- `query` is given a `question` that is none of the forms, or a name that is
+  no thing or story. The text lists the forms, or names the closest name.
 
 A call to a tool that does not exist is a JSON-RPC error with the code
 `-32602`.

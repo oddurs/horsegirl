@@ -7,6 +7,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `horsegirl mcp` serves nine tools: `fmt`, `add`, `describe`, `suggest` and
+  `query` join `spec`, `check`, `fix` and `draw`. Each takes the text of a file,
+  so `fmt` and `add` return the new text. `add` returns a refusal as a result,
+  with `isError` false. `describe`, `suggest` and `query` return the fields that
+  their `--json` or text output prints. `docs/mcp.md` states each shape, and
+  `crates/horsegirl/tests/golden/tools.json` holds the schemas.
 - `horsegirl query QUESTION [FILE]` answers four questions: `paths A to B`,
   `reaches X`, `from X` and `owners of S`. A path follows links, never a `-x`
   rule, and holds no thing twice. `reaches` starts each path at a thing that

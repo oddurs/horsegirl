@@ -149,22 +149,39 @@ const MIXED: &str =
     "Café --> Payments\nPayments -> Bank\nOrders -> Paymnts\nC -> API@v2\nshow flwo\nAlone\nA {\n";
 
 #[test]
-fn the_server_lists_four_tools_and_their_schemas() {
+fn the_server_lists_nine_tools_and_their_schemas() {
     let answers = session(&[json!({ "method": "tools/list" })]);
     let tools = answers[0]["result"]["tools"].as_array().unwrap().clone();
     let mut names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
     names.sort_unstable();
-    assert_eq!(names, ["check", "draw", "fix", "spec"]);
+    assert_eq!(
+        names,
+        [
+            "add", "check", "describe", "draw", "fix", "fmt", "query", "spec", "suggest"
+        ]
+    );
     for tool in &tools {
         let name = tool["name"].as_str().unwrap();
         assert!(tool["description"].as_str().is_some_and(|d| !d.is_empty()));
         assert_eq!(tool["inputSchema"]["type"], "object", "{name}");
         if name == "spec" {
             assert!(tool.get("outputSchema").is_none(), "{tool}");
-        } else {
-            assert_eq!(tool["inputSchema"]["required"], json!(["source"]), "{name}");
-            assert_eq!(tool["outputSchema"]["type"], "object", "{name}");
+            continue;
         }
+        let mut required: Vec<&str> = tool["inputSchema"]["required"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r.as_str().unwrap())
+            .collect();
+        required.sort_unstable();
+        let want: &[&str] = match name {
+            "add" => &["fact", "source"],
+            "query" => &["question", "source"],
+            _ => &["source"],
+        };
+        assert_eq!(required, want, "{name}");
+        assert_eq!(tool["outputSchema"]["type"], "object", "{name}");
     }
     // A client that maps a schema onto one type per value rejects a list.
     let list = answers[0]["result"].to_string();
@@ -490,4 +507,319 @@ fn an_unexpected_argument_exits_2() {
     let out = horsegirl(&["mcp", "--port"], "");
     assert_eq!(out.status.code(), Some(2));
     assert!(text(&out.stderr).contains("`--port`"));
+}
+
+/// A client that waits for each answer before it sends the next request, as
+/// an agent does when it reads one result to write the next call.
+struct Client {
+    child: std::process::Child,
+    lines: std::io::Lines<std::io::BufReader<std::process::ChildStdout>>,
+    next: u64,
+}
+
+impl Client {
+    fn open() -> Client {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_horsegirl"))
+            .arg("mcp")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the binary runs");
+        let stdout = child.stdout.take().expect("stdout is piped");
+        let lines = std::io::BufRead::lines(std::io::BufReader::new(stdout));
+        let mut client = Client {
+            child,
+            lines,
+            next: 0,
+        };
+        let opened = client.request(&json!({
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-11-25",
+                "capabilities": {},
+                "clientInfo": { "name": "scripted", "version": "0" }
+            }
+        }));
+        assert_eq!(opened["result"]["serverInfo"]["name"], "horsegirl");
+        client.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+        client
+    }
+
+    fn send(&mut self, message: &Value) {
+        let stdin = self.child.stdin.as_mut().expect("stdin is piped");
+        writeln!(stdin, "{message}").expect("the request is written");
+        stdin.flush().expect("the request is sent");
+    }
+
+    fn request(&mut self, call: &Value) -> Value {
+        let id = self.next;
+        self.next += 1;
+        let mut request = call.clone();
+        request["jsonrpc"] = json!("2.0");
+        request["id"] = json!(id);
+        self.send(&request);
+        loop {
+            let line = self.lines.next().expect("an answer").expect("a line");
+            let answer: Value = serde_json::from_str(&line).expect("each line is JSON");
+            if answer["id"] == json!(id) {
+                return answer;
+            }
+        }
+    }
+
+    /// Calls `tool` and returns its `structuredContent`.
+    fn call(&mut self, tool: &str, arguments: &Value) -> Value {
+        structured(&self.request(&call(tool, arguments)))
+    }
+}
+
+impl Drop for Client {
+    fn drop(&mut self) {
+        // Closing standard input ends the server.
+        drop(self.child.stdin.take());
+        let _ = self.child.wait();
+    }
+}
+
+/// The agent loop on one source, through the server alone: each call takes
+/// the text that the call before it returned.
+#[test]
+fn an_agent_reads_the_card_then_checks_fixes_adds_describes_and_draws_one_source() {
+    let mut client = Client::open();
+    let card = client.request(&call("spec", &json!({})));
+    assert_eq!(card["result"]["content"][0]["text"], horsegirl_core::SPEC);
+
+    let source = "Web app --> API gateway\nAPI gateway -> Payments\nPayments { owner: Commerce }\nshow flwo\n";
+    let checked = client.call("check", &json!({ "source": source }));
+    assert_eq!(
+        (&checked["errors"], &checked["notes"]),
+        (&json!(1), &json!(1)),
+        "{checked}"
+    );
+
+    let fixed = client.call("fix", &json!({ "source": source }));
+    assert_eq!(fixed["applied"], 2, "{fixed}");
+    assert_eq!(fixed["errors"], 0, "{fixed}");
+    let source = fixed["source"].as_str().unwrap().to_owned();
+    assert_eq!(
+        source,
+        "Web app -> API gateway\nAPI gateway -> Payments\nPayments { owner: Commerce }\nshow flow\n"
+    );
+
+    let added = client.call(
+        "add",
+        &json!({ "source": source, "fact": "Payments -> Bank\nAPI gateway { owner: Platform }" }),
+    );
+    assert_eq!(added["refusal"], Value::Null, "{added}");
+    let grown = added["source"].as_str().unwrap().to_owned();
+    assert!(grown.starts_with(&source), "{grown}");
+    assert_eq!(
+        added["added"],
+        json!([
+            { "line": 5, "text": "Payments -> Bank" },
+            { "line": 6, "text": "API gateway { owner: Platform }" }
+        ])
+    );
+
+    let described = client.call("describe", &json!({ "source": grown }));
+    let picture = &described["pictures"][0];
+    assert_eq!(picture["label"], "flow");
+    assert_eq!(picture["things"], 4, "{described}");
+    assert_eq!(picture["links"], 3, "{described}");
+    assert_eq!(
+        picture["deepest_path"],
+        json!(["Web app", "API gateway", "Payments", "Bank"])
+    );
+    assert_eq!(
+        picture["handoffs"],
+        json!([{ "from": "API gateway", "to": "Payments", "from_owner": "Platform", "to_owner": "Commerce" }])
+    );
+    assert_eq!(picture["overlaps"], 0);
+
+    let drawn = client.call("draw", &json!({ "source": grown }));
+    let svg = drawn["svg"].as_str().unwrap();
+    assert!(svg.starts_with("<svg"), "{drawn}");
+    assert!(svg.contains("Bank"), "{svg}");
+}
+
+#[test]
+fn fmt_returns_what_the_command_line_prints() {
+    let source = "B->C\n\n\nA  ->  B\n";
+    let result = structured(&session(&[call("fmt", &json!({ "source": source }))])[0]);
+    let printed = text(&horsegirl(&["fmt"], source).stdout);
+    assert_eq!(result["source"], printed.as_str(), "{result}");
+    assert_eq!(result["errors"], 0);
+}
+
+#[test]
+fn fmt_of_a_file_that_does_not_parse_returns_no_source_and_the_errors() {
+    let source = "A {\n";
+    let result = structured(&session(&[call("fmt", &json!({ "source": source }))])[0]);
+    assert_eq!(result["source"], Value::Null, "{result}");
+    assert_eq!(result["diagnostics"], cli_diagnostics(source));
+    assert!(result["errors"].as_u64().unwrap() > 0, "{result}");
+}
+
+#[test]
+fn fmt_of_a_name_that_quotes_cannot_hold_is_an_error_with_the_reason() {
+    let answers = session(&[call("fmt", &json!({ "source": "A -> #b\"c\n" }))]);
+    let result = &answers[0]["result"];
+    assert_eq!(result["isError"], true, "{result}");
+    let reason = result["content"][0]["text"].as_str().unwrap();
+    assert!(reason.contains("`#b\"c`"), "{reason}");
+}
+
+#[test]
+fn add_returns_the_text_that_the_command_line_writes() {
+    let source = "Web app -> API\nAPI { owner: Platform }";
+    let fact = "API -> Orders\nWeb app -> API";
+    let result =
+        structured(&session(&[call("add", &json!({ "source": source, "fact": fact }))])[0]);
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("mcp-add");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("a.horse");
+    std::fs::write(&file, source).unwrap();
+    let out = horsegirl(&["add", file.to_str().unwrap(), fact], "");
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let written = std::fs::read_to_string(&file).unwrap();
+    assert_eq!(result["source"], written.as_str());
+    assert_eq!(
+        result["added"],
+        json!([{ "line": 3, "text": "API -> Orders" }])
+    );
+    assert_eq!(
+        result["present"],
+        json!([{ "line": 1, "text": "Web app -> API" }])
+    );
+    assert_eq!(result["refusal"], Value::Null);
+}
+
+#[test]
+fn add_of_a_fact_that_the_file_contradicts_is_refused_and_returns_the_text_as_it_was() {
+    let source = "API { owner: Platform }\n";
+    let answers = session(&[call(
+        "add",
+        &json!({ "source": source, "fact": "API { owner: Commerce }" }),
+    )]);
+    let result = structured(&answers[0]);
+    assert_eq!(result["source"], source);
+    assert_eq!(result["added"], json!([]));
+    let message = result["refusal"]["message"].as_str().unwrap();
+    assert!(message.contains("owner: Platform"), "{message}");
+    assert_eq!(result["refusal"]["diagnostics"], json!([]));
+}
+
+#[test]
+fn add_to_a_file_with_an_error_is_refused_with_the_errors_of_the_file() {
+    let source = "A {\n";
+    let answers = session(&[call("add", &json!({ "source": source, "fact": "B -> C" }))]);
+    let result = structured(&answers[0]);
+    assert_eq!(result["source"], source);
+    let refusal = &result["refusal"];
+    assert_eq!(refusal["checked"], source);
+    let errors: Vec<Value> = cli_diagnostics(source)
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["severity"] == "error")
+        .cloned()
+        .collect();
+    assert_eq!(refusal["diagnostics"], Value::Array(errors), "{result}");
+}
+
+fn checkout() -> String {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/checkout.horse");
+    std::fs::read_to_string(path).unwrap()
+}
+
+#[test]
+fn describe_returns_the_json_and_the_text_that_the_command_line_prints() {
+    let source = checkout();
+    let result = structured(&session(&[call("describe", &json!({ "source": source }))])[0]);
+    let json_line = text(&horsegirl(&["describe", "--json"], &source).stdout);
+    let mut want: Value = serde_json::from_str(json_line.trim_end()).unwrap();
+    let label = want.as_object_mut().unwrap().remove("picture").unwrap();
+    let printed = text(&horsegirl(&["describe"], &source).stdout);
+    want["label"] = label;
+    want["text"] = json!(printed.trim_end_matches('\n'));
+    assert_eq!(result["pictures"], json!([want]));
+    assert_eq!(result["errors"], 0);
+    // The size keeps the digits of the command line.
+    assert!(
+        json_line.contains("\"width\":1181.66,\"height\":170,"),
+        "{json_line}"
+    );
+    let wire = serde_json::to_string(&result["pictures"][0]).unwrap();
+    assert!(wire.contains("\"height\":170,"), "{wire}");
+}
+
+#[test]
+fn describe_of_a_file_with_an_error_returns_no_picture_and_the_diagnostics() {
+    let result = structured(&session(&[call("describe", &json!({ "source": MIXED }))])[0]);
+    assert_eq!(result["pictures"], json!([]));
+    assert_eq!(result["diagnostics"], cli_diagnostics(MIXED));
+}
+
+#[test]
+fn suggest_returns_what_the_command_line_prints_as_json() {
+    for source in [checkout(), "A -> B\n".to_owned(), "A\n".to_owned()] {
+        let result = structured(&session(&[call("suggest", &json!({ "source": source }))])[0]);
+        let lines = text(&horsegirl(&["suggest", "--json"], &source).stdout);
+        let want: Vec<Value> = lines
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!(result, json!({ "lenses": want }), "{source}");
+    }
+}
+
+#[test]
+fn query_returns_the_answer_that_the_command_line_prints() {
+    let source = checkout();
+    for question in [
+        "reaches Postgres",
+        "owners of checkout",
+        "paths \"Web app\" to Notify",
+    ] {
+        let arguments = json!({ "source": source, "question": question });
+        let result = structured(&session(&[call("query", &arguments)])[0]);
+        let printed = text(&horsegirl(&["query", question], &source).stdout);
+        assert_eq!(
+            result["answer"],
+            printed.trim_end_matches('\n'),
+            "{question}"
+        );
+        assert_eq!(result["errors"], 0);
+    }
+}
+
+#[test]
+fn query_of_a_file_with_an_error_returns_no_answer_and_the_diagnostics() {
+    let arguments = json!({ "source": MIXED, "question": "from Payments" });
+    let result = structured(&session(&[call("query", &arguments)])[0]);
+    assert_eq!(result["answer"], Value::Null);
+    assert_eq!(result["diagnostics"], cli_diagnostics(MIXED));
+}
+
+#[test]
+fn query_that_cannot_be_asked_is_an_error_with_the_reason() {
+    let answers = session(&[
+        call(
+            "query",
+            &json!({ "source": "A -> B\n", "question": "who owns A" }),
+        ),
+        call(
+            "query",
+            &json!({ "source": "A -> B\n", "question": "from Z" }),
+        ),
+    ]);
+    for answer in &answers {
+        assert_eq!(answer["result"]["isError"], true, "{answer}");
+    }
+    let form = answers[0]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(form.contains("paths A to B"), "{form}");
+    let name = answers[1]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(name.contains("named Z. Did you mean A?"), "{name}");
 }

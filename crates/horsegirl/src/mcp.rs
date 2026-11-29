@@ -1,15 +1,18 @@
-//! `horsegirl mcp`: the commands `spec`, `check`, `fix` and `draw` as MCP tools
-//! over stdio.
+//! `horsegirl mcp`: the commands `spec`, `check`, `fix`, `fmt`, `add`, `draw`,
+//! `describe`, `suggest` and `query` as MCP tools over stdio.
 //!
 //! SPIKE-21 chose the library and the shapes, and `docs/mcp.md` states them. A
 //! tool takes the whole text of a file, not a path, so a call has no file
-//! system state. A diagnostic is a result, not a failure: `isError` is true
+//! system state, and `fmt` and `add` return the new text. A diagnostic is a result, not a failure: `isError` is true
 //! only when a tool cannot run.
 
 use std::process::ExitCode;
 
 use horsegirl_core::check::check;
 use horsegirl_core::diagnostic::{self, LineIndex};
+use horsegirl_core::lens;
+use horsegirl_core::picture::Picture;
+use horsegirl_core::suggest::State;
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::schemars::{self, JsonSchema, Schema, SchemaGenerator, json_schema};
 use rmcp::{ServerHandler, ServiceExt, tool, tool_handler, tool_router, transport::stdio};
@@ -18,10 +21,10 @@ use serde::{Deserialize, Serialize};
 const MCP_USAGE: &str = "\
 Usage: horsegirl mcp [--config]
 
-Serves the tools spec, check, fix and draw over MCP on standard input and
-standard output, until the client closes standard input. An MCP client
-starts this command; a person does not run it. docs/mcp.md states the shape
-of each tool.
+Serves the tools spec, check, fix, fmt, add, draw, describe, suggest and
+query over MCP on standard input and standard output, until the client
+closes standard input. An MCP client starts this command; a person does not
+run it. docs/mcp.md states the shape of each tool.
 
   --config  Print the JSON that adds this server to an MCP client.";
 
@@ -114,10 +117,243 @@ fn text_or_null(_: &mut SchemaGenerator) -> Schema {
     })
 }
 
+fn line_or_null(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({
+        "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }],
+        "description": "The line, counted from 1, or `null` when no one line states it."
+    })
+}
+
+fn answer_or_null(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({
+        "anyOf": [{ "type": "string" }, { "type": "null" }],
+        "description": "The answer, one line for each path or owner, or `null` when the file has an error."
+    })
+}
+
+fn formatted_or_null(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({
+        "anyOf": [{ "type": "string" }, { "type": "null" }],
+        "description": "The file in its one canonical form, or `null` when it has an error that stops the formatter."
+    })
+}
+
+// A size is a number with at most two decimals, as `describe --json` writes
+// it; schemars gives an `f64` the format "double", which is not a JSON Schema
+// format.
+fn pixels(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({ "type": "number", "minimum": 0 })
+}
+
 #[derive(Debug, Deserialize, JsonSchema)]
 struct Source {
     /// The whole text of one horsegirl file.
     source: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+struct AddArguments {
+    /// The whole text of one horsegirl file.
+    source: String,
+    /// One or more statements to append, such as `Orders -> Postgres`.
+    fact: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+struct QueryArguments {
+    /// The whole text of one horsegirl file.
+    source: String,
+    /// `paths A to B`, `reaches X`, `from X` or `owners of S`. A name is
+    /// written as a file writes it, in double quotes when it holds the word
+    /// `to` or a `"`.
+    question: String,
+}
+
+/// The `structuredContent` of a `fmt` result.
+#[derive(Debug, Serialize, JsonSchema)]
+struct FmtResult {
+    #[schemars(schema_with = "formatted_or_null")]
+    source: Option<String>,
+    /// Every diagnostic of the file as it was given.
+    diagnostics: Vec<Diagnostic>,
+    #[schemars(schema_with = "count")]
+    errors: usize,
+    #[schemars(schema_with = "count")]
+    warnings: usize,
+    #[schemars(schema_with = "count")]
+    notes: usize,
+}
+
+/// The `structuredContent` of an `add` result.
+#[derive(Debug, Serialize, JsonSchema)]
+struct AddResult {
+    /// The file with each new line at its end, and every old byte before
+    /// them. The file as it was given when `refusal` is not `null`.
+    source: String,
+    /// Each line that was appended.
+    added: Vec<AddedLine>,
+    /// Each statement of the fact that the file states already.
+    present: Vec<PresentLine>,
+    /// Why nothing was added, or `null` when the fact was added.
+    refusal: Option<AddRefusal>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+struct AddedLine {
+    /// The number of the line in the new `source`, counted from 1.
+    #[schemars(schema_with = "one_based")]
+    line: usize,
+    text: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+struct PresentLine {
+    /// Where the file states it.
+    #[schemars(schema_with = "line_or_null")]
+    line: Option<usize>,
+    /// The statement, in canonical form.
+    text: String,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+struct AddRefusal {
+    /// What went wrong and what to do next.
+    message: String,
+    /// The errors that caused it, if any.
+    diagnostics: Vec<Diagnostic>,
+    /// The text that the spans of `diagnostics` point into: the file, the
+    /// fact, or the file with the fact appended. Empty when no diagnostic
+    /// caused the refusal.
+    checked: String,
+}
+
+/// The `structuredContent` of a `describe` result.
+#[derive(Debug, Serialize, JsonSchema)]
+struct DescribeResult {
+    /// One read-back for each picture that `draw` draws, in the same order.
+    /// Empty when the file has an error.
+    pictures: Vec<DescribedPicture>,
+    /// Every diagnostic of the file.
+    diagnostics: Vec<Diagnostic>,
+    #[schemars(schema_with = "count")]
+    errors: usize,
+    #[schemars(schema_with = "count")]
+    warnings: usize,
+    #[schemars(schema_with = "count")]
+    notes: usize,
+}
+
+/// What one picture shows.
+#[derive(Debug, Serialize, JsonSchema)]
+struct DescribedPicture {
+    /// The label of the picture, as `draw` gives it.
+    label: String,
+    /// The read-back as lines of text, as `horsegirl describe` prints it.
+    text: String,
+    #[serde(flatten)]
+    facts: Description,
+}
+
+// Read from the `--json` line of `horsegirl describe`, so the two cannot
+// differ in a field or in the digits of a size.
+/// The counts and the measures of one picture.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+struct Description {
+    /// The things that hold nothing.
+    #[schemars(schema_with = "count")]
+    things: usize,
+    #[schemars(schema_with = "count")]
+    groups: usize,
+    #[schemars(schema_with = "count")]
+    links: usize,
+    /// The names on the longest chain of links, first to last. Empty when the
+    /// picture has no link.
+    deepest_path: Vec<String>,
+    /// The thing with the most links and how many it has, or `null` when the
+    /// picture has no link.
+    busiest: Option<Busiest>,
+    /// Each link whose two ends have different `owner` values.
+    handoffs: Vec<Handoff>,
+    /// The width of the picture in pixels, without the margin of a backend.
+    #[schemars(schema_with = "pixels")]
+    width: serde_json::Number,
+    /// The height of the picture in pixels, without the margin of a backend.
+    #[schemars(schema_with = "pixels")]
+    height: serde_json::Number,
+    /// How many collisions the overlap check finds. A good picture has 0.
+    #[schemars(schema_with = "count")]
+    overlaps: usize,
+    /// How many points two links cross at.
+    #[schemars(schema_with = "count")]
+    crossings: usize,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+struct Busiest {
+    name: String,
+    #[schemars(schema_with = "count")]
+    links: usize,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+struct Handoff {
+    from: String,
+    to: String,
+    from_owner: String,
+    to_owner: String,
+}
+
+/// The `structuredContent` of a `suggest` result.
+#[derive(Debug, Serialize, JsonSchema)]
+struct SuggestResult {
+    /// One entry for each lens on the language card, in the order of the card.
+    lenses: Vec<LensState>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+struct LensState {
+    lens: String,
+    /// The question that the lens answers.
+    question: String,
+    state: LensUse,
+    /// Each fact that the lens needs and the file does not state. Empty
+    /// unless `state` is `missing`.
+    missing: Vec<Need>,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+enum LensUse {
+    /// `show <lens>` draws a picture.
+    Drawn,
+    /// The lens needs facts that the file does not state.
+    Missing,
+    /// This version does not draw the lens, whatever the facts.
+    NotDrawn,
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+enum Need {
+    /// A link, written with `->`.
+    Links,
+    /// A story, written as `story <name> { ... }`.
+    Story,
+}
+
+/// The `structuredContent` of a `query` result.
+#[derive(Debug, Serialize, JsonSchema)]
+struct QueryResult {
+    #[schemars(schema_with = "answer_or_null")]
+    answer: Option<String>,
+    /// Every diagnostic of the file.
+    diagnostics: Vec<Diagnostic>,
+    #[schemars(schema_with = "count")]
+    errors: usize,
+    #[schemars(schema_with = "count")]
+    warnings: usize,
+    #[schemars(schema_with = "count")]
+    notes: usize,
 }
 
 /// The `structuredContent` of a `check` result.
@@ -354,23 +590,14 @@ impl Horsegirl {
         &self,
         Parameters(Source { source }): Parameters<Source>,
     ) -> Result<Json<DrawResult>, String> {
-        let checked = CheckResult::of(&source, &check(&source));
-        let pictures: Vec<DrawnPicture> = if checked.errors == 0 {
-            horsegirl_core::picture::pictures(
-                &source,
-                "diagram",
-                &horsegirl_core::theme::Theme::plain(),
-            )
-            .map_err(|d| d.message)?
+        let (checked, pictures) = drawn(&source)?;
+        let pictures: Vec<DrawnPicture> = pictures
             .into_iter()
             .map(|p| DrawnPicture {
                 label: p.label,
                 svg: p.svg,
             })
-            .collect()
-        } else {
-            Vec::new()
-        };
+            .collect();
         Ok(Json(DrawResult {
             svg: pictures.first().map(|p| p.svg.clone()),
             pictures,
@@ -380,13 +607,180 @@ impl Horsegirl {
             notes: checked.notes,
         }))
     }
+
+    #[tool(
+        description = "Print the text of a horsegirl file in its one canonical form. Returns the formatted text as source, or null when the file has an error that stops the formatter, and every diagnostic of the file."
+    )]
+    fn fmt(
+        &self,
+        Parameters(Source { source }): Parameters<Source>,
+    ) -> Result<Json<FmtResult>, String> {
+        let formatted = horsegirl_core::format::format(&source).ok();
+        // The formatter returns such a file as it is, which would read as a
+        // file already in canonical form.
+        if formatted.is_some()
+            && let Some(name) = horsegirl_core::format::unquotable_name(&source)
+        {
+            return Err(format!(
+                "The file has no canonical form: the name `{name}` needs quotes, and quotes cannot hold a `\"`. Rename it without the `\"`."
+            ));
+        }
+        let checked = CheckResult::of(&source, &check(&source));
+        Ok(Json(FmtResult {
+            source: formatted,
+            diagnostics: checked.diagnostics,
+            errors: checked.errors,
+            warnings: checked.warnings,
+            notes: checked.notes,
+        }))
+    }
+
+    #[tool(
+        description = "Append a fact to the text of a horsegirl file, and change no byte before it. The fact is fixed and written in canonical form. Returns the new text as source, each line added, and each statement the file states already. A fact that contradicts the file, or a file with an error, gives a refusal and the text as it was."
+    )]
+    fn add(
+        &self,
+        Parameters(AddArguments { source, fact }): Parameters<AddArguments>,
+    ) -> Json<AddResult> {
+        Json(match horsegirl_core::add::add(&source, &fact) {
+            Ok(added) => AddResult {
+                source: added.text,
+                added: added
+                    .added
+                    .into_iter()
+                    .map(|(line, text)| AddedLine { line, text })
+                    .collect(),
+                present: added
+                    .present
+                    .into_iter()
+                    .map(|(text, line)| PresentLine { line, text })
+                    .collect(),
+                refusal: None,
+            },
+            Err(refusal) => {
+                let lines = LineIndex::new(&refusal.source);
+                let diagnostics = refusal.diagnostics.iter();
+                AddResult {
+                    source,
+                    added: Vec::new(),
+                    present: Vec::new(),
+                    refusal: Some(AddRefusal {
+                        message: refusal.message,
+                        diagnostics: diagnostics.map(|d| Diagnostic::of(&lines, d)).collect(),
+                        checked: refusal.source,
+                    }),
+                }
+            }
+        })
+    }
+
+    #[tool(
+        description = "Read back what each picture of a horsegirl file shows, as draw would draw it: the count of things, groups and links, the deepest path, the busiest thing, each handoff between two owners, the drawn size, and the number of overlaps and crossings. A good picture has 0 overlaps. A file with an error gives no picture, and the diagnostics say what to fix."
+    )]
+    fn describe(
+        &self,
+        Parameters(Source { source }): Parameters<Source>,
+    ) -> Result<Json<DescribeResult>, String> {
+        let (checked, drawn) = drawn(&source)?;
+        let mut pictures = Vec::with_capacity(drawn.len());
+        for picture in drawn {
+            let read = horsegirl_core::describe::describe(&picture.scene);
+            let facts = serde_json::from_str(&read.to_json())
+                .map_err(|error| format!("cannot read the description back: {error}"))?;
+            pictures.push(DescribedPicture {
+                label: picture.label,
+                text: read.text(),
+                facts,
+            });
+        }
+        Ok(Json(DescribeResult {
+            pictures,
+            diagnostics: checked.diagnostics,
+            errors: checked.errors,
+            warnings: checked.warnings,
+            notes: checked.notes,
+        }))
+    }
+
+    #[tool(
+        description = "List each lens on the language card and whether show <lens> draws from the facts of a horsegirl file: drawn, missing with the facts to add, or not-drawn by this version. Reads the facts that parse, so it works on a file that is not finished."
+    )]
+    fn suggest(&self, Parameters(Source { source }): Parameters<Source>) -> Json<SuggestResult> {
+        let model = horsegirl_core::model::lower(&horsegirl_core::syntax::parse(&source).tree);
+        let lenses = horsegirl_core::suggest::suggest(&model)
+            .into_iter()
+            .map(|suggestion| {
+                let (state, missing) = match suggestion.state {
+                    State::Drawn => (LensUse::Drawn, Vec::new()),
+                    State::NotDrawn => (LensUse::NotDrawn, Vec::new()),
+                    State::Missing(needs) => (LensUse::Missing, needs),
+                };
+                LensState {
+                    lens: suggestion.lens.to_owned(),
+                    question: suggestion.question.to_owned(),
+                    state,
+                    missing: missing
+                        .into_iter()
+                        .map(|need| match need {
+                            lens::Need::Links => Need::Links,
+                            lens::Need::Story => Need::Story,
+                        })
+                        .collect(),
+                }
+            })
+            .collect();
+        Json(SuggestResult { lenses })
+    }
+
+    #[tool(
+        description = "Answer a question about the paths and the owners of a horsegirl file: paths A to B, reaches X, from X, or owners of S. A path follows links, never a -x rule, and holds no thing twice. An answer lists at most 100 paths. A file with an error gives no answer, and the diagnostics say what to fix."
+    )]
+    fn query(
+        &self,
+        Parameters(QueryArguments { source, question }): Parameters<QueryArguments>,
+    ) -> Result<Json<QueryResult>, String> {
+        let question = horsegirl_core::query::parse(&question)?;
+        let checked = CheckResult::of(&source, &check(&source));
+        let answer = if checked.errors == 0 {
+            let model = horsegirl_core::model::lower(&horsegirl_core::syntax::parse(&source).tree);
+            Some(horsegirl_core::query::answer(&model, &question)?)
+        } else {
+            None
+        };
+        Ok(Json(QueryResult {
+            answer,
+            diagnostics: checked.diagnostics,
+            errors: checked.errors,
+            warnings: checked.warnings,
+            notes: checked.notes,
+        }))
+    }
+}
+
+/// The diagnostics of `source`, and its pictures when it has no error.
+///
+/// # Errors
+///
+/// The reason, when a clean file names a lens that this version does not draw.
+fn drawn(source: &str) -> Result<(CheckResult, Vec<Picture>), String> {
+    let checked = CheckResult::of(source, &check(source));
+    if checked.errors > 0 {
+        return Ok((checked, Vec::new()));
+    }
+    let pictures = horsegirl_core::picture::pictures(
+        source,
+        "diagram",
+        &horsegirl_core::theme::Theme::plain(),
+    )
+    .map_err(|d| d.message)?;
+    Ok((checked, pictures))
 }
 
 // The generated `get_info` answers at once; rmcp's trait makes it async.
 #[expect(clippy::unused_async_trait_impl, reason = "the code is generated")]
 #[tool_handler(
     name = "horsegirl",
-    instructions = "horsegirl is a diagram language. Call spec first and read the card. Then write a file, call check, apply the fixes (fix makes every safe one), and call draw for the SVG."
+    instructions = "horsegirl is a diagram language. Call spec first and read the card. Then write a file, call check, apply the fixes (fix makes every safe one), and call draw for the SVG. Call describe to read the picture back as text, add to append a fact, fmt for the canonical form, suggest for the lenses the facts support, and query for paths and owners."
 )]
 impl ServerHandler for Horsegirl {}
 
