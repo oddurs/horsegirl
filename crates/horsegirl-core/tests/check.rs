@@ -1488,6 +1488,12 @@ fn the_fix_for_show_sequence_quotes_a_story_name_that_starts_a_clause() {
         ("pay where ok", "\"pay where ok\""),
         ("a at depth 1", "\"a at depth 1\""),
         ("x of y", "\"x of y\""),
+        ("a\u{a0}where b", "\"a\u{a0}where b\""),
+        ("a\twhere b", "\"a\twhere b\""),
+        (
+            "a\u{3000}at\u{2003}depth 1",
+            "\"a\u{3000}at\u{2003}depth 1\"",
+        ),
         ("a at b", "a at b"),
     ] {
         let source = format!("story \"{name}\" {{\n  A -> B\n}}\nshow sequence\n");
