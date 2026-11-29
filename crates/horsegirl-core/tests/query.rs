@@ -145,7 +145,44 @@ fn an_answer_stops_at_the_limit_and_says_so() {
     assert_eq!(lines.len(), LIMIT + 1);
     assert_eq!(
         lines[LIMIT],
-        "The answer stops here, after 100 paths. Ask `paths A to B` for fewer."
+        "The answer stops here, after 100 paths. Ask from a thing nearer to T for fewer."
+    );
+}
+
+/// Links between every pair of ten things, so a search that tries every
+/// path from one of them takes about a million steps.
+fn complete() -> String {
+    let links = (0..10).flat_map(|from| {
+        (0..10)
+            .filter(move |&to| to != from)
+            .map(move |to| format!("N{from} -> N{to}\n"))
+    });
+    links.collect()
+}
+
+#[test]
+fn paths_to_a_thing_that_no_link_from_a_reaches_says_so_at_once() {
+    let source = complete() + "Z -> N0\n";
+    assert_eq!(
+        ask(&source, "paths N0 to Z"),
+        Ok(owned("No path leads from N0 to Z."))
+    );
+    assert_eq!(
+        ask(&source, "paths N0 to N0"),
+        Ok(owned("No path leads from N0 to N0."))
+    );
+}
+
+#[test]
+fn a_search_of_too_many_paths_stops_and_says_so() {
+    // Every thing of the complete graph leads back to S, but no path from S
+    // reaches T through them, because S is on it already.
+    let source = format!("S -> T\nS -> N0\n{}N9 -> S\n", complete());
+    assert_eq!(
+        ask(&source, "paths S to T"),
+        Ok(owned(
+            "S -> T\nThe answer stops here, after 1 path. Ask from a thing nearer to T for fewer."
+        ))
     );
 }
 

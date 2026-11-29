@@ -22,6 +22,9 @@ pub const LIMIT: usize = 100;
 /// The most things a search visits, so a file of many loops answers at once.
 const STEPS: usize = 100_000;
 
+/// What a cut answer to `reaches` or `from` tells an agent to ask next.
+const MORE: &str = "Ask `paths A to B` for fewer.";
+
 /// A question, read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Question {
@@ -122,13 +125,20 @@ pub fn answer(model: &Model, question: &Question) -> Result<String, String> {
     match question {
         Question::Paths(from, to) => {
             let (from, to) = (thing(model, from)?, thing(model, to)?);
-            let found = walk(model, from, true, Some(to));
-            let none = format!(
-                "No path leads from {} to {}.",
+            let (from_name, to_name) = (
                 written(&model.things[from].name),
-                written(&model.things[to].name)
+                written(&model.things[to].name),
             );
-            Ok(paths(model, &found, &none))
+            let none = format!("No path leads from {from_name} to {to_name}.");
+            let reach = reaching(model, to);
+            // A path holds no thing twice, so no path leads from a thing to
+            // itself.
+            if from == to || !reach[from] {
+                return Ok(none);
+            }
+            let found = walk(model, from, true, Some((to, &reach)));
+            let more = format!("Ask from a thing nearer to {to_name} for fewer.");
+            Ok(paths(model, &found, &none, &more))
         }
         Question::Reaches(name) => {
             let to = thing(model, name)?;
@@ -137,13 +147,13 @@ pub fn answer(model: &Model, question: &Question) -> Result<String, String> {
                 path.reverse();
             }
             let none = format!("No link reaches {}.", written(&model.things[to].name));
-            Ok(paths(model, &found, &none))
+            Ok(paths(model, &found, &none, MORE))
         }
         Question::From(name) => {
             let from = thing(model, name)?;
             let found = walk(model, from, true, None);
             let none = format!("{} links to nothing.", written(&model.things[from].name));
-            Ok(paths(model, &found, &none))
+            Ok(paths(model, &found, &none, MORE))
         }
         Question::Owners(name) => owners(model, name),
     }
@@ -191,11 +201,32 @@ struct Found {
     cut: bool,
 }
 
+/// For each thing, whether a run of links leads from it to `target`. The
+/// target leads to itself.
+fn reaching(model: &Model, target: ThingId) -> Vec<bool> {
+    let mut reach = vec![false; model.things.len()];
+    reach[target] = true;
+    let mut todo = vec![target];
+    while let Some(here) = todo.pop() {
+        for link in model.links.iter().filter(|link| link.to == here) {
+            if !reach[link.from] {
+                reach[link.from] = true;
+                todo.push(link.from);
+            }
+        }
+    }
+    reach
+}
+
 /// Every path from `start` with no thing on it twice, along links when
-/// `forward` and against them when not. With a `target`, a path ends there.
-/// Without one, a path ends where no link leads on to a thing that is not on
-/// it yet. Links are taken in the order the file states them.
-fn walk(model: &Model, start: ThingId, forward: bool, target: Option<ThingId>) -> Found {
+/// `forward` and against them when not. With a `target`, a path ends there
+/// and steps only onto the things that `reach` marks, because a path through
+/// any other thing never ends at the target. Without a target, a path ends
+/// where no link leads on to a thing that is not on it yet. Links are taken
+/// in the order the file states them.
+fn walk(model: &Model, start: ThingId, forward: bool, target: Option<(ThingId, &[bool])>) -> Found {
+    let reach = target.map(|(_, reach)| reach);
+    let target = target.map(|(target, _)| target);
     let next = |id: ThingId| {
         model.links.iter().filter_map(move |link| {
             let (here, there) = if forward {
@@ -221,7 +252,7 @@ fn walk(model: &Model, start: ThingId, forward: bool, target: Option<ThingId>) -
         let step = if at_target {
             None
         } else {
-            links.find(|there| !path.contains(there))
+            links.find(|&there| !path.contains(&there) && reach.is_none_or(|reach| reach[there]))
         };
         if let Some(there) = step {
             *went_on = true;
@@ -249,7 +280,8 @@ fn walk(model: &Model, start: ThingId, forward: bool, target: Option<ThingId>) -
 }
 
 /// The paths as lines, one for each path, or `none` when there are none.
-fn paths(model: &Model, found: &Found, none: &str) -> String {
+/// A cut answer ends with `more`, which says what to ask next.
+fn paths(model: &Model, found: &Found, none: &str, more: &str) -> String {
     if found.paths.is_empty() && !found.cut {
         return none.to_owned();
     }
@@ -265,9 +297,10 @@ fn paths(model: &Model, found: &Found, none: &str) -> String {
         })
         .collect();
     if found.cut {
+        let count = found.paths.len();
+        let noun = if count == 1 { "path" } else { "paths" };
         lines.push(format!(
-            "The answer stops here, after {} paths. Ask `paths A to B` for fewer.",
-            found.paths.len()
+            "The answer stops here, after {count} {noun}. {more}"
         ));
     }
     lines.join("\n")
