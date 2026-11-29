@@ -196,6 +196,13 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `API gateway -> Payments` now arrives at `Payments` at its own height. The
   overlap detector reports a label on a shared line as `LabelOnSharedLine`, so
   `describe` counts it as an overlap.
+- A link whose label has no part of its line of its own, because it shares the
+  upright line of the other links from its thing and its arrival with other
+  links into its end, takes an upright line of its own just past that shared
+  line. Its label sits there. Before, the labels of `Catalog -> Event bus` and
+  `Inventory -> Event bus` in a labelled `10-platform` sat on the lines of the
+  other links from `Catalog` and `Inventory`. The corridor of such a link is
+  wider.
 - `horsegirl draw` and the MCP `draw` tool draw each `show` line, not only the
   first. The command writes `<stem>-<lens>.svg` for each line, and `-o` names a
   directory. The MCP result adds `pictures`, one entry with a `label` and an

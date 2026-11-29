@@ -34,7 +34,9 @@
 //! names two links. When a step joins the line of a label before the item
 //! that both reach, and the label finds no other place, the step arrives at
 //! the item at a height of its own, so the two lines stay apart up to its
-//! last bend.
+//! last bend. When the step of the label shares a trunk and no part of its
+//! path is its own, the step takes a trunk of its own just past that trunk,
+//! and the label sits on its own upright line.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -126,18 +128,41 @@ pub(super) fn route(
     // the height where the link arrived.
     let mut leaves = centres.to_vec();
     let mut free = vec![false; count];
+    let mut alone = vec![false; count];
     for (rank, steps) in by_rank.iter().enumerate() {
         for &step in steps {
             routes.from[step] = leaves[net.steps[step].0] + leave[step];
         }
-        untie(net, steps, &routes.from, &mut routes.into, &mut free);
+        untie(
+            net,
+            steps,
+            (&routes.from, &alone),
+            &mut routes.into,
+            &mut free,
+        );
         // A label that finds no place off every other line can sit where a
         // second step joins its line before the item that both reach. That
         // step then arrives apart, and the corridor is routed again. A move
         // is kept only when fewer labels of the corridor are crossed after
         // it. A kept move frees a step for good, and between two kept moves
         // each step is tried once, so the loop ends.
+        //
+        // A label can also sit on a shared line because its step shares a
+        // trunk and every other part of its path is short or shared too.
+        // That step then takes a trunk of its own, on the terms of a move
+        // above. A step is tried off its trunk once at most, so this loop
+        // ends too.
         let mut tried = BTreeSet::new();
+        let mut tried_alone = BTreeSet::new();
+        let lay = |routes: &mut Routes, free: &[bool], alone: &[bool]| {
+            corridor(
+                net,
+                steps,
+                routes,
+                (labels, bands, free, &partners, alone),
+                rank,
+            )
+        };
         loop {
             for &step in steps {
                 let to = net.steps[step].1;
@@ -145,13 +170,7 @@ pub(super) fn route(
                     leaves[to] = routes.into[step];
                 }
             }
-            let (joined, crossed) = corridor(
-                net,
-                steps,
-                &mut routes,
-                (labels, bands, &free, &partners),
-                rank,
-            );
+            let (joined, shared, crossed) = lay(&mut routes, &free, &alone);
             let mut kept = false;
             for (step, (line, size)) in joined {
                 if free[step] || !tried.insert(step) {
@@ -170,13 +189,7 @@ pub(super) fn route(
                     continue;
                 };
                 (routes.into[step], free[step]) = (y, true);
-                let (_, after) = corridor(
-                    net,
-                    steps,
-                    &mut routes,
-                    (labels, bands, &free, &partners),
-                    rank,
-                );
+                let (_, _, after) = lay(&mut routes, &free, &alone);
                 if after < crossed {
                     kept = true;
                     // A step that was tried before can help now.
@@ -186,19 +199,69 @@ pub(super) fn route(
                 (routes.into[step], free[step]) = (into, false);
             }
             if !kept {
+                let new: Vec<usize> = shared
+                    .into_iter()
+                    .filter(|&s| tried_alone.insert(s))
+                    .collect();
+                kept = own_trunks(&new, &mut alone, crossed, |alone| {
+                    let (_, still, after) = lay(&mut routes, &free, alone);
+                    (still, after)
+                });
+            }
+            if !kept {
                 // A move that was tried and undone left its routes behind.
-                corridor(
-                    net,
-                    steps,
-                    &mut routes,
-                    (labels, bands, &free, &partners),
-                    rank,
-                );
+                lay(&mut routes, &free, &alone);
                 break;
             }
         }
     }
     routes
+}
+
+/// Gives each step of `new` a trunk of its own where its label gets off the
+/// shared line, and keeps those trunks when fewer labels than `crossed` are
+/// crossed after it. `lay` lays the corridor and returns the steps whose
+/// labels lie on a shared line and the count of the labels crossed. Returns
+/// whether the trunks are kept.
+///
+/// Each step is tried in the same lay, not in a lay of its own: a lay is
+/// about quadratic in the corridor, so a lay for each step made the work
+/// grow with the cube of the corridor. The steps that keep a trunk are laid
+/// again to count what they cross without the others.
+fn own_trunks(
+    new: &[usize],
+    alone: &mut [bool],
+    crossed: (usize, usize),
+    mut lay: impl FnMut(&[bool]) -> (Vec<usize>, (usize, usize)),
+) -> bool {
+    if new.is_empty() {
+        return false;
+    }
+    for &step in new {
+        alone[step] = true;
+    }
+    let (still, mut after) = lay(alone);
+    let still: BTreeSet<usize> = still.into_iter().collect();
+    let off: Vec<usize> = new.iter().copied().filter(|s| !still.contains(s)).collect();
+    if off.len() < new.len() {
+        for &step in new {
+            alone[step] = false;
+        }
+        if off.is_empty() {
+            return false;
+        }
+        for &step in &off {
+            alone[step] = true;
+        }
+        after = lay(alone).1;
+    }
+    let kept = after < crossed;
+    if !kept {
+        for &step in &off {
+            alone[step] = false;
+        }
+    }
+    kept
 }
 
 /// One end of a link: whether it is a group, and the index of the node or of
@@ -207,12 +270,14 @@ type EndOf = (bool, usize);
 
 /// What [`corridor`] reads besides the routes: the size of the label of each
 /// step, the bands that each label keeps out of, whether each step is free,
-/// and the step that each step of a lane runs beside.
+/// the step that each step of a lane runs beside, and whether each step has
+/// a trunk of its own.
 type Given<'a> = (
     &'a [Option<Size>],
     &'a [Bands],
     &'a [bool],
     &'a [Option<usize>],
+    &'a [bool],
 );
 
 /// The distance from the middle of its box at which each step leaves its
@@ -337,11 +402,13 @@ fn lanes(
 type Joined = Vec<(usize, (f64, Size))>;
 
 /// Gives each trunk of the corridor after `rank` its track, each label of
-/// the corridor its place, and the corridor its width. Returns the count of
-/// the labels that found no place off every other line, and each step that
-/// joins the line of such a label: the step arrives at the item of the label
-/// at the height where the label's step arrives. Each step comes with that
-/// height and the size of the label.
+/// the corridor its place, and the corridor its width. Returns each step
+/// that joins the line of a label that found no place off every other line:
+/// the step arrives at the item of the label at the height where the label's
+/// step arrives. Each step comes with that height and the size of the label.
+/// Then each step whose label lies on a line that another step uses, and
+/// the count of the labels that a line crosses and of those that only lie
+/// on such a line.
 ///
 /// Neighbouring tracks are [`BEND_GAP`] apart. A label centred on its own
 /// track is wider than that, so the line of a neighbouring trunk that runs
@@ -359,13 +426,14 @@ fn corridor(
     routes: &mut Routes,
     given: Given,
     rank: usize,
-) -> (Joined, (usize, usize)) {
-    let trunks = trunks(net, steps, &routes.from, &routes.into);
-    let glued = beside_lanes(&trunks, routes, given.3);
+) -> (Joined, Vec<usize>, (usize, usize)) {
+    let trunks = trunks(net, steps, (&routes.from, given.4), &routes.into);
+    let mut glued = beside_lanes(&trunks, routes, given.3);
+    glued.extend(beside_trunks(net, &trunks, given.4));
     let tracks = tracks(&trunks, &routes.into, given.2, &glued);
     let used = tracks.iter().map(|track| track + 1).max().unwrap_or(0);
     let mut spacing = vec![BEND_GAP; used.saturating_sub(1)];
-    let (joined, crossed, (banded, on_track)) = lay_corridor(
+    let (joined, shared, crossed, (banded, on_track)) = lay_corridor(
         net,
         steps,
         routes,
@@ -374,7 +442,7 @@ fn corridor(
         (&trunks, &tracks, &spacing),
     );
     if crossed == (0, 0) {
-        return (joined, crossed);
+        return (joined, shared, crossed);
     }
     for (step, size) in on_track {
         let Some(trunk) = trunks.iter().position(|trunk| trunk.steps.contains(&step)) else {
@@ -395,7 +463,7 @@ fn corridor(
         }
     }
     if spacing.iter().all(|&space| space - BEND_GAP == 0.0) {
-        return (joined, crossed);
+        return (joined, shared, crossed);
     }
     let before = (
         steps
@@ -416,15 +484,15 @@ fn corridor(
         rank,
         (&trunks, &tracks, &spacing),
     );
-    if (wide.2.0, wide.1) < (banded, crossed) {
-        return (wide.0, wide.1);
+    if (wide.3.0, wide.2) < (banded, crossed) {
+        return (wide.0, wide.1, wide.2);
     }
     for (i, &step) in steps.iter().enumerate() {
         routes.track[step] = before.0[i];
         routes.labels[step] = before.1[i];
     }
     routes.gaps[rank] = before.2;
-    (joined, crossed)
+    (joined, shared, crossed)
 }
 
 /// The count of the labels that lie in a band of a border, and each step of
@@ -439,10 +507,10 @@ fn lay_corridor(
     net: &Net,
     steps: &[usize],
     routes: &mut Routes,
-    (labels, bands, _, _): Given,
+    (labels, bands, _, _, alone): Given,
     rank: usize,
     (trunks, tracks, spacing): (&[Trunk], &[usize], &[f64]),
-) -> (Joined, (usize, usize), Misplaced) {
+) -> (Joined, Vec<usize>, (usize, usize), Misplaced) {
     let mut across = vec![0.0];
     for &space in spacing {
         across.push(across[across.len() - 1] + space);
@@ -472,6 +540,7 @@ fn lay_corridor(
     let mut gap = RANK_GAP.max(spread + 2.0 * BEND_GAP).max(label_room);
     let mut placed: Vec<(Point, Size)> = Vec::new();
     let mut joined = Vec::new();
+    let mut shared = Vec::new();
     let mut crossed = (0, 0);
     let mut misplaced = (0, Vec::new());
     let at = |step: usize| (routes.from[step], routes.into[step], routes.track[step]);
@@ -496,9 +565,14 @@ fn lay_corridor(
         }
         crossed.0 += usize::from(cost.0 > 0);
         crossed.1 += usize::from(cost.0 == 0);
-        // A label of a cut line that only a shared line can hold could
-        // have a place on its own short upright line with more room.
-        let short = !bands[step].cut.is_empty() && routes.track[step].is_some();
+        if cost.1 > 0 {
+            shared.push(step);
+        }
+        // A label of a cut line, or of a step with a trunk of its own, that
+        // only a shared line can hold could have a place on its own upright
+        // line with more room.
+        let own = !bands[step].cut.is_empty() || alone[step];
+        let short = own && routes.track[step].is_some();
         if short || cost.0 > 0 && routes.track[step] == Some(centre.x) {
             misplaced.1.push((step, size));
         }
@@ -520,7 +594,7 @@ fn lay_corridor(
         );
     }
     routes.gaps[rank] = gap;
-    (joined, crossed, misplaced)
+    (joined, shared, crossed, misplaced)
 }
 
 /// Each trunk that holds a step of a lane, the trunk of the step of the
@@ -553,6 +627,31 @@ fn beside_lanes(
             if lane != partner && down == (into[first] > from[first]) && (above || below) {
                 glued.push((lane, partner, above == down));
             }
+        }
+    }
+    glued
+}
+
+/// Each trunk of a step that has a trunk of its own, and the trunk that the
+/// step left, in the form of [`beside_lanes`].
+///
+/// The step stands just after that trunk, further from its item. Its line
+/// then goes on past the turn of that trunk, and a wider space after the
+/// track of that trunk gives the label a part of the line that is its own.
+/// Before that trunk, the line of the trunk would run beside the whole short
+/// upright line of the step and cross its label.
+fn beside_trunks(net: &Net, trunks: &[Trunk], alone: &[bool]) -> Vec<(usize, usize, bool)> {
+    let item = |trunk: &Trunk| net.steps[trunk.steps[0]].0;
+    let mut glued = Vec::new();
+    for (own, trunk) in trunks.iter().enumerate() {
+        if !alone[trunk.steps[0]] {
+            continue;
+        }
+        let left = trunks.iter().position(|other| {
+            !alone[other.steps[0]] && item(other) == item(trunk) && other.y - trunk.y == 0.0
+        });
+        if let Some(left) = left {
+            glued.push((own, left, true));
         }
     }
     glued
@@ -1045,19 +1144,26 @@ fn places_across(size: Size, placed: &[(Point, Size)], others: &[Line]) -> Vec<f
 }
 
 /// The trunks of one corridor, in the order of their items.
-fn trunks(net: &Net, steps: &[usize], from: &[f64], into: &[f64]) -> Vec<Trunk> {
+/// `alone` holds whether each step has a trunk of its own.
+fn trunks(
+    net: &Net,
+    steps: &[usize],
+    (from, alone): (&[f64], &[bool]),
+    into: &[f64],
+) -> Vec<Trunk> {
     // The steps that leave one item at one height share a trunk. A step of a
     // lane leaves at a height of its own. A step that ends at a port inside
     // its group box is drawn only down to the border of the box (ADR-191).
     // On a shared trunk, all of its drawn line would lie on the line of
-    // another link, so it has a trunk of its own.
+    // another link, so it has a trunk of its own. So does a step whose
+    // label found no other part of its path that is its own alone.
     let mut by_item: BTreeMap<(usize, u64, Option<usize>), Trunk> = BTreeMap::new();
     for &step in steps {
         let (y, end) = (from[step], into[step]);
         if y - end == 0.0 {
             continue;
         }
-        let own = enters_box(net, step).then_some(step);
+        let own = (alone[step] || enters_box(net, step)).then_some(step);
         let key = (net.steps[step].0, y.to_bits(), own);
         let trunk = by_item.entry(key).or_insert(Trunk {
             y,
@@ -1096,7 +1202,13 @@ fn before(first: &Trunk, second: &Trunk, into: &[f64], free: &[bool]) -> Option<
 /// finished therefore reaches no loop later, and the search goes on from the
 /// step that it freed instead of starting again: the work is quadratic in the
 /// trunks, not cubic.
-fn untie(net: &Net, steps: &[usize], from: &[f64], into: &mut [f64], free: &mut [bool]) {
+fn untie(
+    net: &Net,
+    steps: &[usize],
+    (from, alone): (&[f64], &[bool]),
+    into: &mut [f64],
+    free: &mut [bool],
+) {
     #[derive(Clone, Copy, PartialEq)]
     enum State {
         New,
@@ -1146,7 +1258,7 @@ fn untie(net: &Net, steps: &[usize], from: &[f64], into: &mut [f64], free: &mut 
     }
     // A move changes where a step ends, not which trunks there are or where
     // they leave, and `before` reads only that.
-    let trunks = trunks(net, steps, from, into);
+    let trunks = trunks(net, steps, (from, alone), into);
     let state = vec![State::New; trunks.len()];
     let mut search = Search {
         net,
@@ -1400,12 +1512,18 @@ mod tests {
             writeln!(source, "hub -> t{i}: label {i}\nt{i} -> sink: back {i}")
                 .expect("a String takes any write");
         }
-        let model = lower(&parse(&source).tree);
+        tests_to_draw(&source, 2 * count)
+    }
+
+    /// The tests to place the labels of `source`, which holds `count`
+    /// labelled links, drawn as `horsegirl draw` draws it.
+    fn tests_to_draw(source: &str, count: usize) -> usize {
+        let model = lower(&parse(source).tree);
         TESTS.with(|tests| tests.set(0));
         let scene = lens::draw(&model, &FLOW, None, Style { size: 14.0 });
         let labels = scene.shapes.iter();
         let labels = labels.filter(|s| s.role == Role::Label && s.of.len() == 2);
-        assert_eq!(labels.count(), 2 * count);
+        assert_eq!(labels.count(), count);
         TESTS.with(Cell::get)
     }
 
@@ -1422,5 +1540,31 @@ mod tests {
     fn a_wide_labelled_fan_places_its_labels_in_little_work() {
         let tests = tests_for_fan(200);
         assert!(tests < 6 * 200 * 200, "a fan of 200 took {tests} tests");
+    }
+
+    /// The tests to place the labels of `count` hubs, each with three
+    /// labelled links: one to a shared sink and one to a thing on each side.
+    fn tests_for_hubs(count: usize) -> usize {
+        let mut source = String::new();
+        for i in 0..count {
+            writeln!(
+                source,
+                "hub{i} -> sink: to sink {i}\nhub{i} -> left{i}: left {i}\nhub{i} -> right{i}: right {i}"
+            )
+            .expect("a String takes any write");
+        }
+        tests_to_draw(&source, 3 * count)
+    }
+
+    // Each label of a hub lies on the trunk that its link shares with the
+    // other two links of the hub. Each step of such a label was once tried
+    // on a trunk of its own in a lay of the whole corridor of its own, so
+    // the work grew with the fourth power of the hubs: 56.7 million tests
+    // for 40 hubs. All of them are now tried in one lay: 4.3 million tests,
+    // where 3.3 million place the labels without that try.
+    #[test]
+    fn many_hubs_place_their_labels_in_little_work() {
+        let tests = tests_for_hubs(40);
+        assert!(tests < 4_000 * 40 * 40, "40 hubs took {tests} tests");
     }
 }

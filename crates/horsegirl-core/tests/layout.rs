@@ -629,24 +629,13 @@ fn each_link_label_sits_on_its_path_and_overlaps_no_box() {
         let collisions = collisions(&flow, &picture, &allowed);
         assert!(collisions.is_empty(), "{name}: {collisions:#?}");
         assert_eq!(labels_in_other_groups(&flow.graph, &picture), 0, "{name}");
-        // Four links into `Event bus` arrive at a box with room for four
-        // heights, and the links from `Catalog` and `Inventory` share their
-        // trunks: item 0211 has these.
+        // Four links into `Event bus` of `10-platform` arrive at a box with
+        // room for four heights, so `Catalog -> Event bus` and
+        // `Inventory -> Event bus` share all of their lines but the part
+        // that their trunk shares too. Each of them takes a trunk of its own.
         let (back, other) = on_shared_lines(&flow, &picture);
         assert!(back.is_empty(), "{name}: {back:#?}");
-        if name == "10-platform" {
-            assert_eq!(
-                other,
-                [
-                    "label `Catalog -> Event bus` sits on a line that link `Catalog -> Catalog database` uses too",
-                    "label `Catalog -> Event bus` sits on a line that link `Catalog -> Image store` uses too",
-                    "label `Inventory -> Event bus` sits on a line that link `Inventory -> Warehouse system` uses too",
-                    "label `Inventory -> Event bus` sits on a line that link `Inventory -> Inventory database` uses too",
-                ]
-            );
-        } else {
-            assert!(other.is_empty(), "{name}: {other:#?}");
-        }
+        assert!(other.is_empty(), "{name}: {other:#?}");
     }
     assert_eq!(labels, 255);
 }
@@ -1293,12 +1282,14 @@ fn no_generated_graph_has_a_fault() {
     assert!(crossed.len() <= 5, "{crossed:#?}");
     assert!(looped <= 1, "{looped} pairs of links on one line at loops");
     // A label sits on a line that another link uses too when the steps of a
-    // trunk share all of the line of the label, as item 0211 has it. Before
-    // item 0180 kept labels off shared lines, the count was 569. Two links
-    // between the same two things the other way round lay on one line until
-    // item 0147 drew them on two, and 36 labels sat on such a line.
+    // trunk share all of the line of the label. Before item 0180 kept labels
+    // off shared lines, the count was 569. A step whose label found no part
+    // of its own took a trunk of its own in item 0211, which took the count
+    // from 88 to 21. Two links between the same two things the other way
+    // round lay on one line until item 0147 drew them on two, and 36 labels
+    // sat on such a line.
     assert_eq!(opposite, 0, "labels on a line of a link back");
-    assert!(trunks <= 88, "{trunks} labels on a line of a trunk");
+    assert!(trunks <= 21, "{trunks} labels on a line of a trunk");
 }
 
 // Item 0155 measures the pass search with this test. Run it in a release
@@ -1890,7 +1881,8 @@ fn no_generated_graph_with_links_to_groups_has_a_fault() {
         let collisions = collisions(&flow, &picture, &allowed);
         assert!(collisions.is_empty(), "graph {round}: {collisions:#?}");
     }
-    // The causes of `no_generated_graph_has_a_fault`.
+    // The causes of `no_generated_graph_has_a_fault`. Item 0211 took the
+    // count of labels on a line of a trunk from 10 to 2.
     assert_eq!(opposite, 0, "labels on a line of a link back");
-    assert!(trunks <= 10, "{trunks} labels on a line of a trunk");
+    assert!(trunks <= 2, "{trunks} labels on a line of a trunk");
 }
