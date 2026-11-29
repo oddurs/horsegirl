@@ -56,3 +56,7 @@ Evidence at 58cd7af. cargo test -p horsegirl-core --test lens printed 35 passed.
 ## Result
 
 layout::sequence::place places one story: a column for each thing in model order, a row for each step, replies and nested activation bars from the call stack, loops right of the lifeline. A label takes the free gap nearest the arrow middle; the far column moves right until the gap next to it holds the label, so no label lies across a lifeline or a bar. An empty story places nothing. No lens calls it yet (LENS-57).
+
+## 2026-11-29
+
+Fix round 2: committed the sign-in golden and the bar geometry test as 5d0655f. scripts/task check exited 0 (681 passed, 1 skipped, the skipped test is an ignore already on main). Pushed. git ls-remote origin shows 5d0655f.
