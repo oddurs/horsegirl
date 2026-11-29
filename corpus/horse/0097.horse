@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0097.mmd by corpus/convert.py.
 Chat UI -> API Client
 API Client -> Chat Routes: HTTP / SSE
 Chat Routes -> Gemini Service

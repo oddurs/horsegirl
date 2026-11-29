@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0190.mmd by corpus/convert.py.
 Any incoming ask -> "Trivial?"
 "Trivial?" -> "Do it, one check,": yes
 "Trivial?" -> "FIT GATE (new in v1.4):": "no, or unsure"

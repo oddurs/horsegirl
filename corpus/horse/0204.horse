@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0204.mmd by corpus/convert.py.
 complete-filtered_stops -> complete-device_counties
 complete-filtered_stops -> complete-semantic_stops
 complete-filtered_stops -> complete-stop_reporting

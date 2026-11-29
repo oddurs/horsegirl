@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0169.mmd by corpus/convert.py.
 BEGIN -> Write business data
 Write business data -> "outbox.publish(tx, type, data, { defer? })"
 "outbox.publish(tx, type, data, { defer? })" -> COMMIT

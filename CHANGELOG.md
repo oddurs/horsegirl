@@ -23,6 +23,16 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   language card: `drawn`, `needs` the facts it lacks, or `not drawn by this
   version`. `sequence` and `lanes` need a story, and the line says to add
   `story <name> { ... }`. A new `lens::Need::Story` names that fact.
+- `horsegirl convert` reads a Mermaid `flowchart` or `graph` and writes
+  horsegirl. A node label becomes a name, two nodes that share a label stay
+  two things, a subgraph becomes a group, and a name that needs quotes gets
+  them. `<-->` becomes two links, and a link label in pipes becomes the label.
+  `---`, `--x` and `--o` become `->` with the new warning `W0601`, and `~~~`
+  becomes no link with the same warning. A line that convert does not
+  understand gives the new warning `W0600`. A file that is no flowchart gives
+  the new error `E0600` and exits 1. `draw` reads a `.mmd` file, or any file
+  with `--from mermaid`, through the same converter. The reader is
+  `horsegirl_core::mermaid`, so the WebAssembly build can use it.
 - A first line `graph TD`, `flowchart LR` or `graph` alone, with any direction
   (`TD`, `TB`, `BT`, `LR`, `RL`), is a Mermaid header. It gives `N0101` with a safe
   fix that removes the line, and no `W0107`. The same words on a later line, or in

@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0024.mmd by corpus/convert.py.
 refil -> generator: every 3 days 103 gal capacity
 55 gallon -> generator
 generator -> grounding_rod: copper wire

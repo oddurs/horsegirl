@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0030.mmd by corpus/convert.py.
 House battery -> D5S brain + pump: always on · 20 A
 House battery -> Master Off / On
 Master Off / On -> EasyStart Timer

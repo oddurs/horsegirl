@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0014.mmd by corpus/convert.py.
 Incoming Tx -> Validation
 Validation -> All Transactions: insert
 All Transactions -> Blob: if ready + blobfee too low

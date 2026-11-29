@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0101.mmd by corpus/convert.py.
 Git Repository -> GitHub: Push
 GitHub -> EventBridge: Webhook
 EventBridge -> Lambda Sync: Trigger

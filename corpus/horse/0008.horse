@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0008.mmd by corpus/convert.py.
 checkpoints//zeroshot.pt -> "TaskVector: finetuned - pretrained"
 "TaskVector: finetuned - pretrained" -> WUDI decompose (linear layers)
 WUDI decompose (linear layers) -> "Apply merged vector -> new encoder"

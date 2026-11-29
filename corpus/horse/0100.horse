@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0100.mmd by corpus/convert.py.
 User Message -> classifyIntent
 classifyIntent -> "Intent Classified?"
 "Intent Classified?" -> buildExecutionPlan: Yes

@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0172.mmd by corpus/convert.py.
 Backend -> buf_table hash
 buf_table hash -> buffer 1: "hit: pin, bump usagecount"
 buf_table hash -> clock-sweep strategy: miss

@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0217.mmd by corpus/convert.py.
 PostgreSQL -> Backend bootstrap: persisted historical/latest data
 Backend bootstrap -> React dashboard state: initial snapshot + polling
 MQTT WebSocket -> React dashboard state: live topic updates

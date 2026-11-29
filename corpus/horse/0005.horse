@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0005.mmd by corpus/convert.py.
 Client requests POST /scan -> "Valid Path?"
 "Valid Path?" -> Return 400: No
 "Valid Path?" -> AST Parser Extracts Chunks: Yes

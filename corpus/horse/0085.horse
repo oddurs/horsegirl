@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0085.mmd by corpus/convert.py.
 Caught exception in a refresh / session catch -> "Error == Unknown or LobbyPatcher stale-index?"
 "Error == Unknown or LobbyPatcher stale-index?" -> "BENIGN — swallow silently, retry next tick": yes
 "Error == Unknown or LobbyPatcher stale-index?" -> "429 or RateLimited?": no

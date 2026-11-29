@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0022.mmd by corpus/convert.py.
 visit a page -> page access
 page access -> "show": public
 page access -> "signed in?": guest
@@ -6,9 +5,9 @@ page access -> "signed in?": guest
 "signed in?" -> go to destination: yes
 page access -> "blocked?": student / admin / onboarding
 "blocked?" -> /auth/blocked: yes
-"blocked?" -> "signed in?": no
-"signed in?" -> /auth/login?redirect=…: no
-"signed in?" -> "email verified?": yes
+"blocked?" -> signed in? L: no
+signed in? L -> /auth/login?redirect=…: no
+signed in? L -> "email verified?": yes
 "email verified?" -> /auth/verify-email: no
 "email verified?" -> "onboarded?": yes
 "onboarded?" -> /onboarding/1: no

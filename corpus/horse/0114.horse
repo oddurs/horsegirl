@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0114.mmd by corpus/convert.py.
 __start__ -> chat_input
 chat_input -> supervisor
 chatbot -> __end__

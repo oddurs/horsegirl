@@ -64,6 +64,7 @@ horsegirl fix shop.horse           # apply every safe fix in place
 horsegirl fmt shop.horse           # print the one canonical form
 horsegirl add shop.horse 'A -> B'  # append a fact, change no other byte
 horsegirl draw shop.horse          # write shop.svg beside the file
+horsegirl convert shop.mmd         # print a Mermaid flowchart in horsegirl
 ```
 
 An agent in an MCP client calls the same commands as tools. Run
@@ -81,7 +82,7 @@ tarball `target/npm/horsegirl-<version>.tgz` from a checkout.
 [docs/reference.md](docs/reference.md) states the language, each command and each
 diagnostic code.
 
-The commands `check`, `fix`, `fmt` and `draw` read standard input when the file
+The commands `check`, `fix`, `fmt`, `draw` and `convert` read standard input when the file
 is `-` or absent. Each exits 0 when the file has no error, 1 when it has one,
 and 2 for a mistake in the command line. `horsegirl <command> --help` names the
 options of one command.

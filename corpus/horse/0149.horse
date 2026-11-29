@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0149.mmd by corpus/convert.py.
 Generate random -> Convert to
 Convert to -> Serialize via
 Serialize via -> Parse back via

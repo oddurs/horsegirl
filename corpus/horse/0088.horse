@@ -1,14 +1,15 @@
-# Converted from corpus/flowcharts/0088.mmd by corpus/convert.py.
 Browser (Player) -> CDN (Static Hosting): Requests static files
 UI Screens -> Scene Manager
 Scene Manager -> ECS
 ECS -> Systems
 Systems -> Renderer
 Client State -> UI Screens
+UI Screens -> Client State
 Client State -> ECS
 Parts Registry -> UI Screens
 Parts Registry -> ECS
 Persistence -> Client State
+Client State -> Persistence
 Asset Loader -> Renderer
 Content Packs (JSON/TS) -> Parts Registry
 CDN (Static Hosting) -> Static App (React + TypeScript): Serves app & assets

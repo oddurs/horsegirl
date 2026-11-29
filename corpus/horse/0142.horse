@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0142.mmd by corpus/convert.py.
 index.ts -> express-adapter.ts
 crud.integration.test.ts -> test-helpers.ts
 test-helpers.ts -> connection.ts
@@ -14,8 +13,8 @@ hooks.integration.test.ts -> test-helpers.ts
 http-methods.integration.test.ts -> test-helpers.ts
 pagination.integration.test.ts -> test-helpers.ts
 sorting.integration.test.ts -> test-helpers.ts
-react-router-adapter.test.ts -> connection.ts
-react-router-adapter.test.ts -> schema.ts
+react-router-adapter.test.ts -> connection.ts N
+react-router-adapter.test.ts -> schema.ts O
 react-router-adapter.test.ts -> react-router-adapter.ts
 base-action.ts -> response-helper.ts
 create.ts -> action.types.ts
@@ -31,25 +30,25 @@ query-builder.ts -> embed-builder.ts
 query-builder.ts -> filter-builder.ts
 get-one.ts -> action.types.ts
 get-one.ts -> base-action.ts
-index.ts -> action.types.ts
-index.ts -> create.ts
-index.ts -> delete.ts
-index.ts -> get-many.ts
-index.ts -> get-one.ts
-index.ts -> replace.ts
-index.ts -> update.ts
+index.ts 17 -> action.types.ts
+index.ts 17 -> create.ts
+index.ts 17 -> delete.ts
+index.ts 17 -> get-many.ts
+index.ts 17 -> get-one.ts
+index.ts 17 -> replace.ts
+index.ts 17 -> update.ts
 replace.ts -> action.types.ts
 replace.ts -> base-action.ts
 update.ts -> action.types.ts
 update.ts -> base-action.ts
-core-adapter.ts -> index.ts
-core-adapter.ts -> logger.ts
+core-adapter.ts -> index.ts 17
+core-adapter.ts -> logger.ts 1B
 core-adapter.ts -> request-helpers.ts
 core-adapter.ts -> schema-inspector.ts
 request-helpers.test.ts -> request-helpers.ts
-schema-inspector.test.ts -> schema.ts
+schema-inspector.test.ts -> schema.ts 1M
 schema-inspector.test.ts -> schema-inspector.ts
-index.ts -> core-adapter.ts
+index.ts 1N -> core-adapter.ts
 
 packages { adapters, core }
 adapters { express, react-router }
@@ -57,14 +56,14 @@ express { src, drizzle.config.ts }
 src { db, integration-tests, express-adapter.ts, index.ts, logger.ts }
 db { connection.ts, schema.ts }
 integration-tests { crud.integration.test.ts, test-helpers.ts, embedding.integration.test.ts, filtering.integration.test.ts, hooks.integration.test.ts, http-methods.integration.test.ts, pagination.integration.test.ts, sorting.integration.test.ts }
-react-router { src }
-src { db, react-router-adapter.test.ts, react-router-adapter.ts }
-db { connection.ts, schema.ts }
-core { src }
-src { core, integration-tests, index.ts }
-core { actions, utils, types, core-adapter.ts, logger.ts, hooks.ts }
-actions { action.types.ts, base-action.ts, create.ts, delete.ts, get-many.ts, get-one.ts, index.ts, replace.ts, update.ts }
+react-router { src L }
+src L { db M, react-router-adapter.test.ts, react-router-adapter.ts }
+db M { connection.ts N, schema.ts O }
+core { src S }
+src S { core T, integration-tests 1O, index.ts 1N }
+core T { actions, utils, types, core-adapter.ts, logger.ts 1B, hooks.ts }
+actions { action.types.ts, base-action.ts, create.ts, delete.ts, get-many.ts, get-one.ts, index.ts 17, replace.ts, update.ts }
 utils { schema-inspector, response-helper.ts, query-builder.ts, embed-builder.ts, filter-builder.ts, query-parser.ts, request-helpers.ts, query.types.ts, request-helpers.test.ts }
-schema-inspector { schema-inspector.ts, schema-inspector.test.ts, schema.ts }
+schema-inspector { schema-inspector.ts, schema-inspector.test.ts, schema.ts 1M }
 types { adapter.types.ts, handler.types.ts }
-integration-tests { hooks.integration.test.ts, test-helpers.ts }
+integration-tests 1O { hooks.integration.test.ts 1P, test-helpers.ts 1Q }

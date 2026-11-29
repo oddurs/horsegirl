@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0003.mmd by corpus/convert.py.
 📡 IoT Sensors & GPS -> Redpanda Broker: Streaming Pub/Sub
 🏛️ FDA NDC & CMS Datasets -> Staged JSON Datasets: Batch Clean & Stage
 Redpanda Broker -> Apache Cassandra: Batch Writes

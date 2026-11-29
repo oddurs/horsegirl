@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0198.mmd by corpus/convert.py.
 Request A -> await LLM
 await LLM -> Event loop: yield control
 Event loop -> Request B

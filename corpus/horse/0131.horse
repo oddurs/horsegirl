@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0131.mmd by corpus/convert.py.
 FurnaceWorker -> handle_furnace_data()
 Main Thread -> MainWindow
 Main Thread -> StageWidget (several)

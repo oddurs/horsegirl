@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0055.mmd by corpus/convert.py.
 tcp_server_t -> tcp_server_create
 tcp_server_t -> tcp_server_run
 tcp_server_t -> tcp_server_send

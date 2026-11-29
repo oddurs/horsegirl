@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0002.mmd by corpus/convert.py.
 N-Bus Transmission Network & Branches -> SecurityConstrainedOptimalPowerFlow
 SecurityConstrainedOptimalPowerFlow -> DynamicLineRatingScheduler
 "Weather Telemetry: Crosswind V_w, Angle phi, Solar Irradiance, T_amb" -> DynamicLineRatingScheduler

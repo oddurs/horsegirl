@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0041.mmd by corpus/convert.py.
 Input Document -> Parser Selection
 Parser Selection -> PDF Parser: PDF
 Parser Selection -> HTML Parser: HTML

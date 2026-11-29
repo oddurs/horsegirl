@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0150.mmd by corpus/convert.py.
 bare_key_gen -> simple_key_gen
 complex_key_gen -> simple_key_gen
 string_value_gen -> scalar_or_array_value_gen

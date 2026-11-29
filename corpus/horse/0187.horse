@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0187.mmd by corpus/convert.py.
 Wake up -> "Is it before 10am?"
 "Is it before 10am?" -> Make coffee: Yes
 "Is it before 10am?" -> Stare into the void: No

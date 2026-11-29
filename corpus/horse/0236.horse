@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0236.mmd by corpus/convert.py.
 Incoming Packet -> pf Rule
 pf Rule -> CARP/pfsync: "Anchor: aifw-ha"
 pf Rule -> Geo-IP: "Anchor: aifw-geoip"
@@ -20,11 +19,11 @@ AI Detectors -> Threat Detected: DNS Tunnel
 Threat Detected -> "Score >= Threshold?"
 "Score >= Threshold?" -> Permanent Block: >= 0.95
 "Score >= Threshold?" -> Temporary Block: >= 0.7
-"Score >= Threshold?" -> Rate Limit: >= 0.5
+"Score >= Threshold?" -> Rate Limit RATE_LIMIT: >= 0.5
 "Score >= Threshold?" -> Alert Only: >= 0.3
 Permanent Block -> pf Table Update
 Temporary Block -> pf Table Update
-Rate Limit -> pf Table Update
+Rate Limit RATE_LIMIT -> pf Table Update
 Threat Detected -> Plugin Hooks
 Plugin Hooks -> pf Table Update: IP Reputation
 Plugin Hooks -> External Notification: Webhook

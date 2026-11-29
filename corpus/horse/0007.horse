@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0007.mmd by corpus/convert.py.
 Internal server -> acme-proxy
 IoT device -> acme-proxy
 Traefik / Caddy -> acme-proxy

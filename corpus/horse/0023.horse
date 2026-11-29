@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0023.mmd by corpus/convert.py.
 Lead Scraper Automation -> Select Batch (e.g. 10 Daily Leads)
 Team Leads Pipeline -> Team Clients & Projects: Won / Deal Closed
 Team Clients & Projects -> Team Revenue & Invoices

@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0165.mmd by corpus/convert.py.
 Analyst-defined CenQL query -> Collection
 Collection -> List Collections API
 List Collections API -> Collection Search API

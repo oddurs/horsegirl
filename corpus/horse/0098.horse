@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0098.mmd by corpus/convert.py.
 Raw Text -> Normalize
 Normalize -> Split paragraphs
 Split paragraphs -> Split sentences

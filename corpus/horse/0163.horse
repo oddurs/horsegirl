@@ -1,13 +1,12 @@
-# Converted from corpus/flowcharts/0163.mmd by corpus/convert.py.
-kubectl apply -> API Server
-API Server -> Admission Webhook
+kubectl apply -> API Server AS
+API Server AS -> Admission Webhook
 Admission Webhook -> Gatekeeper Controller
 Gatekeeper Controller -> OPA Engine
 Constraint Templates -> OPA Engine
 Constraints -> OPA Engine
 OPA Engine -> Admission Webhook: Allow/Deny
-Admission Webhook -> API Server: Allow/Deny
+Admission Webhook -> API Server AS: Allow/Deny
 
 User Request { kubectl apply }
-API Server { API Server, Admission Webhook }
+API Server { API Server AS, Admission Webhook }
 Gatekeeper { Gatekeeper Controller, Constraint Templates, Constraints, OPA Engine }

@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0105.mmd by corpus/convert.py.
 示范轨迹：五相机同步采集（SO-101） -> 逐时间步用 InstantSplat++ 重建 3D Gaussian Splatting
 逐时间步用 InstantSplat++ 重建 3D Gaussian Splatting -> 在工作空间周围采样虚拟相机位姿 c_k
 在工作空间周围采样虚拟相机位姿 c_k -> "渲染新视角观测 ô_t^k = R(G_t, c_k)"

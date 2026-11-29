@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0213.mmd by corpus/convert.py.
 Human Designer -> MAM DSL Source
 MAM DSL Source -> MAM Compiler
 MAM Compiler -> MAM AST

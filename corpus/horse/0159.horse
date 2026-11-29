@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0159.mmd by corpus/convert.py.
 Your Ruby Application -> parquet.rb
 Your Ruby Application -> schema.rb
 parquet.rb -> Magnus FFI

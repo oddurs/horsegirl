@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0202.mmd by corpus/convert.py.
 Incoming HTTP Request -> Rate Limiter (Redis)
 Rate Limiter (Redis) -> 429 Too Many Requests: Exceeded
 Rate Limiter (Redis) -> Authentication Guard: Allowed

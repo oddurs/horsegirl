@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0044.mmd by corpus/convert.py.
 User -> UI Layer: audio stream
 UI Layer -> gpt-realtime API: audio stream
 gpt-realtime API -> Motion Control: audio stream

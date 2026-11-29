@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0102.mmd by corpus/convert.py.
 Client -> Virtual Gateway: mTLS
 Virtual Gateway -> Virtual Router
 Virtual Router -> Backend Node: Weighted Routing

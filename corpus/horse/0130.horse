@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0130.mmd by corpus/convert.py.
 📄 Raw Musical Score -> 🔍 Score Parser
 🔍 Score Parser -> 🎵 AnalyzedMusicPiece: Ingest
 🎵 AnalyzedMusicPiece -> 🧠 Music Knowledge Base (MKB): Analyze

@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0079.mmd by corpus/convert.py.
 Client sensor snapshot + episode/request ID -> Request serialization + network transport: timestamped request
 Request serialization + network transport -> Policy server queue + inference: uplink + server queue
 Policy server queue + inference -> Response transport + timestamps: policy result

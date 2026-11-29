@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0233.mmd by corpus/convert.py.
 User Device -> Vercel Edge Network: HTTPS/PWA
 Vercel Edge Network -> React Frontend: Serves
 React Frontend -> Supabase (Backend-as-a-Service): Data Sync

@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0167.mmd by corpus/convert.py.
 분산 데이터 (파티션들) -> RDD
 분산 데이터 (파티션들) -> DataFrame
 분산 데이터 (파티션들) -> Dataset&[T&]

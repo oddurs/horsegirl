@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0215.mmd by corpus/convert.py.
 Mail table -> Messages/: PathToDataFile →
 Mail_OwnedBlocks -> Message Sources/: links message to source
 Blocks table -> Message Sources/: stores source paths

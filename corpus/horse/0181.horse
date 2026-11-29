@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0181.mmd by corpus/convert.py.
 Client -> ":8000 API": http
 ":8000 API" -> "app:8000": routes to
 "app:8000" -> Vault: tokenize

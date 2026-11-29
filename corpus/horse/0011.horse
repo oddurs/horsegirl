@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0011.mmd by corpus/convert.py.
 src/router.tsx - getRouter -> Start Document Shell - __root.tsx
 Start Document Shell - __root.tsx -> Provider - Chakra Theme
 Provider - Chakra Theme -> QueryClientProvider

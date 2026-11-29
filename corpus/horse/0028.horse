@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0028.mmd by corpus/convert.py.
 患者输入 -> Intake Agent
 Intake Agent -> Diagnosis Agent: 结构化病历
 Diagnosis Agent -> Treatment Agent: 鉴别诊断列表

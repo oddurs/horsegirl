@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0161.mmd by corpus/convert.py.
 goal.md -> build/effort.json
 build/effort.json -> build/plan.json
 goal.md -> build/plan.json

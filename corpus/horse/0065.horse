@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0065.mmd by corpus/convert.py.
 Admin IAM User -> Deploy IAM User: Creates
 Deploy IAM User -> CloudFormation: Uses
 "Bucket: Main Storage" -> review/
@@ -12,6 +11,7 @@ CloudFormation -> EKS Cluster: Creates
 CloudFormation -> CloudWatch: Creates
 CloudFormation -> Elastic Container Registry: Creates
 EKS (3 Workers) -> Amazon S3 (Data Storage): Data flow
+Amazon S3 (Data Storage) -> EKS (3 Workers): Data flow
 EKS (3 Workers) -> CloudWatch: Logs & metrics
 Staging Table -> Reporting Table: Aggregation
 Amazon S3 (Data Storage) -> Snowflake (Data Warehousing): Copy data

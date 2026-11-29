@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0095.mmd by corpus/convert.py.
 Banca Móvil -> API Gateway / ESB
 Banca Web -> API Gateway / ESB
 Red de ATMs -> API Gateway / ESB
@@ -6,18 +5,31 @@ Puntos de Venta -> API Gateway / ESB
 Sucursales -> API Gateway / ESB
 API Gateway / ESB -> Core Bancario
 Gestión de Cuentas -> Procesamiento de Transacciones
+Procesamiento de Transacciones -> Gestión de Cuentas
 Procesamiento de Transacciones -> Gestión de Clientes
+Gestión de Clientes -> Procesamiento de Transacciones
 Gestión de Clientes -> Gestión de Productos
+Gestión de Productos -> Gestión de Clientes
 Gestión de Cuentas -> Contabilidad
+Contabilidad -> Gestión de Cuentas
 Core Bancario -> SWIFT
+SWIFT -> Core Bancario
 Core Bancario -> Cámara de Compensación
+Cámara de Compensación -> Core Bancario
 Core Bancario -> Burós de Crédito
+Burós de Crédito -> Core Bancario
 Core Bancario -> Reguladores
+Reguladores -> Core Bancario
 Core Bancario -> CRM
+CRM -> Core Bancario
 Core Bancario -> Gestión de Riesgo
+Gestión de Riesgo -> Core Bancario
 Core Bancario -> Anti Lavado de Dinero
+Anti Lavado de Dinero -> Core Bancario
 Core Bancario -> Tesorería
+Tesorería -> Core Bancario
 Core Bancario -> Reportería
+Reportería -> Core Bancario
 
 Canales de Acceso { Banca Móvil, Banca Web, Red de ATMs, Puntos de Venta, Sucursales }
 Core Bancario { Gestión de Cuentas, Procesamiento de Transacciones, Gestión de Clientes, Gestión de Productos, Contabilidad }

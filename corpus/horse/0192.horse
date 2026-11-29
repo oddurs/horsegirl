@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0192.mmd by corpus/convert.py.
 "contains(lcase(str(?dLabel)),'alzheimer')" -> ?dLabel
 ?d -> "up:Disease": a
 ?compound -> ?d: "ncit:NCIT_C41184"
@@ -8,8 +7,8 @@
 ?compound -> ?status: "schema:status"
 ?compound -> ?approval: "ncit:NCIT_C25425"
 
-"GRAPH https://purl.org/okn/frink/kg/prokn" { (optional), (optional), (optional), (optional), ?compound, ?d, ?dLabel, "up:Disease", "contains(lcase(str(?dLabel)),'alzheimer')" }
+"GRAPH https://purl.org/okn/frink/kg/prokn" { (optional), (optional) optionalgraph01, (optional) optionalgraph02, (optional) optionalgraph03, ?compound, ?d, ?dLabel, "up:Disease", "contains(lcase(str(?dLabel)),'alzheimer')" }
 (optional) { ?cName }
-(optional) { ?cType }
-(optional) { ?status }
-(optional) { ?approval }
+(optional) optionalgraph01 { ?cType }
+(optional) optionalgraph02 { ?status }
+(optional) optionalgraph03 { ?approval }

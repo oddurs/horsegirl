@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0013.mmd by corpus/convert.py.
 .claude-plugin/marketplace.json -> plugins/ · 9: lists
 plugins/ · 9 -> skills · agents · commands · hooks · rules: ships
 cli/ · aidd -> .claude-plugin/marketplace.json: reads

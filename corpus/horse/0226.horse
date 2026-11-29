@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0226.mmd by corpus/convert.py.
 任务描述 -> 智能体
 智能体 -> 截图观察 VM 状态
 截图观察 VM 状态 -> 多模态理解

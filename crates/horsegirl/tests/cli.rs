@@ -57,6 +57,7 @@ fn every_help_fits_on_one_screen() {
         &["fmt"],
         &["add"],
         &["draw"],
+        &["convert"],
         &["describe"],
         &["query"],
         &["suggest"],
@@ -1074,4 +1075,135 @@ fn the_reference_page_shows_what_suggest_prints_for_its_example() {
         page.contains(&format!("$ horsegirl suggest shop.horse\n{got}```")),
         "docs/reference.md does not show this output of `suggest`:\n{got}"
     );
+mod convert {
+    use super::{scratch, text};
+    use std::path::{Path, PathBuf};
+    use std::process::Output;
+
+    use horsegirl_core::check::check;
+    use horsegirl_core::diagnostic::Severity;
+
+    fn run(args: &[&str], input: &str) -> Output {
+        super::run(&[&["convert"], args].concat(), input)
+    }
+
+    fn root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    /// The flowcharts of the corpus, in the same order on every machine.
+    fn flowcharts() -> Vec<PathBuf> {
+        let dir = root().join("corpus/flowcharts");
+        let mut paths: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "mmd"))
+            .collect();
+        paths.sort();
+        paths
+    }
+
+    #[test]
+    fn the_corpus_is_what_convert_writes() {
+        let paths = flowcharts();
+        assert_eq!(paths.len(), 239);
+        let bless = std::env::var_os("HORSEGIRL_BLESS").is_some();
+        let mut stale = Vec::new();
+        for path in &paths {
+            let out = run(&[path.to_str().unwrap()], "");
+            assert_eq!(out.status.code(), Some(0), "{}", path.display());
+            let horse = text(&out.stdout);
+            let errors: Vec<_> = check(&horse)
+                .into_iter()
+                .filter(|d| d.severity() == Severity::Error)
+                .collect();
+            assert!(errors.is_empty(), "{}: {errors:?}", path.display());
+            let stem = path.file_stem().unwrap().to_str().unwrap();
+            let written = root().join(format!("corpus/horse/{stem}.horse"));
+            if bless {
+                std::fs::write(&written, &horse).unwrap();
+            } else if std::fs::read_to_string(&written).ok().as_deref() != Some(&horse) {
+                stale.push(stem.to_owned());
+            }
+        }
+        assert!(
+            stale.is_empty(),
+            "corpus/horse differs from convert for {stale:?}; run HORSEGIRL_BLESS=1 cargo test -p horsegirl --test cli and commit the files"
+        );
+    }
+
+    #[test]
+    fn a_pie_chart_exits_1_and_names_what_convert_reads() {
+        let out = run(&["--from", "mermaid"], "pie title Pets\n  \"Dogs\" : 3\n");
+        assert_eq!(out.status.code(), Some(1));
+        assert_eq!(text(&out.stdout), "");
+        let error = text(&out.stderr);
+        assert!(error.contains("error[E0600]"), "{error}");
+        for word in ["`pie`", "`flowchart`", "`graph`", "`sequenceDiagram`"] {
+            assert!(error.contains(word), "{word}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_warning_names_the_line_and_exits_0() {
+        let out = run(&["--from", "mermaid"], "graph TD\nA --> B\nA --x C\n");
+        assert_eq!(out.status.code(), Some(0));
+        assert_eq!(text(&out.stdout), "A -> B\nA -> C\n");
+        assert!(text(&out.stderr).contains("warning[W0601]"));
+        assert!(
+            text(&out.stderr).contains("<stdin>:3:3"),
+            "{}",
+            text(&out.stderr)
+        );
+        let json = run(&["--from", "mermaid", "--json"], "graph TD\nA --x C\n");
+        assert!(text(&json.stderr).starts_with("{\"code\":\"W0601\""));
+    }
+
+    #[test]
+    fn a_file_is_mermaid_only_by_its_extension_or_from() {
+        let dir = scratch("convert_extension");
+        let mmd = dir.join("shop.mmd");
+        let other = dir.join("shop.txt");
+        for path in [&mmd, &other] {
+            std::fs::write(path, "graph LR\nA --> B\n").unwrap();
+        }
+        let out = run(&[mmd.to_str().unwrap()], "");
+        assert_eq!(out.status.code(), Some(0));
+        assert_eq!(text(&out.stdout), "A -> B\n");
+        let out = run(&[other.to_str().unwrap()], "");
+        assert_eq!(out.status.code(), Some(2));
+        assert!(text(&out.stderr).contains("--from mermaid"));
+        let out = run(&["--from", "mermaid", other.to_str().unwrap()], "");
+        assert_eq!(out.status.code(), Some(0));
+        let out = run(&["--from", "dot"], "");
+        assert_eq!(out.status.code(), Some(2));
+    }
+
+    #[test]
+    fn o_writes_the_file() {
+        let dir = scratch("convert_o");
+        let out_path = dir.join("shop.horse");
+        let out = run(
+            &["--from", "mermaid", "-o", out_path.to_str().unwrap()],
+            "graph LR\nA --> B\n",
+        );
+        assert_eq!(out.status.code(), Some(0));
+        assert_eq!(text(&out.stdout), "");
+        assert_eq!(std::fs::read_to_string(out_path).unwrap(), "A -> B\n");
+    }
+
+    #[test]
+    fn draw_reads_a_mermaid_file_by_its_extension() {
+        let dir = scratch("convert_draw");
+        let mmd = dir.join("shop.mmd");
+        std::fs::write(&mmd, "graph LR\nA[Web app] --> B[Orders]\n").unwrap();
+        let out = super::run(&["draw", mmd.to_str().unwrap()], "");
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        let picture = std::fs::read_to_string(dir.join("shop.svg")).unwrap();
+        assert!(picture.contains(">Web app<"), "{picture}");
+        // A horsegirl file named .horse is never read as Mermaid.
+        let out = super::run(&["draw", "-o", "-"], "graph TD\n");
+        assert_eq!(out.status.code(), Some(0));
+        assert!(!text(&out.stderr).contains("E0600"));
+    }
 }

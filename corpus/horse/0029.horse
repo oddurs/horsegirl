@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0029.mmd by corpus/convert.py.
 Document Upload -> Document Parser
 Document Parser -> Text Chunker
 Text Chunker -> Embedding

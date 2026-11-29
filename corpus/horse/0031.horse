@@ -1,11 +1,10 @@
-# Converted from corpus/flowcharts/0031.mmd by corpus/convert.py.
 Collector -> Auditor
-Auditor -> Metrics
-Kubernetes API -> Collector
-Auditor -> Kubernetes API
-kubectl -> Kubernetes API
+Auditor -> Metrics metrics
+Kubernetes API api -> Collector
+Auditor -> Kubernetes API api
+kubectl ctl -> Kubernetes API api
 
 OPA Gatekeeper { Collector, Auditor }
-Metrics { Metrics }
-Kubernetes API { Kubernetes API }
-kubectl { kubectl }
+Metrics { Metrics metrics }
+Kubernetes API { Kubernetes API api }
+kubectl { kubectl ctl }

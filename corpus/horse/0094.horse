@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0094.mmd by corpus/convert.py.
 Base model -> merge_adapter.py
 merge_adapter.py -> Merged model
 LoRA adapter -> merge_adapter.py

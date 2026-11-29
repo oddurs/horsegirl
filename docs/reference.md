@@ -328,7 +328,7 @@ shop.horse:42: added Cache -> Postgres
 
 ### draw
 
-`horsegirl draw [--to svg] [-o OUT] [--theme THEME] [--json] [FILE]` draws the file through the
+`horsegirl draw [--to svg] [-o OUT] [--theme THEME] [--from mermaid] [--json] [FILE]` draws the file through the
 lens of each `show` line. A file with one `show` line, or none, gives one
 picture. It goes beside the file with the extension `.svg`, or to `OUT`. `-o -`,
 or standard input with no `-o`, prints the picture.
@@ -351,6 +351,45 @@ horsegirl draw: wrote shop.svg
 `--theme` picks the colours and the font: `plain` (the default), `rosette`,
 `blueprint`, `ink`, or a theme file. A theme moves no shape. [The
 themes](theme.md) lists each one and states the theme file.
+
+`draw` reads a Mermaid flowchart when the file ends in `.mmd`, or with
+`--from mermaid`. It converts the file as `convert` does, prints the warnings
+of `convert`, and draws the result. The diagnostics of `check` then name the
+lines of the converted text.
+
+### convert
+
+`horsegirl convert [--from mermaid] [-o OUT] [--json] [FILE]` reads a Mermaid
+`flowchart` or `graph` and prints the same facts in horsegirl, or writes them
+to `OUT`. `convert` reads a file as Mermaid only when it ends in `.mmd`, or
+with `--from mermaid`. Any other file exits 2.
+
+- A node label becomes a name. The first line of a label that holds text is
+  the name. Entities are decoded, and HTML tags and icons are removed.
+- A node with no label takes its id as its name.
+- Two nodes that share a label are two things. The second has its id after
+  the name, as in `true T2`. A node with the name of its subgraph, and a name
+  that `check` would read as a typo of another name (`E0412`), get their id
+  the same way.
+- A link label becomes the label of the link, as in `A -> B: yes`.
+- A subgraph becomes a group that holds its nodes.
+- `<-->` becomes a link in each direction. `-.->` and `==>` become `->`.
+- `---`, `--x` and `--o` become `->` with the warning `W0601`, because the
+  direction is a guess. `--x` never becomes a `-x` rule. `~~~` becomes no link,
+  with the same warning.
+- Styles, classes, clicks, shapes and comments are dropped with no warning.
+- A line that `convert` does not understand gives `W0600`, which quotes the
+  line, and states nothing.
+- A name or a label that needs quotes gets them.
+
+A file whose first line is not `flowchart` or `graph` gives `E0600`, which names
+the kind of diagram, and exits 1. `convert` does not read `sequenceDiagram`
+yet. Warnings exit 0. `--json` prints each diagnostic as one JSON object on one
+line.
+
+```text
+$ horsegirl convert shop.mmd -o shop.horse
+```
 
 ### describe
 
@@ -508,6 +547,7 @@ from it.
 | `E0412` | Write the name that you meant. The fix does it when only one name is near. |
 | `E0420` | Keep the thing in one group, and write a part in the braces after one name. The suggested fix removes the later name; apply it only when the two mentions mean one thing. |
 | `E0500` | Remove the link, or remove the rule if it no longer holds. |
+| `E0600` | Give `convert` a Mermaid `flowchart` or `graph`. Write any other diagram in horsegirl by hand. |
 | `N0101` | Write the canonical form. The fix does it. |
 | `N0200` | Confirm the guess against the system, then remove the final `?`. |
 | `N0300` | Nothing, or draw less: move a folded group and its links into a file of its own, or write `at depth`. |
@@ -520,6 +560,8 @@ from it.
 | `W0111` | Write a space before the `?` to mark a guess, or write the name in double quotes to keep the `?` in it. The fix adds the space. |
 | `W0112` | Write `->` for a link. For `<->` write one link for each direction; the suggested fix does it. For `-.->` and `==>` the suggested fix writes `->`. A line with no arrowhead (`---`, `--o`, `~~~`) and a `--x` line have no fix: write `->` if the direction is true, or remove the line. Do not write `-x` for a cross. |
 | `W0300` | Remove the `where` clause, or keep it and expect every thing in the picture. |
+| `W0600` | Write the facts of the quoted Mermaid line in horsegirl by hand. |
+| `W0601` | Read the link that `convert` wrote. Turn it around when its direction is wrong. For `~~~`, write `->` when the two names are linked. |
 
 These files each show one mistake:
 

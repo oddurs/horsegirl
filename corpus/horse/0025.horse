@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0025.mmd by corpus/convert.py.
 Engineering Manager / Developer -> React + Vite SPA
 React + Vite SPA -> HTTP layer — api/: /api/* + X-Api-Key
 HTTP layer — api/ -> apiKeyAuth · rateLimiter · sanitiser
@@ -7,7 +6,9 @@ Business logic — backend/metrics/ -> AI insights — AI/skills/
 Background sync job — jobs/ -> Business logic — backend/metrics/
 Business logic — backend/metrics/ -> atlassianFetch
 Business logic — backend/metrics/ -> JSON file cache
+JSON file cache -> Business logic — backend/metrics/
 Background sync job — jobs/ -> JSON file cache
+JSON file cache -> Background sync job — jobs/
 atlassianFetch -> Jira Server / DC: Bearer PAT
 atlassianFetch -> Bitbucket Server / DC: Bearer PAT
 AI insights — AI/skills/ -> LLM provider (optional): only if AI_INSIGHTS_ENABLED numeric aggregates only

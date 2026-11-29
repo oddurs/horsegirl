@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0219.mmd by corpus/convert.py.
 使用者瀏覽器 -> Spring Boot Web 伺服器: HTTP 請求
 Spring Boot Web 伺服器 -> 使用者瀏覽器: Thymeleaf 渲染
 Spring Boot Web 伺服器 -> 控制器層: API 請求

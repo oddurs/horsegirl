@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0125.mmd by corpus/convert.py.
 Client -> Gateway
 Gateway -> API
 API -> Worker

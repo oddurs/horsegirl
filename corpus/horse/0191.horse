@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0191.mmd by corpus/convert.py.
 Service A -> Sidecar Proxy
-Sidecar Proxy -> Sidecar Proxy
-Sidecar Proxy -> Service B
+Sidecar Proxy -> Sidecar Proxy SB
+Sidecar Proxy SB -> Service B

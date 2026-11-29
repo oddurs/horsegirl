@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0183.mmd by corpus/convert.py.
 cmd/file-search-on -> mcpserver
 cmd/file-search-on -> monitor
 cmd/file-search-on -> search

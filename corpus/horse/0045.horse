@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0045.mmd by corpus/convert.py.
 CLI Interface -> Core
 Core -> Parsers
 Core -> Generators

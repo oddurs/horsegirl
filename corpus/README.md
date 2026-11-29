@@ -14,9 +14,10 @@ to test the parser, the converter and the layout.
   that commit, stored once for all repositories that carry the same text. An
   Apache-2.0 repository with a `NOTICE` file has the notice at the end of its
   licence text.
-- `measure.py`: the measurement that SPIKE-17 quotes.
-- `convert.py`: writes `horse/NNNN.horse` from `flowcharts/NNNN.mmd`.
-- `horse/NNNN.horse`: each flowchart in horsegirl, as `convert.py` writes it.
+- `measure.py`: the measurement that SPIKE-17 quotes. `horsegirl convert`
+  reads Mermaid with a port of its parser.
+- `horse/NNNN.horse`: each flowchart in horsegirl, as `horsegirl convert`
+  writes it.
 
 ## How the files were chosen
 
@@ -61,15 +62,19 @@ every machine.
 ## Convert and draw
 
 ```sh
-python3 corpus/convert.py
+for f in corpus/flowcharts/*.mmd; do
+  horsegirl convert "$f" -o "corpus/horse/$(basename "$f" .mmd).horse"
+done
 cargo run -p horsegirl --example corpus
 ```
 
-`convert.py` keeps the things, the links, their labels and the subgraphs. It
+`convert` keeps the things, the links, their labels and the subgraphs. It
 drops styles, shapes and the kind of each arrow. A name or a label that holds a
-reserved character is written in quotes. `scripts/task lint` fails when a file
-in `horse/` differs from what the script writes, so commit the files after you
-change the script.
+reserved character is written in quotes. Two nodes that share a label stay two
+things. The test `convert::the_corpus_is_what_convert_writes` in
+`crates/horsegirl/tests/cli.rs` fails when a file in `horse/` differs from what
+`convert` writes. `HORSEGIRL_BLESS=1 cargo test -p horsegirl --test cli`
+writes the files again; commit them after you change the converter.
 
 The example draws each file with the flow lens and counts the files whose
 picture has no overlap of any kind and draws every link. `scripts/task test` runs it, so CI prints

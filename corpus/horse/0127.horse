@@ -1,4 +1,3 @@
-# Converted from corpus/flowcharts/0127.mmd by corpus/convert.py.
 用户上传图片 / 截图 -> 格式与大小校验
 格式与大小校验 -> 提示：仅支持 jpg/png/webp，≤2MB: 不通过
 提示：仅支持 jpg/png/webp，≤2MB -> 用户上传图片 / 截图: 重新上传
