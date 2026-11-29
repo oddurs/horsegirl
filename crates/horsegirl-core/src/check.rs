@@ -9,7 +9,7 @@
 
 use crate::diagnostic::{Confidence, Diagnostic, Edit, Fix, Fixed, LineIndex, apply_safe};
 use crate::lens::Need;
-use crate::model::{Model, Thing, ThingId, Why, lower};
+use crate::model::{Model, Show, Thing, ThingId, Why, lower};
 use crate::syntax::{Element, Node, NodeKind, TokenKind, parse};
 
 /// Every lens that a `show` line can pick, as the language card lists them.
@@ -43,6 +43,7 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(story_names(source, model));
     diagnostics.extend(lenses(model));
     diagnostics.extend(needs(model));
+    diagnostics.extend(selects(model));
     diagnostics.extend(budgets(model));
     sort(&mut diagnostics);
     diagnostics
@@ -813,6 +814,58 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
     found
 }
 
+/// E0304: a `where` clause whose field no thing states, or whose value no
+/// thing states for that field. The picture would be empty, so the message
+/// lists the fields, or the values of the field, that the file has.
+fn selects(model: &Model) -> Vec<Diagnostic> {
+    let list = |texts: &[&str]| {
+        let quoted: Vec<String> = texts.iter().map(|text| format!("`{text}`")).collect();
+        quoted.join(", ")
+    };
+    let keys = model.keys();
+    let mut found = Vec::new();
+    for show in &model.shows {
+        let Some(select) = &show.select else {
+            continue;
+        };
+        let (key, value) = (&select.fact.key, &select.fact.value);
+        let values = model.values(key);
+        let (span, message) = if keys.is_empty() {
+            (
+                select.key.clone(),
+                format!(
+                    "`where {key} is {value}` selects the things that state the fact `{key}: {value}`, and this file states no fact. Add one in braces, as in `Payments {{ owner: Commerce }}`, or remove the clause."
+                ),
+            )
+        } else if values.is_empty() {
+            (
+                select.key.clone(),
+                format!(
+                    "No thing states a fact with the key `{key}`, so `where` selects nothing. The fields of this file are: {}. Write one of them.",
+                    list(&keys)
+                ),
+            )
+        } else if !values.contains(&value.as_str()) {
+            (
+                select.value.clone(),
+                format!(
+                    "No thing states `{key}: {value}`, so `where` selects nothing. The values of `{key}` in this file are: {}. Write one of them.",
+                    list(&values)
+                ),
+            )
+        } else {
+            continue;
+        };
+        found.push(Diagnostic {
+            code: "E0304",
+            span,
+            message,
+            fix: None,
+        });
+    }
+    found
+}
+
 /// The most groups that N0300 names as open. A file with more lists the rest
 /// as a count, so the note stays short.
 const OPEN_NAMED: usize = 10;
@@ -821,24 +874,22 @@ const OPEN_NAMED: usize = 10;
 /// groups. A file with no `show` line draws as flow, and its note points at
 /// the start of the file.
 fn budgets(model: &Model) -> Vec<Diagnostic> {
-    let pictures: Vec<(&str, Option<usize>, std::ops::Range<usize>)> = if model.shows.is_empty() {
-        vec![("flow", None, 0..0)]
+    let pictures: Vec<Option<&Show>> = if model.shows.is_empty() {
+        vec![None]
     } else {
-        model
-            .shows
-            .iter()
-            .map(|show| (show.lens.as_str(), show.depth, show.span.clone()))
-            .collect()
-    };
-    let name = |&(group, inside): &(ThingId, usize)| {
-        format!("`{}` ({inside} things)", model.things[group].name)
+        model.shows.iter().map(Some).collect()
     };
     let mut found = Vec::new();
-    for (lens, depth, span) in pictures {
-        let Some(lens) = crate::lens::find(lens) else {
+    for show in pictures {
+        let Some(lens) = crate::lens::find(show.map_or("flow", |show| show.lens.as_str())) else {
             continue;
         };
-        let folds = crate::lens::folds(model, lens, depth);
+        let span = show.map_or(0..0, |show| show.span.clone());
+        let model = &crate::lens::shown(model, show);
+        let name = |&(group, inside): &(ThingId, usize)| {
+            format!("`{}` ({inside} things)", model.things[group].name)
+        };
+        let folds = crate::lens::folds(model, lens, show.and_then(|show| show.depth));
         if folds.budget.is_empty() {
             continue;
         }

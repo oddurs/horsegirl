@@ -4,6 +4,8 @@
 //! Each case states the file, the codes it gives and, where a check carries a
 //! fix, the file after the fix.
 
+use std::fmt::Write as _;
+
 use horsegirl_core::check::{LENSES, check, fix_all, of_model};
 use horsegirl_core::diagnostic::{Confidence, Diagnostic};
 use horsegirl_core::model::lower;
@@ -1144,4 +1146,67 @@ fn a_line_in_a_nested_story_names_the_story_that_holds_it() {
     // give no W0012.
     let source = "X -> G\nG {\n  story t {\n    A { owner: X }\n    A -> B\n  }\n}\n";
     assert_eq!(codes(&check(source)), ["E0012"]);
+}
+
+// 0073: a `where` clause that matches nothing would draw an empty picture.
+#[test]
+fn where_with_an_unknown_value_lists_the_values_of_its_field() {
+    let source = CHECKOUT.replace("show flow", "show flow where owner is Nobody");
+    let diagnostics = check(&source);
+    assert_eq!(codes(&diagnostics), ["E0304"]);
+    let (error, text) = only(&source, &diagnostics, "E0304");
+    assert_eq!(text, "Nobody");
+    assert!(
+        error.message.contains(
+            "The values of `owner` in this file are: `Apps`, `Platform`, `Commerce`, `Growth`, `External`."
+        ),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn where_with_an_unknown_field_lists_the_fields_of_the_file() {
+    let source = CHECKOUT
+        .replace(
+            "Email provider { owner: External }",
+            "Email provider { owner: External, tier: 2 }",
+        )
+        .replace("show flow", "show flow where team is Commerce");
+    let diagnostics = check(&source);
+    assert_eq!(codes(&diagnostics), ["E0304"]);
+    let (error, text) = only(&source, &diagnostics, "E0304");
+    assert_eq!(text, "team");
+    assert!(
+        error
+            .message
+            .contains("The fields of this file are: `owner`, `tier`."),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn where_in_a_file_with_no_fact_says_how_to_state_one() {
+    let source = "A -> B\nshow flow where owner is X\n";
+    let diagnostics = check(source);
+    let (error, text) = only(source, &diagnostics, "E0304");
+    assert_eq!(text, "owner");
+    assert!(
+        error.message.contains("states no fact"),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn where_folds_only_what_it_selects() {
+    // 70 things would fold, and the 3 that state the fact fit the budget.
+    let mut source = String::from("show flow where owner is A\n");
+    for i in 0..70 {
+        writeln!(source, "N{i} -> N{}", i + 1).unwrap();
+    }
+    source.push_str("G { N0, N1, N2 }\nN0, N1, N2 { owner: A }\n");
+    assert!(codes(&check(&source)).iter().all(|&code| code != "N0300"));
+    assert!(codes(&check(&source.replace(" where owner is A", ""))).contains(&"N0300"));
 }

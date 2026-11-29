@@ -62,9 +62,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   names each folded group and each open group. Before, `draw` drew every box.
   `lens::draw` takes the depth as a new argument, and `lens::folds` and
   `lens::fold` say and make the folds.
-- `where <field> is <value>` is read into `Show::select`, and selects nothing
-  yet. The new warning `W0300` says so on each `show` line with the clause,
-  because the picture draws every thing.
+- `where <field> is <value>` selects what a picture draws: the things that
+  state the fact `<field>: <value>`, and the links among them. The new error
+  `E0304` names a field or a value that no thing states, and lists the fields
+  or the values of the file. `Show::select` holds the fact and the spans of
+  the field and the value, and `lens::select` and `lens::shown` make the
+  selection. `Model::keys` and `Model::values` list the facts of a file.
 - `W0112` names a Mermaid arrow that horsegirl has no form for: `<->`, `<-->`,
   `-.->`, `==>`, `---`, `--x`, `--o` and `~~~`. Each reads as a link, as `-->`
   does, and the message says what to write. The suggested fix writes two links

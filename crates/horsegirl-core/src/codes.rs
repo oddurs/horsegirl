@@ -81,6 +81,10 @@ pub const CATALOGUE: &[Code] = &[
         summary: "A `show` line names a lens of the language card that this version does not draw, so `draw` gives no picture. The message names the lenses this version draws.",
     },
     Code {
+        code: "E0304",
+        summary: "A `where` clause on a `show` line selects nothing: no thing states a fact with its field, or no thing states its value for that field. The message lists the fields of the file, or the values of that field.",
+    },
+    Code {
         code: "E0305",
         summary: "A `show` line has `at depth 0`, which draws no level. The depth counts the levels of things that a picture draws, from 1. The suggested fix writes 1.",
     },
@@ -147,10 +151,6 @@ pub const CATALOGUE: &[Code] = &[
     Code {
         code: "W0112",
         summary: "A line uses a Mermaid arrow that horsegirl has no form for: `<->` and `<-->` (an arrowhead at both ends), `-.->` (dotted), `==>` (thick), `---` (no arrowhead), `--x` (a cross), `--o` (a circle) and `~~~` (invisible). The line is read as a link from the names before the arrow to the names after it, with no rule. The message says what to write. The suggested fix writes two links for `<->` and `<-->`, and `->` for `-.->` and `==>`. A line with no arrowhead has no form, so it has no fix: the direction of the link is a guess.",
-    },
-    Code {
-        code: "W0300",
-        summary: "A `show` line has a `where` clause, and this version parses it and does not select by it, so the picture draws every thing.",
     },
     Code {
         code: "W0600",

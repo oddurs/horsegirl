@@ -206,8 +206,13 @@ show <lens> [of <name>] [at depth <n>] [where <field> is <value>]
   group as one box. `n` is a whole number from 1, and `at depth 0` gives
   `E0305`.
 - `where <field> is <value>` names a field, written as a fact key, and a value,
-  written as a fact value. This version reads the clause and does not yet
-  select by it, so the picture draws every thing and `check` gives `W0300`.
+  written as a fact value. The picture draws only the things that state the
+  fact `<field>: <value>` in their own braces, and the links among them.
+  `show flow where owner is Commerce` draws the things of Commerce. A group
+  gives its facts to no part, so a thing that states the fact stays in the
+  nearest group around it that states it too, or is at the top. A field that
+  no thing states, or a value that no thing states for that field, gives
+  `E0304`, and the message lists the fields or the values of the file.
 
 A bare name, field or value on a `show` line ends before a word that starts a
 clause the line does not have yet: `of`, `from`, `by`, `where`, or `at depth`.
@@ -561,6 +566,7 @@ from it.
 | `E0300` | Write a lens that exists. The fix replaces a name that is one edit away. |
 | `E0301` | Add a link, or remove the `show` line. |
 | `E0302` | Change that `show` line to a lens that this version draws. The message names them. |
+| `E0304` | Write a field and a value that a thing in the file states. The message lists them. |
 | `E0305` | Write `at depth 1` or more. The suggested fix writes 1. |
 | `E0412` | Write the name that you meant. The fix does it when only one name is near. |
 | `E0420` | Keep the thing in one group, and write a part in the braces after one name. The suggested fix removes the later name; apply it only when the two mentions mean one thing. |
@@ -578,7 +584,6 @@ from it.
 | `W0110` | Link a thing outside the group to the group, or link two things inside it. The picture leaves the link out. |
 | `W0111` | Write a space before the `?` to mark a guess, or write the name in double quotes to keep the `?` in it. The fix adds the space. |
 | `W0112` | Write `->` for a link. For `<->` write one link for each direction; the suggested fix does it. For `-.->` and `==>` the suggested fix writes `->`. A line with no arrowhead (`---`, `--o`, `~~~`) and a `--x` line have no fix: write `->` if the direction is true, or remove the line. Do not write `-x` for a cross. |
-| `W0300` | Remove the `where` clause, or keep it and expect every thing in the picture. |
 | `W0600` | Write the facts of the quoted Mermaid line in horsegirl by hand. |
 | `W0601` | Read the link that `convert` wrote. Turn it around when its direction is wrong. For `~~~`, write `->` when the two names are linked. |
 | `W0602` | Nothing in the file: it keeps the rule, the fact, the citation or the clause. Say it in words beside the Mermaid picture when its reader needs it. |

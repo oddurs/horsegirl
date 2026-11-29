@@ -34,7 +34,6 @@ pub(super) fn parse(source: &str) -> Parse<'_> {
         pos: 0,
         last: None,
         habits: Vec::new(),
-        pending: None,
         glued: Vec::new(),
         foreign: None,
         diagnostics: Vec::new(),
@@ -268,9 +267,6 @@ struct Parser<'s> {
     /// The edits that turn the Mermaid habits of the current fact into the
     /// canonical form. See `note_habits`.
     habits: Vec<Edit>,
-    /// The warning of the line that is being read: W0300 for a
-    /// `where` clause. A line that fails to read states none.
-    pending: Option<Diagnostic>,
     /// The W0111 warnings of the current fact. A line that fails to read
     /// states nothing, so they are kept only when it reads.
     glued: Vec<Diagnostic>,
@@ -508,12 +504,8 @@ impl<'s> Parser<'s> {
         let outer_foreign = self.foreign.take();
         let mut habits = None;
         let fact = self.fact(depth, &mut children);
-        // Taken before the recovery below reads lines of its own.
-        let pending = self.pending.take();
         let kind = match fact {
             Ok(kind) => {
-                // A line that fails after its block states no warning.
-                self.diagnostics.extend(pending);
                 habits = Some(kind);
                 kind
             }
@@ -1859,19 +1851,6 @@ impl<'s> Parser<'s> {
                 )));
             }
             seen.push((clause, span));
-        }
-        if let Some((_, span)) = seen.iter().find(|(clause, _)| *clause == Clause::Where) {
-            // The card states the clause, so the line parses, but nothing
-            // selects by it yet: the writer must learn that the picture
-            // holds every thing.
-            self.pending = Some(diagnostic(
-                "W0300",
-                span.clone(),
-                format!(
-                    "This version parses `{}` and does not select by it, so the picture draws every thing. Remove the clause to silence this warning.",
-                    quote(&self.source[span.clone()])
-                ),
-            ));
         }
         Ok(())
     }

@@ -144,9 +144,22 @@ pub struct Show {
     /// draws. A group at the last level is one box.
     pub depth: Option<usize>,
     /// The field and the value after `where`.
-    pub select: Option<Fact>,
+    pub select: Option<Select>,
     /// The bytes of the lens name, so a check can point at an unknown lens.
     pub span: Range<usize>,
+}
+
+/// `where field is value` on a `show` line: the picture draws the things
+/// that state the fact `field: value`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Select {
+    pub fact: Fact,
+    /// The bytes of the field, so a check can point at a field that no
+    /// thing states.
+    pub key: Range<usize>,
+    /// The bytes of the value, so a check can point at a value that no
+    /// thing states.
+    pub value: Range<usize>,
 }
 
 impl Model {
@@ -191,15 +204,38 @@ impl Model {
     /// Each distinct `owner` value, in the order of the things that state it.
     #[must_use]
     pub fn owners(&self) -> Vec<&str> {
-        let mut owners: Vec<&str> = Vec::new();
-        let values = self.things.iter().flat_map(|thing| &thing.facts);
-        for fact in values.filter(|fact| fact.key == "owner") {
-            if !owners.contains(&fact.value.as_str()) {
-                owners.push(&fact.value);
-            }
-        }
-        owners
+        self.values("owner")
     }
+
+    /// Each distinct value of the facts with this key, in the order of the
+    /// things that state it.
+    #[must_use]
+    pub fn values(&self, key: &str) -> Vec<&str> {
+        let facts = self.things.iter().flat_map(|thing| &thing.facts);
+        distinct(
+            facts
+                .filter(|fact| fact.key == key)
+                .map(|fact| fact.value.as_str()),
+        )
+    }
+
+    /// Each distinct fact key, in the order of the things that state it.
+    #[must_use]
+    pub fn keys(&self) -> Vec<&str> {
+        let facts = self.things.iter().flat_map(|thing| &thing.facts);
+        distinct(facts.map(|fact| fact.key.as_str()))
+    }
+}
+
+/// Each text once, in the order of its first appearance.
+fn distinct<'a>(texts: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+    let mut seen: Vec<&str> = Vec::new();
+    for text in texts {
+        if !seen.contains(&text) {
+            seen.push(text);
+        }
+    }
+    seen
 }
 
 /// Lowers a parsed file into the model.
@@ -439,9 +475,17 @@ impl Lowering {
             all.last().and_then(|number| number.text.parse().ok())
         });
         let select = child(node, NodeKind::Where).and_then(|clause| {
-            Some(Fact {
-                key: text(child(clause, NodeKind::Key)?),
-                value: text(child(clause, NodeKind::Value)?),
+            let (key, value) = (
+                child(clause, NodeKind::Key)?,
+                child(clause, NodeKind::Value)?,
+            );
+            Some(Select {
+                fact: Fact {
+                    key: text(key),
+                    value: text(value),
+                },
+                key: span(key),
+                value: span(value),
             })
         });
         self.model.shows.push(Show {

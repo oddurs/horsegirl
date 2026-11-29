@@ -409,25 +409,35 @@ fn a_show_line_keeps_its_argument() {
 // ADR-190: the clauses of a `show` line come in any order.
 #[test]
 fn a_show_line_keeps_its_clauses_in_any_order() {
-    let expected = Show {
-        lens: "flow".into(),
-        arg: Some(("of".into(), "checkout".into())),
-        depth: Some(2),
-        select: Some(Fact {
-            key: "owner".into(),
-            value: "Commerce team".into(),
-        }),
-        span: 5..9,
+    let fact = Fact {
+        key: "owner".into(),
+        value: "Commerce team".into(),
     };
     for source in [
         "show flow of checkout at depth 2 where owner is Commerce team\n",
         "show flow where owner is Commerce team at depth 2 of checkout\n",
         "show flow at depth 2 of checkout where owner is \"Commerce team\"\n",
     ] {
+        let model = model(source);
+        let [show] = model.shows.as_slice() else {
+            panic!("{source:?} has one show line: {:?}", model.shows);
+        };
+        assert_eq!(show.lens, "flow", "{source:?}");
         assert_eq!(
-            model(source).shows,
-            std::slice::from_ref(&expected),
+            show.arg,
+            Some(("of".into(), "checkout".into())),
             "{source:?}"
+        );
+        assert_eq!(show.depth, Some(2), "{source:?}");
+        assert_eq!(show.span, 5..9, "{source:?}");
+        let select = show.select.as_ref().expect("a where clause");
+        assert_eq!(select.fact, fact, "{source:?}");
+        // A check points at the field or the value as the file writes it.
+        assert_eq!(&source[select.key.clone()], "owner", "{source:?}");
+        let value = &source[select.value.clone()];
+        assert!(
+            ["Commerce team", "\"Commerce team\""].contains(&value),
+            "{source:?}: {value}"
         );
     }
 }
