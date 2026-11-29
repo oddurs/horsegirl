@@ -38,7 +38,7 @@ group. A lifeline and an activation bar are left out, because the crate has no r
 | checkout-lanes-per-thing | 1353.08 x 496 | 7 | 7 | 0 | LinkThroughGroup 3 | 0 |
 | sign-in-sequence | 502.44 x 445.05 | 11 | 11 | 5 | LabelOffLink 11 | 0 |
 | sign-in-lanes | 1857.35 x 288 | 11 | 11 | 0 | none | 0 |
-| sign-in-lanes-per-thing | 1195.69 x 288 | 11 | 11 | 0 | LabelOnSharedLine 13 | 0 |
+| sign-in-lanes-per-thing | 1397.27 x 288 | 11 | 11 | 0 | LinkOnLabel 3, LabelOnSharedLine 1 | 0 |
 
 - `LabelOffLink` in a sequence: each label sits above its arrow, not on it. The Answer changes
   the rule, not the picture: a label is on its link when its box, grown by `LABEL_CUT`, meets
@@ -48,5 +48,7 @@ group. A lifeline and an activation bar are left out, because the crate has no r
   `7. send` (Platform to External) passes through Commerce and Growth. A handoff between two
   lanes that are not neighbours must cross the lanes between them. The Answer allows a link
   through a lane.
-- `LabelOnSharedLine` in `sign-in-lanes-per-thing`: with one box for each thing, the steps
-  between Auth and Sessions share lines. This is why the Answer takes one box for each step.
+- `LinkOnLabel` and `LabelOnSharedLine` in `sign-in-lanes-per-thing`: with one box for each
+  thing, the steps between Auth and Sessions and the steps between Auth and Browser run side by
+  side, and a line runs through the label of another step four times. Five of the 11 steps run
+  to the left, against `x: step`. This is why the Answer takes one box for each step.
