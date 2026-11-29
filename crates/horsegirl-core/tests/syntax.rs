@@ -1331,3 +1331,65 @@ fn only_a_line_feed_ends_a_line() {
         }
     }
 }
+
+const MERMAID_FLOWCHART: &str = include_str!("../../../corpus/flowcharts/0001.mmd");
+
+#[test]
+fn a_mermaid_header_gets_a_note_whose_fix_removes_the_line() {
+    for (header, rest) in [
+        ("graph TD", "A -> B\n"),
+        ("flowchart LR", "A -> B\n"),
+        ("graph", "A -> B\n"),
+        ("graph TD;", "A -> B\n"),
+        ("graph", ""),
+    ] {
+        let source = format!("{header}\n{rest}");
+        let note = only(&source);
+        assert_eq!(note.code, "N0101", "{header:?}");
+        assert_eq!(note.span, 0..header.len(), "{header:?}");
+        let fix = note.fix.expect("the note carries a fix");
+        assert_eq!(fix.confidence, Confidence::Safe);
+        assert_eq!(fix.apply(&source), rest, "{header:?}");
+        let model = horsegirl_core::model::lower(&parse(&source).tree);
+        assert!(model.things.iter().all(|t| !t.name.starts_with("graph")));
+    }
+}
+
+#[test]
+fn a_header_word_later_or_in_quotes_stays_a_thing() {
+    for source in [
+        "A -> B\ngraph TD\n",
+        "\"graph TD\" -> B\n",
+        "\"graph TD\"\n",
+        "graph TD -> B\n",
+        "graph XX\n",
+    ] {
+        let model = horsegirl_core::model::lower(&parse(source).tree);
+        assert!(
+            model.things.iter().any(|t| t.name.starts_with("graph")),
+            "{source:?}"
+        );
+        assert!(
+            parse(source)
+                .diagnostics
+                .iter()
+                .all(|d| d.code != "N0101" || !d.message.contains("header")),
+            "{source:?}"
+        );
+    }
+}
+
+#[test]
+fn fix_leaves_no_header_on_a_pasted_flowchart() {
+    let note = parse(MERMAID_FLOWCHART)
+        .diagnostics
+        .into_iter()
+        .find(|d| d.message.contains("header"))
+        .expect("the header has a note");
+    let fixed = note
+        .fix
+        .expect("the note carries a fix")
+        .apply(MERMAID_FLOWCHART);
+    assert!(!fixed.starts_with("flowchart"), "{fixed}");
+    assert_eq!(fixed, MERMAID_FLOWCHART.split_once('\n').unwrap().1);
+}

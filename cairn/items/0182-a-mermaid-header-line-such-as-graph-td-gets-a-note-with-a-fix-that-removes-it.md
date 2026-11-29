@@ -3,10 +3,12 @@ id: 182
 uid: 2219a186-81fa-4f45-ba7e-62fb97c753b5
 title: A Mermaid header line such as graph TD gets a note with a fix that removes it
 type: feature
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-29
 created: 2026-11-27
-updated: 2026-11-28
+updated: 2026-11-29
 priority: p2
 risk: low
 surface: diagnostics

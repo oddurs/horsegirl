@@ -423,9 +423,67 @@ impl<'s> Parser<'s> {
             match self.kind() {
                 None | Some(TokenKind::Close) => return,
                 Some(TokenKind::Space | TokenKind::Newline | TokenKind::Comment) => self.bump(into),
+                Some(_) if depth == 0 && self.is_header(into) => self.header(into),
                 Some(_) => self.statement(depth, into),
             }
         }
+    }
+
+    /// Whether the current line is a Mermaid header, `graph TD` or
+    /// `flowchart LR`, and no fact comes before it. The same words on a later
+    /// line, or in quotes, name a thing.
+    fn is_header(&self, before: &Children<'s>) -> bool {
+        let first = before.iter().all(|element| {
+            matches!(
+                element,
+                Element::Token(token)
+                    if matches!(token.kind, TokenKind::Space | TokenKind::Newline | TokenKind::Comment)
+            )
+        });
+        if !first || !(self.is_word(self.pos, "graph") || self.is_word(self.pos, "flowchart")) {
+            return false;
+        }
+        let mut index = self.skip(self.pos + 1);
+        if ["TD", "TB", "BT", "LR", "RL"]
+            .iter()
+            .any(|direction| self.is_word(index, direction))
+        {
+            index = self.skip(index + 1);
+        }
+        if self.kind_at(index) == Some(TokenKind::Semi) {
+            index = self.skip(index + 1);
+        }
+        matches!(self.kind_at(index), None | Some(TokenKind::Newline))
+    }
+
+    /// Reads a Mermaid header line as a comment, so that it states no thing.
+    /// The note removes the line with its line feed.
+    fn header(&mut self, into: &mut Children<'s>) {
+        let start = self.span_at(self.pos).start;
+        let mut end = start;
+        while !matches!(self.kind(), None | Some(TokenKind::Newline)) {
+            end = self.span_at(self.pos).end;
+            self.bump_as(Some(TokenKind::Comment), into);
+        }
+        let line_end = if self.kind().is_some() { end + 1 } else { end };
+        self.diagnostics.push(Diagnostic {
+            fix: Some(Fix {
+                confidence: Confidence::Safe,
+                description: "Remove the header line.".to_owned(),
+                edits: vec![Edit {
+                    span: start..line_end,
+                    text: String::new(),
+                }],
+            }),
+            ..diagnostic(
+                "N0101",
+                start..end,
+                format!(
+                    "`{}` is a Mermaid header. horsegirl has no header line and draws the picture with `show`, so the line is ignored. Remove it.",
+                    quote(&self.source[start..end])
+                ),
+            )
+        });
     }
 
     /// Reads one fact. A fact that cannot be read becomes an `Error` node that

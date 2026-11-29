@@ -7,6 +7,10 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A first line `graph TD`, `flowchart LR` or `graph` alone, with any direction
+  (`TD`, `TB`, `BT`, `LR`, `RL`), is a Mermaid header. It gives `N0101` with a safe
+  fix that removes the line, and no `W0107`. The same words on a later line, or in
+  quotes, still name a thing.
 - A `show` line takes its clauses in any order, each at most once:
   `show <lens> [of <name>] [at depth <n>] [where <field> is <value>]`. `fmt`
   writes them in that order. A clause written twice, a word that starts no
