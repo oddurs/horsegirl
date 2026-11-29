@@ -101,6 +101,10 @@ pub const CATALOGUE: &[Code] = &[
         summary: "`convert` was given a file that is no Mermaid flowchart: its first line is not `flowchart` or `graph`. The message names the kind of diagram and lists what `convert` reads: `flowchart` and `graph`, and not yet `sequenceDiagram`. Nothing is written.",
     },
     Code {
+        code: "E0601",
+        summary: "`draw --to mermaid` was given a `show` line that has no Mermaid form: a lens other than `flow` and `sequence`, or a `sequence` that names no story of the file. The message says what to write. Nothing is written.",
+    },
+    Code {
         code: "N0101",
         summary: "A line is written the way Mermaid writes it: `-->`, quotes that a name does not need, a space before the colon of a label, or a `;` at the end, or a first line `graph` or `flowchart` with an optional direction. The fix writes the canonical form, or removes the header line.",
     },
@@ -155,6 +159,10 @@ pub const CATALOGUE: &[Code] = &[
     Code {
         code: "W0601",
         summary: "A Mermaid arrow states something that a horsegirl link cannot. `convert` writes `---` (no arrowhead), `--x` (a cross) and `--o` (a circle) as `->` from the names before it to the names after it, so the direction is a guess, and never as a `-x` rule. It writes no link for `~~~` (invisible). `<-->`, `-.->` and `==>` convert with no warning: two links, and a plain link.",
+    },
+    Code {
+        code: "W0602",
+        summary: "`draw --to mermaid` leaves out a construct that Mermaid has no form for: a `-x` rule, a fact, or an `at depth` or `where` clause of a `show` line. The warning names the line. The horsegirl file keeps the construct.",
     },
 ];
 

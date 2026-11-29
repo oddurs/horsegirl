@@ -88,8 +88,8 @@ It exits 1, and leaves FILE as it is, when FILE has an error, when the fact
 has one, or when the fact gives a key a second value.";
 
 const DRAW_USAGE: &str = "\
-Usage: horsegirl draw [--to svg] [-o OUT] [--theme THEME] [--from mermaid]
-                      [--json] [FILE]
+Usage: horsegirl draw [--to svg|mermaid] [-o OUT] [--theme THEME]
+                      [--from mermaid] [--json] [FILE]
 
 Draws FILE through the lens of each `show` line, or through flow when it has
 none. A FILE that ends in .mmd, or any FILE with --from mermaid, is a Mermaid
@@ -100,7 +100,11 @@ Writes the picture beside FILE with the extension .svg, or to OUT.
 a directory.
 A file with an error gives no picture: draw names each error and exits 1.
 
-  --to svg       The format of the picture. svg is the only one.
+  --to svg|mermaid
+                 The format of the picture: svg (the default), or mermaid for
+                 a host that renders Mermaid. mermaid writes the flow and
+                 sequence lenses with the extension .mmd, and warns for each
+                 rule, fact and clause that Mermaid has no form for.
   -o OUT         The path to write the picture to.
   --theme THEME  plain (the default), rosette, blueprint, ink, or a theme
                  file. A theme changes colours and the font, never a place.
@@ -317,9 +321,9 @@ fn run(
                 }
                 // Checked before the input is read, so a mistake in the
                 // command line is named first.
-                if key == "--to" && value != "svg" {
+                if key == "--to" && value != "svg" && value != "mermaid" {
                     return usage_error(format!(
-                        "`--to {value}` is not a format; svg is the only one"
+                        "`--to {value}` is not a format; the formats are svg and mermaid"
                     ));
                 }
                 if key == "--from" && value != "mermaid" {
@@ -339,6 +343,16 @@ fn run(
     let path = file.filter(|file| file != "-").map(PathBuf::from);
     if write && check {
         return usage_error("`--write` and `--check` cannot be used together".to_owned());
+    }
+    if values
+        .iter()
+        .any(|(key, value)| *key == "--to" && value == "mermaid")
+        && values.iter().any(|(key, _)| *key == "--theme")
+    {
+        return usage_error(
+            "`--theme` colours an SVG picture, and a Mermaid block has no theme; remove `--theme`"
+                .to_owned(),
+        );
     }
     if write && path.is_none() {
         return usage_error("`--write` needs a FILE, not standard input".to_owned());
@@ -575,6 +589,21 @@ fn drawn(command: &str, options: &Options) -> Result<(String, Vec<Picture>), Exi
             return Err(ExitCode::from(2));
         }
     };
+    let title = checked(command, options)?;
+    match pictures(&input.source, &title, &theme) {
+        Ok(pictures) => Ok((title, pictures)),
+        Err(diagnostic) => {
+            eprint!("{}", report(input, &[diagnostic], options.json));
+            Err(ExitCode::FAILURE)
+        }
+    }
+}
+
+/// The file stem of the input of `command`, once `check` finds no error in
+/// it, or the exit code when it finds one. Each diagnostic goes to standard
+/// error.
+fn checked(command: &str, options: &Options) -> Result<String, ExitCode> {
+    let input = &options.input;
     let diagnostics = check(&input.source);
     eprint!("{}", report(input, &diagnostics, options.json));
     let count = errors(&diagnostics);
@@ -590,12 +619,29 @@ fn drawn(command: &str, options: &Options) -> Result<(String, Vec<Picture>), Exi
         );
         return Err(ExitCode::FAILURE);
     }
-    let title = input.path.as_deref().and_then(Path::file_stem).map_or_else(
+    Ok(input.path.as_deref().and_then(Path::file_stem).map_or_else(
         || "diagram".to_owned(),
         |stem| stem.to_string_lossy().into_owned(),
-    );
-    match pictures(&input.source, &title, &theme) {
-        Ok(pictures) => Ok((title, pictures)),
+    ))
+}
+
+/// The Mermaid blocks of the input, labelled as pictures are, with the
+/// warnings of what they leave out on standard error.
+fn mermaid_blocks(options: &Options) -> Result<(String, Vec<(String, String)>), ExitCode> {
+    let input = &options.input;
+    let title = checked("draw", options)?;
+    match mermaid::blocks(&input.source) {
+        Ok(written) => {
+            eprint!("{}", report(input, &written.diagnostics, options.json));
+            if !options.json && !written.diagnostics.is_empty() {
+                eprintln!();
+            }
+            let blocks = written.blocks.into_iter();
+            Ok((
+                title,
+                blocks.map(|block| (block.label, block.text)).collect(),
+            ))
+        }
         Err(diagnostic) => {
             eprint!("{}", report(input, &[diagnostic], options.json));
             Err(ExitCode::FAILURE)
@@ -771,21 +817,31 @@ fn draw(mut options: Options) -> ExitCode {
     }
     let options = &options;
     let input = &options.input;
-    let (title, pictures) = match drawn("draw", options) {
+    let mermaid = options.value("--to") == Some("mermaid");
+    let drawn = if mermaid {
+        mermaid_blocks(options)
+    } else {
+        drawn("draw", options).map(|(title, pictures)| {
+            let pictures = pictures.into_iter();
+            (title, pictures.map(|p| (p.label, p.svg)).collect())
+        })
+    };
+    let (title, pictures) = match drawn {
         Ok(drawn) => drawn,
         Err(code) => return code,
     };
+    let extension = if mermaid { "mmd" } else { "svg" };
     let out = match (options.value("-o"), &input.path) {
         (Some("-"), _) | (None, None) => None,
         (Some(out), _) => Some(PathBuf::from(out)),
-        (None, Some(path)) => Some(path.with_extension("svg")),
+        (None, Some(path)) => Some(path.with_extension(extension)),
     };
-    if let [picture] = pictures.as_slice() {
+    if let [(_, picture)] = pictures.as_slice() {
         let Some(out) = out else {
-            print!("{}", picture.svg);
+            print!("{picture}");
             return ExitCode::SUCCESS;
         };
-        return write_picture(input, &out, &picture.svg, options.json);
+        return write_picture(input, &out, picture, options.json);
     }
     // Several `show` lines: -o names a directory, and each file in it is named
     // after the file and the lens.
@@ -811,9 +867,9 @@ fn draw(mut options: Options) -> ExitCode {
         );
         return ExitCode::from(2);
     }
-    for picture in &pictures {
-        let out = directory.join(format!("{title}-{}.svg", picture.label));
-        let code = write_picture(input, &out, &picture.svg, options.json);
+    for (label, picture) in &pictures {
+        let out = directory.join(format!("{title}-{label}.{extension}"));
+        let code = write_picture(input, &out, picture, options.json);
         if code != ExitCode::SUCCESS {
             return code;
         }
