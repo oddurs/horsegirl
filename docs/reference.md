@@ -359,8 +359,8 @@ fenced `mermaid` block. The flow lens becomes a `flowchart LR`, and
 thing has the id `n1` to `nN`, in the order of its first mention, and its
 name as the label. A group becomes a `subgraph`, and a link that is a guess
 becomes `-.->`. The file goes beside the source with the extension `.mmd`, or
-`<stem>-<lens>.mmd` for each `show` line. A `-x` rule, a fact, and an
-`at depth` or `where` clause have no Mermaid form: each gives `W0602`, which
+`<stem>-<lens>.mmd` for each `show` line. A `-x` rule, a fact, a citation,
+and an `at depth` or `where` clause have no Mermaid form: each gives `W0602`, which
 names its line, and the block leaves it out. Any other lens gives `E0601` and
 exits 1. `--theme` cannot join `--to mermaid`.
 
@@ -581,7 +581,7 @@ from it.
 | `W0300` | Remove the `where` clause, or keep it and expect every thing in the picture. |
 | `W0600` | Write the facts of the quoted Mermaid line in horsegirl by hand. |
 | `W0601` | Read the link that `convert` wrote. Turn it around when its direction is wrong. For `~~~`, write `->` when the two names are linked. |
-| `W0602` | Nothing in the file: it keeps the rule, the fact or the clause. Say it in words beside the Mermaid picture when its reader needs it. |
+| `W0602` | Nothing in the file: it keeps the rule, the fact, the citation or the clause. Say it in words beside the Mermaid picture when its reader needs it. |
 
 These files each show one mistake:
 

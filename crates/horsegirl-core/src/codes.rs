@@ -162,7 +162,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "W0602",
-        summary: "`draw --to mermaid` leaves out a construct that Mermaid has no form for: a `-x` rule, a fact, or an `at depth` or `where` clause of a `show` line. The warning names the line. The horsegirl file keeps the construct.",
+        summary: "`draw --to mermaid` leaves out a construct that Mermaid has no form for: a `-x` rule, a fact, a citation, or an `at depth` or `where` clause of a `show` line. The warning names the line. The horsegirl file keeps the construct.",
     },
 ];
 

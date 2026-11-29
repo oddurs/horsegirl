@@ -28,7 +28,7 @@ GitHub renders Mermaid and does not render horsegirl. A README needs a picture t
 
 `draw --to mermaid` writes a Mermaid block for the flow and sequence lenses.
 
-Ids are `n1` to `nN`, and each name is the label. A group becomes a `subgraph`, and a `?` guess becomes `-.->`. A `-x` rule and the facts have no Mermaid form, and each one gets a warning that names its line. The site tests check the output with a pinned `mermaid` package as a dev dependency only.
+Ids are `n1` to `nN`, and each name is the label. A group becomes a `subgraph`, and a `?` guess becomes `-.->`. A `-x` rule, the facts and the citations have no Mermaid form, and each one gets a warning that names its line. The site tests check the output with a pinned `mermaid` package as a dev dependency only.
 
 ## Acceptance criteria
 
@@ -59,3 +59,7 @@ Criterion 2: crates/horsegirl-core/tests/mermaid.rs every_corpus_flowchart_comes
 ## 2026-11-29
 
 Criterion 3: W0602 names the line of each -x rule, each fact, and each 'at depth' or 'where' clause. Unit test a_rule_and_a_fact_each_warn_on_their_line gives [(W0602,2),(W0602,3),(W0602,4)]. The CLI test to_mermaid_warns_for_a_rule_and_a_fact_on_their_lines checks line 2 and line 3 in --json output. On examples/checkout.horse the command printed W0602 for the rule on line 3 and for the five owner facts on lines 6, 7, 9, 10 and 11. A lens with no Mermaid form gives E0601.
+
+## 2026-11-29
+
+Review round 1: a citation on a link or a names line now gives W0602 on its line. cargo test -p horsegirl-core a_rule_and_a_fact_each_warn_on_their_line passed with [(W0602,2),(W0602,3),(W0602,4),(W0602,5),(W0602,6),(W0602,7)]; lines 5 and 6 carry a citation. With the cite collection removed the test failed with left [(W0602,2),(W0602,3),(W0602,4),(W0602,7)]. 'draw --to mermaid -o -' on 'A -> B @ src/a.rs:3' printed warning[W0602] at 1:8. A citation on a -x rule is covered by the warning for the rule. scripts/task check exited 0.

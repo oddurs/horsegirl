@@ -12,9 +12,10 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `flowchart LR`, and `show sequence of S` becomes a `sequenceDiagram`. Each
   thing has the id `n1` to `nN` and its name as the label. A group becomes a
   `subgraph`, and a link that is a guess becomes `-.->`. The file goes beside
-  the source with the extension `.mmd`. A `-x` rule, a fact and an `at depth`
-  or `where` clause have no Mermaid form: each gives the new warning `W0602`,
-  which names its line. A lens with no Mermaid form gives the new error `E0601`.
+  the source with the extension `.mmd`. A `-x` rule, a fact, a citation and an
+  `at depth` or `where` clause have no Mermaid form: each gives the new warning
+  `W0602`, which names its line. A lens with no Mermaid form gives the new error
+  `E0601`.
   `horsegirl_core::mermaid::blocks` writes the blocks.
 - `horsegirl mcp` serves nine tools: `fmt`, `add`, `describe`, `suggest` and
   `query` join `spec`, `check`, `fix` and `draw`. Each takes the text of a file,

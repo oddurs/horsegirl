@@ -3,9 +3,9 @@
 //!
 //! The flow lens becomes a `flowchart` and the sequence lens a
 //! `sequenceDiagram`. Every thing gets the id `n1` to `nN` in the order of the
-//! model, and its name is the label. A rule, a fact and a `show` clause have
-//! no Mermaid form: each gives a warning that names its line, and the block
-//! leaves it out.
+//! model, and its name is the label. A rule, a fact, a citation and a `show`
+//! clause have no Mermaid form: each gives a warning that names its line, and
+//! the block leaves it out.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -61,6 +61,15 @@ pub fn blocks(source: &str) -> Result<Blocks, Diagnostic> {
             span,
             format!(
                 "`{text}` is a fact, and Mermaid has no form for one, so the Mermaid block leaves it out. Keep the fact in the horsegirl file; `draw --to svg` shows an `owner` as a colour."
+            ),
+        ));
+    }
+    for span in found.cites {
+        let text = source[span.clone()].trim();
+        diagnostics.push(warning(
+            span,
+            format!(
+                "`{text}` is a citation, and Mermaid has no form for one, so the Mermaid block leaves it out. Keep the citation in the horsegirl file, and state the evidence beside the picture when its reader needs it."
             ),
         ));
     }
@@ -160,6 +169,9 @@ struct Found<'a, 's> {
     rules: Vec<Range<usize>>,
     /// The bytes of each `key: value`.
     facts: Vec<Range<usize>>,
+    /// The bytes of each `@ path:line` on a link or a names line. A rule or a
+    /// fact is left out whole, so its citation gets no warning of its own.
+    cites: Vec<Range<usize>>,
     /// The first byte of each name that braces follow.
     heads: Vec<usize>,
 }
@@ -173,7 +185,10 @@ impl<'a, 's> Found<'a, 's> {
                 continue;
             };
             match inner.kind {
-                NodeKind::Link => self.links.push(inner),
+                NodeKind::Link => {
+                    self.links.push(inner);
+                    self.cite(inner);
+                }
                 NodeKind::Rule => self.rules.extend(span(inner)),
                 NodeKind::Fact => self.facts.extend(span(inner)),
                 NodeKind::Error | NodeKind::Show => {}
@@ -185,9 +200,20 @@ impl<'a, 's> Found<'a, 's> {
                     {
                         self.heads.extend(names(inner).map(|span| span.start));
                     }
+                    self.cite(inner);
                     self.walk(inner);
                 }
                 _ => self.walk(inner),
+            }
+        }
+    }
+
+    fn cite(&mut self, line: &Node<'s>) {
+        for element in &line.children {
+            if let Element::Node(cite) = element
+                && cite.kind == NodeKind::Cite
+            {
+                self.cites.extend(span(cite));
             }
         }
     }
@@ -548,8 +574,18 @@ mod tests {
 
     #[test]
     fn a_rule_and_a_fact_each_warn_on_their_line() {
-        let source = "A -> B\nA -x C: never\nB { owner: Web }\nshow flow at depth 1\n";
-        assert_eq!(warnings(source), [("W0602", 2), ("W0602", 3), ("W0602", 4)]);
+        let source = "A -> B\nA -x C: never\nB { owner: Web }\nshow flow at depth 1\nA -> B @ src/a.rs:3\nD @ src/d.rs:1\nE -x F @ src/e.rs:2\n";
+        assert_eq!(
+            warnings(source),
+            [
+                ("W0602", 2),
+                ("W0602", 3),
+                ("W0602", 4),
+                ("W0602", 5),
+                ("W0602", 6),
+                ("W0602", 7)
+            ]
+        );
         let text = flow(source);
         assert!(!text.contains("n3 -") && !text.contains("> n3"), "{text}");
     }

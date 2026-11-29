@@ -119,5 +119,5 @@ code that the table does not hold. To regenerate it, run
 | `W0300` | warning | A `show` line has a `where` clause, and this version parses it and does not select by it, so the picture draws every thing. |
 | `W0600` | warning | `convert` does not understand a line of a Mermaid flowchart, so it leaves out the facts of that line. The message quotes the line. |
 | `W0601` | warning | A Mermaid arrow states something that a horsegirl link cannot. `convert` writes `---` (no arrowhead), `--x` (a cross) and `--o` (a circle) as `->` from the names before it to the names after it, so the direction is a guess, and never as a `-x` rule. It writes no link for `~~~` (invisible). `<-->`, `-.->` and `==>` convert with no warning: two links, and a plain link. |
-| `W0602` | warning | `draw --to mermaid` leaves out a construct that Mermaid has no form for: a `-x` rule, a fact, or an `at depth` or `where` clause of a `show` line. The warning names the line. The horsegirl file keeps the construct. |
+| `W0602` | warning | `draw --to mermaid` leaves out a construct that Mermaid has no form for: a `-x` rule, a fact, a citation, or an `at depth` or `where` clause of a `show` line. The warning names the line. The horsegirl file keeps the construct. |
 <!-- catalogue: end -->
