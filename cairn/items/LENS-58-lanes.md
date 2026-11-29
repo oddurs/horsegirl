@@ -49,9 +49,13 @@ show lanes of checkout
 - [ ] `show lanes of checkout` draws 5 lanes from top to bottom in the order Apps, Platform, Commerce, Growth, External, 8 thing boxes and 7 links, and `overlap::overlaps(&scene) == []`. A test in `crates/horsegirl-core/tests/lens.rs` holds this.
 - [ ] Each step label starts with its number, such as `1. POST /checkout`, and each box that a step reaches has that step. A test holds this.
 - [ ] `spikes/scene-for-stories/stories/sign-in.horse`, copied to a test fixture, draws 12 boxes, 6 of them Auth, and every link ends to the right of where it starts. A test holds this.
+- [ ] `spikes/scene-for-stories/stories/fan.horse` (`A -> B` three times, then `B -> A` three times, A and B in two lanes), copied to a test fixture, gives `overlap::overlaps(&scene) == []`, and no step label lies on the line of another step. The prototype gives 6 `Links` overlaps, because the steps that leave one box share one line. A test holds this.
 - [ ] `describe` of the checkout picture says `7 steps across 5 owners. 6 handoffs.` A test in `crates/horsegirl-core/tests/describe.rs` holds this.
 - [ ] `show lanes` in a file with no story gives E0301, and the message says to write `story <name> { ... }`.
 - [ ] A file with a thing in the story that has no owner gives W0221, and the message names the thing.
 - [ ] `docs/lenses.md`, from `lens::reference_markdown`, lists `lanes` with the dials `x: step` and `y: owner`, the need `story` and the solver `layered`.
 - [ ] `CHANGELOG.md` has an entry under Unreleased.
 
+## 2026-11-29
+
+Criterion 4 added from SPIKE-186 review round 3: under 'step k runs from the latest box of its source', steps that leave one box share one line (prototype fan-lanes: Links 6). Choose a lane for each step that leaves a box, as #130 does for two links between two things, or a detector rule that allows a fan from one box.

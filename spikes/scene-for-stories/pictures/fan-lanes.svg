@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="814.73" height="264" viewBox="-16 -16 814.73 264" font-size="14" font-family="Arial,'Liberation Sans',Helvetica,sans-serif">
+<title>fan, as lanes</title>
+<defs><marker id="head" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1A73E8"/></marker></defs>
+<rect x="-16" y="-16" width="814.73" height="264" fill="#FFFFFF"/>
+<rect class="lane" x="0" y="0" width="782.73" height="104" fill="#E8F0FE" fill-opacity="0.5" stroke="#D0D7DE"/>
+<rect class="lane" x="0" y="128" width="782.73" height="104" fill="#FDF0E6" fill-opacity="0.5" stroke="#D0D7DE"/>
+<path class="link" data-step="1" d="M51.34,72 L104.26,72 L104.26,176 L157.19,176" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="2" d="M51.34,72 L104.26,72 L104.26,206 L229.26,206 L229.26,176 L276,176" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="3" d="M51.34,72 L104.26,72 L104.26,218 L241.26,218 L241.26,206 L345.34,206 L345.34,176 L377.34,176" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="4" d="M414.67,176 L471.7,176 L471.7,48 L528.72,48" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="5" d="M414.67,176 L471.7,176 L471.7,78 L598.05,78 L598.05,60 L630.05,60" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<path class="link" data-step="6" d="M414.67,176 L471.7,176 L471.7,90 L699.39,90 L699.39,72 L731.39,72" fill="none" stroke="#1F2328" marker-end="url(#head)"/>
+<rect class="thing" x="14" y="54" width="37.34" height="36" rx="4" fill="#E8F0FE" stroke="#1A73E8"/>
+<rect class="thing" x="157.19" y="158" width="37.34" height="36" rx="4" fill="#FDF0E6" stroke="#C2620A"/>
+<rect class="thing" x="276" y="158" width="37.34" height="36" rx="4" fill="#FDF0E6" stroke="#C2620A"/>
+<rect class="thing" x="377.34" y="158" width="37.34" height="36" rx="4" fill="#FDF0E6" stroke="#C2620A"/>
+<rect class="thing" x="528.72" y="30" width="37.34" height="36" rx="4" fill="#E8F0FE" stroke="#1A73E8"/>
+<rect class="thing" x="630.05" y="42" width="37.34" height="36" rx="4" fill="#E8F0FE" stroke="#1A73E8"/>
+<rect class="thing" x="731.39" y="54" width="37.34" height="36" rx="4" fill="#E8F0FE" stroke="#1A73E8"/>
+<text class="label" x="12.67" y="20.67" text-anchor="middle" fill="#1F2328" textLength="9.34" lengthAdjust="spacingAndGlyphs">X</text>
+<text class="label" x="12.67" y="148.67" text-anchor="middle" fill="#1F2328" textLength="9.34" lengthAdjust="spacingAndGlyphs">Y</text>
+<text class="label" x="32.67" y="76.85" text-anchor="middle" fill="#1F2328" textLength="9.34" lengthAdjust="spacingAndGlyphs">A</text>
+<text class="label" x="175.85" y="180.85" text-anchor="middle" fill="#1F2328" textLength="9.34" lengthAdjust="spacingAndGlyphs">B</text>
+<text class="label" x="294.67" y="180.85" text-anchor="middle" fill="#1F2328" textLength="9.34" lengthAdjust="spacingAndGlyphs">B</text>
+<text class="label" x="396.01" y="180.85" text-anchor="middle" fill="#1F2328" textLength="9.34" lengthAdjust="spacingAndGlyphs">B</text>
+<text class="label" x="547.38" y="52.85" text-anchor="middle" fill="#1F2328" textLength="9.34" lengthAdjust="spacingAndGlyphs">A</text>
+<text class="label" x="648.72" y="64.85" text-anchor="middle" fill="#1F2328" textLength="9.34" lengthAdjust="spacingAndGlyphs">A</text>
+<text class="label" x="750.06" y="76.85" text-anchor="middle" fill="#1F2328" textLength="9.34" lengthAdjust="spacingAndGlyphs">A</text>
+<text class="label" data-step="1" x="126.72" y="180.85" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="38.92" lengthAdjust="spacingAndGlyphs">1. one</text>
+<text class="label" data-step="2" x="125.94" y="210.85" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="37.35" lengthAdjust="spacingAndGlyphs">2. two</text>
+<text class="label" data-step="3" x="241.26" y="221.67" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="47.48" lengthAdjust="spacingAndGlyphs">3. three</text>
+<text class="label" data-step="4" x="471.7" y="72.03" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="28.01" lengthAdjust="spacingAndGlyphs">4. r3</text>
+<text class="label" data-step="5" x="503.71" y="82.85" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="28.01" lengthAdjust="spacingAndGlyphs">5. r2</text>
+<text class="label" data-step="6" x="598.05" y="94.85" text-anchor="middle" fill="#1F2328" stroke="#FFFFFF" stroke-width="4" paint-order="stroke" textLength="28.01" lengthAdjust="spacingAndGlyphs">6. r1</text>
+</svg>
