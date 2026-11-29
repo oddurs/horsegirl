@@ -7,7 +7,7 @@
 //! holds after every move, so two neighbours of one rank are never closer
 //! than their gap.
 
-use super::{BEND_GAP, GROUP_PAD, GROUP_TITLE, Group, Kind, NODE_GAP, Net, real, shared};
+use super::{Group, Kind, Net, real, shared};
 
 const ROUNDS: usize = 80;
 
@@ -136,18 +136,26 @@ fn limits(net: &Net, groups: &[Group], vars: &Vars) -> Limits {
         above: vec![Vec::new(); count],
         below: vec![Vec::new(); count],
     };
+    let spacing = &net.spacing;
+    // Down, the name of a group is at the start of its first rank, and its
+    // width is along the ranks: the box is as wide as the name and a pad on
+    // each side.
+    let (title, pad) = (net.title_along().max(spacing.group_pad), spacing.group_pad);
     for (i, item) in net.items.iter().enumerate() {
         if let Some(&g) = item.chain.last() {
-            limits.add(vars.top(g), i, GROUP_TITLE + item.height / 2.0);
-            limits.add(i, vars.bottom(g), GROUP_PAD + item.height / 2.0);
+            limits.add(vars.top(g), i, title + item.height / 2.0);
+            limits.add(i, vars.bottom(g), pad + item.height / 2.0);
         }
     }
     for (g, group) in groups.iter().enumerate() {
+        if net.down && net.spans[g].is_some() {
+            limits.add(vars.top(g), vars.bottom(g), group.width + 2.0 * pad);
+        }
         if let Some(parent) = group.parent
             && net.spans[g].is_some()
         {
-            limits.add(vars.top(parent), vars.top(g), GROUP_TITLE);
-            limits.add(vars.bottom(g), vars.bottom(parent), GROUP_PAD);
+            limits.add(vars.top(parent), vars.top(g), title);
+            limits.add(vars.bottom(g), vars.bottom(parent), pad);
         }
     }
     for layer in &net.layers {
@@ -169,9 +177,9 @@ fn limits(net: &Net, groups: &[Group], vars: &Vars) -> Limits {
             // gets the node gap.
             let two_items = shared == a.chain.len() && shared == b.chain.len();
             let gap = if two_items && (a.kind == Kind::Bend || b.kind == Kind::Bend) {
-                BEND_GAP
+                spacing.bend_gap
             } else {
-                NODE_GAP
+                spacing.node_gap
             };
             limits.add(upper, lower, gap + upper_half + lower_half);
         }

@@ -561,7 +561,7 @@ pub fn draw(model: &Model, lens: &Lens, depth: Option<usize>, style: Style) -> S
     let model = &fold(model, &folds(model, lens, depth).all());
     let bound = bind(model, lens, style);
     let picture = match lens.solver {
-        Solver::Layered => layout::layout(&bound.graph, None),
+        Solver::Layered => layout::layout(&bound.graph, &layout::Options::PIXELS, None),
     };
     let mut scene = scene::build(model, &place(model, &bound, &picture), style);
     scene.colour = match lens.field(Channel::Colour) {

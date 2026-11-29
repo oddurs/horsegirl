@@ -23,6 +23,13 @@
 //! the rank phase does not run, every top-level group is a lane across every
 //! rank, and the order phase keeps the lanes in the order of the graph.
 //!
+//! The SVG picture reads from left to right, in px. A picture on a terminal
+//! reads from top to bottom, in character cells: the terminal is wide enough
+//! for the widest rank and scrolls for the rest (SPIKE-187). The phases are
+//! written for left to right, and down is the same layout with the two axes
+//! swapped, but for the room of the name of a group, which stays at the top.
+//! The comments of the phases speak of left to right.
+//!
 //! The phases use sums, differences, halves and means only, and they iterate
 //! no hash map, so the same graph gives the same bits on every machine.
 
@@ -32,25 +39,112 @@ mod rank;
 mod route;
 mod through;
 
-use crate::scene::{Point, Rect};
+use crate::scene::{HEAD_LENGTH, LABEL_CUT, Point, Rect};
 use crate::text::Size;
-use route::{Bands, LABEL_PAD, Routes};
+use route::{Bands, Routes};
 
-/// The least distance between two boxes of one rank.
-pub const NODE_GAP: f64 = 24.0;
-/// The least distance between a link that passes a rank and what is beside
-/// it, and between two upright lines of links that are beside each other.
-pub const BEND_GAP: f64 = 12.0;
-/// The least distance between the boxes of two neighbouring ranks. Many
-/// upright lines or a wide label between two ranks make the distance larger.
-pub const RANK_GAP: f64 = 64.0;
-/// The distance from the border of a group to what it holds.
-pub const GROUP_PAD: f64 = 14.0;
-/// The room between a border of a group and a label that the layout moved
-/// off that border.
-pub const LABEL_CLEAR: f64 = 3.0;
-/// The room at the top of a group for its name.
-pub const GROUP_TITLE: f64 = 30.0;
+/// The way the ranks run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Direction {
+    /// Rank 0 is the leftmost column, and each rank is a column.
+    Across,
+    /// Rank 0 is the topmost row, and each rank is a row.
+    Down,
+}
+
+/// The distances that the layout keeps, in the unit of the sizes in the
+/// [`Graph`]. "Across a rank" is along the ranks: to the right for
+/// [`Direction::Across`], down for [`Direction::Down`]. "Along a rank" is the
+/// other axis.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spacing {
+    /// The least distance between two boxes of one rank.
+    pub node_gap: f64,
+    /// The least distance between a link that passes a rank and what is
+    /// beside it, and between two lines of links that are beside each other.
+    pub bend_gap: f64,
+    /// The least distance between the boxes of two neighbouring ranks. Many
+    /// lines or a wide label between two ranks make the distance larger.
+    pub rank_gap: f64,
+    /// The distance from the border of a group to what it holds.
+    pub group_pad: f64,
+    /// The room at the top of a group for its name.
+    pub group_title: f64,
+    /// The room between a border of a group and a label that the layout
+    /// moved off that border.
+    pub label_clear: f64,
+    /// The room between a label and each end of its corridor: the arrow head
+    /// that ends there, and the cut of the line before the label.
+    pub label_pad: f64,
+    /// The least room between two labels of one corridor.
+    pub label_space: f64,
+    /// The least room between a label and a line of another link. The SVG
+    /// backend stops the line of the label's own link this far from it.
+    pub line_space: f64,
+    /// Two lines across a corridor that are closer than this read as one.
+    pub close: f64,
+    /// Every position is a whole number: the layout rounds each one down at
+    /// the end. With whole sizes and whole spacings, a distance that the
+    /// phases keep at least a whole number apart stays at least that number,
+    /// so two lines that the phases keep apart never share a unit.
+    pub whole: bool,
+}
+
+impl Spacing {
+    /// The spacings of the SVG picture, in px.
+    pub const PIXELS: Self = Self {
+        node_gap: 24.0,
+        bend_gap: 12.0,
+        rank_gap: 64.0,
+        group_pad: 14.0,
+        group_title: 30.0,
+        label_clear: 3.0,
+        label_pad: HEAD_LENGTH + LABEL_CUT,
+        label_space: 4.0,
+        line_space: 3.0,
+        close: 4.0,
+        whole: false,
+    };
+
+    /// The spacings of a picture on a grid of character cells. One unit is
+    /// one cell, and a position names the cell whose top left corner it is.
+    /// The name of a group takes the row under its top border, and an
+    /// arrow head takes one cell.
+    pub const CELLS: Self = Self {
+        node_gap: 2.0,
+        bend_gap: 2.0,
+        rank_gap: 4.0,
+        group_pad: 2.0,
+        group_title: 3.0,
+        label_clear: 1.0,
+        label_pad: 2.0,
+        label_space: 2.0,
+        line_space: 2.0,
+        close: 1.0,
+        whole: true,
+    };
+}
+
+/// How the layout lays a graph out.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Options {
+    pub direction: Direction,
+    pub spacing: Spacing,
+}
+
+impl Options {
+    /// The SVG picture: across, in px.
+    pub const PIXELS: Self = Self {
+        direction: Direction::Across,
+        spacing: Spacing::PIXELS,
+    };
+
+    /// The text picture: down, in whole character cells.
+    pub const CELLS: Self = Self {
+        direction: Direction::Down,
+        spacing: Spacing::CELLS,
+    };
+}
 
 /// What the layout places: boxes, the groups that hold them, and links.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -107,7 +201,7 @@ pub struct Group {
     /// directly or through other groups.
     pub parent: Option<usize>,
     /// The width of the name of the group. The box is at least this wide
-    /// plus [`GROUP_PAD`] on each side, so the name stays inside it.
+    /// plus [`Spacing::group_pad`] on each side, so the name stays inside it.
     pub width: f64,
 }
 
@@ -121,12 +215,14 @@ pub struct Layout {
     pub nodes: Vec<Rect>,
     /// `None` for a group that holds no node.
     pub groups: Vec<Option<Rect>>,
-    /// The rank of each node. Rank 0 is the leftmost column.
+    /// The rank of each node. Rank 0 is the leftmost column across, and the
+    /// topmost row down.
     pub ranks: Vec<usize>,
     /// For each link, the point where it passes each rank between its two
     /// ends, from its start to its end. A link between neighbouring ranks has
     /// none, and a link from a node to itself has none. The path of the link
-    /// passes the rank at this height, or up to half of [`BEND_GAP`] from it.
+    /// passes the rank at this height, or up to half of
+    /// [`Spacing::bend_gap`] from it.
     pub bends: Vec<Vec<Point>>,
     /// The path of each link: its points from its start to its end. Each
     /// part of a path is level or upright. A path starts on the border of
@@ -188,6 +284,23 @@ struct Net {
     /// The graph is pinned: the groups keep their order, and the order phase
     /// moves no group.
     lanes: bool,
+    spacing: Spacing,
+    /// The ranks run down the page, so the axes of the net are the axes of
+    /// the picture swapped. The name of a group is then at the start of its
+    /// first rank, and the width of the name is along the ranks.
+    down: bool,
+}
+
+impl Net {
+    /// The room for the name of a group at the top of the group along the
+    /// ranks. Down, the name is across the ranks instead.
+    fn title_along(&self) -> f64 {
+        if self.down {
+            0.0
+        } else {
+            self.spacing.group_title
+        }
+    }
 }
 
 /// Places every node and every group of `graph`.
@@ -205,12 +318,79 @@ struct Net {
 /// to a rank that is not higher than its start and is not a link from a node
 /// to itself.
 #[must_use]
-pub fn layout(graph: &Graph, _seed: Option<&Layout>) -> Layout {
-    lay_out(graph).0
+pub fn layout(graph: &Graph, options: &Options, _seed: Option<&Layout>) -> Layout {
+    let mut picture = match options.direction {
+        Direction::Across => lay_out(graph, options).0,
+        // The phases rank across. Down is the same layout turned over its
+        // diagonal: the graph goes in with its two axes swapped, and the
+        // picture comes out swapped back.
+        Direction::Down => {
+            let mut turned = lay_out(&transposed(graph), options).0;
+            transpose(&mut turned);
+            turned
+        }
+    };
+    if options.spacing.whole {
+        to_whole(&mut picture);
+    }
+    picture
 }
 
-/// The layout, and the work of the pass search.
-fn lay_out(graph: &Graph) -> (Layout, usize) {
+/// The graph with the two axes of each size swapped.
+fn transposed(graph: &Graph) -> Graph {
+    let mut graph = graph.clone();
+    for node in &mut graph.nodes {
+        (node.width, node.height) = (node.height, node.width);
+    }
+    for size in graph.labels.iter_mut().flatten() {
+        (size.width, size.height) = (size.height, size.width);
+    }
+    graph
+}
+
+/// Swaps the two axes of every position of the picture.
+fn transpose(picture: &mut Layout) {
+    let boxes = picture.nodes.iter_mut();
+    for r in boxes.chain(picture.groups.iter_mut().flatten()) {
+        *r = Rect {
+            x: r.y,
+            y: r.x,
+            width: r.height,
+            height: r.width,
+        };
+    }
+    let points = picture.bends.iter_mut().chain(&mut picture.paths).flatten();
+    for p in points.chain(picture.labels.iter_mut().flatten()) {
+        *p = Point { x: p.y, y: p.x };
+    }
+}
+
+/// Rounds every position down to a whole number. A box keeps its far edges
+/// where they round to, so a box of a whole size keeps its size, and a path
+/// that ends on a border still ends on it.
+fn to_whole(picture: &mut Layout) {
+    let boxes = picture.nodes.iter_mut();
+    for r in boxes.chain(picture.groups.iter_mut().flatten()) {
+        let (x, y) = (r.x.floor(), r.y.floor());
+        *r = Rect {
+            x,
+            y,
+            width: (r.x + r.width).floor() - x,
+            height: (r.y + r.height).floor() - y,
+        };
+    }
+    let points = picture.bends.iter_mut().chain(&mut picture.paths).flatten();
+    for p in points.chain(picture.labels.iter_mut().flatten()) {
+        *p = Point {
+            x: p.x.floor(),
+            y: p.y.floor(),
+        };
+    }
+}
+
+/// The layout, and the work of the pass search. A graph laid out
+/// [`Direction::Down`] comes in with its axes swapped.
+fn lay_out(graph: &Graph, options: &Options) -> (Layout, usize) {
     let chains = chains(&graph.groups);
     let held = held(graph, &chains);
     let sets: Vec<(Vec<usize>, Vec<usize>)> = graph
@@ -254,8 +434,15 @@ fn lay_out(graph: &Graph) -> (Layout, usize) {
             stand_ins(set, &ranks)
         })
         .collect();
-    let (loops, turns) = loops(graph);
-    let mut net = build(graph, &chains, &forward, &forward_ends, &ranks, &loops);
+    let (loops, turns) = loops(graph, &options.spacing);
+    let mut net = build(
+        graph,
+        (&chains, options),
+        &forward,
+        &forward_ends,
+        &ranks,
+        &loops,
+    );
     let (work, swept) = order::order(&mut net, &graph.groups);
     let parts = Parts {
         chains: &chains,
@@ -356,7 +543,12 @@ fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
                 .filter(|&other| other != link)
                 .filter_map(|other| Some(around_label(labels[other]?, label(graph, other)?)))
                 .collect();
-            let y = off_borders(centre, size, &paths[link], &groups, &other, &others);
+            let y = off_borders(
+                (centre, size, &paths[link]),
+                &groups,
+                (&other, &others),
+                (net.title_along(), net.spacing.label_clear),
+            );
             labels[link] = Some(Point { x: centre.x, y });
         }
     }
@@ -493,7 +685,7 @@ struct Turn {
 /// centred on the upright line of the loop, so the column is as wide as its
 /// widest label. The room is at both sides, so that the box stays in the
 /// middle of its rank.
-fn loops(graph: &Graph) -> (Vec<f64>, Vec<Option<Turn>>) {
+fn loops(graph: &Graph, spacing: &Spacing) -> (Vec<f64>, Vec<Option<Turn>>) {
     let mut of_node: Vec<Vec<usize>> = vec![Vec::new(); graph.nodes.len()];
     for (link, &ends) in graph.links.iter().enumerate() {
         if let (End::Node(from), End::Node(to)) = ends
@@ -507,9 +699,10 @@ fn loops(graph: &Graph) -> (Vec<f64>, Vec<Option<Turn>>) {
     for (room, links) in rooms.iter_mut().zip(&of_node) {
         let columns = links.len().div_ceil(2);
         for (column, pair) in links.chunks(2).enumerate() {
-            let text =
-                |&link: &usize| label(graph, link).map_or(0.0, |size| size.width + 2.0 * LABEL_PAD);
-            let width = pair.iter().map(text).fold(2.0 * BEND_GAP, f64::max);
+            let text = |&link: &usize| {
+                label(graph, link).map_or(0.0, |size| size.width + 2.0 * spacing.label_pad)
+            };
+            let width = pair.iter().map(text).fold(2.0 * spacing.bend_gap, f64::max);
             for (&link, below) in pair.iter().zip([false, true]) {
                 turns[link] = Some(Turn {
                     start: *room,
@@ -621,7 +814,7 @@ fn label_bands(
             let (top, bottom) = edges[g];
             bands[step]
                 .borders
-                .extend([(top, top + GROUP_TITLE), (bottom, bottom)]);
+                .extend([(top, top + net.title_along()), (bottom, bottom)]);
             if !around.contains(&g) {
                 bands[step].others.push((top, bottom));
             }
@@ -706,7 +899,7 @@ fn chains(groups: &[Group]) -> Vec<Vec<usize>> {
 
 fn build(
     graph: &Graph,
-    chains: &[Vec<usize>],
+    (chains, options): (&[Vec<usize>], &Options),
     links: &[(usize, usize)],
     ends: &[(End, End)],
     ranks: &[usize],
@@ -818,6 +1011,8 @@ fn build(
         first_steps,
         spans,
         lanes,
+        spacing: options.spacing,
+        down: options.direction == Direction::Down,
     }
 }
 
@@ -875,18 +1070,29 @@ struct Columns {
     /// The left edge of the corridor after each rank: the room between two
     /// ranks that holds no box and no border of a group that ends there.
     corridor: Vec<f64>,
-    /// How far the border of each group is from its first and last rank: one
-    /// pad for the group and one for each level of groups inside it.
-    border: Vec<f64>,
+    /// How far the border of each group is from its first rank: one pad for
+    /// the group and one for each level of groups inside it. Down, the name
+    /// of the group is there, so each level takes the room of a name.
+    start: Vec<f64>,
+    /// How far the border of each group is from its last rank.
+    end: Vec<f64>,
 }
 
 fn columns(net: &Net, groups: &[Group], chains: &[Vec<usize>], gaps: &[f64]) -> Columns {
-    let mut border = vec![GROUP_PAD; groups.len()];
+    let pad = net.spacing.group_pad;
+    let first = if net.down {
+        net.spacing.group_title
+    } else {
+        pad
+    };
+    let mut start = vec![first; groups.len()];
+    let mut end = vec![pad; groups.len()];
     let mut inner_first: Vec<usize> = (0..groups.len()).collect();
     inner_first.sort_by_key(|&g| std::cmp::Reverse(chains[g].len()));
     for &g in &inner_first {
         if let Some(parent) = groups[g].parent {
-            border[parent] = f64::max(border[parent], border[g] + GROUP_PAD);
+            start[parent] = f64::max(start[parent], start[g] + first);
+            end[parent] = f64::max(end[parent], end[g] + pad);
         }
     }
     // The room that the group borders need before and after each rank.
@@ -895,8 +1101,8 @@ fn columns(net: &Net, groups: &[Group], chains: &[Vec<usize>], gaps: &[f64]) -> 
     let mut after = vec![0.0; rank_count];
     for (g, span) in net.spans.iter().enumerate() {
         if let Some((low, high)) = *span {
-            before[low] = f64::max(before[low], border[g]);
-            after[high] = f64::max(after[high], border[g]);
+            before[low] = f64::max(before[low], start[g]);
+            after[high] = f64::max(after[high], end[g]);
         }
     }
     let mut width: Vec<f64> = net
@@ -912,8 +1118,9 @@ fn columns(net: &Net, groups: &[Group], chains: &[Vec<usize>], gaps: &[f64]) -> 
     // A group with a name wider than its box gets the missing width in its
     // first rank. Only the first rank grows, so a group whose name fits
     // keeps its place. An inner group goes first: its growth can make the
-    // box of the group around it wide enough.
-    for &g in &inner_first {
+    // box of the group around it wide enough. Down, the name is across the
+    // ranks, and the place phase keeps the box wide enough.
+    for &g in inner_first.iter().filter(|_| !net.down) {
         let Some((low, high)) = net.spans[g] else {
             continue;
         };
@@ -921,7 +1128,7 @@ fn columns(net: &Net, groups: &[Group], chains: &[Vec<usize>], gaps: &[f64]) -> 
         let between: f64 = (low..high)
             .map(|rank| gaps[rank] + before[rank + 1] + after[rank])
             .sum();
-        let missing = groups[g].width + 2.0 * GROUP_PAD - (inside + between + 2.0 * border[g]);
+        let missing = groups[g].width + 2.0 * pad - (inside + between + start[g] + end[g]);
         if missing > 0.0 {
             width[low] += missing;
         }
@@ -938,7 +1145,8 @@ fn columns(net: &Net, groups: &[Group], chains: &[Vec<usize>], gaps: &[f64]) -> 
         left,
         width,
         corridor,
-        border,
+        start,
+        end,
     }
 }
 
@@ -975,8 +1183,8 @@ fn boxes(
         .enumerate()
         .map(|(g, span)| {
             span.map(|(low, high)| {
-                let x = columns.left[low] - columns.border[g];
-                let right = columns.left[high] + columns.width[high] + columns.border[g];
+                let x = columns.left[low] - columns.start[g];
+                let right = columns.left[high] + columns.width[high] + columns.end[g];
                 Rect {
                     x,
                     y: edges[g].0,
@@ -1039,7 +1247,7 @@ fn paths(
         let (Some(&first), Some(&last)) = (path.first(), path.last()) else {
             let node = stand_ins[link].0;
             let turn = turns[link].expect("a link with no path is a loop");
-            let (points, centre) = turn_back(&nodes[node], turn);
+            let (points, centre) = turn_back(&nodes[node], turn, net.spacing.bend_gap);
             paths.push(points);
             labels.push(label(graph, link).map(|_| centre));
             continue;
@@ -1121,11 +1329,11 @@ fn from_border(points: Vec<Point>, r: &Rect) -> Vec<Point> {
 ///
 /// A label is at the middle of an upright line, and a line that leaves a
 /// group through its top or its bottom has that border somewhere on it. The
-/// name of a group is drawn in the [`GROUP_TITLE`] band under its top
+/// name of a group is drawn in the band of height `title` under its top
 /// border, so the top border is that whole band here. A label that lies
 /// across a border moves along its upright line to the nearest height where
-/// it is [`LABEL_CLEAR`] from every border that it would lie across. It
-/// stays where it is when the line has no such height.
+/// it is `clear` from every border that it would lie across. It stays where
+/// it is when the line has no such height.
 ///
 /// `other` has the groups that hold neither end of the link. A height
 /// outside all of them comes before a nearer height inside one: a label
@@ -1136,12 +1344,10 @@ fn from_border(points: Vec<Point>, r: &Rect) -> Vec<Point> {
 /// label across a border is worse than a label on a label, so the label
 /// still moves when each height off the borders covers one.
 fn off_borders(
-    centre: Point,
-    size: Size,
-    path: &[Point],
+    (centre, size, path): (Point, Size, &[Point]),
     groups: &[Option<Rect>],
-    other: &[Rect],
-    labels: &[Rect],
+    (other, labels): (&[Rect], &[Rect]),
+    (title, clear): (f64, f64),
 ) -> f64 {
     let half = size.width / 2.0;
     let beside =
@@ -1157,7 +1363,7 @@ fn off_borders(
         .filter(beside)
         .flat_map(|group| {
             let bottom = group.y + group.height;
-            [(group.y, group.y + GROUP_TITLE), (bottom, bottom)]
+            [(group.y, group.y + title), (bottom, bottom)]
         })
         .collect();
     let labels: Vec<(f64, f64)> = labels
@@ -1186,7 +1392,7 @@ fn off_borders(
     let Some((top, bottom)) = line else {
         return centre.y;
     };
-    let reach = half + LABEL_CLEAR;
+    let reach = half + clear;
     let inside = |y: f64| {
         let mut other = other.iter();
         other.any(|&(top, bottom)| top < y + half && y - half < bottom)
@@ -1211,16 +1417,16 @@ fn off_borders(
 /// column reaches higher and nearer the middle than the loops nearer the
 /// box, and stays inside the height of the box, so that no two loops lie on
 /// each other. A loop under the middle is the mirror of the loop above it.
-fn turn_back(node: &Rect, turn: Turn) -> (Vec<Point>, Point) {
+fn turn_back(node: &Rect, turn: Turn, gap: f64) -> (Vec<Point>, Point) {
     let right = node.x + node.width;
     let out = right + turn.start + turn.width / 2.0;
     let middle = node.y + node.height / 2.0;
     let half = node.height / 2.0;
-    // The first loop is from BEND_GAP to BEND_GAP / 3 above the middle. The
-    // free height is from there to 1 px inside the box and to 1 px off the
-    // middle, where the links to other nodes leave.
-    let far = BEND_GAP + turn.spread * (half - 1.0 - BEND_GAP).max(0.0);
-    let near = BEND_GAP / 3.0 - turn.spread * (BEND_GAP / 3.0 - 1.0);
+    // The first loop is from the bend gap to a third of it above the middle.
+    // The free height is from there to 1 unit inside the box and to 1 unit
+    // off the middle, where the links to other nodes leave.
+    let far = gap + turn.spread * (half - 1.0 - gap).max(0.0);
+    let near = gap / 3.0 - turn.spread * (gap / 3.0 - 1.0);
     let side = if turn.below { 1.0 } else { -1.0 };
     let (first, last) = (middle + side * far, middle + side * near);
     let points = [(right, first), (out, first), (out, last), (right, last)];
@@ -1260,7 +1466,7 @@ fn to_origin(picture: &mut Layout) {
 
 #[cfg(test)]
 mod tests {
-    use super::{End, Graph, Group, Node, lay_out, orient};
+    use super::{End, Graph, Group, Node, Options, lay_out, orient};
 
     // A net of 100 nodes in 10 groups with 390 links has hundreds of passes
     // that no order removes, so the pass search must stop at its limit. The
@@ -1293,7 +1499,7 @@ mod tests {
                 .map(|_| (End::Node(next(100)), End::Node(next(100))))
                 .collect(),
         };
-        let work = lay_out(&graph).1;
+        let work = lay_out(&graph, &Options::PIXELS).1;
         // The numbers are literals, so a change to `LIMIT` fails this test
         // and the person who makes it must read it. The search checks the
         // limit before each move, so it can end a little past 1 000 000.

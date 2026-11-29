@@ -40,20 +40,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{BEND_GAP, Kind, LABEL_CLEAR, Net, RANK_GAP, enters_box, real};
-use crate::scene::{HEAD_LENGTH, LABEL_CUT, Point};
+use super::{Kind, Net, Spacing, enters_box, real};
+use crate::scene::Point;
 use crate::text::Size;
-
-/// Two level lines closer than this read as one line.
-const CLOSE: f64 = 4.0;
-/// The room between a label and each end of its corridor: the arrow head
-/// that ends there, and the cut of the line before the label.
-pub(super) const LABEL_PAD: f64 = HEAD_LENGTH + LABEL_CUT;
-/// The least room between two labels of one corridor.
-const LABEL_SPACE: f64 = 4.0;
-/// The least room between a label and a line of another link. The SVG
-/// backend stops the line of the label's own link this far from it.
-const LINE_SPACE: f64 = 3.0;
 
 /// Where the steps of [`Net::steps`] turn. Each list has one entry for each
 /// step.
@@ -86,8 +75,8 @@ struct Trunk {
 /// Each is a top and a bottom.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Bands {
-    /// Each border of a group that spans the corridor. The top border is the
-    /// band under it that holds the name of the group.
+    /// Each border of a group that spans the corridor. Across, the top
+    /// border is the band under it that holds the name of the group.
     pub borders: Vec<(f64, f64)>,
     /// Each group that spans the corridor and holds neither end of the link.
     /// A label there reads as a label of that group.
@@ -109,8 +98,9 @@ pub(super) fn route(
     loops: &[usize],
 ) -> Routes {
     let count = net.steps.len();
+    let spacing = &net.spacing;
     let mut routes = Routes {
-        gaps: vec![RANK_GAP; net.layers.len()],
+        gaps: vec![spacing.rank_gap; net.layers.len()],
         from: vec![0.0; count],
         into: net.steps.iter().map(|&(_, to)| centres[to]).collect(),
         track: vec![None; count],
@@ -177,11 +167,11 @@ pub(super) fn route(
                     continue;
                 }
                 let clear = |y: &f64| {
-                    (y - line).abs() >= size.height / 2.0 + LINE_SPACE
+                    (y - line).abs() >= size.height / 2.0 + spacing.line_space
                         && steps.iter().all(|&other| {
                             let arrives = net.steps[other].1 == net.steps[step].1;
-                            (routes.from[other] - y).abs() >= CLOSE
-                                && !(arrives && (routes.into[other] - y).abs() < CLOSE)
+                            (routes.from[other] - y).abs() >= spacing.close
+                                && !(arrives && (routes.into[other] - y).abs() < spacing.close)
                         })
                 };
                 let (from, into) = (routes.from[step], routes.into[step]);
@@ -292,8 +282,8 @@ type Given<'a> = (
 /// the other links of the box meet. The next lane is on the side of the
 /// middle where fewer other lines of the corridor turn off, so that fewer
 /// cross it, and the lanes after it take turns on each side. Lanes are
-/// [`BEND_GAP`] apart, or as far as the label of one of the links keeps from
-/// a line if that is more, and stay [`CLOSE`] inside each box.
+/// [`Spacing::bend_gap`] apart, or as far as the label of one of the links keeps from
+/// a line if that is more, and stay [`Spacing::close`] inside each box.
 ///
 /// The loops of a node stand at the right side of its box, the first above
 /// the middle and the second under it. So the lanes that leave a node with
@@ -340,7 +330,7 @@ fn lanes(
         let ends = ends.iter().filter(|(_, lane)| *lane).map(|&(item, _)| item);
         let Some(reach) = ends
             .clone()
-            .map(|item| net.items[item].height / 2.0 - CLOSE)
+            .map(|item| net.items[item].height / 2.0 - net.spacing.close)
             .reduce(f64::min)
         else {
             continue;
@@ -371,8 +361,8 @@ fn lanes(
             .iter()
             .flat_map(|&link| first_step(link)..=last_step(link))
             .filter_map(|step| labels[step])
-            .map(|size| size.height / 2.0 + LINE_SPACE)
-            .fold(BEND_GAP, f64::max);
+            .map(|size| size.height / 2.0 + net.spacing.line_space)
+            .fold(net.spacing.bend_gap, f64::max);
         // How many lanes a lane is from the middle, and on which side.
         let place = |lane: usize| match (under, lane % 2) {
             (true, _) => (lane, side),
@@ -410,7 +400,7 @@ type Joined = Vec<(usize, (f64, Size))>;
 /// the count of the labels that a line crosses and of those that only lie
 /// on such a line.
 ///
-/// Neighbouring tracks are [`BEND_GAP`] apart. A label centred on its own
+/// Neighbouring tracks are [`Spacing::bend_gap`] apart. A label centred on its own
 /// track is wider than that, so the line of a neighbouring trunk that runs
 /// beside the whole upright line crosses it wherever it goes. The upright
 /// line of a link to a group can be short: the link stops at the border of
@@ -430,9 +420,10 @@ fn corridor(
     let trunks = trunks(net, steps, (&routes.from, given.4), &routes.into);
     let mut glued = beside_lanes(&trunks, routes, given.3);
     glued.extend(beside_trunks(net, &trunks, given.4));
-    let tracks = tracks(&trunks, &routes.into, given.2, &glued);
+    let gap = net.spacing.bend_gap;
+    let tracks = tracks(&trunks, (&routes.into, given.2), &glued, &net.spacing);
     let used = tracks.iter().map(|track| track + 1).max().unwrap_or(0);
-    let mut spacing = vec![BEND_GAP; used.saturating_sub(1)];
+    let mut spacing = vec![gap; used.saturating_sub(1)];
     let (joined, shared, crossed, (banded, on_track)) = lay_corridor(
         net,
         steps,
@@ -453,8 +444,8 @@ fn corridor(
             .iter()
             .filter(|&&other| other != step)
             .filter_map(|&other| given.0[other])
-            .map(|other| f64::midpoint(size.width, other.width) + LABEL_SPACE);
-        let reach = other.fold(Obstacles::reach(size).0, f64::max);
+            .map(|other| f64::midpoint(size.width, other.width) + net.spacing.label_space);
+        let reach = other.fold(Obstacles::reach(size, &net.spacing).0, f64::max);
         let track = tracks[trunk];
         for at in [track.checked_sub(1), Some(track)].into_iter().flatten() {
             if let Some(space) = spacing.get_mut(at) {
@@ -462,7 +453,7 @@ fn corridor(
             }
         }
     }
-    if spacing.iter().all(|&space| space - BEND_GAP == 0.0) {
+    if spacing.iter().all(|&space| space - gap == 0.0) {
         return (joined, shared, crossed);
     }
     let before = (
@@ -533,11 +524,15 @@ fn lay_corridor(
         .map(|size| size.width)
         .fold(0.0, f64::max);
     let label_room = if widest > 0.0 {
-        widest + 2.0 * LABEL_PAD + spread
+        widest + 2.0 * net.spacing.label_pad + spread
     } else {
         0.0
     };
-    let mut gap = RANK_GAP.max(spread + 2.0 * BEND_GAP).max(label_room);
+    let mut gap = net
+        .spacing
+        .rank_gap
+        .max(spread + 2.0 * net.spacing.bend_gap)
+        .max(label_room);
     let mut placed: Vec<(Point, Size)> = Vec::new();
     let mut joined = Vec::new();
     let mut shared = Vec::new();
@@ -551,8 +546,13 @@ fn lay_corridor(
             .filter(|&&other| other != step)
             .flat_map(|&other| lines(at(other)))
             .collect();
-        let (centre, cost) = place_label(at(step), size, (&placed, &others, &bands[step]), gap);
-        gap = gap.max(2.0 * (centre.x.abs() + size.width / 2.0 + LABEL_PAD));
+        let (centre, cost) = place_label(
+            at(step),
+            size,
+            (&placed, &others, &bands[step]),
+            (gap, &net.spacing),
+        );
+        gap = gap.max(2.0 * (centre.x.abs() + size.width / 2.0 + net.spacing.label_pad));
         placed.push((centre, size));
         routes.labels[step] = Some(centre);
         let half = size.height / 2.0;
@@ -587,7 +587,7 @@ fn lay_corridor(
                     let (from, end, _) = at(other);
                     other != step
                         && net.steps[other].1 == net.steps[step].1
-                        && (end - into).abs() < CLOSE
+                        && (end - into).abs() < net.spacing.close
                         && from - end != 0.0
                 })
                 .map(|other| (other, (into, size))),
@@ -828,7 +828,7 @@ fn place_label(
     step: (f64, f64, Option<f64>),
     size: Size,
     (placed, others, bands): (&[(Point, Size)], &[Line], &Bands),
-    gap: f64,
+    (gap, spacing): (f64, &Spacing),
 ) -> (Point, (usize, usize)) {
     let (from, into, track) = step;
     // The middle of the part of the upright line that is drawn.
@@ -857,14 +857,14 @@ fn place_label(
         low: first.x,
         high: first.x,
     });
-    let reach = Obstacles::reach(size);
+    let reach = Obstacles::reach(size, spacing);
     let others: Vec<Line> = others
         .iter()
         .copied()
         .filter(|line| path.iter().any(|part| line.near(part, reach)))
         .collect();
     let (apart, along) = split(&others, &own);
-    let obstacles = Obstacles::new(size, placed, &apart, along);
+    let obstacles = Obstacles::new(size, placed, (&apart, along), spacing);
     let half = size.height / 2.0;
     let within = |bands: &[(f64, f64)], at: &Point| {
         let mut bands = bands.iter();
@@ -888,7 +888,7 @@ fn place_label(
         spots.extend(
             [top, bottom]
                 .into_iter()
-                .chain(heights(size, placed, &others, bands))
+                .chain(heights(size, placed, (&others, bands), spacing))
                 .filter(|y| top <= *y && *y <= bottom)
                 .map(|y| Point { x, y }),
         );
@@ -904,7 +904,7 @@ fn place_label(
             (from, f64::NEG_INFINITY, f64::INFINITY),
         ),
     };
-    let mut xs = places_across(size, placed, &others);
+    let mut xs = places_across(size, placed, &others, spacing);
     xs.push(first.x);
     for (y, low, high) in [left, right] {
         for &x in xs.iter().filter(|x| x.is_finite()) {
@@ -921,7 +921,7 @@ fn place_label(
     let ranked = spots
         .into_iter()
         .map(|at| {
-            let grows = 2.0 * (at.x.abs() + size.width / 2.0 + LABEL_PAD) - gap;
+            let grows = 2.0 * (at.x.abs() + size.width / 2.0 + spacing.label_pad) - gap;
             let far = (at.x - first.x).abs() + (at.y - first.y).abs();
             (at, (in_bands(&at), obstacles.on(&at), grows.max(0.0), far))
         })
@@ -986,6 +986,7 @@ fn choose(mut spots: Vec<(Point, Rank)>, obstacles: &Obstacles) -> (Point, (usiz
 /// a line in reach.
 struct Obstacles<'a> {
     size: Size,
+    spacing: &'a Spacing,
     /// The placed labels by height.
     labels: Vec<&'a (Point, Size)>,
     /// How far from a place in height a placed label can cover it.
@@ -999,7 +1000,12 @@ struct Obstacles<'a> {
 }
 
 impl<'a> Obstacles<'a> {
-    fn new(size: Size, placed: &'a [(Point, Size)], lines: &[Line], along: Along) -> Self {
+    fn new(
+        size: Size,
+        placed: &'a [(Point, Size)],
+        (lines, along): (&[Line], Along),
+        spacing: &'a Spacing,
+    ) -> Self {
         let mut labels: Vec<&(Point, Size)> = placed.iter().collect();
         labels.sort_by(|(a, _), (b, _)| a.y.total_cmp(&b.y));
         let tallest = placed.iter().map(|(_, s)| s.height).fold(0.0, f64::max);
@@ -1009,8 +1015,9 @@ impl<'a> Obstacles<'a> {
         upright.sort_by(|a, b| a.at.total_cmp(&b.at));
         Self {
             size,
+            spacing,
             labels,
-            window: f64::midpoint(size.height, tallest) + LABEL_SPACE + 1.0,
+            window: f64::midpoint(size.height, tallest) + spacing.label_space + 1.0,
             level,
             upright,
             along,
@@ -1019,10 +1026,10 @@ impl<'a> Obstacles<'a> {
 
     /// Half the width and half the height of a label of `size`, each with
     /// the room that it keeps from a line.
-    fn reach(size: Size) -> (f64, f64) {
+    fn reach(size: Size, spacing: &Spacing) -> (f64, f64) {
         (
-            size.width / 2.0 + LINE_SPACE,
-            size.height / 2.0 + LINE_SPACE,
+            size.width / 2.0 + spacing.line_space,
+            size.height / 2.0 + spacing.line_space,
         )
     }
 
@@ -1037,8 +1044,9 @@ impl<'a> Obstacles<'a> {
         near.into_iter().all(|(other, other_size)| {
             #[cfg(test)]
             tests::count_test();
-            let wide = f64::midpoint(self.size.width, other_size.width) + LABEL_SPACE;
-            let high = f64::midpoint(self.size.height, other_size.height) + LABEL_SPACE;
+            let space = self.spacing.label_space;
+            let wide = f64::midpoint(self.size.width, other_size.width) + space;
+            let high = f64::midpoint(self.size.height, other_size.height) + space;
             (at.x - other.x).abs() >= wide || (at.y - other.y).abs() >= high
         })
     }
@@ -1046,7 +1054,7 @@ impl<'a> Obstacles<'a> {
     /// The count of the lines that cross a label at `at`, up to `limit`, and
     /// of the parts that lie on its path there.
     fn cost(&self, at: &Point, limit: usize) -> (usize, usize) {
-        let reach = Self::reach(self.size);
+        let reach = Self::reach(self.size, self.spacing);
         let across = near(&self.level, at.y, reach.1)
             .chain(near(&self.upright, at.x, reach.0))
             .filter(|line| line.crosses(*at, reach))
@@ -1065,7 +1073,7 @@ impl<'a> Obstacles<'a> {
     /// a part or two for each line of the path, so this test is not counted
     /// as work.
     fn on(&self, at: &Point) -> bool {
-        let reach = Self::reach(self.size);
+        let reach = Self::reach(self.size, self.spacing);
         let point = Line {
             level: true,
             at: at.y,
@@ -1088,17 +1096,23 @@ fn near(lines: &[Line], at: f64, reach: f64) -> impl Iterator<Item = &Line> {
 
 /// The heights where a label of `size` stands just above or under a placed
 /// label, a band or a line.
-fn heights(size: Size, placed: &[(Point, Size)], others: &[Line], bands: &Bands) -> Vec<f64> {
+fn heights(
+    size: Size,
+    placed: &[(Point, Size)],
+    (others, bands): (&[Line], &Bands),
+    spacing: &Spacing,
+) -> Vec<f64> {
     let half = size.height / 2.0;
     let mut ys = Vec::new();
     for (other, other_size) in placed {
-        let reach = f64::midpoint(size.height, other_size.height) + LABEL_SPACE;
+        let reach = f64::midpoint(size.height, other_size.height) + spacing.label_space;
         ys.extend([other.y - reach, other.y + reach]);
     }
+    let clear = spacing.label_clear;
     for &(top, bottom) in bands.borders.iter().chain(&bands.others).chain(&bands.cut) {
-        ys.extend([top - half - LABEL_CLEAR, bottom + half + LABEL_CLEAR]);
+        ys.extend([top - half - clear, bottom + half + clear]);
     }
-    let reach = half + LINE_SPACE;
+    let reach = half + spacing.line_space;
     for line in others {
         let (top, bottom) = if line.level {
             (line.at, line.at)
@@ -1113,7 +1127,13 @@ fn heights(size: Size, placed: &[(Point, Size)], others: &[Line], bands: &Bands)
 /// The distances from the middle of the corridor where a label of `size`
 /// stands just left or right of a placed label or of a line that ends in
 /// the corridor, and past all of them on each side.
-fn places_across(size: Size, placed: &[(Point, Size)], others: &[Line]) -> Vec<f64> {
+fn places_across(
+    size: Size,
+    placed: &[(Point, Size)],
+    others: &[Line],
+    spacing: &Spacing,
+) -> Vec<f64> {
+    let (label_space, line_space) = (spacing.label_space, spacing.line_space);
     let ends = others.iter().flat_map(|line| {
         if line.level {
             [line.low, line.high]
@@ -1125,20 +1145,20 @@ fn places_across(size: Size, placed: &[(Point, Size)], others: &[Line]) -> Vec<f
     let half = size.width / 2.0;
     let rightmost = placed
         .iter()
-        .map(|(other, other_size)| other.x + other_size.width / 2.0 + LABEL_SPACE)
-        .chain(ends.iter().map(|end| end + LINE_SPACE))
+        .map(|(other, other_size)| other.x + other_size.width / 2.0 + label_space)
+        .chain(ends.iter().map(|end| end + line_space))
         .fold(f64::NEG_INFINITY, f64::max);
     let leftmost = placed
         .iter()
-        .map(|(other, other_size)| other.x - other_size.width / 2.0 - LABEL_SPACE)
-        .chain(ends.iter().map(|end| end - LINE_SPACE))
+        .map(|(other, other_size)| other.x - other_size.width / 2.0 - label_space)
+        .chain(ends.iter().map(|end| end - line_space))
         .fold(f64::INFINITY, f64::min);
     let mut xs = vec![rightmost + half, leftmost - half];
     for (other, other_size) in placed {
-        let reach = f64::midpoint(size.width, other_size.width) + LABEL_SPACE;
+        let reach = f64::midpoint(size.width, other_size.width) + label_space;
         xs.extend([other.x - reach, other.x + reach]);
     }
-    let reach = half + LINE_SPACE;
+    let reach = half + line_space;
     xs.extend(ends.iter().flat_map(|end| [end - reach, end + reach]));
     xs
 }
@@ -1182,10 +1202,15 @@ fn trunks(
 /// that arrives at the height where `first` leaves its item. If `second`
 /// stood first, that step would lie on the line of `first`, and the picture
 /// would show a link from the item of `first` to the end of the step.
-fn before(first: &Trunk, second: &Trunk, into: &[f64], free: &[bool]) -> Option<usize> {
+fn before(
+    first: &Trunk,
+    second: &Trunk,
+    (into, free): (&[f64], &[bool]),
+    close: f64,
+) -> Option<usize> {
     #[cfg(test)]
     tests::count_comparison();
-    let on_line = |&step: &usize| !free[step] && (into[step] - first.y).abs() < CLOSE;
+    let on_line = |&step: &usize| !free[step] && (into[step] - first.y).abs() < close;
     second.steps.iter().copied().find(on_line)
 }
 
@@ -1231,8 +1256,8 @@ fn untie(
                 while let Some(step) = before(
                     &self.trunks[first],
                     &self.trunks[second],
-                    self.into,
-                    self.free,
+                    (self.into, self.free),
+                    self.net.spacing.close,
                 ) {
                     match self.state[second] {
                         State::Open => self.release(step),
@@ -1250,7 +1275,8 @@ fn untie(
         fn release(&mut self, step: usize) {
             self.free[step] = true;
             let trunks = &self.trunks;
-            let clear = |y: &f64| trunks.iter().all(|trunk| (trunk.y - y).abs() >= CLOSE);
+            let close = self.net.spacing.close;
+            let clear = |y: &f64| trunks.iter().all(|trunk| (trunk.y - y).abs() >= close);
             if let Some(y) = shift(self.net, step, self.from[step], self.into[step], clear) {
                 self.into[step] = y;
             }
@@ -1287,18 +1313,29 @@ fn shift(
     let item = &net.items[net.steps[step].1];
     // An arrival stays inside its box, and a bend stays clear of the bend
     // beside it.
+    let gap = net.spacing.bend_gap;
     let (unit, reach) = match item.kind {
-        Kind::Node => (BEND_GAP / 2.0, item.height / 2.0 - CLOSE),
-        Kind::Bend | Kind::Marker => (BEND_GAP / 2.0 - 1.0, BEND_GAP / 2.0 - 1.0),
+        Kind::Node => (gap / 2.0, item.height / 2.0 - net.spacing.close),
+        Kind::Bend | Kind::Marker => (gap / 2.0 - 1.0, gap / 2.0 - 1.0),
     };
-    // The side that the step comes from is the first choice.
+    if unit <= 0.0 {
+        return None;
+    }
+    // The side that the step comes from is the first choice, and a nearer
+    // height comes before a farther one. A label on a grid of cells is wide
+    // along the rank, so the clear height can be many units away.
     let side = if from < into { -1.0 } else { 1.0 };
-    [1.0, -1.0, 2.0, -2.0]
-        .iter()
-        .map(|times| times * side * unit)
-        .filter(|by| by.abs() <= reach)
-        .map(|by| into + by)
-        .find(clear)
+    let mut times = 1.0;
+    while times * unit <= reach {
+        for by in [times, -times] {
+            let y = into + by * side * unit;
+            if clear(&y) {
+                return Some(y);
+            }
+        }
+        times += 1.0;
+    }
+    None
 }
 
 /// The track of each trunk, counted from the rank that the trunks leave.
@@ -1314,10 +1351,11 @@ fn shift(
 /// lanes cross the same lines as one line would.
 fn tracks(
     trunks: &[Trunk],
-    into: &[f64],
-    free: &[bool],
+    (into, free): (&[f64], &[bool]),
     glued: &[(usize, usize, bool)],
+    spacing: &Spacing,
 ) -> Vec<usize> {
+    let (gap, close) = (spacing.bend_gap, spacing.close);
     let within = |y: f64, trunk: &Trunk| trunk.top < y && y < trunk.bottom;
     // The crossings of two trunks when `left` has the lower track: the line
     // from the item of `right` crosses `left`, and each line from `left` to
@@ -1326,9 +1364,9 @@ fn tracks(
         let ends = left.steps.iter().filter(|&&step| within(into[step], right));
         usize::from(within(right.y, left)) + ends.count()
     };
-    let beside = |a: &Trunk, b: &Trunk| a.top - BEND_GAP < b.bottom && b.top - BEND_GAP < a.bottom;
+    let beside = |a: &Trunk, b: &Trunk| a.top - gap < b.bottom && b.top - gap < a.bottom;
     let holds = |other: usize, trunk: usize| {
-        usize::from(before(&trunks[other], &trunks[trunk], into, free).is_some())
+        usize::from(before(&trunks[other], &trunks[trunk], (into, free), close).is_some())
     };
     // The crossings that `trunk` adds when it stands before `other`, less
     // those it saves. Counts are whole numbers, so the sums are exact.
@@ -1347,8 +1385,8 @@ fn tracks(
         (0..count)
             .filter(|&other| other != lane && other != partner)
             .all(|other| {
-                before(&trunks[other], &trunks[lane], into, free).is_none()
-                    && before(&trunks[lane], &trunks[other], into, free).is_none()
+                before(&trunks[other], &trunks[lane], (into, free), close).is_none()
+                    && before(&trunks[lane], &trunks[other], (into, free), close).is_none()
             })
     };
     let mut beside_of: Vec<Option<(usize, bool)>> = vec![None; count];
@@ -1398,7 +1436,7 @@ fn tracks(
         improved = false;
         for at in 1..row.len() {
             let (left, right) = (&trunks[row[at - 1]], &trunks[row[at]]);
-            if before(left, right, into, free).is_none()
+            if before(left, right, (into, free), close).is_none()
                 && crossings(right, left) < crossings(left, right)
             {
                 row.swap(at - 1, at);
@@ -1472,7 +1510,7 @@ mod tests {
         let model = lower(&parse(&source).tree);
         let bound = lens::bind(&model, &FLOW, Style { size: 14.0 });
         COMPARISONS.with(|comparisons| comparisons.set(0));
-        let picture = crate::layout::layout(&bound.graph, None);
+        let picture = crate::layout::layout(&bound.graph, &crate::layout::Options::PIXELS, None);
         assert_eq!(picture.nodes.len(), 2 * count);
         COMPARISONS.with(Cell::get)
     }

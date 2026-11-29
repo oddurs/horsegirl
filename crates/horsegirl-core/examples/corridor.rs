@@ -11,7 +11,7 @@
 use std::fmt::Write as _;
 use std::time::Instant;
 
-use horsegirl_core::layout::layout;
+use horsegirl_core::layout::{Options, layout};
 use horsegirl_core::lens::{FLOW, bind};
 use horsegirl_core::model::lower;
 use horsegirl_core::syntax::parse;
@@ -35,7 +35,7 @@ fn main() {
     let model = lower(&parse(&source).tree);
     let bound = bind(&model, &FLOW, Style { size: 14.0 });
     let start = Instant::now();
-    let picture = layout(&bound.graph, None);
+    let picture = layout(&bound.graph, &Options::PIXELS, None);
     let took = start.elapsed();
     println!(
         "{shape} n = {count}: layout of {} nodes took {:.3} s",

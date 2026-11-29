@@ -14,10 +14,7 @@
 
 use std::fmt::Write as _;
 
-use horsegirl_core::layout::{
-    End, GROUP_PAD, GROUP_TITLE, Graph, Group, LABEL_CLEAR, Layout, NODE_GAP, Node, Pin, RANK_GAP,
-    layout,
-};
+use horsegirl_core::layout::{End, Graph, Group, Layout, Node, Options, Pin, Spacing};
 use horsegirl_core::lens;
 use horsegirl_core::model::{Link, Model, Thing, lower};
 use horsegirl_core::overlap::{self, Kind, overlaps};
@@ -26,6 +23,14 @@ use horsegirl_core::syntax::parse;
 use horsegirl_core::text::{Style, measure};
 
 const STYLE: Style = Style { size: 14.0 };
+
+/// The spacings of the SVG picture.
+const PX: Spacing = Spacing::PIXELS;
+
+/// The layout of the SVG picture.
+fn layout(graph: &Graph, seed: Option<&Layout>) -> Layout {
+    horsegirl_core::layout::layout(graph, &Options::PIXELS, seed)
+}
 
 const POSITIONS: &str = include_str!("layout.positions");
 
@@ -250,7 +255,7 @@ fn around(graph: &Graph, group: Option<usize>) -> Vec<usize> {
 /// A sum of gaps and sizes can lose its last bit, so a gap may be short by a
 /// millionth of a pixel.
 fn faults(graph: &Graph, picture: &Layout) -> Vec<String> {
-    let near = NODE_GAP - 1e-6;
+    let near = PX.node_gap - 1e-6;
     let mut faults = Vec::new();
     for (i, a) in picture.nodes.iter().enumerate() {
         for (j, b) in picture.nodes.iter().enumerate().skip(i + 1) {
@@ -397,7 +402,7 @@ fn the_reference_flow_places_nine_things_in_ranks_that_follow_the_links() {
         let (a, b) = (&flow.nodes[from], &flow.nodes[to]);
         assert!(picture.ranks[from] < picture.ranks[to], "{a} -> {b}");
         let (a_box, b_box) = (&picture.nodes[from], &picture.nodes[to]);
-        assert!(a_box.x + a_box.width + RANK_GAP <= b_box.x, "{a} -> {b}");
+        assert!(a_box.x + a_box.width + PX.rank_gap <= b_box.x, "{a} -> {b}");
     }
     let ranks: Vec<(&str, usize)> = flow
         .nodes
@@ -579,7 +584,7 @@ fn a_group_box_is_as_wide_as_its_name_plus_the_pad_on_each_side() {
     let picture = layout(&graph, None);
     let group = picture.groups[0].unwrap();
     assert!(
-        group.width >= width + 2.0 * GROUP_PAD,
+        group.width >= width + 2.0 * PX.group_pad,
         "the box is {} wide, the name {width}",
         group.width
     );
@@ -635,7 +640,7 @@ fn a_wide_name_of_an_inner_group_widens_the_group_around_it() {
     };
     let picture = layout(&graph, None);
     let (outer, inner) = (picture.groups[0].unwrap(), picture.groups[1].unwrap());
-    assert!(inner.width >= 300.0 + 2.0 * GROUP_PAD);
+    assert!(inner.width >= 300.0 + 2.0 * PX.group_pad);
     assert!(holds(&outer, &inner));
 }
 
@@ -970,9 +975,9 @@ fn a_label_on_a_line_that_leaves_a_group_is_off_the_border_of_the_group() {
         let (label, group) = (picture.labels[0].unwrap(), picture.groups[0].unwrap());
         let half = flow.graph.labels[0].unwrap().height / 2.0;
         let above = group.y - (label.y + half);
-        let under = label.y - half - (group.y + GROUP_TITLE);
+        let under = label.y - half - (group.y + PX.group_title);
         assert!(
-            (above - LABEL_CLEAR).abs() < 1e-6 || (under - LABEL_CLEAR).abs() < 1e-6,
+            (above - PX.label_clear).abs() < 1e-6 || (under - PX.label_clear).abs() < 1e-6,
             "{name}: {above} above the border, {under} under the name"
         );
         let path = &picture.paths[0];
@@ -1196,7 +1201,7 @@ fn a_label_wider_than_the_rank_gap_widens_the_gap() {
     let picture = layout(&flow.graph, None);
     let [a, b, c] = [picture.nodes[0], picture.nodes[1], picture.nodes[2]];
     assert!(b.x - (a.x + a.width) > measure(text, STYLE).width);
-    assert_eq!(c.x - (b.x + b.width), RANK_GAP);
+    assert_eq!(c.x - (b.x + b.width), PX.rank_gap);
     let collisions = collisions(&flow, &picture, &[]);
     assert!(collisions.is_empty(), "{collisions:#?}");
 }
@@ -1254,12 +1259,12 @@ fn a_link_without_a_label_keeps_the_rank_gap() {
         let flow = flow(source);
         let picture = layout(&flow.graph, None);
         let [_, b, c] = [picture.nodes[0], picture.nodes[1], picture.nodes[2]];
-        assert_eq!(c.x - (b.x + b.width), RANK_GAP, "{source:?}");
+        assert_eq!(c.x - (b.x + b.width), PX.rank_gap, "{source:?}");
     }
     let flow = flow("a -> b\nb -> c\na -> c\n");
     let picture = layout(&flow.graph, None);
     let [a, b] = [picture.nodes[0], picture.nodes[1]];
-    assert_eq!(b.x - (a.x + a.width), RANK_GAP);
+    assert_eq!(b.x - (a.x + a.width), PX.rank_gap);
 }
 
 // The smallest input from the review of SPIKE-18. The prototype put the
