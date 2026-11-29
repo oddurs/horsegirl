@@ -71,3 +71,7 @@ Fix round 1. Rebased onto origin/main adfaa7f. The card is the same as in the ru
 ## 2026-11-29
 
 Proposal for the owner: criterion 5 cannot be met reliably as written, because one run of the same card moves by one task between runs (main adfaa7f gave 99 after one fix; v0.1 gave 100). cairn propose takes only fields, so the proposal is here: change criterion 5 to 'A benchmark run is in bench/runs, and its scores are not lower than a run of main on the same day, or no failure in it touches the changed syntax.' Item 0091 owns a threshold for the gate.
+
+## 2026-11-29
+
+Fix round 1, second rebase onto 06ce86b: #108 took E0011 for a Mermaid label that cannot move. The story codes move up by one: a story inside a story or inside braces is now E0012, and two stories with one name is now E0013. W0012 is unchanged. The catalogue, check.rs, the tests, docs/diagnostics.md, docs/reference.md and CHANGELOG.md use the new codes; cargo test -p horsegirl-core passed.

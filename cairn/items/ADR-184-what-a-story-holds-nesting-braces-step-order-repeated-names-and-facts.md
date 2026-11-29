@@ -6,7 +6,7 @@ type: decision
 status: done
 milestone: v0.2
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-29
 closed_at: 2026-11-28
 priority: p0
 risk: medium
@@ -64,3 +64,7 @@ A benchmark run shows that agents write one of these forms often.
 ## Result
 
 A story is a flat list of links at the top level. A nested story or a story in group braces is E0011; two stories with one name is E0012; a fact in a story is W0012 and stays a fact. A list expands left to right, sources outside, targets inside. The card gains one line in 0055: "A story holds links only, at the top level."
+
+## 2026-11-29
+
+The codes that this decision names moved when 0055 landed after #108, which took E0011: a nested story is E0012, and two stories with one name is E0013. The rules are unchanged.
