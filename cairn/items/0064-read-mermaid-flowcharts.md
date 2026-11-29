@@ -3,16 +3,16 @@ id: 64
 uid: 01e42e8b-e19c-44b9-8546-ff78ae83c181
 title: Read Mermaid flowcharts
 type: feature
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-29
 depends_on:
 - 37
 - 55
 - 119
 created: 2026-11-25
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p0
 risk: high
 surface: cli
@@ -78,3 +78,11 @@ Round 3: scripts/task check exited 0 (nextest 540 tests passed). convert of grap
 ## 2026-11-29
 
 Round 4: rebased on main 5d6b84e (kept the mermaid and query modules and commands). Fixed decode() for HTML numeric references (&#38;, &#x26;, &#91; now give &, &, [) and bare() refusing U+FEFF; both new tests fail without the fix. corpus/horse/0167.horse regenerated (Dataset[T]). scripts/task check exit 0: 561 passed, 1 skipped. Corpus example: 229 of 239 (baseline 229). Open minors filed as BUG-220 (reader inputs) and BUG-221 (hard link past -o).
+
+## Result
+
+horsegirl convert reads graph and flowchart files into horsegirl with a Rust port of the measure.py line parser and no new dependency. Two nodes that share a label stay two things. corpus/convert.py is gone; the corpus count reads the output of convert.
+
+## 2026-11-29
+
+Closed by the owner, 2026-11-29: criterion 4 holds on main, where BASELINE is 229, above 225.

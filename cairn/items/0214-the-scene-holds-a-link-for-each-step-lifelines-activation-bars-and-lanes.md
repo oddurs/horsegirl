@@ -3,7 +3,7 @@ id: 214
 uid: f59577dc-9e12-4018-aaf7-134e376a06cc
 title: The scene holds a link for each step, lifelines, activation bars and lanes
 type: feature
-status: backlog
+status: planned
 milestone: v0.2
 depends_on:
 - 31
@@ -11,8 +11,8 @@ depends_on:
 - 186
 created: 2026-11-29
 updated: 2026-11-29
-priority: p2
-risk: low
+priority: p0
+risk: high
 surface: svg
 effort: m
 area: render
@@ -47,3 +47,11 @@ It changes the SVG contract and the overlap rules that every lens is held to
 ## 2026-11-29
 
 From SPIKE-186 review round 4: in the prototype a loop label sits exactly LABEL_CUT right of its loop, so its box grown by LABEL_CUT touches the loop and meets it only within the 0.01 SLACK. Criterion 6 holds only when the detector compares inclusively (a touch is a meet). Write the test of criterion 6 at exactly LABEL_CUT.
+
+## Accepted risk: high (Oddur Sigurdsson, 2026-11-29)
+
+Proposed by Oddur Sigurdsson on 2026-11-29.
+
+## Accepted priority: p0 (Oddur Sigurdsson, 2026-11-29)
+
+Proposed by Oddur Sigurdsson on 2026-11-29.

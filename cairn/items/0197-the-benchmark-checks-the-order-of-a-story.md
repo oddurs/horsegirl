@@ -3,7 +3,7 @@ id: 197
 uid: 10d9eb20-3b9f-479f-9884-8e81eeef0ad3
 title: The benchmark checks the order of a story
 type: feature
-status: backlog
+status: planned
 milestone: v0.2
 depends_on:
 - 55
