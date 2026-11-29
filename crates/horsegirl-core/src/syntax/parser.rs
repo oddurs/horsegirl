@@ -597,7 +597,10 @@ impl<'s> Parser<'s> {
                 let foreign = foreign(self.tokens[at].text);
                 // `A -- yes --> B` reads as a link from a thing named
                 // `A -- yes`. The fix moves the text to a label.
-                let dashed = if mermaid && foreign.is_none() {
+                // A two-way arrow copies the names as written into two links,
+                // so it keeps the old warning with no label moved.
+                let movable = mermaid && foreign != Some(Foreign::TwoWay);
+                let dashed = if movable {
                     entries
                         .last()
                         .and_then(|entry| self.dashed_label(entry.start, at))
@@ -739,7 +742,7 @@ impl<'s> Parser<'s> {
             .unwrap_or(0)
     }
 
-    /// For the names `A -- yes` before a Mermaid arrow: the span to remove, from
+    /// For the names `A -- yes` or `A == yes` before a Mermaid arrow: the span to remove, from
     /// the end of `A` to the end of `yes`, and the label text as the canonical
     /// form writes it. `start` is the first token of the last name and `arrow`
     /// the token of the arrow. A name in quotes gives none.
@@ -756,7 +759,7 @@ impl<'s> Parser<'s> {
         }
         let dashes = words
             .iter()
-            .position(|&index| self.tokens[index].text == "--")?;
+            .position(|&index| matches!(self.tokens[index].text, "--" | "=="))?;
         if dashes == 0 || dashes + 1 == words.len() {
             return None;
         }
@@ -794,9 +797,14 @@ impl<'s> Parser<'s> {
     ) -> Option<Diagnostic> {
         let name = entries.first()?.start;
         let dashes = (name..arrow).any(|index| {
-            self.kind_at(index) == Some(TokenKind::Word) && self.tokens[index].text == "--"
+            self.kind_at(index) == Some(TokenKind::Word)
+                && matches!(self.tokens[index].text, "--" | "==")
         });
-        if self.tokens[arrow].text == "->" || !dashes || (found && !colon) {
+        if self.tokens[arrow].text == "->"
+            || foreign(self.tokens[arrow].text) == Some(Foreign::TwoWay)
+            || !dashes
+            || (found && !colon)
+        {
             return None;
         }
         let start = self.span_at(name).start;

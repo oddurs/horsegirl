@@ -965,6 +965,38 @@ fn the_formatter_keeps_an_arrow_with_no_form() {
 }
 
 #[test]
+fn a_mermaid_text_on_a_link_with_a_foreign_arrow_moves_to_the_label() {
+    // The line has one label and no comma, so it is no E0011. The things are
+    // `A` and `B`, and the label is the text between the marks.
+    for source in [
+        "A -- yes --- B\n",
+        "A -- yes --x B\n",
+        "A -- yes --o B\n",
+        "A == yes ==> B\n",
+    ] {
+        let found = codes(&check(source));
+        assert!(!found.contains(&"E0011"), "{source:?}: {found:?}");
+        assert!(found.contains(&"W0112"), "{source:?}: {found:?}");
+    }
+    // The safe fix moves the text, and the things are `A` and `B`.
+    for source in ["A -- yes --- B\n", "A -- yes --x B\n", "A -- yes --o B\n"] {
+        let fixed = fix_all(source);
+        let model = lower(&parse(&fixed.text).tree);
+        let names: Vec<&str> = model.things.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names, ["A", "B"], "{source:?} became {:?}", fixed.text);
+        assert_eq!(model.links[0].labels, ["yes"], "{source:?}");
+    }
+    // The suggested fix of a thick arrow writes the link and keeps the label.
+    let source = "A == yes ==> B\n";
+    let (warning, _) = foreign(source);
+    let fix = warning.fix.expect("the warning suggests a fix");
+    assert_eq!(fix.apply(source), "A -> B: yes\n");
+    // A second label or a comma still cannot move.
+    let found = codes(&check("A -- yes, no --- B\n"));
+    assert!(found.contains(&"E0011"), "{found:?}");
+}
+
+#[test]
 fn a_foreign_arrow_word_with_no_name_before_it_stays_a_name() {
     for source in ["---\n", "A -> ---\n", "--- \n", "~~~\n"] {
         let found = codes(&check(source));

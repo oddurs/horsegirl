@@ -42,3 +42,7 @@ From the review of BUG-193: `A -.->|yes| B` gets no diagnostic on main and names
 ## 2026-11-29
 
 Criterion 1: test a_mermaid_arrow_with_no_form_gives_w0112_and_no_lone_thing in crates/horsegirl-core/tests/check.rs runs <->, <-->, -.->, -..->, ==>, ===>, ---, ----, --x, --o and ~~~ and gets exactly [W0112] (no W0107), 2 things, 1 link. Criterion 2: a_cross_arrow_is_not_the_cross_rule: 'A --x B' lowers to 1 link and 0 rules beside 'C -x D' with 1 rule. Criterion 3: docs/diagnostics.md table is generated and the catalogue test passes. Pipe label for -.-> and ==> moves to a label: test a_dotted_or_thick_arrow_gets_a_suggested_fix_that_writes_the_arrow. scripts/task check exit 0. W0112 sits after W0111 in codes.rs, as the catalogue sorts.
+
+## 2026-11-29
+
+Round 2: A -- yes --- B, --x, --o and A == yes ==> B now move the label as N0101 does; no E0011. scripts/task check passed; test a_mermaid_text_on_a_link_with_a_foreign_arrow_moves_to_the_label added.
