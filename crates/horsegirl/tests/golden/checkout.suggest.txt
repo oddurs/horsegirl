@@ -1,0 +1,6 @@
+flow: drawn. What depends on what.
+sequence: not drawn by this version. Who calls whom, in what order.
+lanes: not drawn by this version. Who does each step of a story.
+matrix: not drawn by this version. Which thing links to which.
+rings: not drawn by this version. What lies within n links of a thing.
+seams: not drawn by this version. Where links cross from one owner to another.

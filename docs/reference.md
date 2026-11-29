@@ -387,6 +387,32 @@ Drawn size: 568.58 by 96 pixels.
 the `show` lines. `picture` names the lens of the picture, and
 `deepest_path`, `busiest` and `handoffs` hold the names.
 
+### suggest
+
+`horsegirl suggest [--json] [FILE]` prints one line for each lens of the
+language card. The line says whether `show <lens>` draws from the facts of the
+file. If it does not, the line names the missing facts and what to add. A lens
+that this version does not draw says so. The command reads the facts that
+parse, so it works on a file that is not finished. It exits 0.
+
+```horsegirl
+Web app -> API gateway
+API gateway -> Postgres
+```
+
+```text
+$ horsegirl suggest shop.horse
+flow: drawn. What depends on what.
+sequence: needs a story. Add one with `story <name> { ... }`. Who calls whom, in what order.
+lanes: needs a story. Add one with `story <name> { ... }`. Who does each step of a story.
+matrix: not drawn by this version. Which thing links to which.
+rings: not drawn by this version. What lies within n links of a thing.
+seams: not drawn by this version. Where links cross from one owner to another.
+```
+
+`--json` prints one JSON object on one line for each lens. `state` is `drawn`,
+`missing` or `not-drawn`, and `missing` lists the facts to add.
+
 ### theme
 
 `horsegirl theme check THEME` measures a theme in light and in dark mode. Text

@@ -1,0 +1,13 @@
+File
+  Link
+    Names
+      Name "Web app"
+    Arrow "->"
+    Names
+      Name "API gateway"
+  Link
+    Names
+      Name "API gateway"
+    Arrow "->"
+    Names
+      Name "Postgres"
