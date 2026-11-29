@@ -29,7 +29,14 @@ fn corpus() -> Vec<PathBuf> {
 }
 
 /// The SVG with its `style` element taken out: every shape and its place.
+/// The marker id holds a hash of the style, so it is set to one name.
 fn shapes(svg: &str) -> String {
+    let id = svg
+        .split_once("<marker id=\"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .expect("the picture has a marker")
+        .0;
+    let svg = svg.replace(id, "hg-head");
     let start = svg.find("<style>").expect("the picture has a style");
     let end = svg.find("</style>").expect("the style ends") + "</style>".len();
     format!("{}{}", &svg[..start], &svg[end..])

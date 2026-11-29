@@ -95,11 +95,13 @@ pub fn draw_with(scene: &Scene, title: &str, theme: &Theme, margin: f64) -> Stri
     writeln!(out, "<title>{}</title>", escape(title)).expect("a String takes any write");
     let desc = escape(&describe::describe(scene).text());
     writeln!(out, "<desc>{desc}</desc>").expect("a String takes any write");
-    writeln!(out, "<style>\n{}</style>", style(theme)).expect("a String takes any write");
+    let css = style(theme);
+    writeln!(out, "<style>\n{css}</style>").expect("a String takes any write");
+    let head = head_id(&format!("{title}\n{margin}\n{css}\n{scene:?}"));
     let (n, half) = (number(HEAD_LENGTH), number(HEAD_LENGTH / 2.0));
     writeln!(
         out,
-        "<defs>\n<marker id=\"hg-head\" viewBox=\"0 0 {n} {n}\" refX=\"{n}\" refY=\"{half}\" \
+        "<defs>\n<marker id=\"{head}\" viewBox=\"0 0 {n} {n}\" refX=\"{n}\" refY=\"{half}\" \
          markerWidth=\"{n}\" markerHeight=\"{n}\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\
          <path class=\"head\" d=\"M0,0 L{n},{half} L0,{n} z\"/></marker>\n</defs>"
     )
@@ -121,10 +123,29 @@ pub fn draw_with(scene: &Scene, title: &str, theme: &Theme, margin: f64) -> Stri
     let colour = scene.colour.as_deref();
     let by_ends = overlap::parts_by_ends(scene.shapes.iter().filter(|s| s.role == Role::Link));
     for shape in &scene.shapes {
-        out.push_str(&element(scene, shape, style, (colour, &owners), &by_ends));
+        out.push_str(&element(
+            scene,
+            shape,
+            style,
+            (colour, &owners),
+            &by_ends,
+            &head,
+        ));
     }
     out.push_str("</svg>\n");
     out
+}
+
+/// The id of the arrow head marker of one picture. An id is unique to an HTML
+/// document, not to an SVG, so two pictures inline on one page need two ids or
+/// the second draws the marker of the first. The id is a hash of what makes the
+/// picture (FNV-1a, 64 bits), so the same input gives the same bytes and two
+/// different pictures, such as one scene in two themes, give two ids.
+fn head_id(content: &str) -> String {
+    let hash = content.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+    });
+    format!("hg-head-{hash:016x}")
 }
 
 fn element(
@@ -133,6 +154,7 @@ fn element(
     style: Style,
     (colour, owners): (Option<&str>, &[&str]),
     by_ends: &BTreeMap<&[String], Vec<(Point, Point)>>,
+    head: &str,
 ) -> String {
     let class = class(shape, colour, owners);
     let r = shape.rect;
@@ -176,7 +198,7 @@ fn element(
                     .expect("a String takes any write");
                 }
             }
-            format!("<path class=\"{class}\" d=\"{d}\" marker-end=\"url(#hg-head)\"/>\n")
+            format!("<path class=\"{class}\" d=\"{d}\" marker-end=\"url(#{head})\"/>\n")
         }
         // The baseline comes from the measured face, not from
         // `dominant-baseline`, which renderers treat differently.

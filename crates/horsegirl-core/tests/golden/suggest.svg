@@ -19,11 +19,11 @@ Drawn size: 401.63 by 36 pixels.
 .horsegirl .thing.slot-3{fill:var(--hg-c3,light-dark(#FAEFD6,#3A2F17));stroke:var(--hg-s3,light-dark(#A8621B,#E3A75C))}
 </style>
 <defs>
-<marker id="hg-head" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="head" d="M0,0 L8,4 L0,8 z"/></marker>
+<marker id="hg-head-adb587a9ad5af00a" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="head" d="M0,0 L8,4 L0,8 z"/></marker>
 </defs>
 <rect class="page" x="-16" y="-16" width="433.63" height="68"/>
-<path class="link" d="M83.78,18 L147.78,18" marker-end="url(#hg-head)"/>
-<path class="link" d="M254.38,18 L318.38,18" marker-end="url(#hg-head)"/>
+<path class="link" d="M83.78,18 L147.78,18" marker-end="url(#hg-head-adb587a9ad5af00a)"/>
+<path class="link" d="M254.38,18 L318.38,18" marker-end="url(#hg-head-adb587a9ad5af00a)"/>
 <rect class="thing" x="0" y="0" width="83.78" height="36" rx="4"/>
 <rect class="thing" x="147.78" y="0" width="106.6" height="36" rx="4"/>
 <rect class="thing" x="318.38" y="0" width="83.25" height="36" rx="4"/>
