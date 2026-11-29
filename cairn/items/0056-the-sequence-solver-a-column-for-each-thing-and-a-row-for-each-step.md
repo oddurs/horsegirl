@@ -41,5 +41,6 @@ The scene gains roles in 0214, so the surface is `svg`.
 - [ ] The checkout story, drawn through the solver, gives `overlap::overlaps(&scene) == []` with the rules of 0214. A test in `crates/horsegirl-core/tests/lens.rs` holds this.
 - [ ] The checkout story has its columns in the order Web app, API gateway, Payments, Postgres, Orders, Notify, Events, Email provider, and no step label lies across a lifeline. The same test file holds this.
 - [ ] `spikes/scene-for-stories/stories/sign-in.horse`, copied to a test fixture, gives 5 replies and the bars Auth 1-7, Users db 2-3, Sessions 5-6, Auth 8-11 and Sessions 9-10, as steps from 1. A test holds this.
-- [ ] A step from a thing to itself gives a loop of four points to the right of the lifeline, and the next column leaves room for its label. A test holds this.
+- [ ] A step from a thing to itself gives a loop of four points to the right of the lifeline, its label starts `LABEL_CUT` right of the loop, and the next column leaves room for the label. A test holds this.
+- [ ] The sign-in fixture of criterion 3, drawn through the solver, gives `overlap::overlaps(&scene) == []` with the rules of 0214. The same test file holds this.
 - [ ] Two runs give the same positions, natively and under `scripts/task test:core`.

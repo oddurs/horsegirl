@@ -40,13 +40,13 @@ The prototype is `spikes/scene-for-stories/` (README there). `cargo run` draws t
 | --- | --- | --- | --- |
 | [checkout-sequence](../../spikes/scene-for-stories/pictures/checkout-sequence.svg) | 894.28 x 298.48 | 7 | LabelOffLink 7 |
 | [checkout-lanes](../../spikes/scene-for-stories/pictures/checkout-lanes.svg) | 1353.08 x 496 | 7 | LinkThroughGroup 3 |
-| [sign-in-sequence](../../spikes/scene-for-stories/pictures/sign-in-sequence.svg) | 511.44 x 445.05 | 11, 5 of them replies | LabelOffLink 11 |
+| [sign-in-sequence](../../spikes/scene-for-stories/pictures/sign-in-sequence.svg) | 502.44 x 445.05 | 11, 5 of them replies | LabelOffLink 11 |
 | [sign-in-lanes](../../spikes/scene-for-stories/pictures/sign-in-lanes.svg) | 1857.35 x 288 | 11 | none |
 | [sign-in-lanes-per-thing](../../spikes/scene-for-stories/pictures/sign-in-lanes-per-thing.svg) (rejected) | 1195.69 x 288 | 11 | LabelOnSharedLine 13 |
 
 Every collision that remains is a rule to change, not a fault of the picture. I looked at each SVG with webshot.
 
-- `LabelOffLink`: a sequence puts each label above its arrow, as every sequence notation does. The rule changes: a label is on its link when its box, grown by `LABEL_CUT`, meets the link. A flow label is centred on its line, so the flow keeps passing.
+- `LabelOffLink`: a sequence puts each label above its arrow, as every sequence notation does. The rule changes: a label is on its link when its box, grown by `LABEL_CUT`, meets the link. A flow label is centred on its line, so the flow keeps passing. A loop label sits `LABEL_CUT` right of its loop, as a level label sits `LABEL_CUT` above its arrow, so the one rule holds both. The prototype applies this rule to each picture, and it finds no label off its link in any of the six.
 - `LinkThroughGroup`: in checkout lanes, `6. publish` passes through Commerce and `7. send` passes through Commerce and Growth. A handoff between two lanes that are not neighbours must cross the lanes between them. A link through a lane is no collision.
 - One box for each thing fails on a story with replies. In sign-in, Auth and Sessions talk four times, so four steps share the lines between two boxes, and 13 labels sit on a shared line. A step back to the left also reads against `x: step`. With one box for each step, every step runs to the right, and the same story has no collision. On checkout, where no thing is reached twice, the two pictures are the same. The cost is width: it grows with the steps, as the height of a sequence does.
 - The three phases needed three guards for lanes, all in `build.rs`: `group_keys` returns the order of the lanes, `untangle` does not run (it moves a group past a neighbour), and `keep_out` does not run (it moves lanes so that a handoff misses a middle lane, which put External at the top of checkout before the guard). Every lane spans every rank, so each band is as wide as the picture. A handoff label lands in the gap between two bands, off every border, with no change to `route`.
@@ -110,7 +110,7 @@ For the layered layout: `Graph` gains `pin: Option<Pin>`, with `Pin { ranks: Vec
 
 #### The rules the lenses take from this
 
-- Sequence: a column for each thing of the story, in model order. A row for each step. A step `B -> A` answers the open call on top of the stack when that call is `A -> B`; the call and its reply give an activation bar on `B`, one bar width deeper for each bar of `B` that holds it. A step from a thing to itself is a loop to the right and no call.
+- Sequence: a column for each thing of the story, in model order. A row for each step. A step `B -> A` answers the open call on top of the stack when that call is `A -> B`; the call and its reply give an activation bar on `B`, one bar width deeper for each bar of `B` that holds it. A step from a thing to itself is a loop to the right and no call. Its label starts `LABEL_CUT` right of the loop.
 - Lanes: a lane for each owner, in the order the story first meets it; `no owner` for a thing without one (W0221). Rank 0 holds the source of the first step. Step `k`, counted from 1, runs from the latest box of its source to a new box of its target in rank `k`; a source with no box yet gets one in rank `k - 1`. Each step label starts with its number, `1. POST /checkout`, because a reader follows the numbers across lanes.
 
 #### What the answer leaves open
@@ -150,3 +150,7 @@ Criteria 1-4 ticked: the Answer states two solvers with the measurements table; 
 ## Result
 
 Two solvers. Sequence is its own column solver with rows, replies and activation bars. Lanes is the layered layout with pinned ranks and lanes, one box for each step. The scene gains Lifeline, Activation and Lane roles, Shape::step and six Placement fields (0214).
+
+## 2026-11-29
+
+Review round 1: the loop label sat LABEL_PAD (12) right of its loop, so the LabelOffLink rule of the Answer still found it off its link (sign-in step 4). The prototype now puts it LABEL_CUT right of the loop, and main.rs applies the 0214 rule to each picture. cargo run printed 'labels off their link under the 0214 rule 0' for all six pictures; with the old LABEL_PAD placement it printed 1 for sign-in-sequence. sign-in-sequence is now 502.44 x 445.05. md5sum -c after a second run: all six SVG files OK. sign-in-sequence looked at with webshot.

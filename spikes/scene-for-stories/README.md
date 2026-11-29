@@ -31,17 +31,19 @@ runs through some labels in the `lanes-per-thing` pictures. The crate's backend 
 The crate's overlap detector reads each picture through `scene::to_core`. A lane becomes a
 group. A lifeline and an activation bar are left out, because the crate has no role for them.
 
-| picture | size | steps | arrows | replies | crate overlaps |
-| --- | --- | --- | --- | --- | --- |
-| checkout-sequence | 894.28 x 298.48 | 7 | 7 | 0 | LabelOffLink 7 |
-| checkout-lanes | 1353.08 x 496 | 7 | 7 | 0 | LinkThroughGroup 3 |
-| checkout-lanes-per-thing | 1353.08 x 496 | 7 | 7 | 0 | LinkThroughGroup 3 |
-| sign-in-sequence | 511.44 x 445.05 | 11 | 11 | 5 | LabelOffLink 11 |
-| sign-in-lanes | 1857.35 x 288 | 11 | 11 | 0 | none |
-| sign-in-lanes-per-thing | 1195.69 x 288 | 11 | 11 | 0 | LabelOnSharedLine 13 |
+| picture | size | steps | arrows | replies | crate overlaps | off under 0214 |
+| --- | --- | --- | --- | --- | --- | --- |
+| checkout-sequence | 894.28 x 298.48 | 7 | 7 | 0 | LabelOffLink 7 | 0 |
+| checkout-lanes | 1353.08 x 496 | 7 | 7 | 0 | LinkThroughGroup 3 | 0 |
+| checkout-lanes-per-thing | 1353.08 x 496 | 7 | 7 | 0 | LinkThroughGroup 3 | 0 |
+| sign-in-sequence | 502.44 x 445.05 | 11 | 11 | 5 | LabelOffLink 11 | 0 |
+| sign-in-lanes | 1857.35 x 288 | 11 | 11 | 0 | none | 0 |
+| sign-in-lanes-per-thing | 1195.69 x 288 | 11 | 11 | 0 | LabelOnSharedLine 13 | 0 |
 
 - `LabelOffLink` in a sequence: each label sits above its arrow, not on it. The Answer changes
-  the rule, not the picture.
+  the rule, not the picture: a label is on its link when its box, grown by `LABEL_CUT`, meets
+  the link. The last column counts the labels that this rule still finds off their link. A
+  loop label starts `LABEL_CUT` right of its loop, so the rule holds it too.
 - `LinkThroughGroup` in lanes: `6. publish` (Growth to Platform) passes through Commerce, and
   `7. send` (Platform to External) passes through Commerce and Growth. A handoff between two
   lanes that are not neighbours must cross the lanes between them. The Answer allows a link

@@ -15,6 +15,9 @@ use crate::scene::{Activation, Placement, Routed, step_text};
 const COLUMN_GAP: f64 = 24.0;
 /// The room on each side of a label, between it and the ends of its arrow.
 const LABEL_PAD: f64 = 12.0;
+// A loop label sits `LABEL_CUT` right of its loop, as a level label sits
+// `LABEL_CUT` above its arrow, so one rule of 0214 holds both: a label is on
+// its link when its box, grown by `LABEL_CUT`, meets the link.
 /// The room between a label and the arrow of the step above.
 const ROW_GAP: f64 = 14.0;
 /// The width of an activation bar, and how far a nested bar moves right.
@@ -92,7 +95,7 @@ pub fn place(model: &Model, story: usize, style: Style) -> Placement {
                 // A loop and its label sit right of the lifeline.
                 at = f64::max(
                     at,
-                    centre[a] + BAR + LOOP.0 + LABEL_PAD + label_width(k) + COLUMN_GAP,
+                    centre[a] + BAR + LOOP.0 + LABEL_CUT + label_width(k) + COLUMN_GAP,
                 );
             } else if a != b && a.max(b) == c {
                 let room = label_width(k) + 2.0 * LABEL_PAD + HEAD_LENGTH + 2.0 * BAR;
@@ -181,7 +184,7 @@ pub fn place(model: &Model, story: usize, style: Style) -> Placement {
         let routed = if a == b {
             let x = side(a, k, f64::INFINITY);
             let label = has_label.then(|| Point {
-                x: x + LOOP.0 + LABEL_PAD + label_width(k) / 2.0,
+                x: x + LOOP.0 + LABEL_CUT + label_width(k) / 2.0,
                 y: y + LOOP.1 / 2.0,
             });
             Routed {

@@ -15,6 +15,7 @@ use std::fs;
 
 use horsegirl_core::model::lower;
 use horsegirl_core::overlap;
+use horsegirl_core::scene::{LABEL_CUT, Point, Rect};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::text::Style;
 
@@ -109,10 +110,65 @@ fn report(name: &str, picture: &Scene, steps: usize) {
             })
         })
         .count();
+    // The rule that 0214 gives `Kind::LabelOffLink`, which the crate's
+    // detector does not have yet: a label is on its link when its box, grown
+    // by `LABEL_CUT`, meets a part of the link.
+    let off = picture
+        .shapes
+        .iter()
+        .filter(|s| s.role == Role::Label && s.step.is_some())
+        .filter(|label| {
+            let number = label.step.map(|s| s.number);
+            let grown = grow(label.rect, LABEL_CUT);
+            !picture
+                .shapes
+                .iter()
+                .filter(|s| s.role == Role::Link && s.step.map(|s| s.number) == number)
+                .any(|link| link.points.windows(2).any(|w| meets(w[0], w[1], grown)))
+        })
+        .count();
     println!(
         "{name}: {} x {}, {steps} steps, {arrows} arrows ({replies} replies), shapes {roles:?}, \
-         crate overlaps {kinds:?}, step labels across a lifeline {across}",
+         crate overlaps {kinds:?}, labels off their link under the 0214 rule {off}, \
+         step labels across a lifeline {across}",
         scene::n(picture.width),
         scene::n(picture.height),
     );
+}
+
+/// The crate's detector allows this much for rounding.
+const SLACK: f64 = 0.01;
+
+fn grow(rect: Rect, by: f64) -> Rect {
+    Rect {
+        x: rect.x - by - SLACK,
+        y: rect.y - by - SLACK,
+        width: rect.width + 2.0 * (by + SLACK),
+        height: rect.height + 2.0 * (by + SLACK),
+    }
+}
+
+/// Whether the part from `a` to `b` meets `rect`: the part, clipped to each
+/// side of the box in turn, keeps some length or a point.
+fn meets(a: Point, b: Point, rect: Rect) -> bool {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let (mut low, mut high) = (0.0_f64, 1.0_f64);
+    let sides = [
+        (-dx, a.x - rect.x),
+        (dx, rect.x + rect.width - a.x),
+        (-dy, a.y - rect.y),
+        (dy, rect.y + rect.height - a.y),
+    ];
+    for (towards, room) in sides {
+        if towards == 0.0 {
+            if room < 0.0 {
+                return false;
+            }
+        } else if towards < 0.0 {
+            low = low.max(room / towards);
+        } else {
+            high = high.min(room / towards);
+        }
+    }
+    low <= high
 }

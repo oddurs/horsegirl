@@ -33,7 +33,7 @@ Add to the scene what the SPIKE-186 Answer sketches: the roles `Lifeline`, `Acti
 - [ ] A placement with two steps of one link gives two `link` shapes with steps 1 and 2, and each label has the step of its link. `to_json` writes `"step"` and `"reply"` only on a shape with a step. A test in `crates/horsegirl-core/tests/scene.rs` holds this.
 - [ ] The SVG backend draws a lifeline as a dashed line, an activation as a box and a lane as a band behind every other shape. A reply has the classes `link reply`, and each shape with a step has `data-step="<n>"`. A test in `crates/horsegirl-core/tests/svg.rs` holds each one.
 - [ ] The overlap detector reports no collision for a link that passes through a lane, reports two lanes that share pixels as `Kind::Boxes`, and reports a lifeline across the box of another thing as `Kind::LinkOnThing`. A test in `crates/horsegirl-core/tests/overlap.rs` holds each one.
-- [ ] `Kind::LabelOffLink` reads a label as on its link when its box, grown by `LABEL_CUT` on each side, meets the link. A label above a level link at `LABEL_CUT` is on it, and the flow tests in `tests/overlap.rs` and `tests/layout.rs` pass unchanged.
+- [ ] `Kind::LabelOffLink` reads a label as on its link when its box, grown by `LABEL_CUT` on each side, meets the link. A label above a level link at `LABEL_CUT` is on it. A loop label `LABEL_CUT` right of its loop is on it, and a loop label `LABEL_PAD` (12) right of its loop is off it. The flow tests in `tests/overlap.rs` and `tests/layout.rs` pass unchanged.
 - [ ] `CHANGELOG.md` has an entry under Unreleased for the new roles and classes.
 
 ## Proposed priority: p2 -> p0 (Oddur Sigurdsson, 2026-11-29)
