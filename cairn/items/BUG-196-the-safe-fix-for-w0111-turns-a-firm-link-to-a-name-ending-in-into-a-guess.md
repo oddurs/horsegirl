@@ -3,11 +3,11 @@ id: 196
 uid: ec75f682-4c14-40aa-af6f-d0060bb0aadf
 title: The safe fix for W0111 turns a firm link to a name ending in ? into a guess
 type: bug
-status: backlog
-milestone: later
+status: planned
+milestone: v0.2
 created: 2026-11-28
-updated: 2026-11-28
-priority: p2
+updated: 2026-11-29
+priority: p1
 risk: low
 surface: diagnostics
 effort: s
@@ -28,3 +28,7 @@ Give the W0111 fix the confidence `Suggested`, so `fix` leaves the line alone an
 
 - [ ] `fix` on `A -> Archive?` leaves the line as it is, and `check` still gives W0111 with a suggested fix. A test in `crates/horsegirl-core/tests/check.rs` holds this.
 - [ ] A test applies every safe fix to each file of `corpus/horse` and the fixtures of `tests/syntax.rs`, and the model before and after is the same.
+
+## 2026-11-29
+
+Owner triage 2026-11-29: moved to v0.2 at p1. A safe fix must never change what a line means; fix applies safe fixes with no question, so this breaks the core promise of fix.

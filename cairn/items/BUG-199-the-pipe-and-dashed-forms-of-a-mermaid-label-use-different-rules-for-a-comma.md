@@ -3,7 +3,7 @@ id: 199
 uid: 1b4f8454-4ff4-4eeb-8c02-60f809d2466d
 title: The pipe and dashed forms of a Mermaid label use different rules for a comma
 type: bug
-status: backlog
+status: planned
 milestone: v0.2
 created: 2026-11-29
 updated: 2026-11-29
