@@ -224,23 +224,68 @@ fn lay_out(graph: &Graph) -> (Layout, usize) {
         .collect();
     let (loops, turns) = loops(graph);
     let mut net = build(graph, &chains, &forward, &forward_ends, &ranks, &loops);
-    let work = order::order(&mut net, &graph.groups);
-    let (centres, edges) = place::place(&net, &graph.groups, &chains);
-    let keep_out = label_bands(graph, &net, &chains, &edges);
-    let routes = route::route(&net, &centres, &label_sizes(graph, &net), &keep_out);
-    let columns = columns(&net, &graph.groups, &chains, &routes.gaps);
-    let (nodes, groups) = boxes(&net, &centres, &edges, &columns, &loops);
+    let (work, swept) = order::order(&mut net, &graph.groups);
+    let parts = Parts {
+        chains: &chains,
+        forward: &forward,
+        turns: &turns,
+        loops: &loops,
+        reversed: &reversed,
+        ranks: &ranks,
+    };
+    let mut picture = draw(graph, &net, &parts);
+    // The exchange of neighbours counts the crossings of straight steps
+    // between ranks, and the drawing routes each step through tracks, so the
+    // exchange can leave more crossings in the drawing. With no group, the
+    // order of the sweeps is drawn too, and the picture with fewer crossings
+    // stays. With groups, a pass through a group has to be weighed against a
+    // crossing first: item 0166.
+    if graph.groups.is_empty() && swept != net.layers {
+        net.layers = swept;
+        let other = draw(graph, &net, &parts);
+        if crossings(&other.paths) < crossings(&picture.paths) {
+            picture = other;
+        }
+    }
+    (picture, work)
+}
+
+/// What the phases after the order phase read, besides the graph and the net.
+struct Parts<'a> {
+    chains: &'a [Vec<usize>],
+    forward: &'a [(usize, usize)],
+    turns: &'a [Option<Turn>],
+    loops: &'a [f64],
+    reversed: &'a [bool],
+    ranks: &'a [usize],
+}
+
+/// Places, routes and draws the net in the order of its ranks.
+fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
+    let &Parts {
+        chains,
+        forward,
+        turns,
+        loops,
+        reversed,
+        ranks,
+    } = parts;
+    let (centres, edges) = place::place(net, &graph.groups, chains);
+    let keep_out = label_bands(graph, net, chains, &edges);
+    let routes = route::route(net, &centres, &label_sizes(graph, net), &keep_out);
+    let columns = columns(net, &graph.groups, chains, &routes.gaps);
+    let (nodes, groups) = boxes(net, &centres, &edges, &columns, loops);
     let (paths, mut labels) = paths(
         graph,
-        &net,
+        net,
         (&nodes, &groups),
         &columns,
         &routes,
-        (&turns, &forward),
+        (turns, forward),
     );
     for link in 0..labels.len() {
         if let (Some(centre), Some(size)) = (labels[link], label(graph, link)) {
-            let around = around_link(graph, &chains, link);
+            let around = around_link(graph, chains, link);
             let other: Vec<Rect> = groups
                 .iter()
                 .enumerate()
@@ -255,11 +300,11 @@ fn lay_out(graph: &Graph) -> (Layout, usize) {
             labels[link] = Some(Point { x: centre.x, y });
         }
     }
-    let bends = bends(&net, &centres, &columns);
+    let bends = bends(net, &centres, &columns);
     let mut picture = Layout {
         nodes,
         groups,
-        ranks,
+        ranks: ranks.to_vec(),
         bends,
         paths,
         labels,
@@ -271,7 +316,32 @@ fn lay_out(graph: &Graph) -> (Layout, usize) {
         picture.paths[link].reverse();
     }
     to_origin(&mut picture);
-    (picture, work)
+    picture
+}
+
+/// How many points two paths cross at: a level part of one path and an
+/// upright part of another, each strictly inside the other.
+fn crossings(paths: &[Vec<Point>]) -> usize {
+    let mut level = Vec::new();
+    let mut upright = Vec::new();
+    for (link, path) in paths.iter().enumerate() {
+        for pair in path.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            if a.y - b.y == 0.0 {
+                level.push((link, a.y, a.x.min(b.x), a.x.max(b.x)));
+            } else if a.x - b.x == 0.0 {
+                upright.push((link, a.x, a.y.min(b.y), a.y.max(b.y)));
+            }
+        }
+    }
+    let mut count = 0;
+    for &(one, y, left, right) in &level {
+        for &(other, x, top, bottom) in &upright {
+            let inside = left < x && x < right && top < y && y < bottom;
+            count += usize::from(one != other && inside);
+        }
+    }
+    count
 }
 
 /// The nodes that each group holds, at any depth, in the order of the graph.

@@ -1335,6 +1335,58 @@ fn the_exchange_of_neighbours_does_not_add_crossings_to_a_generated_graph() {
     assert!(crossed <= 28, "{crossed} crossings");
 }
 
+// From the review of the exchange of neighbours: a graph with no group and
+// no label. The exchange took the crossings between ranks from 8 to 7, and
+// the drawing from 8 to 11. The layout now also draws the order of the
+// sweeps and keeps the picture with fewer crossings.
+#[test]
+fn the_exchange_of_neighbours_does_not_add_crossings_to_a_graph_with_no_group() {
+    let widths = [
+        110, 40, 40, 120, 100, 50, 40, 150, 140, 110, 120, 120, 140, 120, 110, 70, 60, 110,
+    ];
+    let links = [
+        (5, 15),
+        (9, 14),
+        (6, 8),
+        (11, 8),
+        (4, 9),
+        (11, 10),
+        (6, 17),
+        (3, 9),
+        (13, 16),
+        (9, 2),
+        (2, 8),
+        (6, 4),
+        (4, 2),
+        (13, 3),
+        (11, 12),
+        (17, 5),
+        (0, 8),
+        (6, 17),
+        (13, 2),
+        (4, 14),
+        (10, 17),
+        (12, 0),
+        (16, 12),
+        (9, 4),
+    ];
+    let graph = Graph {
+        nodes: widths
+            .iter()
+            .map(|&width| Node {
+                width: f64::from(width),
+                height: 36.0,
+                group: None,
+            })
+            .collect(),
+        groups: Vec::new(),
+        links: between_nodes(links),
+        labels: Vec::new(),
+    };
+    let crossed = crossings(&layout(&graph, None));
+    assert!(crossed <= 8, "{crossed} crossings");
+}
+
 /// A graph that no file states, with a name for each node and each group, so
 /// that the scene can hold it.
 fn named(graph: Graph, texts: Vec<Option<String>>) -> Flow {
