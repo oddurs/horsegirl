@@ -33,3 +33,7 @@ Read the pictures with `actions/download-artifact`, pinned to a commit SHA, by t
 ## 2026-11-29
 
 Criterion 1: the step that counts pictures now reads the artifact with actions/download-artifact (SHA 9000827, v8.0.2) by artifact-ids. It no longer calls the REST artifact API. scripts/task check passed locally.
+
+## 2026-11-29
+
+Correction: the download action failed on its own PR run 46322681227 with 'None of the provided artifact IDs were found', the same lag. The change now keeps gh api and retries at most 5 times, 5 seconds apart. Criterion 1 holds by the retry branch.
