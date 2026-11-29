@@ -57,3 +57,7 @@ horsegirl query answers paths A to B, reaches X, from X and owners of S; horsegi
 ## 2026-11-29
 
 Fix round 2: merged origin/main f71f8a5 (d033a0d), ROADMAP.md re-rendered; cairn check: ok, 213 items, 0 warnings; scripts/task check exit 0; pushed, ls-remote shows d033a0d.
+
+## 2026-11-29
+
+Round 3: merged origin/main 7dab9ec (suggest, #127) into the branch as 229d9ef. The conflicts in CHANGELOG.md, main.rs, cli.rs and reference.md keep both query and suggest. scripts/task check exit 0: 527 tests run, 527 passed, 1 skipped (the ignored release-build measure in layout.rs). cairn check: ok, 213 items.
