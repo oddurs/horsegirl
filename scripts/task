@@ -49,7 +49,7 @@ lint() {
   cargo clippy --manifest-path "$generator" --all-targets --locked -- -D warnings
   scripts/check-core-deps
   if optional shellcheck; then
-    shellcheck scripts/task scripts/agent scripts/setup scripts/check-pr-title scripts/check-changelog scripts/release-tag scripts/check-core-deps scripts/dependabot-update-type scripts/dependabot-automerge .githooks/* tests/agent.sh tests/release.sh tests/dependabot.sh tests/automerge.sh tests/pins.sh tests/core-deps.sh tests/install.sh install.sh tools/text-metrics/generate.sh
+    shellcheck scripts/task scripts/agent scripts/setup scripts/check-pr-title scripts/check-changelog scripts/release-tag scripts/check-core-deps scripts/wasm-package scripts/dependabot-update-type scripts/dependabot-automerge .githooks/* tests/agent.sh tests/release.sh tests/dependabot.sh tests/automerge.sh tests/pins.sh tests/core-deps.sh tests/install.sh install.sh tools/text-metrics/generate.sh
   fi
   # The converted corpus is generated: a file that differs from the script is stale.
   if optional python3; then
@@ -61,6 +61,11 @@ lint() {
   fi
   site lint
   site typecheck
+  # The JavaScript of the npm package keeps the format and the lint rules of
+  # the site, with the Biome that the site installs.
+  if [ -x site/node_modules/.bin/biome ]; then
+    site/node_modules/.bin/biome ci --error-on-warnings --config-path site crates/horsegirl-wasm
+  fi
 }
 
 # The core gives the same bytes natively and in WebAssembly, so its tests run
@@ -69,6 +74,15 @@ test_wasm() {
   optional node || return 0
   CARGO_TARGET_WASM32_WASIP1_RUNNER="node --disable-warning=ExperimentalWarning $PWD/scripts/wasi-run.mjs" \
     cargo test -p horsegirl-core --target wasm32-wasip1 --locked
+}
+
+# The npm package: built, held to its size budget, packed, installed from the
+# tarball and tested in Node and in headless Chrome against the native command.
+test_package() {
+  optional node || return 0
+  scripts/wasm-package
+  cargo build --locked -p horsegirl
+  node --test crates/horsegirl-wasm/test/*.test.mjs
 }
 
 test_core() {
@@ -83,6 +97,7 @@ test_all() {
     cargo test --workspace --locked
   fi
   test_wasm
+  test_package
   # The release gate: how many corpus files draw with no overlap, held to a baseline.
   cargo run --locked --quiet -p horsegirl --example corpus
   site test

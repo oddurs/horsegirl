@@ -1,6 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["crates/horsegirl-core", "crates/horsegirl", "crates/horsegirl-bench"]
+members = [
+  "crates/horsegirl-core",
+  "crates/horsegirl",
+  "crates/horsegirl-bench",
+  "crates/horsegirl-wasm",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -16,3 +21,13 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
+
+# The .wasm file of the npm package. Its size after gzip is held to a budget
+# (scripts/wasm-package), so it trades speed for bytes.
+[profile.wasm]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -5,7 +5,8 @@ name: release
 # version tag build an archive for each target and publish the archives with
 # SHA256SUMS, a build attestation and install.sh. A manual run builds the
 # same files and keeps them as workflow artifacts. A manual run publishes only
-# when it runs on a tag and dry-run is off.
+# when it runs on a tag and dry-run is off. The npm package horsegirl is
+# published only by a manual run of the repository owner with npm on.
 on:
   push:
     branches: [main]
@@ -16,6 +17,10 @@ on:
         description: Build every archive and publish nothing
         type: boolean
         default: true
+      npm:
+        description: Also publish the npm package horsegirl (the owner only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -158,3 +163,45 @@ jobs:
           set -- --prerelease=false
           case "$TAG" in *-*) set -- --prerelease ;; esac
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --generate-notes --verify-tag "$@" dist/*
+
+  # Publishes the npm package horsegirl from scripts/wasm-package. Only a
+  # manual run on a release tag, with dry-run off and npm on, started by the
+  # repository owner, reaches this job. Every push skips it. npm reads the
+  # token from the NPM_TOKEN secret, or uses trusted publishing when the owner
+  # sets it up on npmjs.com.
+  npm:
+    needs: [tag, check]
+    if: >-
+      needs.tag.outputs.tag != '' &&
+      github.event_name == 'workflow_dispatch' &&
+      inputs.npm &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: site/.node-version
+          registry-url: https://registry.npmjs.org
+      # The size gate runs here too: what is published is what was measured.
+      - name: Build, measure and pack the package
+        run: scripts/wasm-package
+      - name: Test the packed package against the command
+        run: |
+          cargo build --locked -p horsegirl
+          node --test crates/horsegirl-wasm/test/package.test.mjs
+      - name: Check that the tag names the package version
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: test -f "target/npm/horsegirl-${TAG#v}.tgz"
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: npm publish --provenance --access public "target/npm/horsegirl-${TAG#v}.tgz"

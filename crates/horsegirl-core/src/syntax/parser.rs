@@ -471,7 +471,12 @@ impl<'s> Parser<'s> {
             text: &self.source[start..end],
             start,
         }));
-        let line_end = if self.kind().is_some() { end + 1 } else { end };
+        // The line break may be `\r\n`, one token of two bytes.
+        let line_end = if self.kind().is_some() {
+            self.span_at(self.pos).end
+        } else {
+            end
+        };
         self.diagnostics.push(Diagnostic {
             fix: Some(Fix {
                 confidence: Confidence::Safe,

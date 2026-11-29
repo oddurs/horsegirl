@@ -1,0 +1,39 @@
+#!/bin/sh
+# Builds the npm package horsegirl: the core in WebAssembly and its typed API.
+# Writes target/npm/horsegirl-<version>.tgz with `npm pack`, and nothing is
+# published. Prints the size of horsegirl.wasm and index.js after gzip -9 and
+# fails when the sum is over the budget.
+set -eu
+cd "$(dirname "$0")/.."
+
+# 256 KiB. The core measured 141,437 B at opt-level=z on 2026-11-28; the rest
+# is for the new lenses, describe and the importer.
+budget=${WASM_BUDGET:-262144}
+target=wasm32-unknown-unknown
+out=target/npm
+
+cargo build --locked -p horsegirl-wasm --target "$target" --profile wasm
+
+rm -rf "$out"
+mkdir -p "$out"
+cp -R crates/horsegirl-wasm/package "$out/package"
+cp "target/$target/wasm/horsegirl_wasm.wasm" "$out/package/horsegirl.wasm"
+cp LICENSE-MIT LICENSE-APACHE "$out/package/"
+# The workspace version is the one version of every part of horsegirl.
+version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
+(cd "$out/package" && npm pkg set "version=$version")
+
+total=0
+for file in horsegirl.wasm index.js; do
+  size=$(gzip -9 <"$out/package/$file" | wc -c | tr -d ' ')
+  echo "wasm-package: $file is $size B after gzip -9"
+  total=$((total + size))
+done
+echo "wasm-package: the package is $total B after gzip -9; the budget is $budget B"
+if [ "$total" -gt "$budget" ]; then
+  echo "wasm-package: the package is $((total - budget)) B over the budget. Make the core smaller, or raise the budget in scripts/wasm-package with a decision item." >&2
+  exit 1
+fi
+
+npm pack --silent --pack-destination "$out" "./$out/package" >/dev/null
+echo "wasm-package: wrote $out/horsegirl-$version.tgz"

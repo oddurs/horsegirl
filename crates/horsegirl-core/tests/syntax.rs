@@ -1356,6 +1356,13 @@ fn a_mermaid_header_gets_a_note_whose_fix_removes_the_line() {
 }
 
 #[test]
+fn a_mermaid_header_fix_removes_a_crlf_line_whole() {
+    let source = "graph TD\r\nA -> B\r\n";
+    let fix = only(source).fix.expect("the note carries a fix");
+    assert_eq!(fix.apply(source), "A -> B\r\n");
+}
+
+#[test]
 fn a_header_word_later_or_in_quotes_stays_a_thing() {
     for source in [
         "A -> B\ngraph TD\n",

@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 35 done
+`··········` 0% · 0 of 36 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -51,10 +51,11 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`ADR-208`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-208-how-a-story-keeps-the-place-of-a-note-among-its-steps.md) How a story keeps the place of a note among its steps <sup>decision · p2 · language</sup>
 - [ ] [`ADR-209`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-209-how-a-story-says-that-a-step-happens-only-sometimes.md) How a story says that a step happens only sometimes <sup>decision · p2 · language</sup>
 - [ ] [`0210`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0210-a-show-line-draws-one-folded-group-alone.md) A show line draws one folded group alone <sup>feature · p2 · lens</sup>
+- [ ] [`BUG-212`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-212-a-flow-of-10-000-links-draws-in-under-one-second.md) A flow of 10,000 links draws in under one second <sup>bug · p2 · layout</sup>
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 29 done · due 2027-03-31
+`··········` 0% · 0 of 28 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -72,7 +73,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`0063`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0063-a-text-backend-for-terminals.md) A text backend for terminals <sup>feature · p1 · render</sup>
 - [ ] [`0064`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0064-read-mermaid-flowcharts.md) Read Mermaid flowcharts <sup>feature · p0 · interop</sup>
 - [ ] [`0065`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0065-write-mermaid-for-hosts-that-do-not-know-horsegirl.md) Write Mermaid for hosts that do not know horsegirl <sup>feature · p0 · interop</sup>
-- [ ] [`0067`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0067-a-webassembly-build-and-an-npm-package.md) A WebAssembly build and an npm package <sup>feature · p0 · wasm</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 - [ ] [`0069`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0069-mcp-tools-for-describe-suggest-query-and-add.md) MCP tools for describe, suggest, query and add <sup>feature · p0 · mcp</sup>
 - [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>
