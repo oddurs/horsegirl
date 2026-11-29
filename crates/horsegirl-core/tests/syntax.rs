@@ -43,16 +43,15 @@ fn kinds(node: &Node<'_>) -> Vec<NodeKind> {
 fn the_reference_file_parses_into_the_expected_tree() {
     let (tree, codes) = read(CHECKOUT);
     assert!(tree == CHECKOUT_TREE, "the tree moved; it is now:\n{tree}");
-    // The story is rule 4, which arrives in v0.2. Nothing else is wrong.
-    assert_eq!(codes, ["W0010"]);
+    assert_eq!(codes, [""; 0]);
 }
 
 #[test]
-fn a_story_is_reported_and_the_file_still_parses() {
-    let story = only("story checkout {\n  A -> B: pay\n}\nshow flow\n");
-    assert_eq!(story.code, "W0010");
-    assert!(story.message.contains("v0.2"), "{}", story.message);
-    assert!(story.message.contains("`checkout`"), "{}", story.message);
+fn a_story_parses_with_no_diagnostic() {
+    // W0010 said that stories arrive in v0.2. They have, so it is not given.
+    let (tree, codes) = read("story checkout {\n  A -> B: pay\n}\nshow flow\n");
+    assert_eq!(codes, [""; 0]);
+    assert!(tree.contains("Story"), "{tree}");
 }
 
 // The corpus is 239 files, and the WebAssembly tests get no directory to
@@ -262,20 +261,20 @@ fn a_name_or_a_value_that_needs_quotes_gets_them_from_the_fix() {
     // The keyword of a story stays outside the quotes.
     let story = "story s@x {\n  A -> B\n}";
     assert_eq!(fixed(story), "story \"s@x\" {\n  A -> B\n}");
-    assert_eq!(read(&fixed(story)).1, ["W0010"]);
+    assert_eq!(read(&fixed(story)).1, [""; 0]);
     let story = "story s@x { A -> B }";
     assert_eq!(fixed(story), "story \"s@x\" { A -> B }");
-    assert_eq!(read(&fixed(story)).1, ["W0010"]);
+    assert_eq!(read(&fixed(story)).1, [""; 0]);
     let story = "story s@x { A }";
     assert_eq!(fixed(story), "story \"s@x\" { A }");
-    assert_eq!(read(&fixed(story)).1, ["W0010"]);
+    assert_eq!(read(&fixed(story)).1, [""; 0]);
     // A colon in the name of a story takes the same fix.
     let story = "story s: x {\n  A -> B\n}";
     assert_eq!(fixed(story), "story \"s: x\" {\n  A -> B\n}");
-    assert_eq!(read(&fixed(story)).1, ["W0010"]);
+    assert_eq!(read(&fixed(story)).1, [""; 0]);
     let story = "story checkout: card { A -> B }";
     assert_eq!(fixed(story), "story \"checkout: card\" { A -> B }");
-    assert_eq!(read(&fixed(story)).1, ["W0010"]);
+    assert_eq!(read(&fixed(story)).1, [""; 0]);
     assert_eq!(fixed("story: x {\n  A\n}"), "\"story: x\" {\n  A\n}");
     // Without a block, `story` is a word of the name.
     assert_eq!(fixed("story s: x -> B"), "\"story s: x\" -> B");
@@ -940,7 +939,7 @@ fn a_block_past_the_depth_limit_that_never_closes_is_reported() {
 }
 
 #[test]
-fn a_story_line_that_fails_after_its_block_gives_no_story_note() {
+fn a_story_line_that_fails_after_its_block_is_one_error() {
     let source = "story s {} x\nA -> B\n";
     let codes: Vec<_> = parse(source).diagnostics.iter().map(|d| d.code).collect();
     assert_eq!(codes, ["E0001"]);

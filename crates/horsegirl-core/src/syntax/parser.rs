@@ -268,8 +268,8 @@ struct Parser<'s> {
     /// The edits that turn the Mermaid habits of the current fact into the
     /// canonical form. See `note_habits`.
     habits: Vec<Edit>,
-    /// The warning of the line that is being read: W0010 for a story, W0300
-    /// for a `where` clause. A line that fails to read states neither.
+    /// The warning of the line that is being read: W0300 for a
+    /// `where` clause. A line that fails to read states none.
     pending: Option<Diagnostic>,
     /// The W0111 warnings of the current fact. A line that fails to read
     /// states nothing, so they are kept only when it reads.
@@ -512,7 +512,7 @@ impl<'s> Parser<'s> {
         let pending = self.pending.take();
         let kind = match fact {
             Ok(kind) => {
-                // A story line that fails after its block states no story.
+                // A line that fails after its block states no warning.
                 self.diagnostics.extend(pending);
                 habits = Some(kind);
                 kind
@@ -2039,25 +2039,13 @@ impl<'s> Parser<'s> {
     }
 
     fn story(&mut self, depth: usize, into: &mut Children<'s>) -> Result<NodeKind, Diagnostic> {
-        let start = self.span_at(self.pos).start;
         self.bump_as(Some(TokenKind::Keyword), into);
         self.spaces(into);
-        let name = self.span_at(self.pos).start;
         if !self.name(NodeKind::Name, into) {
             return Err(self.missing("name"));
         }
-        let end = self.here();
         self.spaces(into);
         self.open(depth, into)?;
-        // `statement` reports the note when the whole line reads.
-        self.pending = Some(diagnostic(
-            "W0010",
-            start..end,
-            format!(
-                "Stories arrive in v0.2. This version parses the story `{}` and does not order its links. You do not need to change the file.",
-                quote(&self.source[name..end])
-            ),
-        ));
         Ok(NodeKind::Story)
     }
 

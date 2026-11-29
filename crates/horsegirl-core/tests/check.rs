@@ -30,8 +30,8 @@ fn only<'a>(
 fn the_reference_file_gives_no_diagnostic_from_the_checks() {
     let model = lower(&parse(CHECKOUT).tree);
     assert_eq!(of_model(CHECKOUT, &model), []);
-    // The parser's one warning says that stories arrive in v0.2 (item 55).
-    assert_eq!(codes(&check(CHECKOUT)), ["W0010"]);
+    // W0010 said that stories arrive in v0.2. They have, so it is gone.
+    assert_eq!(codes(&check(CHECKOUT)), [""; 0]);
 }
 
 #[test]
@@ -1033,4 +1033,83 @@ fn a_foreign_arrow_with_no_name_after_it_names_the_arrow() {
     let found = check("A ---\n");
     let error = found.iter().find(|d| d.code == "E0006").expect("E0006");
     assert!(error.message.contains("Mermaid arrow"), "{}", error.message);
+}
+
+#[test]
+fn a_story_inside_a_story_is_an_error_with_no_fix() {
+    let source = "story s {\n  A -> B\n  story t {\n    B -> C\n  }\n}\n";
+    let diagnostics = check(source);
+    assert_eq!(codes(&diagnostics), ["E0012"]);
+    let (error, text) = only(source, &diagnostics, "E0012");
+    assert_eq!(text, "story t");
+    assert!(error.fix.is_none());
+    assert!(
+        error.message.contains("inside the story `s`")
+            && error
+                .message
+                .contains("A story holds links only, at the top level"),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn a_story_inside_the_braces_of_a_group_is_an_error_with_no_fix() {
+    let source = "X -> G\nG {\n  story t { A -> B }\n}\n";
+    let diagnostics = check(source);
+    assert_eq!(codes(&diagnostics), ["E0012"]);
+    let (error, text) = only(source, &diagnostics, "E0012");
+    assert_eq!(text, "story t");
+    assert!(error.fix.is_none());
+    assert!(
+        error.message.contains("inside the braces of `G`"),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn two_stories_with_one_name_are_an_error_that_names_both_lines() {
+    let source = "story s {\n  A -> B\n}\nstory s {\n  B -> C\n}\n";
+    let diagnostics = check(source);
+    assert_eq!(codes(&diagnostics), ["E0013"]);
+    let (error, text) = only(source, &diagnostics, "E0013");
+    assert_eq!(text, "story s");
+    assert_eq!(error.span.start, 21);
+    assert!(error.fix.is_none());
+    assert!(
+        error.message.contains("line 1 and line 4"),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn a_list_in_a_story_gives_no_diagnostic() {
+    // ADR-184: the list expands into steps, which tests/model.rs holds.
+    assert_eq!(check("story s {\n  A, B -> C\n  C -> D, E\n}\n"), []);
+}
+
+#[test]
+fn a_fact_in_a_story_is_a_warning_and_stays_a_fact() {
+    for (line, kind) in [
+        ("A { owner: X }", "is no link"),
+        ("A: note", "is a fact"),
+        ("A -x C", "is a rule"),
+        ("C", "is no link"),
+    ] {
+        let source = format!("story s {{\n  A -> B\n  {line}\n}}\nA -> C\n");
+        let diagnostics = check(&source);
+        let (warning, text) = only(&source, &diagnostics, "W0012");
+        assert_eq!(text, line);
+        assert!(warning.fix.is_none());
+        assert!(
+            warning.message.contains(kind) && warning.message.contains("story `s`"),
+            "{}",
+            warning.message
+        );
+    }
+    // The fact holds, as if it were written outside the story.
+    let model = lower(&parse("story s {\n  A -> B\n  A { owner: X }\n}\n").tree);
+    assert_eq!(model.owners(), ["X"]);
 }

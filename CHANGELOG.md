@@ -69,12 +69,26 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The library adds `picture::pictures`, the pictures of a file that the
   command, the MCP server and the package share, and
   `diagnostic::json_string`.
+- A story keeps its links in order. `Model.stories` holds each story at the
+  top level with its name, its span and its steps. A step is a link, the
+  label of its line and the span of its line. A link written twice in one
+  story is two steps and one link. A line with a list expands left to right,
+  the sources outside and the targets inside.
+- `E0012`: a story inside a story, or inside the braces of a group. It is no
+  story, and its links are plain links.
+- `E0013`: two stories with one name. The message names both lines.
+- `W0012`: a line in a story that is not a link, such as `A { owner: X }`. It
+  is no step, and it states what it would state outside the story.
+- The language card gains the line "A story holds links only, at the top
+  level."
 
 ### Changed
 
 - The `desc` of each SVG holds the text of `describe`, on several lines, in
   place of the count of things, groups and links alone. The `title` stays the
   file stem.
+- `W0010` is no longer given. It stays in the catalogue, and no other mistake
+  takes the code.
 
 ### Removed
 

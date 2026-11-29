@@ -262,5 +262,62 @@ Model {
             span: 551..555,
         },
     ],
+    stories: [
+        Story {
+            name: "checkout",
+            span: 309..323,
+            steps: [
+                Step {
+                    link: 0,
+                    label: Some(
+                        "POST /checkout",
+                    ),
+                    span: 328..366,
+                },
+                Step {
+                    link: 3,
+                    label: Some(
+                        "create",
+                    ),
+                    span: 369..398,
+                },
+                Step {
+                    link: 4,
+                    label: Some(
+                        "charge",
+                    ),
+                    span: 401..427,
+                },
+                Step {
+                    link: 5,
+                    label: Some(
+                        "save",
+                    ),
+                    span: 430..454,
+                },
+                Step {
+                    link: 6,
+                    label: Some(
+                        "paid",
+                    ),
+                    span: 457..481,
+                },
+                Step {
+                    link: 7,
+                    label: Some(
+                        "publish",
+                    ),
+                    span: 484..509,
+                },
+                Step {
+                    link: 8,
+                    label: Some(
+                        "send",
+                    ),
+                    span: 512..542,
+                },
+            ],
+        },
+    ],
     misplaced: [],
 }
