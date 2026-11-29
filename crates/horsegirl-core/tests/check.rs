@@ -1340,3 +1340,78 @@ fn a_dashed_label_with_a_reserved_character_gets_no_quote_fix() {
         assert!(codes.contains(&"E0011"), "{line:?} gave {codes:?}");
     }
 }
+
+// 0185: a lens that draws a story must name a story that the file has.
+#[test]
+fn show_of_a_name_that_is_no_story_lists_the_stories() {
+    let source = format!("{CHECKOUT}show sequence of nothing\n");
+    let diagnostics = check(&source);
+    assert_eq!(codes(&diagnostics), ["E0303"]);
+    let (error, text) = only(&source, &diagnostics, "E0303");
+    assert_eq!(text, "nothing");
+    assert!(error.message.contains("`checkout`"), "{}", error.message);
+    assert!(error.fix.is_none());
+}
+
+#[test]
+fn show_of_a_story_lens_in_a_file_with_no_story_says_so() {
+    for lens in ["sequence", "lanes"] {
+        let source = format!("A -> B\nshow {lens} of nothing\n");
+        let diagnostics = check(&source);
+        assert_eq!(codes(&diagnostics), ["E0303"], "{lens}");
+        let (error, _) = only(&source, &diagnostics, "E0303");
+        assert!(error.message.contains("no story"), "{}", error.message);
+        assert!(error.message.contains("story <name>"), "{}", error.message);
+    }
+}
+
+#[test]
+fn show_of_a_thing_for_a_lens_that_draws_no_story_gives_no_e0303() {
+    let source = "A -> B\nshow rings from Nothing\n";
+    assert!(!codes(&check(source)).contains(&"E0303"));
+}
+
+// 0185: a story holds links, so the quotes go round the name and not the value.
+#[test]
+fn the_fix_for_a_colon_in_a_story_quotes_the_left_side_of_the_link() {
+    let fixed = |source: &str| {
+        let diagnostics = check(source);
+        let error = diagnostics.iter().find(|d| d.code == "E0004");
+        let error = error.unwrap_or_else(|| panic!("an E0004 in {source}"));
+        let fix = error.fix.as_ref().expect("a fix");
+        assert_eq!(fix.confidence, Confidence::Safe);
+        let mut text = source.to_owned();
+        for edit in fix.edits.iter().rev() {
+            text.replace_range(edit.span.clone(), &edit.text);
+        }
+        text
+    };
+    assert_eq!(
+        fixed("story s {\n  Sensors: wind -> Hub\n}\n"),
+        "story s {\n  \"Sensors: wind\" -> Hub\n}\n"
+    );
+    assert_eq!(
+        fixed("story s {\n  A, Sensors: wind -> Hub\n}\n"),
+        "story s {\n  A, \"Sensors: wind\" -> Hub\n}\n"
+    );
+    assert_eq!(
+        fixed("story s {\n  Sensors: wind, B -> Hub\n}\n"),
+        "story s {\n  \"Sensors: wind\", B -> Hub\n}\n"
+    );
+    assert_eq!(
+        fixed("story s {\n  Sensors: wind, Pumps: oil -> Hub\n}\n"),
+        "story s {\n  \"Sensors: wind\", Pumps: oil -> Hub\n}\n"
+    );
+    assert_eq!(
+        fixed("story s {\n  A -> B\n  Hub {\n    note: wind -> Hub\n  }\n}\n"),
+        "story s {\n  A -> B\n  Hub {\n    note: \"wind -> Hub\"\n  }\n}\n"
+    );
+    assert_eq!(
+        fixed("story s {\n  A -> B\n  group g {\n    note: wind -> Hub\n  }\n}\n"),
+        "story s {\n  A -> B\n  group g {\n    note: \"wind -> Hub\"\n  }\n}\n"
+    );
+    assert_eq!(
+        fixed("group {\n  Sensors: wind -> Hub\n}\n"),
+        "group {\n  Sensors: \"wind -> Hub\"\n}\n"
+    );
+}

@@ -38,6 +38,7 @@ pub(super) fn parse(source: &str) -> Parse<'_> {
         foreign: None,
         diagnostics: Vec::new(),
         show: None,
+        in_story: false,
     };
     let mut children = Vec::new();
     loop {
@@ -275,6 +276,9 @@ struct Parser<'s> {
     diagnostics: Vec<Diagnostic>,
     /// The state of the `show` line that is being read. See `ends_show_text`.
     show: Option<ShowText>,
+    /// The lines that are being read are inside a story, where a line is a
+    /// link and never a fact.
+    in_story: bool,
 }
 
 /// A clause of a `show` line.
@@ -526,7 +530,7 @@ impl<'s> Parser<'s> {
                         // the good lines after it.
                         Some(TokenKind::Open) if self.opens_block(start) => {
                             if depth < MAX_DEPTH {
-                                self.block(depth, &mut children);
+                                self.block_nested(depth, &mut children);
                             } else {
                                 self.skip_block(&mut children);
                             }
@@ -745,7 +749,7 @@ impl<'s> Parser<'s> {
             Some(TokenKind::Open) => {
                 wrap(into, 0, NodeKind::Names);
                 self.spaces(into);
-                self.open(depth, into)?;
+                self.open_nested(depth, into)?;
                 Ok(NodeKind::Things)
             }
             Some(TokenKind::Colon) => Err(self.colon_outside_braces(&entries)),
@@ -1077,6 +1081,27 @@ impl<'s> Parser<'s> {
     /// Checks a list that holds a fact. The list ends its line, and it holds
     /// facts only.
     fn facts(&self, entries: &[Entry]) -> Result<(), Diagnostic> {
+        // A story holds links, so `Sensors: wind -> Hub` is a link from a name
+        // that holds a colon. The quotes go round that name, and not round the
+        // value, which would make a fact. The first such name gets them, and
+        // the list may hold more names after it: `Sensors: wind, B -> Hub`.
+        if self.in_story
+            && matches!(
+                self.kind_at(self.skip(self.pos)),
+                Some(TokenKind::Arrow | TokenKind::Cross)
+            )
+            && let Some(at) = entries.iter().position(|entry| entry.value.is_some())
+        {
+            let mut end = match entries.get(at + 1) {
+                Some(next) => self.last_token(next.start),
+                None => self.last_token(self.pos),
+            };
+            if self.kind_at(end) == Some(TokenKind::Comma) {
+                end = self.last_token(end);
+            }
+            let span = self.span_at(entries[at].start).start..self.span_at(end).end;
+            return Err(self.needs_quotes(span, Text::Name));
+        }
         let last_value = entries.last().and_then(|entry| entry.value);
         if let Some(value) = last_value
             && !self.at_line_end()
@@ -2070,8 +2095,26 @@ impl<'s> Parser<'s> {
             return Err(self.missing("name"));
         }
         self.spaces(into);
-        self.open(depth, into)?;
+        let outer = std::mem::replace(&mut self.in_story, true);
+        let opened = self.open(depth, into);
+        self.in_story = outer;
+        opened?;
         Ok(NodeKind::Story)
+    }
+
+    /// Reads the block of a thing or a group. W0012 says such a block states
+    /// what it states outside a story, so the story fix must not reach into it.
+    fn open_nested(&mut self, depth: usize, into: &mut Children<'s>) -> Result<(), Diagnostic> {
+        let outer = std::mem::replace(&mut self.in_story, false);
+        let opened = self.open(depth, into);
+        self.in_story = outer;
+        opened
+    }
+
+    fn block_nested(&mut self, depth: usize, into: &mut Children<'s>) {
+        let outer = std::mem::replace(&mut self.in_story, false);
+        self.block(depth, into);
+        self.in_story = outer;
     }
 
     /// Reads a block, unless the braces are too deep.

@@ -23,6 +23,7 @@ fn model(source: &str) -> Model {
     }
     for show in &mut model.shows {
         show.span = 0..0;
+        show.arg_span = None;
         if let Some(select) = &mut show.select {
             select.key = 0..0;
             select.value = 0..0;

@@ -94,6 +94,7 @@ fn the_reference_file_keeps_order_groups_and_facts() {
         [Show {
             lens: "flow".into(),
             arg: None,
+            arg_span: None,
             depth: None,
             select: None,
             span: 551..555,
@@ -391,6 +392,7 @@ fn a_show_line_keeps_its_argument() {
             Show {
                 lens: "sequence".into(),
                 arg: Some(("of".into(), "checkout".into())),
+                arg_span: Some(17..25),
                 depth: None,
                 select: None,
                 span: 5..13,
@@ -398,6 +400,7 @@ fn a_show_line_keeps_its_argument() {
             Show {
                 lens: "rings".into(),
                 arg: Some(("from".into(), "API: v2".into())),
+                arg_span: Some(42..51),
                 depth: None,
                 select: None,
                 span: 31..36,

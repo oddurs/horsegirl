@@ -140,6 +140,8 @@ pub struct Show {
     pub lens: String,
     /// `of`, `from` or `by`, and the name after it.
     pub arg: Option<(String, String)>,
+    /// The bytes of that name, so a check can point at a name that names nothing.
+    pub arg_span: Option<Range<usize>>,
     /// The number after `at depth`: how many levels of things the picture
     /// draws. A group at the last level is one box.
     pub depth: Option<usize>,
@@ -458,6 +460,7 @@ impl Lowering {
         // The argument follows its keyword, with only spaces between them.
         let mut keyword = None;
         let mut arg = None;
+        let mut arg_span = None;
         for element in &node.children {
             match element {
                 Element::Token(token) if token.kind == TokenKind::Keyword => {
@@ -465,6 +468,7 @@ impl Lowering {
                 }
                 Element::Node(inner) if inner.kind == NodeKind::Arg => {
                     arg = keyword.map(|keyword| (keyword.to_owned(), text(inner)));
+                    arg_span = arg.is_some().then(|| span(inner));
                 }
                 _ => {}
             }
@@ -491,6 +495,7 @@ impl Lowering {
         self.model.shows.push(Show {
             lens: text(lens),
             arg,
+            arg_span,
             depth,
             select,
             span: span(lens),

@@ -77,6 +77,7 @@ pub fn blocks(source: &str) -> Result<Blocks, Diagnostic> {
     let flow = Show {
         lens: "flow".to_owned(),
         arg: None,
+        arg_span: None,
         depth: None,
         select: None,
         span: 0..0,
