@@ -43,11 +43,12 @@ const DIAGRAMS: [(&str, &str); 11] = [
 ];
 
 /// Small flows where a name or a label once covered a line or a border on
-/// cells: a group name across a line that enters the group, a label of a
+/// cells: a group name across a line that enters the group, a group name
+/// across a line that arrives off the middle of its box, a label of a
 /// lane across the line of the link beside it, a label across the line of
 /// a third link, a label wider than its group, and a label on a line that
 /// its link shares with another.
-const SMALL: [(&str, &str); 13] = [
+const SMALL: [(&str, &str); 14] = [
     (
         "a long group name",
         "A very long group name indeed { A }\nA -> B\nC -> A\n",
@@ -93,6 +94,10 @@ const SMALL: [(&str, &str); 13] = [
     (
         "a label on a line that two links share",
         "A -> B: a longer label\nA -> C\nD -> B\n",
+    ),
+    (
+        "a group name beside a line that arrives off the middle",
+        "C -> Gateway: abcdefghijabcdefghij\nA -> F\nC -> Dee\nA -> Gateway: x\nF -> H\nC -> H\nA very long group name { Gateway }\n",
     ),
 ];
 
