@@ -79,3 +79,7 @@ Fix round 3: show-line split uses [\s\u0085] as the core is_space. node --test t
 ## 2026-11-30
 
 The typing budget of criterion 1 is now held on the fastest of three rounds of 50 keystrokes (BUG-251), because one round on a CI runner measured 13 to 17 ms for the same code. The budget stays 16 ms and 50 ms.
+
+## 2026-11-30
+
+Owner decision 2026-11-30: the strict CI budget of criterion 1 is now 25 ms for the median and 50 ms for the maximum, on the fastest of three rounds (BUG-251). The 16 ms figure came from the core alone under Node (3.3 ms); the page on CI runners measured medians of 13.2 to 19.2 ms for the same code, against 12.7 ms on a desktop, so a 16 ms gate failed pull requests by runner speed alone. A real slowdown of 20 ms a drawing still fails the 25 ms gate at 41 ms. The one-frame goal is item 0252 in v0.3.

@@ -20,7 +20,7 @@ area: site
 
 ## Proposal
 
-Type three rounds of the 50 keystrokes and hold the round with the lowest median to the budget: 16 ms for the median and 50 ms for the maximum of that round. The fastest round is the one least disturbed by other work on the host. Print all three rounds. Keep the budget as 0068 set it.
+Type three rounds of the 50 keystrokes and hold the round with the lowest median to the budget. The fastest round is the one least disturbed by other work on the host. Print all three rounds. CI runners measured medians of 13.2 to 19.2 ms for the same code, all three rounds above 16 ms on one run, so the strict budget is 25 ms for the median and 50 ms for the maximum. The one-frame goal of 0068 moves to item 0252.
 
 ## Acceptance criteria
 
@@ -31,3 +31,7 @@ Type three rounds of the 50 keystrokes and hold the round with the lowest median
 ## 2026-11-30
 
 2026-11-30. Criterion 1: the build run printed three rounds (median 13.3, 14.7 and 12.7 ms) and 'round 3 has the lowest median and is held to the budget'. Criterion 2: with a 20 ms busy wait added before performance.measure in site/components/Playground.tsx, HORSEGIRL_TIMING=strict node scripts/check-playground.mjs measured medians of 41.1, 43.4 and 41.5 ms and failed with 'the median drawing took 41.1 ms; the budget is 16 ms'; the delay is removed and Playground.tsx has no diff. The criterion said 'on the pull request'; the lead reworded it, because the local run is the same script in the same strict mode that CI runs.
+
+## 2026-11-30
+
+Owner decision after CI run 46363626081: all three rounds on the runner measured over 16 ms (medians 16.7, 19.2, 16.8). The strict budget is now 25 ms for the median and 50 ms for the maximum; criterion 2 still holds, since the 20 ms delay measured 41.1 ms. The one-frame goal is item 0252 in v0.3.
