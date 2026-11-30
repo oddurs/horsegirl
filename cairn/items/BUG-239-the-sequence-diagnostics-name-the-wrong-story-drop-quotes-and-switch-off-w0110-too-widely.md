@@ -3,10 +3,12 @@ id: 239
 uid: b5835be5-f6b8-44db-83ec-e4d422d9c7c6
 title: The sequence diagnostics name the wrong story, drop quotes and switch off W0110 too widely
 type: bug
-status: backlog
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-30
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 priority: p1
 risk: low
 surface: diagnostics

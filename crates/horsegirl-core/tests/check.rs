@@ -1508,3 +1508,68 @@ fn the_fix_for_show_sequence_quotes_a_story_name_that_starts_a_clause() {
         assert!(check(&fixed).is_empty(), "{name}: {:?}", check(&fixed));
     }
 }
+
+// 0239: a link that is no step of a drawn story is left out of a sequence, so
+// W0110 still reports it.
+#[test]
+fn a_link_that_is_no_step_still_gives_w0110_in_a_sequence() {
+    let source = "G { X }\nG -> X\nstory s {\n  A -> X\n}\nshow sequence of s\n";
+    let diagnostics = check(source);
+    assert_eq!(codes(&diagnostics), ["W0110"]);
+    let (_, text) = only(source, &diagnostics, "W0110");
+    assert_eq!(text, "G -> X");
+}
+
+// 0239: the text after `where` in E0304 is text that parses.
+#[test]
+fn e0304_writes_a_quoted_value_with_its_quotes() {
+    let source = "A { team: \"x, y\" }\nB { team: z }\nstory s {\n  A -> B\n}\nshow sequence of s where team is \"x, y\"\n";
+    let diagnostics = check(source);
+    let (error, _) = only(source, &diagnostics, "E0304");
+    assert!(
+        error
+            .message
+            .contains("`where team is \"x, y\"` keeps no step"),
+        "{}",
+        error.message
+    );
+    assert!(
+        error.message.contains("`team: \"x, y\"`"),
+        "{}",
+        error.message
+    );
+    let unknown = "A { team: z }\nB { team: z }\nstory s {\n  A -> B\n}\nshow sequence of s where team is \"x, y\"\n";
+    let diagnostics = check(unknown);
+    let (error, _) = only(unknown, &diagnostics, "E0304");
+    assert!(
+        error.message.contains("`team: \"x, y\"`"),
+        "{}",
+        error.message
+    );
+}
+
+// 0239: a fix for `show sequence` with no `of` must name a story that has a
+// step, or the fixed file gives E0301.
+#[test]
+fn the_e0303_fix_skips_a_story_with_no_step() {
+    let source = "story a {\n}\nstory b {\n  A -> B\n}\nshow sequence\n";
+    let diagnostics = check(source);
+    let (error, _) = only(source, &diagnostics, "E0303");
+    assert_eq!(error.fix.as_ref().unwrap().edits[0].text, " of b");
+    let fixed = error.fix.as_ref().unwrap().apply(source);
+    assert!(fixed.ends_with("show sequence of b\n"), "{fixed}");
+    assert!(check(&fixed).is_empty(), "{:?}", check(&fixed));
+}
+
+// 0239: a story name that holds a clause word is written in quotes after `of`.
+#[test]
+fn the_e0303_unknown_name_message_quotes_the_stories() {
+    let source = "story \"pay where ok\" {\n  A -> B\n}\nshow sequence of pay\n";
+    let diagnostics = check(source);
+    let (error, _) = only(source, &diagnostics, "E0303");
+    assert!(
+        error.message.contains("`\"pay where ok\"`"),
+        "{}",
+        error.message
+    );
+}

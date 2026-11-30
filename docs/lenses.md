@@ -147,8 +147,9 @@ the middle of its arrow, and a column moves right until a gap holds the label.
 
 The sequence lens draws no group and no colour. A group that a step names is
 a column like any other thing. A thing that no step names is not drawn. A
-step between a group and a thing inside it is drawn, so a file whose `show`
-lines all pick `sequence` gets no `W0110`.
+step between a group and a thing inside it is drawn, so `check` gives no
+`W0110` for a step of the story that a `show sequence of` line names. A link
+that is no step of that story gets `W0110`.
 
 `show sequence` with no story in the file gives `E0301`, and so does
 `show sequence of S` when the story `S` has no step. A `where` clause that
@@ -196,8 +197,9 @@ another step.
 A handoff between two lanes that are not neighbours crosses the lanes
 between them. That is no overlap. A thing with no `owner` goes in the lane
 `no owner`, and `check` gives `W0221`, which names each such thing. The lens
-draws no group. A step between a group and a thing inside it is drawn, so a
-file whose `show` lines all pick `lanes` gets no `W0110`.
+draws no group. A step between a group and a thing inside it is drawn, so
+`check` gives no `W0110` for a step of the story that a `show lanes of` line
+names. A link that is no step of that story gets `W0110`.
 
 `show lanes` with no story in the file gives `E0301`. A `show lanes` line
 must name its story with `of`, as a `show sequence` line must. The lens
