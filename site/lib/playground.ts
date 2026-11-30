@@ -82,17 +82,103 @@ export function applyEdits(text: string, edits: readonly Edit[]): string {
 // The lenses that draw one story and so take `of <story>`.
 const storyLenses: readonly string[] = ["sequence", "lanes"];
 
+// Every lens the parser of the core knows (`LENSES` in check.rs). A show
+// line that starts `show <lens> of|from|by` is a show line whatever follows.
+const knownLenses: readonly string[] = ["flow", "sequence", "lanes", "matrix", "rings", "seams"];
+
+type Token = {
+  kind: "space" | "word" | "quoted" | "unclosed" | "mark" | "arrow" | "cross" | "comment";
+  text: string;
+};
+
+// A Mermaid arrow with no horsegirl form, which the core lexes as an arrow
+// (`foreign` in syntax/lexer.rs). The core asks for a name before it too; the
+// playground does not, so it skips a few more lines than the core.
+const foreignArrow = /^(?:<-+>|={2,}>|~{3,}|-{3,}|-{2,}[xo])$/;
+
+// One line as the lexer of the core splits it (`token` in syntax/lexer.rs). A
+// quote starts a quoted name only at the start of a token, so `5"2` is one
+// word. The lexer reads every Unicode blank as a space (`is_space`). `\s` of
+// JavaScript holds each of them and U+FEFF, but not U+0085, so every pattern
+// here adds U+0085 to `\s`.
+function lexLine(line: string): Token[] {
+  const tokens: Token[] = [];
+  let at = 0;
+  while (at < line.length) {
+    const rest = line.slice(at);
+    let token: Token;
+    const space = /^[\s\u0085]+/.exec(rest)?.[0];
+    const arrow = /^-+>/.exec(rest)?.[0];
+    if (space !== undefined) token = { kind: "space", text: space };
+    else if (rest[0] === "#" && tokens.every((t) => t.kind === "space"))
+      token = { kind: "comment", text: rest };
+    else if (rest[0] === '"') {
+      const close = rest.indexOf('"', 1);
+      token =
+        close < 0
+          ? { kind: "unclosed", text: rest }
+          : { kind: "quoted", text: rest.slice(0, close + 1) };
+    } else if (/^[,:{}@]/.test(rest)) token = { kind: "mark", text: rest.slice(0, 1) };
+    else if (arrow !== undefined) token = { kind: "arrow", text: arrow };
+    else {
+      const text = /^(?:(?!-+>)[^\s\u0085,:{}@])+/.exec(rest)?.[0] ?? rest.slice(0, 1);
+      const kind = text === "-x" ? "cross" : foreignArrow.test(text) ? "arrow" : "word";
+      token = { kind, text };
+    }
+    tokens.push(token);
+    at += token.text.length;
+  }
+  return tokens;
+}
+
+// Whether the parser of the core reads a line outside braces as a show line
+// (`is_show_line` in syntax/parser.rs). The words `show <lens> of|from|by`
+// make one. Otherwise an arrow, a cross, a comma, a colon or a brace makes
+// the line a fact or a link, such as `show time: 8pm` or `show room -> Lobby`.
+// The core ends the test at a `}`; the playground skips such a line instead.
+function isShowLine(tokens: readonly Token[]): boolean {
+  const t = tokens[0]?.kind === "space" ? tokens.slice(1) : tokens;
+  if (t[0]?.kind !== "word" || t[0].text !== "show") return false;
+  if (t[1] !== undefined && t[1].kind !== "space") return false;
+  const lens = t[2]?.kind === "word" && knownLenses.includes(t[2].text);
+  const join = t[4]?.kind === "word" && ["of", "from", "by"].includes(t[4].text);
+  if (lens && t[3]?.kind === "space" && join) return true;
+  return !t.some(
+    (token) =>
+      token.kind === "arrow" ||
+      token.kind === "cross" ||
+      (token.kind === "mark" && token.text !== "@"),
+  );
+}
+
+// The number of `{` less the number of `}` on a line, outside quotes.
+function braces(tokens: readonly Token[]): number {
+  let depth = 0;
+  for (const token of tokens) {
+    if (token.kind === "mark" && token.text === "{") depth++;
+    if (token.kind === "mark" && token.text === "}") depth--;
+  }
+  return depth;
+}
+
 // The source with the lens of its first show line set to `lens`, or with a
 // line `show <lens>` added at the end, and the number of that line. Every
 // other clause of the line stays, because each clause works with each lens.
 // The `of`, `from` or `by` clause stays only when the new lens takes it. A
-// story lens with no story then gets one from the fix of E0303.
-export function withLens(source: string, lens: string): { text: string; line: number } {
+// story lens with no story then gets one from the fix of E0303. `text` is
+// null when the playground cannot change the line and keep what it says.
+export function withLens(source: string, lens: string): { text: string | null; line: number } {
   const lines = source.split("\n");
-  const at = lines.findIndex((line) => /^[\s\u0085]*show(?:[\s\u0085]|$)/.test(line));
-  if (at >= 0) {
-    lines[at] = showWithLens(lines[at] ?? "", lens);
-    return { text: lines.join("\n"), line: at + 1 };
+  let depth = 0;
+  for (const [at, line] of lines.entries()) {
+    const tokens = lexLine(line);
+    if (depth <= 0 && isShowLine(tokens)) {
+      const shown = showWithLens(tokens, lens);
+      if (shown === null) return { text: null, line: at + 1 };
+      lines[at] = shown;
+      return { text: lines.join("\n"), line: at + 1 };
+    }
+    depth += braces(tokens);
   }
   const body = source.replace(/\s+$/, "");
   const text = `${body}${body === "" ? "" : "\n\n"}show ${lens}\n`;
@@ -101,24 +187,34 @@ export function withLens(source: string, lens: string): { text: string; line: nu
 
 type Kind = "arg" | "depth" | "where";
 
-// The lexer of the core reads every Unicode blank as a space (`is_space` in
-// syntax/lexer.rs). `\s` of JavaScript holds each of them and U+FEFF, but not
-// U+0085, so every pattern here adds U+0085 to `\s`.
 function unblank(word: string): string {
   return word.replace(/^[\s\u0085]+|[\s\u0085]+$/g, "");
 }
 
-// One show line with its lens word replaced. The line is split into words as
-// the lexer splits it, each with the blank before it, so a keyword inside
+// One show line with its lens word replaced, or null when the line holds a
+// token that is not a word, a quoted name or a blank. The words are the
+// tokens of the lexer, each with the blank before it, so a keyword inside
 // quotes does not start a clause. The clauses are found as the parser of the
 // core finds them (`ends_show_text` in syntax/parser.rs): the first word of a
 // name or a value never starts a clause, and in a bare name a keyword starts
 // a clause only when the line has not had a clause of its kind. `of`, `from`
 // and `by` are one kind.
-function showWithLens(line: string, lens: string): string {
-  const head = /^[\s\u0085]*show/.exec(line)?.[0] ?? "";
-  const words =
-    line.slice(head.length).match(/[\s\u0085]*(?:"[^"]*"?|[^\s\u0085"]+)|[\s\u0085]+$/g) ?? [];
+function showWithLens(tokens: readonly Token[], lens: string): string | null {
+  const start = tokens.findIndex((token) => token.kind === "word");
+  const head = tokens
+    .slice(0, start + 1)
+    .map((token) => token.text)
+    .join("");
+  const words: string[] = [];
+  let blank = "";
+  for (const token of tokens.slice(start + 1)) {
+    if (token.kind === "space") blank += token.text;
+    else if (token.kind === "word" || token.kind === "quoted") {
+      words.push(blank + token.text);
+      blank = "";
+    } else return null;
+  }
+  if (blank !== "") words.push(blank);
   const bare = (k: number) => {
     const word = words[k];
     return word === undefined || /^[\s\u0085]*"/.test(word) ? null : unblank(word);
@@ -173,15 +269,22 @@ function showWithLens(line: string, lens: string): string {
   // With no `of`, `from` or `by` clause left, such a word in a bare name
   // would start one, so the name goes in quotes to keep what it names.
   const argLeft = kept.some((clause) => clause.kind === "arg");
+  // The core folds each run of blanks in a bare name to one space, so the
+  // quoted name joins its words with one space. A name with a quote in it
+  // cannot be quoted, and the line then stays as it is.
+  let quotable = true;
   const write = (part: string[]) => {
     const text = part.join("");
     if (argLeft || part.length < 2 || !part.slice(1).some((word) => isArg(unblank(word))))
       return text;
-    const blank = /^[\s\u0085]*/.exec(text)?.[0] ?? "";
-    const name = text.slice(blank.length).replace(/[\s\u0085]+$/, "");
-    return `${blank}"${name}"${text.slice(blank.length + name.length)}`;
+    const names = part.map(unblank).filter((word) => word !== "");
+    if (names.some((word) => word.includes('"'))) quotable = false;
+    const lead = /^[\s\u0085]*/.exec(text)?.[0] ?? "";
+    const trail = /[\s\u0085]*$/.exec(text)?.[0] ?? "";
+    return `${lead}"${names.join(" ")}"${trail}`;
   };
-  return `${head} ${lens}${kept.map((clause) => clause.parts.map(write).join("")).join("")}`;
+  const written = `${head} ${lens}${kept.map((clause) => clause.parts.map(write).join("")).join("")}`;
+  return quotable ? written : null;
 }
 
 // A picture label is the lens, with -2 after it for a second show line.

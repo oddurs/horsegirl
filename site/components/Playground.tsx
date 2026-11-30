@@ -1,6 +1,6 @@
 "use client";
 
-import { check, type Diagnostic, describe, draw, type Fix, init, type Picture } from "horsegirl";
+import { check, type Diagnostic, describe, draw, init, type Picture } from "horsegirl";
 import {
   type ChangeEvent,
   type KeyboardEvent,
@@ -169,8 +169,10 @@ export function Playground({ initial }: { initial: string }) {
   const first = drawing?.pictures[0];
   const shown = first ? lensOf(first.label) : null;
 
+  // An edit replaces the source that a notice was about.
   const edit = (text: string) => {
     edited.current = true;
+    setNotice(null);
     setSource(text);
   };
 
@@ -207,16 +209,28 @@ export function Playground({ initial }: { initial: string }) {
 
   const pickLens = (lens: string) => {
     const { text, line } = withLens(source, lens);
-    // A story lens needs `of <story>`, and the check names the story in a safe fix.
-    let fix: Fix | null | undefined = null;
-    if (ready) {
-      try {
-        fix = check(text).find((d) => d.code === "E0303" && d.span.start.line === line)?.fix;
-      } catch (error) {
-        setNotice(message(error));
-      }
+    const refuse = `The lens tab cannot change the show line on line ${line} and keep what it says. Change the lens word on that line by hand.`;
+    if (text === null || !ready) {
+      if (text === null) setNotice(refuse);
+      else edit(text);
+      return;
     }
-    edit(fix?.confidence === "safe" ? applyEdits(text, fix.edits) : text);
+    try {
+      // A story lens needs `of <story>`, and the check names the story in a safe fix.
+      const fix = check(text).find((d) => d.code === "E0303" && d.span.start.line === line)?.fix;
+      const next = fix?.confidence === "safe" ? applyEdits(text, fix.edits) : text;
+      // The tab splits the line as the core does, and the core checks that
+      // it did: a change that adds an error, other than the missing story of
+      // a story lens, changed what the line says, so the source stays.
+      const errors = (t: string) =>
+        check(t).filter(
+          (d) => d.severity === "error" && !(d.code === "E0303" && d.span.start.line === line),
+        ).length;
+      if (errors(next) > errors(source)) setNotice(refuse);
+      else edit(next);
+    } catch (error) {
+      setNotice(message(error));
+    }
   };
 
   const select = (d: Diagnostic) => {
