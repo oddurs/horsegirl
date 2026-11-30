@@ -740,6 +740,36 @@ pub fn no_value(key: &str) -> String {
     format!("no {key}")
 }
 
+/// The lane of the things that state no `key`, given the values that the
+/// things state. A thing may state the value `no owner` itself. The lane of
+/// the things with no value then takes a longer name, so the picture keeps
+/// the two apart.
+#[must_use]
+pub fn no_value_lane<'a>(key: &str, stated: impl IntoIterator<Item = &'a str>) -> String {
+    let stated: Vec<&str> = stated.into_iter().collect();
+    let mut lane = no_value(key);
+    while stated.contains(&lane.as_str()) {
+        lane.push_str(" stated");
+    }
+    lane
+}
+
+/// The lane of each thing in `drawn` for the fact `key`: the stated value,
+/// or the lane of the things with no value.
+fn lane_of<'a>(
+    model: &'a Model,
+    key: &'a str,
+    drawn: impl Iterator<Item = ThingId> + Clone,
+) -> impl Fn(ThingId) -> String + 'a {
+    let stated = move |thing: ThingId| {
+        (model.things[thing].facts.iter())
+            .find(|fact| fact.key == key)
+            .map(|fact| fact.value.as_str())
+    };
+    let none = no_value_lane(key, drawn.filter_map(stated));
+    move |thing| stated(thing).map_or_else(|| none.clone(), str::to_owned)
+}
+
 /// The picture of the first story of `model` in lanes: a lane for each value
 /// of the fact `key`, from top to bottom in the order that the story first
 /// meets it, and a box for each step, in the rank of the step (SPIKE-186).
@@ -779,11 +809,7 @@ fn lanes(model: &Model, key: &str, style: Style) -> Scene {
         latest[link.to] = Some(boxes.len() - 1);
         links.push((End::Node(from), End::Node(boxes.len() - 1)));
     }
-    let value = |thing: ThingId| {
-        let facts = &model.things[thing].facts;
-        let fact = facts.iter().find(|fact| fact.key == key);
-        fact.map_or_else(|| no_value(key), |fact| fact.value.clone())
-    };
+    let value = lane_of(model, key, boxes.iter().map(|&(thing, _, _)| thing));
     let mut values: Vec<String> = Vec::new();
     for &(thing, _, _) in &boxes {
         let value = value(thing);

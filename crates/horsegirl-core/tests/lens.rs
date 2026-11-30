@@ -1388,3 +1388,53 @@ fn a_step_from_a_group_to_its_part_gives_no_w0110_in_lanes() {
     assert_eq!(names(&scene, Role::Link), ["A -> G", "G -> X"]);
     assert_eq!(names(&scene, Role::Group), Vec::<String>::new());
 }
+
+#[test]
+fn w0221_for_one_thing_agrees_in_number_and_copies_a_stated_owner() {
+    let source = "Orders { owner: Sales }\nstory s {\n  Orders -> B\n}\nshow lanes of s\n";
+    let found = check(source);
+    let [found] = &found[..] else {
+        panic!("{found:?}")
+    };
+    assert_eq!(found.code, "W0221");
+    let message = &found.message;
+    assert!(
+        message.contains(
+            "this thing of the story states no `owner`: `B`. It goes in the lane `no owner`."
+        ),
+        "{message}"
+    );
+    assert!(message.contains("`B { owner: Sales }`"), "{message}");
+    // With no owner stated in the file, the example uses a neutral word.
+    let bare = check("A -> B\nstory s {\n  A -> B\n}\nshow lanes of s\n");
+    assert!(
+        bare[0].message.contains("{ owner: Name }"),
+        "{}",
+        bare[0].message
+    );
+}
+
+#[test]
+fn a_stated_owner_no_owner_keeps_its_own_lane() {
+    let source = "A { owner: \"no owner\" }\nstory s {\n  A -> B\n}\nshow lanes of s\n";
+    let [scene] = shown(source).try_into().unwrap();
+    let lanes = names(&scene, Role::Lane);
+    assert_eq!(lanes, ["no owner", "no owner stated"]);
+    let found = check(source);
+    assert!(found[0].message.contains("`no owner stated`"), "{found:?}");
+    let read = horsegirl_core::describe::describe(&scene);
+    assert_eq!(read.handoffs.len(), 1, "{:?}", read.handoffs);
+}
+
+#[test]
+fn describe_counts_each_thing_of_a_lanes_picture_once() {
+    let source = "story s {\n  A -> B\n  B -> C\n  C -> A\n  A -> D\n  D -> E\n  E -> A\n  A -> B\n}\nshow lanes of s\n";
+    let [scene] = shown(source).try_into().unwrap();
+    let boxes = scene
+        .shapes
+        .iter()
+        .filter(|s| s.role == Role::Thing)
+        .count();
+    assert!(boxes > 5, "{boxes}");
+    assert_eq!(horsegirl_core::describe::describe(&scene).things, 5);
+}

@@ -3,8 +3,10 @@ id: 243
 uid: ba7be15a-f081-4815-a007-c22e3d4cf5f0
 title: W0221 wording, the no-owner lane and the describe things count are wrong for lanes
 type: bug
-status: backlog
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-30
 created: 2026-11-30
 updated: 2026-11-30
 priority: p1
@@ -34,7 +36,11 @@ The review of PR #163 (LENS-58) found four small faults in the lanes lens. None 
 
 ## Acceptance criteria
 
-- [ ] `W0221` for one thing has the singular noun, verb and pronoun. A test in `crates/horsegirl-core/tests/` holds the message.
-- [ ] `W0221` in a file with `Orders { owner: Sales }` gives an example with an owner that the file states.
-- [ ] A story with one thing of `owner: "no owner"` and one thing with no owner draws two lanes, or gives a diagnostic. A test holds this.
-- [ ] `describe --json` of a lanes picture of 7 steps over 5 things gives the count of things that the field documents. A test holds this.
+- [x] `W0221` for one thing has the singular noun, verb and pronoun. A test in `crates/horsegirl-core/tests/` holds the message.
+- [x] `W0221` in a file with `Orders { owner: Sales }` gives an example with an owner that the file states.
+- [x] A story with one thing of `owner: "no owner"` and one thing with no owner draws two lanes, or gives a diagnostic. A test holds this.
+- [x] `describe --json` of a lanes picture of 7 steps over 5 things gives the count of things that the field documents. A test holds this.
+
+## 2026-11-30
+
+scripts/task check exit 0. Tests in crates/horsegirl-core/tests/lens.rs: w0221_for_one_thing_agrees_in_number_and_copies_a_stated_owner, a_stated_owner_no_owner_keeps_its_own_lane, describe_counts_each_thing_of_a_lanes_picture_once all pass. Fix for 3: the lane of unstated things becomes 'no owner stated' when a thing states 'no owner'.

@@ -262,6 +262,11 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `W0221` for one thing now reads "this thing ... states" and "It goes", and
+  its example copies an owner that the file states. A thing with the owner
+  `no owner` keeps its own lane: the things with no owner go in the lane
+  `no owner stated`, and `describe` reads the handoffs between them. The
+  `things` count of `describe` counts each thing once in a lanes picture.
 - `draw --to mermaid` writes the `participant` lines of a sequence in the
   order of the columns of the SVG, which is the order of the things in the
   file, and no longer in the order that the story first names them.

@@ -1108,19 +1108,34 @@ fn no_lane(model: &Model) -> Vec<Diagnostic> {
             .iter()
             .map(|&thing| format!("`{}`", crate::describe::written(&shown.things[thing].name)))
             .collect();
-        let (things, state) = if missing.len() == 1 {
-            ("thing", "states")
+        let stated: Vec<&str> = shown
+            .things
+            .iter()
+            .flat_map(|thing| &thing.facts)
+            .filter(|fact| fact.key == key)
+            .map(|fact| fact.value.as_str())
+            .collect();
+        let lane = crate::lens::no_value_lane(key, stated.iter().copied());
+        // The example copies a value that the file states, so an agent does
+        // not invent an owner.
+        let example = stated.first().copied().unwrap_or("Name");
+        let who = if missing.len() == 1 {
+            "this thing of the story states no"
         } else {
-            ("things", "state")
+            "these things of the story state no"
+        };
+        let goes = if missing.len() == 1 {
+            "It goes"
+        } else {
+            "They go"
         };
         found.push(Diagnostic {
             code: "W0221",
             span: show.span.clone(),
             message: format!(
-                "`show {}` draws a lane for each `{key}`, and these {things} of the story {state} no `{key}`: {}. They go in the lane `{}`. Add the fact in braces, as in `{} {{ {key}: Commerce }}`.",
+                "`show {}` draws a lane for each `{key}`, and {who} `{key}`: {}. {goes} in the lane `{lane}`. Add the fact in braces, as in `{} {{ {key}: {example} }}`.",
                 lens.name,
                 names.join(", "),
-                crate::lens::no_value(key),
                 crate::describe::written(&shown.things[first].name),
             ),
             fix: None,
