@@ -3,12 +3,12 @@ id: 240
 uid: 812a06d3-b53f-4644-a161-81809889af8d
 title: A sequence ignores at depth and other keywords without a word, and Mermaid orders its participants differently
 type: bug
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-30
 created: 2026-11-29
 updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p1
 risk: low
 surface: diagnostics
