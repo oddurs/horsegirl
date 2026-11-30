@@ -3,12 +3,12 @@ id: 238
 uid: 3fd4a5fc-4474-4ca6-bb87-1770a627d879
 title: Down on cells, a group name lies across a line that arrives off the middle of its box
 type: bug
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-30
 created: 2026-11-29
 updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p1
 risk: low
 surface: none
