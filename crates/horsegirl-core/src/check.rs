@@ -48,6 +48,7 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(empty_stories(model));
     diagnostics.extend(no_lane(model));
     diagnostics.extend(budgets(model));
+    diagnostics.extend(wide_lanes(model));
     sort(&mut diagnostics);
     diagnostics
 }
@@ -1095,6 +1096,68 @@ fn no_lane(model: &Model) -> Vec<Diagnostic> {
     found
 }
 
+/// N0301: a lanes picture wider than [`crate::lens::LANES_WIDTH`]. Each step
+/// adds a box to the right, so the cure is a shorter story. The note names
+/// the last step of the longest start of the story that fits, so the writer
+/// knows where to split.
+fn wide_lanes(model: &Model) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for show in &model.shows {
+        let Some(lens) = crate::lens::find(&show.lens).filter(|lens| lens.pins_steps()) else {
+            continue;
+        };
+        let mut shown = crate::lens::shown(model, Some(show));
+        let width =
+            |shown: &Model| crate::lens::draw(shown, lens, show.depth, crate::picture::STYLE).width;
+        let wide = width(&shown);
+        if wide <= crate::lens::LANES_WIDTH {
+            continue;
+        }
+        let story = shown.stories[0].clone();
+        let fits = split_point(story.steps.len(), |kept| {
+            shown.stories[0].steps = story.steps[..kept].to_vec();
+            width(&shown) <= crate::lens::LANES_WIDTH
+        });
+        let cure = match fits {
+            Some(kept) => {
+                let first = story.steps[0].number;
+                let last = story.steps[kept - 1].number;
+                format!(
+                    "Split the story: steps {first} to {last} fit in one picture. Move the steps after step {last} into a new story, and give it a `show lanes of` line of its own."
+                )
+            }
+            None => "Even its first step is too wide. Shorten the names of its things and the labels of its steps.".to_owned(),
+        };
+        found.push(Diagnostic {
+            code: "N0301",
+            span: show.span.clone(),
+            message: format!(
+                "The `lanes` picture of the story `{}` is {wide:.0} px wide, and a lanes picture stays within {:.0} px, because each step adds a box to the right. {cure}",
+                crate::describe::written(&story.name),
+                crate::lens::LANES_WIDTH,
+            ),
+            fix: None,
+        });
+    }
+    found
+}
+
+/// The number of steps that N0301 keeps in one picture, for a story of
+/// `steps` steps that is too wide. The search runs from one step forward and
+/// stops at the first start whose next step is too wide. A layout costs more
+/// than linear time in the steps, so a search from the long end made check
+/// slow on the long stories that give the note. The start it names fits and
+/// the next step does not, with no need for the widths to grow with each
+/// step. A start of one step can be too wide when its names or its label are
+/// long, and then no split helps and the result is `None`.
+fn split_point(steps: usize, mut fits: impl FnMut(usize) -> bool) -> Option<usize> {
+    match (1..steps).find(|&kept| !fits(kept)) {
+        Some(1) => None,
+        Some(wide) => Some(wide - 1),
+        None => steps.checked_sub(1).filter(|&kept| kept > 0),
+    }
+}
+
 /// The most groups that N0300 names as open. A file with more lists the rest
 /// as a count, so the note stays short.
 const OPEN_NAMED: usize = 10;
@@ -1195,6 +1258,28 @@ mod tests {
         assert_eq!(distance("Paymetns", "Payments"), 1);
         assert_eq!(distance("Paymts", "Payments"), 2);
         assert_eq!(distance("Café", "Cafe"), 1);
+    }
+
+    /// Runs [`split_point`] on a story of `steps` steps whose starts fit up to
+    /// `last` steps, and gives the result with the number of layouts it made.
+    fn split_with_layouts(steps: usize, last: usize) -> (Option<usize>, usize) {
+        let mut layouts = 0;
+        let kept = split_point(steps, |kept| {
+            layouts += 1;
+            kept <= last
+        });
+        (kept, layouts)
+    }
+
+    #[test]
+    fn the_split_point_lays_out_only_the_starts_up_to_the_first_that_is_too_wide() {
+        // A search from the long end made 545 layouts here.
+        assert_eq!(split_with_layouts(550, 5), (Some(5), 6));
+        assert_eq!(split_with_layouts(22, 11), (Some(11), 12));
+        assert_eq!(split_with_layouts(22, 0), (None, 1));
+        // Every proper start fits, and only the whole story is too wide.
+        assert_eq!(split_with_layouts(22, 21), (Some(21), 21));
+        assert_eq!(split_with_layouts(1, 0), (None, 0));
     }
 
     #[test]

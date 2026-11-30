@@ -129,6 +129,10 @@ pub const CATALOGUE: &[Code] = &[
         summary: "A picture would draw more boxes than the budget of its lens, 60, where a thing and a group are one box each. It folds the open group with the most things inside into one box until the picture fits, and only a group that holds no open group folds, and a link to a thing inside ends at the box. The note names each folded group and each open group with the things inside it.",
     },
     Code {
+        code: "N0301",
+        summary: "A `show lanes` picture is wider than 2400 px, the width budget of a lanes picture, because each step of its story adds a box to the right. The note names the story and its width, and says to split the story: it names the last step of the longest start of the story that fits in one picture.",
+    },
+    Code {
         code: "W0010",
         summary: "No longer given. Before v0.2 it said that a story was parsed and its links were not ordered. A story now keeps its links in order.",
     },

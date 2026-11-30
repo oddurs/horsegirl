@@ -1072,6 +1072,67 @@ fn sign_in_draws_a_box_for_each_step_and_every_step_runs_to_the_right() {
     assert_eq!(overlaps(&scene), []);
 }
 
+#[test]
+fn the_sign_in_story_stays_within_the_width_of_a_lanes_picture() {
+    let scene = lanes_of(SIGN_IN, "sign in");
+    assert!(scene.width <= lens::LANES_WIDTH, "{}", scene.width);
+    let source = format!("{SIGN_IN}\nshow lanes of sign in\n");
+    assert!(check(&source).iter().all(|d| d.code != "N0301"));
+}
+
+/// The sign-in story with its steps written twice: 22 steps.
+fn twice_sign_in() -> String {
+    let (head, steps) = SIGN_IN.split_once("story sign in {\n").unwrap();
+    let steps = steps.trim_end().strip_suffix('}').unwrap();
+    format!("{head}story sign in twice {{\n{steps}{steps}}}\n")
+}
+
+#[test]
+fn a_lanes_picture_wider_than_its_budget_says_to_split_the_story() {
+    let long = twice_sign_in();
+    let scene = lanes_of(&long, "sign in twice");
+    assert!(scene.width > lens::LANES_WIDTH, "{}", scene.width);
+    let source = format!("{long}\nshow lanes of sign in twice\n");
+    let notes: Vec<_> = check(&source)
+        .into_iter()
+        .filter(|d| d.code == "N0301")
+        .collect();
+    let [note] = notes.as_slice() else {
+        panic!("{notes:?}");
+    };
+    // The span is the lens name of the `show` line, as W0221 gives it.
+    assert_eq!(&source[note.span.clone()], "lanes");
+    let message = &note.message;
+    assert!(message.contains("the story `sign in twice`"), "{message}");
+    assert!(message.contains("Split the story"), "{message}");
+    // The note names the longest start that fits: it fits, and one more step
+    // does not.
+    let last: usize = message
+        .split("steps 1 to ")
+        .nth(1)
+        .and_then(|rest| rest.split(' ').next())
+        .and_then(|n| n.parse().ok())
+        .unwrap_or_else(|| panic!("{message}"));
+    let start = |kept: usize| {
+        let (head, steps) = long.split_once("{\n").unwrap();
+        let steps: Vec<&str> = steps.lines().take(kept).collect();
+        format!("{head}{{\n{}\n}}\n", steps.join("\n"))
+    };
+    assert!(lanes_of(&start(last), "sign in twice").width <= lens::LANES_WIDTH);
+    assert!(lanes_of(&start(last + 1), "sign in twice").width > lens::LANES_WIDTH);
+}
+
+#[test]
+fn a_lanes_picture_too_wide_at_its_first_step_says_to_shorten_it() {
+    let label = "m".repeat(400);
+    let source = format!("story s {{\n  A -> B: {label}\n  B -> A\n}}\nshow lanes of s\n");
+    let note = check(&source)
+        .into_iter()
+        .find(|d| d.code == "N0301")
+        .expect("a note");
+    assert!(note.message.contains("Shorten"), "{}", note.message);
+}
+
 // SPIKE-186 found 6 `Links` overlaps here: the steps that leave one box
 // shared one line.
 #[test]
