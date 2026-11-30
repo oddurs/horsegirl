@@ -9,6 +9,10 @@
 //!    writes one JSON value to the output buffer and returns its length.
 //! 3. `output()` returns the address of the output buffer.
 //!
+//! `text` reads three strings in the same way: the character set, the width
+//! limit written as digits, and the source. Its arguments are the lengths of
+//! the first two.
+//!
 //! `draw` and `describe` read three strings from the input buffer, one after
 //! the other: the title, the theme name and the source. Their arguments are
 //! the lengths of the first two.
@@ -21,7 +25,8 @@ use std::cell::RefCell;
 use horsegirl_core::check::{check as check_source, fix_all};
 use horsegirl_core::describe::describe as describe_scene;
 use horsegirl_core::diagnostic::{Diagnostic, LineIndex, Severity, json_string};
-use horsegirl_core::picture::{Picture, pictures};
+use horsegirl_core::picture::{Picture, pictures, texts};
+use horsegirl_core::terminal::{self, Charset};
 use horsegirl_core::theme::{self, Theme};
 
 thread_local! {
@@ -87,6 +92,60 @@ pub extern "C" fn draw(title_len: usize, theme_len: usize) -> usize {
                 json_string(&picture.svg)
             )
         })
+    })
+}
+
+/// Writes `{"diagnostics", "pictures"}`, each picture `{"label", "text"}`: the
+/// flow drawn on character cells, the same bytes as `horsegirl draw --to text`.
+/// A picture wider than the limit gives E0306 and no picture. A character set
+/// or a width that is not valid gives `{"error"}` and nothing else.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn text_picture(chars_len: usize, width_len: usize) -> usize {
+    respond(|input| {
+        let (chars, rest) = input.split_at(chars_len);
+        let (width, source) = rest.split_at(width_len);
+        let (chars, width, source) = (text(chars), text(width), text(source));
+        let charset = match chars {
+            "ascii" => Charset::Ascii,
+            "boxes" => Charset::Boxes,
+            _ => {
+                let message =
+                    format!("`{chars}` is not a set of characters. The sets are: ascii, boxes.");
+                return format!("{{\"error\":{}}}", json_string(&message));
+            }
+        };
+        let Some(width) = width.parse::<usize>().ok().filter(|n| *n > 0) else {
+            let message = format!(
+                "`{width}` is not a number of columns. Write a whole number above 0, such as 100."
+            );
+            return format!("{{\"error\":{}}}", json_string(&message));
+        };
+        let mut found = check_source(source);
+        let clean = !found.iter().any(|d| d.severity() == Severity::Error);
+        let mut drawn = Vec::new();
+        if clean {
+            match texts(source, terminal::Options { charset, width }) {
+                Ok(texts) => {
+                    drawn = texts
+                        .iter()
+                        .map(|(label, picture)| {
+                            format!(
+                                "{{\"label\":{},\"text\":{}}}",
+                                json_string(label),
+                                json_string(picture)
+                            )
+                        })
+                        .collect();
+                }
+                Err(diagnostic) => found.push(diagnostic),
+            }
+        }
+        format!(
+            "{{\"diagnostics\":{},\"pictures\":[{}]}}",
+            diagnostics(source, &found),
+            drawn.join(",")
+        )
     })
 }
 
@@ -242,6 +301,39 @@ mod tests {
             answer,
             "{\"error\":\"`neon` is not a theme. The themes are: plain, rosette, blueprint, ink.\"}"
         );
+    }
+
+    #[test]
+    fn text_gives_the_text_of_the_picture_module() {
+        let source = "A -> B\n";
+        let answer = call(&["boxes", "100", source], || text_picture(5, 3));
+        let options = terminal::Options {
+            charset: Charset::Boxes,
+            width: 100,
+        };
+        let (_, expected) = &texts(source, options).unwrap()[0];
+        assert_eq!(
+            answer,
+            format!(
+                "{{\"diagnostics\":[],\"pictures\":[{{\"label\":\"flow\",\"text\":{}}}]}}",
+                json_string(expected)
+            )
+        );
+    }
+
+    #[test]
+    fn a_text_picture_wider_than_its_limit_is_e0306_and_no_picture() {
+        let answer = call(&["ascii", "3", "A -> B\n"], || text_picture(5, 1));
+        assert!(answer.contains("\"code\":\"E0306\""), "{answer}");
+        assert!(answer.ends_with(",\"pictures\":[]}"), "{answer}");
+    }
+
+    #[test]
+    fn a_bad_charset_or_width_is_an_error() {
+        let chars = call(&["dots", "100", "A -> B\n"], || text_picture(4, 3));
+        assert!(chars.starts_with("{\"error\":\"`dots`"), "{chars}");
+        let width = call(&["ascii", "0", "A -> B\n"], || text_picture(5, 1));
+        assert!(width.starts_with("{\"error\":\"`0`"), "{width}");
     }
 
     #[test]

@@ -460,6 +460,53 @@ fn draw_returns_one_picture_for_each_show_line() {
 }
 
 #[test]
+fn draw_as_text_returns_the_bytes_of_draw_to_text() {
+    let source = checkout();
+    for (chars, flags) in [(None, vec![]), (Some("boxes"), vec!["--chars", "boxes"])] {
+        let mut arguments = json!({ "source": source, "format": "text" });
+        if let Some(chars) = chars {
+            arguments["chars"] = chars.into();
+        }
+        let answers = session(&[call("draw", &arguments)]);
+        let result = structured(&answers[0]);
+        let mut args = vec!["draw", "--to", "text", "-o", "-"];
+        args.extend(flags);
+        let native = text(&horsegirl(&args, &source).stdout);
+        assert_ne!(native, "");
+        assert_eq!(result["text"], native.as_str(), "{result}");
+        assert_eq!(result["svg"], Value::Null);
+        assert_eq!(result["pictures"][0]["text"], native.as_str());
+        assert_eq!(result["pictures"][0]["svg"], Value::Null);
+        assert_eq!(result["errors"], 0);
+    }
+}
+
+#[test]
+fn draw_as_text_wider_than_its_width_gives_e0306_and_no_picture() {
+    let source = checkout();
+    let answers = session(&[call(
+        "draw",
+        &json!({ "source": source, "format": "text", "width": 30 }),
+    )]);
+    let result = structured(&answers[0]);
+    assert_eq!(result["text"], Value::Null, "{result}");
+    assert_eq!(result["pictures"], json!([]));
+    assert_eq!(result["errors"], 1);
+    assert_eq!(result["diagnostics"][0]["code"], "E0306");
+    let message = result["diagnostics"][0]["message"].as_str().unwrap();
+    assert!(message.contains("the limit is 30"), "{message}");
+}
+
+#[test]
+fn draw_refuses_a_text_option_without_format_text() {
+    let answers = session(&[call("draw", &json!({ "source": "A -> B\n", "width": 40 }))]);
+    let result = &answers[0]["result"];
+    assert_eq!(result["isError"], true, "{result}");
+    let reason = result["content"][0]["text"].as_str().unwrap();
+    assert!(reason.contains("format"), "{reason}");
+}
+
+#[test]
 fn draw_of_a_file_with_an_error_returns_no_svg_and_the_diagnostics() {
     let answers = session(&[call("draw", &json!({ "source": MIXED }))]);
     let result = structured(&answers[0]);

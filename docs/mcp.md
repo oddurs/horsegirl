@@ -48,7 +48,7 @@ new text, and the agent writes it where it wants.
 | `fix` | `source` with every safe fix made, the number of fixes made, and every diagnostic that is left. |
 | `fmt` | `source` in its one canonical form, and every diagnostic of `source`. |
 | `add` | `source` with `fact` appended, each line added, and each statement that was there already. |
-| `draw` | The picture as SVG, and every diagnostic of `source`. |
+| `draw` | The picture as SVG or as text, and every diagnostic of `source`. |
 | `describe` | What each picture shows, as text and as counts, and every diagnostic of `source`. |
 | `suggest` | Each lens on the language card, and whether the facts of `source` draw it. |
 | `query` | The answer to `question` about the paths and the owners of `source`, and every diagnostic. |
@@ -106,8 +106,9 @@ decide.
   "diagnostics": [ diagnostic, ... ],
   "errors": 0,
   "notes": 0,
-  "pictures": [ { "label": "flow", "svg": "<svg ..." }, ... ],
+  "pictures": [ { "label": "flow", "svg": "<svg ...", "text": null }, ... ],
   "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" ...",
+  "text": null,
   "warnings": 0
 }
 ```
@@ -119,6 +120,16 @@ file name that `horsegirl draw` writes after the stem. `svg` is the first
 picture. For a file with one picture it is the same text that `horsegirl draw`
 prints for standard input. A file with an error gives no picture: `svg` is
 `null`, `pictures` is empty, and the diagnostics say what to fix.
+
+The argument `format` is `svg` (the default) or `text`. With `text`, each
+picture has `text` and its `svg` is `null`, and the top-level `text` is the
+first picture. It is the same text that `horsegirl draw --to text -o -`
+prints. `chars` is `ascii` (the default) or `boxes`, and `width` is the most
+columns, 100 by default. Both need `format` `text`; without it the tool
+cannot run. A picture wider than `width` gives `E0306` in `diagnostics` and no
+picture, so `errors` is 1 and `text` is `null`. A `show` line with a lens that
+has no text form gives the same reason as `horsegirl draw --to text`: the
+tool cannot run.
 
 ### `fmt`
 
