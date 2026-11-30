@@ -34,5 +34,9 @@ Refuse the safe fix of an error on a line that holds a Mermaid label (E0011 with
 
 ## Acceptance criteria
 
-- [ ] `L -- ok --> C{Classifier}` and the two other lines give no safe fix that names a thing after the label.
-- [ ] Both tests run every line and every file of `corpus/flowcharts`, with no skip for an error.
+- [x] `L -- ok --> C{Classifier}` and the two other lines give no safe fix that names a thing after the label.
+- [x] Both tests run every line and every file of `corpus/flowcharts`, with no skip for an error.
+
+## 2026-11-30
+
+2026-11-30, lead check on the rebased branch: scripts/task check exited 0 (775 tests run, 775 passed, 1 skipped). On a fresh release build, check --json on the three lines of the item gives E0004, E0004 and E0010, each with fix null, so no safe fix names a thing after the label. In tests/check.rs both error skips are gone: the corpus test now holds a file with an error to kept_model_after_fix and asserts that such files exist, and the pipe-label test no longer skips an error line.

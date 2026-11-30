@@ -7,7 +7,7 @@ status: backlog
 milestone: v0.2
 created: 2026-11-30
 updated: 2026-11-30
-priority: p2
+priority: p1
 risk: low
 surface: diagnostics
 effort: s
@@ -38,3 +38,7 @@ Give no typo fix, or only a suggested one, when the two names differ only in a d
 - [ ] `fix` on the reproduction leaves the file as it is. A test in `crates/horsegirl-core/tests/check.rs` holds this.
 - [ ] `fix` on `corpus/flowcharts/0012.mmd` keeps `BB0_state`, `BB1_state` and `BB3_state`.
 - [ ] The model test of `crates/horsegirl-core/tests/check.rs` runs with the typo fix too, or says in a comment why it cannot.
+
+## 2026-11-30
+
+Owner triage 2026-11-30: p1. A safe fix that merges two distinct names changes what the file means, the same promise as BUG-246.
