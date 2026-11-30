@@ -3,14 +3,14 @@ id: 219
 uid: 80741ddc-c61c-40c6-b56e-e522ac324707
 title: A lanes picture of a long story stays within a width budget
 type: feature
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-30
 depends_on:
 - 186
 created: 2026-11-29
 updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p2
 risk: low
 surface: diagnostics
@@ -30,6 +30,10 @@ Set a width budget for a lanes picture, measured on the sign-in fixture of LENS-
 
 ## Acceptance criteria
 
-- [ ] The width budget for a lanes picture is written in `docs/lenses.md` or in the lens code, with the reason for the number.
-- [ ] A story whose lanes picture is wider than the budget gives a note that names the story and says to split it. A test holds this.
-- [ ] The sign-in fixture of LENS-58 stays within the budget, or the test states why not.
+- [x] The width budget for a lanes picture is written in `docs/lenses.md` or in the lens code, with the reason for the number.
+- [x] A story whose lanes picture is wider than the budget gives a note that names the story and says to split it. A test holds this.
+- [x] The sign-in fixture of LENS-58 stays within the budget, or the test states why not.
+
+## 2026-11-30
+
+Evidence at 7de7d5a. Criterion 1: lens::LANES_WIDTH = 2400.0 in crates/horsegirl-core/src/lens.rs, with the reason (a 1920 px screen shows 14 px labels at 11 px), and the same text in docs/lenses.md under lanes. Criterion 2: cargo test -p horsegirl-core --test lens a_lanes_picture: a_lanes_picture_wider_than_its_budget_says_to_split_the_story and a_lanes_picture_too_wide_at_its_first_step_says_to_shorten_it passed. horsegirl check on sign-in written twice (22 steps) printed: note[N0301]: The lanes picture of the story sign in twice is 3678 px wide, and a lanes picture stays within 2400 px ... Split the story: steps 1 to 14 fit in one picture. The test checks that 14 steps fit and 15 do not. Criterion 3: the_sign_in_story_stays_within_the_width_of_a_lanes_picture passed (1857.35 px, no N0301). scripts/task check exit 0. check of a 110-step story takes 66 ms in release.
