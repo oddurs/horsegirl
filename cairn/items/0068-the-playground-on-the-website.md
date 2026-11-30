@@ -71,3 +71,7 @@ CI run 46338245633, job check, on 325e425: 'check-playground: 50 keystrokes into
 ## 2026-11-30
 
 Round 2: a source hash now starts with #src=, so the skip link (#main) and any other hash in the page hold no source. Criterion 3 holds with that form: 'check-playground: the address gave the editor 606 characters, byte for byte' in the same CI run. The lens tabs split a show line by the rule of ends_show_text, and quote a bare name that holds of, from or by when the of clause goes.
+
+## 2026-11-30
+
+Fix round 3: show-line split uses [\s\u0085] as the core is_space. node --test tests/playground.test.ts: pass 7 fail 0; the new cases failed on the old code. scripts/task check exit 0. Pushed 9fa0c83.
