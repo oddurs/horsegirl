@@ -1546,6 +1546,14 @@ fn e0304_writes_a_quoted_value_with_its_quotes() {
         "{}",
         error.message
     );
+    let listed = "A { team: z }\nB { team: z }\nC { team: \"x, y\" }\nC -> A\nstory s {\n  A -> B\n}\nshow sequence of s where team is \"q, r\"\n";
+    let diagnostics = check(listed);
+    let (error, _) = only(listed, &diagnostics, "E0304");
+    assert!(
+        error.message.contains("are: `z`, `\"x, y\"`."),
+        "{}",
+        error.message
+    );
 }
 
 // 0239: a fix for `show sequence` with no `of` must name a story that has a

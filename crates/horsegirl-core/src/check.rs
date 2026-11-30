@@ -962,8 +962,13 @@ fn unnamed_story(model: &Model, show: &Show) -> Option<Diagnostic> {
 /// thing states for that field. The picture would be empty, so the message
 /// lists the fields, or the values of the field, that the file has.
 fn selects(model: &Model) -> Vec<Diagnostic> {
+    // Each text is written as the language reads it, so a listed value that
+    // needs quotes keeps them and can be pasted after `where`.
     let list = |texts: &[&str]| {
-        let quoted: Vec<String> = texts.iter().map(|text| format!("`{text}`")).collect();
+        let quoted: Vec<String> = texts
+            .iter()
+            .map(|text| format!("`{}`", crate::describe::written(text)))
+            .collect();
         quoted.join(", ")
     };
     let keys = model.keys();
