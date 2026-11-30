@@ -217,6 +217,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `describe` and the corpus gate now count a step label that lies across a
+  lifeline, or shares room with an activation bar, as an overlap. In the
+  library, `overlap::Kind::LabelOnLifeline` is new.
 - A link label in every lens, flow included, now avoids a place where a
   level line of another link goes on from an end of the label at its height.
   Some flow labels and paths move.

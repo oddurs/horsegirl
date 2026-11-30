@@ -491,3 +491,41 @@ fn a_step_label_is_held_to_the_line_of_its_own_step() {
         [(Kind::LinkOnLabel, 1, 2)]
     );
 }
+
+fn bar(name: &str, rect: (f64, f64, f64, f64)) -> Shape {
+    shape(Role::Activation, &[name], rect, &[])
+}
+
+#[test]
+fn a_step_label_across_a_lifeline_overlaps_it() {
+    let text = step(1, label(&["a"], (100.0, 80.0, 80.0, 16.0)));
+    let line = lifeline("b", &[(140.0, 36.0), (140.0, 236.0)]);
+    assert_eq!(
+        found(vec![text.clone(), line]),
+        [(Kind::LabelOnLifeline, 0, 1)]
+    );
+    // A lifeline on the border of the box, and one above it, are no collision.
+    assert_eq!(
+        found(vec![
+            text.clone(),
+            lifeline("b", &[(180.0, 36.0), (180.0, 236.0)])
+        ]),
+        []
+    );
+    assert_eq!(
+        found(vec![text, lifeline("b", &[(260.0, 36.0), (260.0, 236.0)])]),
+        []
+    );
+}
+
+#[test]
+fn a_step_label_that_shares_room_with_a_bar_overlaps_it() {
+    let text = step(1, label(&["a"], (100.0, 80.0, 80.0, 16.0)));
+    let held = bar("b", (136.0, 70.0, 8.0, 40.0));
+    assert_eq!(
+        found(vec![text.clone(), held]),
+        [(Kind::LabelOnLifeline, 0, 1)]
+    );
+    let beside = bar("b", (180.0, 70.0, 8.0, 40.0));
+    assert_eq!(found(vec![text, beside]), []);
+}

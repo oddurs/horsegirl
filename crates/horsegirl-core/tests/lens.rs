@@ -616,38 +616,6 @@ fn sequence(source: &str) -> (Model, Placement, Scene) {
     (model, placement, scene)
 }
 
-/// Each step label that lies across a lifeline or an activation bar. The
-/// overlap detector does not read either, so the tests hold the solver to
-/// this rule.
-fn across(scene: &Scene) -> Vec<String> {
-    const SLACK: f64 = 0.01;
-    let shapes = |role: Role| scene.shapes.iter().filter(move |s| s.role == role);
-    let mut found = Vec::new();
-    for label in shapes(Role::Label).filter(|s| s.step.is_some()) {
-        let r = label.rect;
-        for line in shapes(Role::Lifeline) {
-            let (top, bottom) = (line.points[0], line.points[1]);
-            let beside = r.x + SLACK < top.x && top.x < r.x + r.width - SLACK;
-            let level = top.y < r.y + r.height - SLACK && r.y + SLACK < bottom.y;
-            if beside && level {
-                found.push(format!(
-                    "`{}` across the lifeline of {}",
-                    label.text, line.of[0]
-                ));
-            }
-        }
-        for bar in shapes(Role::Activation) {
-            let b = bar.rect;
-            let wide = f64::min(r.x + r.width, b.x + b.width) - f64::max(r.x, b.x);
-            let high = f64::min(r.y + r.height, b.y + b.height) - f64::max(r.y, b.y);
-            if wide > SLACK && high > SLACK {
-                found.push(format!("`{}` across a bar of {}", label.text, bar.of[0]));
-            }
-        }
-    }
-    found
-}
-
 fn lifeline(scene: &Scene, name: &str) -> f64 {
     let line = scene
         .shapes
@@ -699,7 +667,6 @@ fn the_checkout_story_has_a_column_for_each_thing_in_model_order() {
             "Email provider"
         ]
     );
-    assert_eq!(across(&scene), Vec::<String>::new());
 }
 
 #[test]
@@ -734,7 +701,6 @@ fn a_reply_closes_the_open_call_and_gives_a_bar() {
 fn the_sign_in_story_draws_as_a_sequence_with_no_overlap() {
     let (_, _, scene) = sequence(SIGN_IN);
     assert_eq!(collisions(&scene), Vec::<String>::new());
-    assert_eq!(across(&scene), Vec::<String>::new());
 }
 
 /// The points of the link of step `number`, from 1.
@@ -772,7 +738,6 @@ fn a_step_to_itself_is_a_loop_right_of_its_lifeline() {
     let (_, _, scene) = sequence(SIGN_IN);
     // Auth -> Auth: check password. Sessions is the column right of Auth.
     assert_loop(&scene, 4, "Auth", "Sessions");
-    assert_eq!(across(&scene), Vec::<String>::new());
 }
 
 #[test]
@@ -790,7 +755,6 @@ fn a_loop_on_a_deep_bar_leaves_room_for_its_label() {
     assert!((start - (innermost.x + innermost.width)).abs() < 1e-9);
     assert_loop(&scene, 8, "A", "Z");
     assert_eq!(collisions(&scene), Vec::<String>::new());
-    assert_eq!(across(&scene), Vec::<String>::new());
 }
 
 #[test]
@@ -800,7 +764,6 @@ fn no_label_lies_across_a_lifeline_or_a_bar() {
         "A, B, C\nstory long {\n  A -> B: x\n  A -> C: a rather long label for one call\n}\n";
     for source in [bar, long] {
         let (_, _, scene) = sequence(source);
-        assert_eq!(across(&scene), Vec::<String>::new(), "{source}");
         assert_eq!(collisions(&scene), Vec::<String>::new(), "{source}");
         // The label of step 2 stands right of B, in the gap next to C.
         let label = step_label(&scene, 2).rect;
@@ -877,7 +840,6 @@ fn show_sequence_of_checkout_draws_a_head_and_a_lifeline_for_each_thing() {
         [8, 8, 7]
     );
     assert_eq!(overlaps(&scene), []);
-    assert_eq!(across(&scene), Vec::<String>::new());
     assert_eq!(scene.story.as_deref(), Some("checkout"));
 }
 
