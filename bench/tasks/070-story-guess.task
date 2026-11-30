@@ -10,3 +10,8 @@ story sync {
   Sync API -> Store: save
   Sync API -> Tablet: notify ?
 }
+---
+things: 4
+links: 3
+deepest path: Phone -> Sync API -> Store
+busiest: Sync API

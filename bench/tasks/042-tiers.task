@@ -6,3 +6,8 @@ with the value `gold`. `Reports` has `tier` with the value `bronze`.
 Gateway -> Accounts, Reports
 Accounts { tier: gold }
 Reports { tier: bronze }
+---
+things: 3
+links: 2
+deepest path: Gateway -> Accounts
+busiest: Gateway

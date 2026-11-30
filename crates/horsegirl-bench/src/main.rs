@@ -1,7 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use horsegirl_bench::{Command, Recorded, Recording, Task, load_tasks, prompt, report, run};
+use horsegirl_bench::{
+    Command, Model, Recorded, Recording, Seed, Task, load_seeds, load_tasks, prompt, read_back,
+    report, run,
+};
 
 const USAGE: &str = "\
 horsegirl-bench: can a model write horsegirl from the language card?
@@ -12,14 +15,18 @@ Usage:
       the description of the system.
   horsegirl-bench score [--tasks DIR] [--name NAME] REPLIES
       Score the replies recorded in REPLIES, one file <id>.txt for each
-      task, and print the report. Needs no network.
+      task, <id>-seeded.txt and <id>-control.txt for each seed, and print
+      the report. Needs no network.
   horsegirl-bench run [--tasks DIR] [--name NAME] --command CMD REPLIES
-      Run CMD through `sh -c` once for each task, with the prompt on standard
-      input and HORSEGIRL_TASK set to the id. Record each reply in REPLIES as
-      <id>.txt, then print the report.
+      Run CMD through `sh -c` once for each task and twice for each seed,
+      with the prompt on standard input and HORSEGIRL_TASK set to the id of
+      the reply. Record the scored part of each reply in REPLIES as <id>.txt,
+      then print the report. The report never holds CMD, so keep the command
+      in a variable outside the repository: --command \"$HORSEGIRL_BENCH_M1\".
 
-DIR is bench/tasks when it is not given. NAME is the name of the report, and
-the last part of REPLIES when it is not given. Exit codes: 0 when the report
+DIR is bench/tasks when it is not given, and holds the tasks and the seeds.
+NAME is the name of the report, and the last part of REPLIES when it is not
+given. Exit codes: 0 when the report
 is printed, 1 when a file or the model fails, 2 for a mistake in the command
 line.";
 
@@ -50,8 +57,9 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let tasks = match load_tasks(&args.tasks) {
-        Ok(tasks) => tasks,
+    let loaded = load_tasks(&args.tasks).and_then(|tasks| Ok((tasks, load_seeds(&args.tasks)?)));
+    let (tasks, seeds) = match loaded {
+        Ok(loaded) => loaded,
         Err(error) => {
             eprintln!(
                 "horsegirl-bench: cannot read the tasks in {}: {error}",
@@ -72,8 +80,7 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
             let name = args.name.unwrap_or_else(|| name_of(&replies));
-            let scores = run(&tasks, &mut Recorded { dir: replies });
-            print_report(&name, scores)
+            print_report(&name, &tasks, &seeds, &mut Recorded { dir: replies })
         }
         Action::Run { command, replies } => {
             let name = args.name.unwrap_or_else(|| name_of(&replies));
@@ -82,7 +89,7 @@ fn main() -> ExitCode {
                 model: &mut model,
                 dir: replies,
             };
-            print_report(&name, run(&tasks, &mut recording))
+            print_report(&name, &tasks, &seeds, &mut recording)
         }
     }
 }
@@ -145,10 +152,12 @@ fn print_prompt(tasks: &[Task], id: &str) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn print_report(name: &str, scores: std::io::Result<Vec<horsegirl_bench::Score>>) -> ExitCode {
-    match scores {
-        Ok(scores) => {
-            print!("{}", report::render(name, &scores));
+fn print_report(name: &str, tasks: &[Task], seeds: &[Seed], model: &mut dyn Model) -> ExitCode {
+    let outcome =
+        run(tasks, model).and_then(|scores| Ok((scores, read_back(tasks, seeds, model)?)));
+    match outcome {
+        Ok((scores, cases)) => {
+            print!("{}", report::render(name, &scores, &cases));
             ExitCode::SUCCESS
         }
         Err(error) => {

@@ -9,3 +9,9 @@ Cluster { Ingress, Web pod, Worker pod }
 Ingress -> Web pod: route
 Web pod -> Queue: jobs
 Worker pod -> Queue: read
+---
+things: 4
+groups: 1
+links: 3
+deepest path: Ingress -> Web pod -> Queue
+busiest: Queue

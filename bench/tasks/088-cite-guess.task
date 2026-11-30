@@ -6,3 +6,8 @@ so mark it as a guess.
 ---
 Worker -> Queue: read @ worker/main.go:12
 Worker -> Metrics ?
+---
+things: 3
+links: 2
+deepest path: Worker -> Metrics
+busiest: Worker

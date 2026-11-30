@@ -5,3 +5,8 @@ An email in a fact
 ---
 Alerts -> On-call: page
 On-call { contact: "ops@example.com" }
+---
+things: 2
+links: 1
+deepest path: Alerts -> On-call
+busiest: Alerts

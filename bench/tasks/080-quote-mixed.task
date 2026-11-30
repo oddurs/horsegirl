@@ -6,3 +6,8 @@ service. `Users, Groups` writes to the `Database`, with the label `write`.
 Web app -> "API: v2"
 "API: v2" -> "Users, Groups"
 "Users, Groups" -> Database: write
+---
+things: 4
+links: 3
+deepest path: Web app -> "API: v2" -> "Users, Groups" -> Database
+busiest: "API: v2"

@@ -9,3 +9,8 @@ story upload {
   Upload API -> Bucket: store
 }
 Client -x Bucket
+---
+things: 3
+links: 2
+deepest path: Client -> Upload API -> Bucket
+busiest: Upload API

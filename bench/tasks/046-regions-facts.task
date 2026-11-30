@@ -8,3 +8,8 @@ Web app -> API
 API -> Database: read
 Web app { region: global }
 API, Database { region: eu-west-1 }
+---
+things: 3
+links: 2
+deepest path: Web app -> API -> Database
+busiest: API

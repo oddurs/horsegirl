@@ -9,3 +9,8 @@ Prometheus -> API, Worker, Database: scrape
 Grafana -> Prometheus: read
 Prometheus -> Alertmanager: alerts
 Alertmanager -> On-call engineer: page
+---
+things: 7
+links: 6
+deepest path: Grafana -> Prometheus -> Alertmanager -> On-call engineer
+busiest: Prometheus

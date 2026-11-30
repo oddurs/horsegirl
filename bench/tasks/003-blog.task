@@ -7,3 +7,8 @@ Author -> Git repo
 Build job -> Git repo
 Build job -> CDN
 Reader -> CDN
+---
+things: 5
+links: 4
+deepest path: Author -> Git repo
+busiest: Build job

@@ -5,3 +5,8 @@ fact `url` with the value `https://api.example.com`.
 ---
 Docs site -> API: link
 API { url: "https://api.example.com" }
+---
+things: 2
+links: 1
+deepest path: Docs site -> API
+busiest: API

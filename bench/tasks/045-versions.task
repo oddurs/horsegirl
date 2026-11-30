@@ -6,3 +6,8 @@ value `3`. The `Mobile app` has the fact `min api` with the value `2`.
 Mobile app -> API
 API { version: 3 }
 Mobile app { min api: 2 }
+---
+things: 2
+links: 1
+deepest path: Mobile app -> API
+busiest: API

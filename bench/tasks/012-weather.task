@@ -7,3 +7,8 @@ A `Thermometer`, a `Barometer` and an `Anemometer` all feed the `Logger`. The
 Thermometer, Barometer, Anemometer -> Logger
 Logger -> SD card: write
 Logger -> Website: summary
+---
+things: 6
+links: 5
+deepest path: Anemometer -> Logger -> SD card
+busiest: Logger

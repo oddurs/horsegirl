@@ -5,3 +5,8 @@ with the label `logs`. The `Log collector` writes to `Search`.
 ---
 Orders, Payments, Shipping -> Log collector: logs
 Log collector -> Search
+---
+things: 5
+links: 4
+deepest path: Orders -> Log collector -> Search
+busiest: Log collector

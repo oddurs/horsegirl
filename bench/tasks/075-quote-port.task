@@ -5,3 +5,8 @@ The `Gateway` calls the `API`. The `API` has the fact `note` with the value
 ---
 Gateway -> API
 API { note: "django :8000" }
+---
+things: 2
+links: 1
+deepest path: Gateway -> API
+busiest: API

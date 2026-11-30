@@ -11,3 +11,7 @@ Dispatch -> Locations: nearest cars
 Dispatch -> Driver app: offer
 Driver app -> Dispatch: accept
 Dispatch -> Rider app: matched
+---
+things: 4
+links: 5
+busiest: Dispatch

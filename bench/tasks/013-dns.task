@@ -8,3 +8,7 @@ with the label `ask`. Each of the three answers the `Resolver` with the label
 Laptop -> Resolver: ask
 Resolver -> Root server, TLD server, Authoritative server: ask
 Root server, TLD server, Authoritative server -> Resolver: referral
+---
+things: 5
+links: 7
+busiest: Resolver

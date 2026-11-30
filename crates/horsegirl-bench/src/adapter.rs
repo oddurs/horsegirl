@@ -5,45 +5,69 @@
 //! network. [`Command`] runs any program that reads a prompt on standard
 //! input and writes a reply on standard output, so a model of any vendor
 //! joins the benchmark with a short script and no change to this crate.
-//! [`Recording`] keeps the replies of another adapter as files that
-//! [`Recorded`] reads.
+//! [`Recording`] keeps the scored part of each reply of another adapter as
+//! a file that [`Recorded`] reads.
+//!
+//! Each reply has an id: the id of a task, such as `010`, or the id of a
+//! read-back case, such as `010-seeded` or `010-control`.
 
 use std::fs;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
-use crate::Task;
+use crate::{extract, read_back};
 
 /// The extension of a recorded reply.
 pub const REPLY_EXTENSION: &str = "txt";
 
 /// A model that writes a reply to a prompt.
 pub trait Model {
-    /// The reply to `prompt`, which asks for a file for `task`, or `None`
-    /// when the model has no reply for the task.
+    /// The reply to `prompt`, whose id is `id`, or `None` when the model has
+    /// no reply for it.
     ///
     /// # Errors
     ///
     /// The model cannot be reached or fails.
-    fn reply(&mut self, task: &Task, prompt: &str) -> io::Result<Option<String>>;
+    fn reply(&mut self, id: &str, prompt: &str) -> io::Result<Option<String>>;
 }
 
-/// The path of the recorded reply to `task` in `dir`.
+/// The path of the recorded reply with the id `id` in `dir`.
 #[must_use]
-pub fn reply_path(dir: &Path, task: &Task) -> PathBuf {
-    dir.join(format!("{}.{REPLY_EXTENSION}", task.id))
+pub fn reply_path(dir: &Path, id: &str) -> PathBuf {
+    dir.join(format!("{id}.{REPLY_EXTENSION}"))
 }
 
-/// Replies read from a directory: `<id>.txt` for each task. A task with no
-/// file has no reply.
+/// The part of `reply` that the bench scores: the two answer lines of a
+/// read-back case, and the extracted file of a task. A reply can name its
+/// model in prose, so a recording keeps only this part. It scores as the
+/// whole reply does.
+#[must_use]
+pub fn scored_part(id: &str, reply: &str) -> String {
+    if read_back::is_case(id) {
+        let lines: Vec<&str> = reply
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .take(2)
+            .collect();
+        lines
+            .iter()
+            .fold(String::new(), |out, line| out + line + "\n")
+    } else {
+        extract(reply)
+    }
+}
+
+/// Replies read from a directory: `<id>.txt` for each id. An id with no file
+/// has no reply.
 pub struct Recorded {
     pub dir: PathBuf,
 }
 
 impl Model for Recorded {
-    fn reply(&mut self, task: &Task, _prompt: &str) -> io::Result<Option<String>> {
-        match fs::read_to_string(reply_path(&self.dir, task)) {
+    fn reply(&mut self, id: &str, _prompt: &str) -> io::Result<Option<String>> {
+        match fs::read_to_string(reply_path(&self.dir, id)) {
             Ok(reply) => Ok(Some(reply)),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error),
@@ -51,19 +75,20 @@ impl Model for Recorded {
     }
 }
 
-/// A program run once for each task through `sh -c`. It reads the prompt on
-/// standard input and writes the reply on standard output. The variable
-/// `HORSEGIRL_TASK` holds the id of the task.
+/// A program run once for each prompt through `sh -c`. It reads the prompt
+/// on standard input and writes the reply on standard output. The variable
+/// `HORSEGIRL_TASK` holds the id of the reply. No error message holds the
+/// command, because a run names its model only by its label.
 pub struct Command {
     pub command: String,
 }
 
 impl Model for Command {
-    fn reply(&mut self, task: &Task, prompt: &str) -> io::Result<Option<String>> {
+    fn reply(&mut self, id: &str, prompt: &str) -> io::Result<Option<String>> {
         let mut child = std::process::Command::new("sh")
             .arg("-c")
             .arg(&self.command)
-            .env("HORSEGIRL_TASK", &task.id)
+            .env("HORSEGIRL_TASK", id)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
@@ -83,28 +108,29 @@ impl Model for Command {
         let output = child.wait_with_output()?;
         if !output.status.success() {
             return Err(io::Error::other(format!(
-                "the model command failed for task {} with {}",
-                task.id, output.status
+                "the model command failed for task {id} with {}",
+                output.status
             )));
         }
         String::from_utf8(output.stdout)
             .map(Some)
-            .map_err(|_| io::Error::other(format!("the reply to task {} is not UTF-8", task.id)))
+            .map_err(|_| io::Error::other(format!("the reply to task {id} is not UTF-8")))
     }
 }
 
-/// Another adapter, with each reply it gives written to `dir` as `<id>.txt`.
+/// Another adapter, with the [`scored_part`] of each reply it gives written
+/// to `dir` as `<id>.txt`.
 pub struct Recording<'m> {
     pub model: &'m mut dyn Model,
     pub dir: PathBuf,
 }
 
 impl Model for Recording<'_> {
-    fn reply(&mut self, task: &Task, prompt: &str) -> io::Result<Option<String>> {
-        let reply = self.model.reply(task, prompt)?;
+    fn reply(&mut self, id: &str, prompt: &str) -> io::Result<Option<String>> {
+        let reply = self.model.reply(id, prompt)?;
         if let Some(reply) = &reply {
             fs::create_dir_all(&self.dir)?;
-            fs::write(reply_path(&self.dir, task), reply)?;
+            fs::write(reply_path(&self.dir, id), scored_part(id, reply))?;
         }
         Ok(reply)
     }

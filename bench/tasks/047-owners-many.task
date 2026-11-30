@@ -9,3 +9,9 @@ Cart -> Pricing
 Gateway { owner: Edge }
 Cart, Pricing { owner: Shop }
 Search, Profile { owner: People }
+---
+things: 5
+links: 4
+deepest path: Gateway -> Cart -> Pricing
+busiest: Gateway
+handoffs: Gateway -> Search (Edge to People), Gateway -> Cart (Edge to Shop), Gateway -> Profile (Edge to People)

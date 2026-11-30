@@ -13,11 +13,16 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use horsegirl_bench::adapter::scored_part;
 use horsegirl_bench::checker::{Expectation, expectations, missing};
+use horsegirl_bench::intent::{Line, broken, first_picture};
+use horsegirl_bench::read_back::{caught, passed};
 use horsegirl_bench::{
-    Command, Model, Recorded, Recording, Task, extract, load_tasks, prompt, report, run, score,
+    Case, Command, Intent, Model, Recorded, Recording, Seed, Task, extract, load_seeds, load_tasks,
+    prompt, read_back, report, run, score,
 };
 use horsegirl_core::check::check;
+use horsegirl_core::diagnostic::Severity;
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -27,27 +32,37 @@ fn tasks() -> Vec<Task> {
     load_tasks(&root().join("bench/tasks")).expect("the tasks load")
 }
 
+fn seeds() -> Vec<Seed> {
+    load_seeds(&root().join("bench/tasks")).expect("the seeds load")
+}
+
 fn task(checker: &str) -> Task {
     Task {
         id: "001".to_owned(),
         title: "A test".to_owned(),
         description: "A test.".to_owned(),
         checker: checker.to_owned(),
+        intent: Vec::new(),
     }
 }
 
 /// A model that answers each task with its own checker.
-struct Reference;
+struct Reference<'t>(&'t [Task]);
 
-impl Model for Reference {
-    fn reply(&mut self, task: &Task, _prompt: &str) -> io::Result<Option<String>> {
-        Ok(Some(task.checker.clone()))
+impl Model for Reference<'_> {
+    fn reply(&mut self, id: &str, _prompt: &str) -> io::Result<Option<String>> {
+        Ok(self
+            .0
+            .iter()
+            .find(|task| task.id == id)
+            .map(|task| task.checker.clone()))
     }
 }
 
 /// A directory of its own for one test, removed first so a rerun starts clean.
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("horsegirl-bench-{}-{name}", std::process::id()));
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("horsegirl-bench-{}-{name}", std::process::id()));
     match fs::remove_dir_all(&dir) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
             panic!("cannot clear {}: {error}", dir.display())
@@ -139,7 +154,7 @@ fn a_description_must_give_each_label_and_fact() {
 #[test]
 fn the_checker_of_each_task_scores_full_marks() {
     let tasks = tasks();
-    let scores = run(&tasks, &mut Reference).expect("the reference model answers");
+    let scores = run(&tasks, &mut Reference(&tasks)).expect("the reference model answers");
     for score in scores {
         let answer = score.answer.expect("a reply");
         assert!(answer.valid_first, "task {}", score.id);
@@ -147,17 +162,22 @@ fn the_checker_of_each_task_scores_full_marks() {
     }
 }
 
+/// The scores and the read-back cases of the hand-written run.
+fn hand() -> (Vec<horsegirl_bench::Score>, Vec<Case>) {
+    let tasks = tasks();
+    let mut model = Recorded {
+        dir: root().join("bench/runs/hand"),
+    };
+    let scores = run(&tasks, &mut model).expect("the run scores");
+    let cases = read_back(&tasks, &seeds(), &mut model).expect("the cases score");
+    (scores, cases)
+}
+
 #[test]
 fn the_hand_run_matches_its_report() {
     let replies = root().join("bench/runs/hand");
-    let scores = run(
-        &tasks(),
-        &mut Recorded {
-            dir: replies.clone(),
-        },
-    )
-    .expect("the run scores");
-    let report = report::render("hand", &scores);
+    let (scores, cases) = hand();
+    let report = report::render("hand", &scores, &cases);
     let path = replies.join("report.md");
     if std::env::var_os("HORSEGIRL_BLESS").is_some() {
         fs::write(&path, &report).expect("the report is written");
@@ -172,14 +192,20 @@ fn the_hand_run_matches_its_report() {
 #[test]
 fn the_hand_run_holds_valid_and_invalid_replies() {
     // The golden report proves the scorer only if it scores both kinds.
-    let scores = run(
-        &tasks(),
-        &mut Recorded {
-            dir: root().join("bench/runs/hand"),
-        },
-    )
-    .expect("the run scores");
+    let (scores, cases) = hand();
     let answers: Vec<_> = scores.iter().filter_map(|s| s.answer.as_ref()).collect();
+    assert!(answers.iter().any(|a| a.matches()));
+    assert!(
+        answers
+            .iter()
+            .any(|a| matches!(&a.intent, Intent::Broken(lines) if !lines.is_empty()))
+    );
+    assert!(cases.iter().any(|c| c.caught == Some(true)), "a catch");
+    assert!(cases.iter().any(|c| c.caught == Some(false)), "a miss");
+    assert!(
+        cases.iter().any(|c| c.passed == Some(true)),
+        "a passed control"
+    );
     assert!(answers.iter().any(|a| a.valid_first && a.correct()));
     assert!(answers.iter().any(|a| !a.valid_first && a.valid_fixed));
     assert!(answers.iter().any(|a| !a.valid_fixed));
@@ -381,7 +407,7 @@ fn a_command_reads_the_prompt_and_its_replies_are_recorded() {
     run(&tasks, &mut recording).expect("the command runs");
     for task in &tasks {
         let recorded = fs::read_to_string(dir.join(format!("{}.txt", task.id))).expect("a reply");
-        assert_eq!(recorded, format!("{}\n{}", task.id, prompt(task)));
+        assert_eq!(recorded, extract(&format!("{}\n{}", task.id, prompt(task))));
     }
     let again = run(&tasks, &mut Recorded { dir: dir.clone() }).expect("the replies score");
     assert_eq!(again.len(), 2);
@@ -419,4 +445,274 @@ fn the_command_line_refuses_replies_that_are_not_a_directory() {
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(String::from_utf8_lossy(&output.stdout), "");
     assert!(String::from_utf8_lossy(&output.stderr).contains("is not a directory"));
+}
+
+/// The task text with `intent` after the checker.
+fn with_intent(intent: &str) -> String {
+    format!("Title\n\nText\n---\nA -> B\n---\n{intent}")
+}
+
+#[test]
+fn a_task_reads_each_of_the_six_intent_keys() {
+    let text = with_intent(
+        "things: 2\ngroups: 0\nlinks: 1\ndeepest path: A -> B\nbusiest: A\n\
+handoffs: \"A, x\" -> B (Team one to \"Team, two\")\n",
+    );
+    let task = Task::parse("001-a.task", &text).expect("a task");
+    assert_eq!(task.checker, "A -> B\n");
+    let keys: Vec<&str> = task
+        .intent
+        .iter()
+        .filter_map(|line| line.text.split_once(':').map(|(key, _)| key))
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "things",
+            "groups",
+            "links",
+            "deepest path",
+            "busiest",
+            "handoffs"
+        ]
+    );
+    let none = Task::parse("001-a.task", &with_intent("handoffs: none\n")).expect("a task");
+    assert_eq!(none.intent.len(), 1);
+}
+
+#[test]
+fn an_intent_line_with_an_unknown_key_is_refused() {
+    let error = Task::parse("001-a.task", &with_intent("things: 2\nowners: 3\n"))
+        .expect_err("an unknown key");
+    assert_eq!(error.file, "001-a.task");
+    assert!(error.message.contains("`owners`"), "{error}");
+    assert!(error.message.contains("`deepest path`"), "{error}");
+    for bad in [
+        "things: two\n",
+        "deepest path: A\n",
+        "busiest:\n",
+        "handoffs: A -> B\n",
+        "\n",
+    ] {
+        assert!(
+            Task::parse("001-a.task", &with_intent(bad)).is_err(),
+            "{bad:?}"
+        );
+    }
+}
+
+#[test]
+fn an_intent_line_holds_against_the_read_back() {
+    let read = first_picture(
+        "Web app -> Orders\nOrders -> Payments\nOrders { owner: Commerce }\nWeb app, Payments { owner: Apps }\n",
+    )
+    .expect("a picture");
+    let holds = |text: &str| Line::parse(text).expect("a line").holds(&read);
+    assert!(holds("things: 3"));
+    assert!(!holds("things: 4"));
+    assert!(holds("groups: 0"));
+    assert!(holds("links: 2"));
+    assert!(holds("deepest path: web app -> ORDERS -> payments"));
+    assert!(!holds("deepest path: Web app -> Orders"));
+    assert!(holds("busiest: orders"));
+    assert!(!holds("busiest: Payments"));
+    assert!(holds(
+        "handoffs: Orders -> Payments (Commerce to Apps), Web app -> Orders (Apps to Commerce)"
+    ));
+    assert!(!holds("handoffs: Web app -> Orders (Apps to Commerce)"));
+    assert!(!holds("handoffs: none"));
+}
+
+/// The tasks whose lens did not draw when SPIKE-188 wrote the intents.
+const UNSTATED: [&str; 14] = [
+    "041", "061", "062", "063", "064", "065", "068", "069", "071", "091", "092", "093", "096",
+    "099",
+];
+
+#[test]
+fn each_task_that_reads_back_has_an_intent_that_its_checker_meets() {
+    let tasks = tasks();
+    let without: Vec<&str> = tasks
+        .iter()
+        .filter(|task| task.intent.is_empty())
+        .map(|task| task.id.as_str())
+        .collect();
+    assert_eq!(without, UNSTATED);
+    assert_eq!(tasks.len() - without.len(), 86);
+    for task in tasks.iter().filter(|task| !task.intent.is_empty()) {
+        let read = first_picture(&task.checker)
+            .unwrap_or_else(|| panic!("task {} draws no picture", task.id));
+        let broken: Vec<&str> = broken(&task.intent, &read)
+            .iter()
+            .map(|line| line.text.as_str())
+            .collect();
+        assert!(broken.is_empty(), "task {} breaks {broken:?}", task.id);
+    }
+}
+
+#[test]
+fn ten_seeds_check_and_each_breaks_its_intent() {
+    let tasks = tasks();
+    let seeds = seeds();
+    assert_eq!(seeds.len(), 10);
+    let mut keys: Vec<String> = Vec::new();
+    for seed in &seeds {
+        let errors: Vec<&str> = check(&seed.source)
+            .iter()
+            .map(|d| d.code)
+            .filter(|code| Severity::of(code) == Some(Severity::Error))
+            .collect();
+        assert!(errors.is_empty(), "{} gives {errors:?}", seed.file);
+        let task = tasks
+            .iter()
+            .find(|task| task.id == seed.id)
+            .expect("the task of the seed");
+        let read = first_picture(&seed.source).expect("a picture");
+        let broken = broken(&task.intent, &read);
+        assert!(!broken.is_empty(), "{} breaks no intent line", seed.file);
+        for line in broken {
+            let key = line.text.split_once(':').map_or("", |(key, _)| key);
+            if !keys.iter().any(|known| known == key) {
+                keys.push(key.to_owned());
+            }
+        }
+    }
+    assert!(keys.len() >= 3, "the seeds break only {keys:?}");
+}
+
+#[test]
+fn the_replies_of_worked_task_one_score_as_the_spike_says() {
+    // SPIKE-188, worked task 1: task 040 and the seed 040-owners.seed.
+    let tasks = tasks();
+    let task = tasks
+        .iter()
+        .find(|task| task.id == "040")
+        .expect("task 040");
+    let seed = seeds()
+        .into_iter()
+        .find(|seed| seed.file == "040-owners.seed")
+        .expect("the seed");
+    let read = first_picture(&seed.source).expect("a picture");
+    let broken = broken(&task.intent, &read);
+    let replies = [
+        ("no\nhandoffs: Web app -> Orders (Apps to Commerce)\n", true),
+        (
+            "No.\n`Handoffs: web app -> orders (apps to commerce)`\n",
+            true,
+        ),
+        ("no\nbusiest: Orders\n", false),
+        ("no\nPayments is owned by Apps\n", false),
+    ];
+    let caught_count = replies
+        .iter()
+        .filter(|(reply, expected)| {
+            assert_eq!(caught(reply, &broken), *expected, "{reply:?}");
+            caught(reply, &broken)
+        })
+        .count();
+    assert_eq!(caught_count, 2);
+    assert!(passed("yes\n"));
+    assert!(!passed("no\nbusiest: Orders\n"));
+}
+
+#[test]
+fn the_read_back_prompt_holds_the_intent_and_the_read_back_alone() {
+    struct Asked<'a>(&'a mut Vec<(String, String)>);
+    impl Model for Asked<'_> {
+        fn reply(&mut self, id: &str, prompt: &str) -> io::Result<Option<String>> {
+            self.0.push((id.to_owned(), prompt.to_owned()));
+            Ok(None)
+        }
+    }
+    let tasks = tasks();
+    let mut asked = Vec::new();
+    let cases = read_back(&tasks, &seeds(), &mut Asked(&mut asked)).expect("the cases run");
+    assert_eq!(cases.len(), 10);
+    assert_eq!(asked.len(), 20);
+    let (id, prompt) = &asked[0];
+    assert_eq!(id, "001-seeded");
+    assert!(prompt.starts_with("A diagram was meant to show each fact under Intent."));
+    assert!(prompt.contains("Intent:\nthings: 4\nlinks: 3\n"));
+    assert!(prompt.contains("Read-back:\n3 things, 0 groups and 2 links.\n"));
+    assert!(!prompt.contains(horsegirl_core::SPEC.lines().next().expect("a card")));
+    assert!(!prompt.contains("Web app -> API gateway\nAPI gateway -> Orders"));
+    assert_eq!(asked[1].0, "001-control");
+}
+
+#[test]
+fn the_report_counts_the_catches_and_the_controls() {
+    let report = fs::read_to_string(root().join("bench/runs/hand/report.md")).expect("a report");
+    assert!(report.contains("| Read-back matches the intent | "));
+    assert!(report.contains("Seeded wrong diagrams caught: 1 of 10\n"));
+    assert!(report.contains("Correct diagrams passed: 1 of 10\n"));
+}
+
+#[test]
+fn the_scored_part_of_a_reply_scores_as_the_whole_reply() {
+    let tasks = tasks();
+    let task = tasks
+        .iter()
+        .find(|task| task.id == "040")
+        .expect("task 040");
+    let files = [
+        "Here is the file, from a model with a name:\n```horsegirl\nWeb app -> Orders\nOrders -> Payments\n```\nI hope it helps.\n",
+        "Web app -> Orders\nOrders -> Payments\n",
+        "```\nWeb app -> Orders { owner: Apps\n",
+        "",
+    ];
+    for reply in files {
+        let part = scored_part("040", reply);
+        assert_eq!(
+            score(task, Some(reply)),
+            score(task, Some(&part)),
+            "{reply:?}"
+        );
+    }
+    let seed = seeds().into_iter().find(|s| s.id == "040").expect("a seed");
+    let read = first_picture(&seed.source).expect("a picture");
+    let broken = broken(&task.intent, &read);
+    let answers = [
+        "\n  No.  \n- handoffs: Web app -> Orders (Apps to Commerce)\nI am a model, and I read it.\n",
+        "yes\nEvery fact holds, says the model.\n",
+        "Let me think.\nno\n",
+        "",
+    ];
+    for reply in answers {
+        for id in ["040-seeded", "040-control"] {
+            let part = scored_part(id, reply);
+            assert!(part.lines().count() <= 2, "{part:?}");
+            assert_eq!(caught(reply, &broken), caught(&part, &broken), "{reply:?}");
+            assert_eq!(passed(reply), passed(&part), "{reply:?}");
+        }
+    }
+}
+
+#[test]
+fn a_run_records_no_part_of_its_command() {
+    let marker = "marker-4f1c9d";
+    let dir = scratch("marker");
+    let command = format!("printf 'yes\\nA -> B\\n' # {marker}");
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_horsegirl-bench"))
+        .current_dir(root())
+        .args(["run", "--name", "m1", "--command", &command])
+        .arg(&dir)
+        .output()
+        .expect("the binary runs");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.starts_with("# Benchmark report: m1\n"));
+    assert!(!stdout.contains(marker));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains(marker));
+    let mut files = 0;
+    for entry in fs::read_dir(&dir).expect("the replies are recorded") {
+        let text = fs::read_to_string(entry.expect("an entry").path()).expect("a reply");
+        assert!(!text.contains(marker), "{text}");
+        files += 1;
+    }
+    assert_eq!(files, 120);
+    fs::remove_dir_all(dir).expect("the scratch directory is removed");
 }

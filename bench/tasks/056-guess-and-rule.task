@@ -8,3 +8,8 @@ Frontend -> BFF
 BFF -> Accounts
 Frontend -> Accounts ?
 Accounts -x Frontend
+---
+things: 3
+links: 3
+deepest path: Frontend -> BFF -> Accounts
+busiest: Accounts

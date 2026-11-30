@@ -1,0 +1,4 @@
+Soil sensor -> Field hub
+Rain gauge -> Farm cloud
+Field hub -> Farm cloud: upload
+Farm cloud -> Farmer's phone: alert

@@ -6,3 +6,9 @@ calls `Orders`, and `Orders` calls `Payments`.
 Services { Orders, Payments }
 Web app -> Orders
 Orders -> Payments
+---
+things: 3
+groups: 1
+links: 2
+deepest path: Web app -> Orders -> Payments
+busiest: Orders

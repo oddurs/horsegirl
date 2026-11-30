@@ -5,3 +5,9 @@ The group `Region: EU` holds `API` and `Database`. The `API` reads the
 ---
 "Region: EU" { API, Database }
 API -> Database: read
+---
+things: 2
+groups: 1
+links: 1
+deepest path: API -> Database
+busiest: API

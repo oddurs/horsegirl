@@ -7,3 +7,8 @@ them, with the label `rank`.
 Search box -> Search API
 Search API -> Index: query
 Search API -> Ranker: rank
+---
+things: 4
+links: 3
+deepest path: Search box -> Search API -> Index
+busiest: Search API

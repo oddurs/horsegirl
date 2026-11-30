@@ -7,3 +7,10 @@ The group `Data platform` holds `Kafka` and `Spark`. The team `Data` owns the
 Data platform { Kafka, Spark }
 Data platform { owner: Data }
 Kafka -> Spark: events
+---
+things: 2
+groups: 1
+links: 1
+deepest path: Kafka -> Spark
+busiest: Kafka
+handoffs: none

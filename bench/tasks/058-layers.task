@@ -7,3 +7,8 @@ UI -> Domain
 Domain -> Storage
 UI -x Storage
 Storage -x Domain, UI
+---
+things: 3
+links: 2
+deepest path: UI -> Domain -> Storage
+busiest: Domain

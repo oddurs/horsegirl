@@ -6,3 +6,8 @@ and `Reviews` has `critical: no`, as facts.
 Checkout -> Payments, Reviews
 Payments { critical: yes }
 Reviews { critical: no }
+---
+things: 3
+links: 2
+deepest path: Checkout -> Payments
+busiest: Checkout

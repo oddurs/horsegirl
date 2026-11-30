@@ -1,0 +1,5 @@
+Developer -> GitHub: push
+GitHub -> CI: start
+CI -> Tests: run
+CI -> Registry: push image
+Registry -> Deployer: pull

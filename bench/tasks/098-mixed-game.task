@@ -12,3 +12,9 @@ Matchmaker -> Game server: assign
 Game server -> Stats: results @ server/results.go:30
 Player -x Stats
 show flow
+---
+things: 4
+groups: 1
+links: 3
+deepest path: Player -> Matchmaker -> Game server -> Stats
+busiest: Game server

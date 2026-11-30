@@ -5,3 +5,8 @@ names holds a reserved character.
 ---
 Cart service -> Price engine
 Price engine -> Tax rules
+---
+things: 3
+links: 2
+deepest path: Cart service -> Price engine -> Tax rules
+busiest: Price engine

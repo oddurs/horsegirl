@@ -9,3 +9,8 @@ Front desk -> Patient record: register
 Nurse -> Patient record: read
 Nurse -> Lab: order tests
 Lab -> Patient record: results
+---
+things: 4
+links: 4
+deepest path: Nurse -> Lab -> Patient record
+busiest: Patient record

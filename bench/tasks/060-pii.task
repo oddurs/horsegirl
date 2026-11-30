@@ -7,3 +7,8 @@ the `PII vault`, with the reason `privacy`.
 Profile -> PII vault: store
 Analytics -> Events: read
 Analytics -x PII vault: privacy
+---
+things: 4
+links: 2
+deepest path: Analytics -> Events
+busiest: Analytics

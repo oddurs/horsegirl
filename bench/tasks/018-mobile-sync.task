@@ -9,3 +9,8 @@ Phone app -> Local database: write
 Sync engine -> Local database: read
 Sync engine -> Sync API: push
 Sync API -> Cloud database: save
+---
+things: 5
+links: 4
+deepest path: Sync engine -> Sync API -> Cloud database
+busiest: Local database

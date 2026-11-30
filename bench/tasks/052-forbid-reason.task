@@ -5,3 +5,8 @@ A rule with a reason
 ---
 Orders -> Payments
 Payments -x Orders: no cycles
+---
+things: 2
+links: 1
+deepest path: Orders -> Payments
+busiest: Orders

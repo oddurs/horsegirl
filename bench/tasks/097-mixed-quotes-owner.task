@@ -8,3 +8,9 @@ Quotes and owners
 Web app -> "API, v1"
 "Edge: CDN" { owner: Platform }
 Web app, "API, v1" { owner: Apps }
+---
+things: 3
+links: 2
+deepest path: "Edge: CDN" -> Web app -> "API, v1"
+busiest: Web app
+handoffs: "Edge: CDN" -> Web app (Platform to Apps)

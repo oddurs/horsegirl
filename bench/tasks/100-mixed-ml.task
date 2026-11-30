@@ -14,3 +14,8 @@ Serving -> Feature store: read
 App -> Serving
 App -x Trainer
 Serving -> Monitoring: log ?
+---
+things: 6
+links: 6
+deepest path: App -> Serving -> Feature store -> Trainer -> Model registry
+busiest: Serving

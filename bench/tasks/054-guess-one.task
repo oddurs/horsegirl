@@ -5,3 +5,8 @@ The `Scheduler` calls the `Report job`. We think, but are not sure, that the
 ---
 Scheduler -> Report job
 Report job -> Archive ?
+---
+things: 3
+links: 2
+deepest path: Scheduler -> Report job -> Archive
+busiest: Report job

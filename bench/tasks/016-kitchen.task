@@ -9,3 +9,8 @@ Waiter -> Kitchen display: ticket
 Grill cook, Salad cook -> Kitchen display: read
 Grill cook, Salad cook -> Pass: plate
 Waiter -> Pass: collect
+---
+things: 5
+links: 6
+deepest path: Grill cook -> Kitchen display
+busiest: Kitchen display

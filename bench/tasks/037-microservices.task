@@ -6,3 +6,9 @@ A group called `Services` holds `Users`, `Orders`, `Stock` and `Billing`. The
 Services { Users, Orders, Stock, Billing }
 Gateway -> Users, Orders
 Orders -> Stock, Billing
+---
+things: 5
+groups: 1
+links: 4
+deepest path: Gateway -> Orders -> Billing
+busiest: Orders

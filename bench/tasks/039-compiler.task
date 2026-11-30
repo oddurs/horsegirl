@@ -12,3 +12,9 @@ Lexer -> Parser: tokens
 Parser -> Checker: tree
 Checker -> Code generator: tree
 Code generator -> Binary: write
+---
+things: 6
+groups: 1
+links: 5
+deepest path: Source -> Lexer -> Parser -> Checker -> Code generator -> Binary
+busiest: Checker

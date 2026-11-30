@@ -10,3 +10,9 @@ GitHub -> CI: start
 CI -> Tests: run
 CI -> Registry: push image
 Deployer -> Registry: pull
+---
+things: 6
+links: 5
+deepest path: Developer -> GitHub -> CI -> Registry
+busiest: CI
+handoffs: none

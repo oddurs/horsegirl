@@ -1,11 +1,11 @@
 //! The report of a run, in Markdown: the totals, the diagnostics that the
-//! replies hit most often, and the score of each task.
+//! replies hit most often, the score of each task and the read-back cases.
 
 use std::collections::BTreeMap;
 
 use horsegirl_core::codes::CATALOGUE;
 
-use crate::{Answer, Score};
+use crate::{Answer, Case, Intent, Score};
 
 /// How often replies hit one code.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -68,12 +68,71 @@ fn valid(valid: bool) -> &'static str {
     if valid { "valid" } else { "invalid" }
 }
 
-/// The report of a run named `run`.
+fn read_back(intent: &Intent) -> String {
+    match intent {
+        Intent::Unstated => String::new(),
+        Intent::NoPicture => "no picture".to_owned(),
+        Intent::Broken(lines) => lines
+            .first()
+            .map_or_else(|| "matches".to_owned(), |line| format!("`{}`", cell(line))),
+    }
+}
+
+fn verdict(verdict: Option<bool>, right: &str) -> &str {
+    match verdict {
+        None => "no reply",
+        Some(true) => right,
+        Some(false) => "missed",
+    }
+}
+
+/// The read-back cases: the two counts and the score of each seed.
+fn cases_section(cases: &[Case]) -> Vec<String> {
+    let caught = cases.iter().filter(|c| c.caught == Some(true)).count();
+    let passed = cases.iter().filter(|c| c.passed == Some(true)).count();
+    let mut lines = vec![
+        String::new(),
+        "## The read-back".to_owned(),
+        String::new(),
+        "A seed is a wrong diagram that checks with no error. The model reads the intent of its task and the read-back of the seed, and must reply `no` and one intent line that the picture breaks. The control is the checker of the same task, and the model must reply `yes`.".to_owned(),
+        String::new(),
+        format!("Seeded wrong diagrams caught: {caught} of {}", cases.len()),
+        String::new(),
+        format!("Correct diagrams passed: {passed} of {}", cases.len()),
+    ];
+    if !cases.is_empty() {
+        lines.extend([
+            String::new(),
+            "| Task | Title | Lines the seed breaks | Seed | Control |".to_owned(),
+            "| --- | --- | --- | --- | --- |".to_owned(),
+        ]);
+    }
+    for case in cases {
+        let broken: Vec<String> = case
+            .broken
+            .iter()
+            .map(|l| format!("`{}`", cell(l)))
+            .collect();
+        lines.push(format!(
+            "| {} | {} | {} | {} | {} |",
+            case.id,
+            cell(&case.title),
+            broken.join(", "),
+            verdict(case.caught, "caught"),
+            verdict(case.passed, "passed"),
+        ));
+    }
+    lines
+}
+
+/// The report of a run named `run`: `scores` for the tasks and `cases` for
+/// the seeds.
 #[must_use]
-pub fn render(run: &str, scores: &[Score]) -> String {
+pub fn render(run: &str, scores: &[Score], cases: &[Case]) -> String {
     let answers: Vec<&Answer> = scores.iter().filter_map(|s| s.answer.as_ref()).collect();
     let total = scores.len();
     let count = |test: fn(&Answer) -> bool| answers.iter().filter(|a| test(a)).count();
+    let intended = scores.iter().filter(|s| s.intended).count();
     let mut lines = vec![
         format!("# Benchmark report: {run}"),
         String::new(),
@@ -95,6 +154,10 @@ pub fn render(run: &str, scores: &[Score]) -> String {
         format!(
             "| Valid after one `fix`, with every expected fact | {} of {total} |",
             count(Answer::correct)
+        ),
+        format!(
+            "| Read-back matches the intent | {} of {intended} |",
+            count(Answer::matches)
         ),
         String::new(),
         "## The diagnostics that replies hit most often".to_owned(),
@@ -128,16 +191,16 @@ pub fn render(run: &str, scores: &[Score]) -> String {
         String::new(),
         "## Each task".to_owned(),
         String::new(),
-        "\"Facts\" counts the facts of the checker that the file states after one `fix`.".to_owned(),
+        "\"Facts\" counts the facts of the checker that the file states after one `fix`. \"Read-back\" gives the first intent line that the first picture breaks.".to_owned(),
         String::new(),
-        "| Task | Title | First try | After `fix` | Facts | Diagnostics on the first try | First missing fact |".to_owned(),
-        "| --- | --- | --- | --- | ---: | --- | --- |".to_owned(),
+        "| Task | Title | First try | After `fix` | Facts | Diagnostics on the first try | First missing fact | Read-back |".to_owned(),
+        "| --- | --- | --- | --- | ---: | --- | --- | --- |".to_owned(),
     ]);
     for score in scores {
         let title = cell(&score.title);
         let Some(answer) = &score.answer else {
             lines.push(format!(
-                "| {} | {title} | no reply | no reply | | | |",
+                "| {} | {title} | no reply | no reply | | | | |",
                 score.id
             ));
             continue;
@@ -147,14 +210,16 @@ pub fn render(run: &str, scores: &[Score]) -> String {
             .first()
             .map_or_else(String::new, |fact| format!("`{}`", cell(fact)));
         lines.push(format!(
-            "| {} | {title} | {} | {} | {}/{} | {} | {first_missing} |",
+            "| {} | {title} | {} | {} | {}/{} | {} | {first_missing} | {} |",
             score.id,
             valid(answer.valid_first),
             valid(answer.valid_fixed),
             answer.expected - answer.missing.len(),
             answer.expected,
             codes(&answer.first),
+            read_back(&answer.intent),
         ));
     }
+    lines.extend(cases_section(cases));
     lines.join("\n") + "\n"
 }

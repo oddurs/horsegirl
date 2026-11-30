@@ -8,3 +8,9 @@ Frontend { Web app, Admin app }
 Backend { API, Jobs }
 Web app, Admin app -> API
 API -> Jobs: start
+---
+things: 4
+groups: 2
+links: 3
+deepest path: Admin app -> API -> Jobs
+busiest: API

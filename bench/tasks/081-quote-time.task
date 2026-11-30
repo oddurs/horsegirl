@@ -5,3 +5,8 @@ The `Report job` writes to the `Archive`, with the label `write`. The
 ---
 Report job -> Archive: write
 Report job { runs: "daily at 02:00" }
+---
+things: 2
+links: 1
+deepest path: Report job -> Archive
+busiest: Archive
