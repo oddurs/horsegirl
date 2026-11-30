@@ -1114,11 +1114,8 @@ fn wide_lanes(model: &Model) -> Vec<Diagnostic> {
             continue;
         }
         let story = shown.stories[0].clone();
-        // The search runs from the long end, so it finds the longest start
-        // that fits. A start of one step can be too wide when its names or
-        // its label are long, and then no split helps.
-        let fits = (1..story.steps.len()).rev().find(|&kept| {
-            shown.stories[0].steps.truncate(kept);
+        let fits = split_point(story.steps.len(), |kept| {
+            shown.stories[0].steps = story.steps[..kept].to_vec();
             width(&shown) <= crate::lens::LANES_WIDTH
         });
         let cure = match fits {
@@ -1143,6 +1140,22 @@ fn wide_lanes(model: &Model) -> Vec<Diagnostic> {
         });
     }
     found
+}
+
+/// The number of steps that N0301 keeps in one picture, for a story of
+/// `steps` steps that is too wide. The search runs from one step forward and
+/// stops at the first start whose next step is too wide. A layout costs more
+/// than linear time in the steps, so a search from the long end made check
+/// slow on the long stories that give the note. The start it names fits and
+/// the next step does not, with no need for the widths to grow with each
+/// step. A start of one step can be too wide when its names or its label are
+/// long, and then no split helps and the result is `None`.
+fn split_point(steps: usize, mut fits: impl FnMut(usize) -> bool) -> Option<usize> {
+    match (1..steps).find(|&kept| !fits(kept)) {
+        Some(1) => None,
+        Some(wide) => Some(wide - 1),
+        None => steps.checked_sub(1).filter(|&kept| kept > 0),
+    }
 }
 
 /// The most groups that N0300 names as open. A file with more lists the rest
@@ -1245,6 +1258,28 @@ mod tests {
         assert_eq!(distance("Paymetns", "Payments"), 1);
         assert_eq!(distance("Paymts", "Payments"), 2);
         assert_eq!(distance("Café", "Cafe"), 1);
+    }
+
+    /// Runs [`split_point`] on a story of `steps` steps whose starts fit up to
+    /// `last` steps, and gives the result with the number of layouts it made.
+    fn split_with_layouts(steps: usize, last: usize) -> (Option<usize>, usize) {
+        let mut layouts = 0;
+        let kept = split_point(steps, |kept| {
+            layouts += 1;
+            kept <= last
+        });
+        (kept, layouts)
+    }
+
+    #[test]
+    fn the_split_point_lays_out_only_the_starts_up_to_the_first_that_is_too_wide() {
+        // A search from the long end made 545 layouts here.
+        assert_eq!(split_with_layouts(550, 5), (Some(5), 6));
+        assert_eq!(split_with_layouts(22, 11), (Some(11), 12));
+        assert_eq!(split_with_layouts(22, 0), (None, 1));
+        // Every proper start fits, and only the whole story is too wide.
+        assert_eq!(split_with_layouts(22, 21), (Some(21), 21));
+        assert_eq!(split_with_layouts(1, 0), (None, 0));
     }
 
     #[test]
