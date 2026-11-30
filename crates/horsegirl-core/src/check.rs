@@ -1115,7 +1115,17 @@ fn no_lane(model: &Model) -> Vec<Diagnostic> {
             .filter(|fact| fact.key == key)
             .map(|fact| fact.value.as_str())
             .collect();
-        let lane = crate::lens::no_value_lane(key, stated.iter().copied());
+        // The picture draws only the things of the story steps, so only they
+        // can make the lane take a longer name.
+        let drawn = story.steps.iter().flat_map(|step| {
+            let link = &shown.links[step.link];
+            [link.from, link.to]
+        });
+        let drawn_values = drawn
+            .flat_map(|thing| &shown.things[thing].facts)
+            .filter(|fact| fact.key == key)
+            .map(|fact| fact.value.as_str());
+        let lane = crate::lens::no_value_lane(key, drawn_values);
         // The example copies a value that the file states, so an agent does
         // not invent an owner.
         let example = stated.first().copied().unwrap_or("Name");

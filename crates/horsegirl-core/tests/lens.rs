@@ -1427,6 +1427,19 @@ fn a_stated_owner_no_owner_keeps_its_own_lane() {
 }
 
 #[test]
+fn w0221_names_the_lane_that_the_picture_draws() {
+    // `X` is outside the story, so the picture has no box for it. The lane of
+    // the things with no owner stays `no owner`.
+    let source = "X { owner: \"no owner\" }\nX -> Y\nstory s {\n  A -> B\n}\nshow lanes of s\n";
+    let [scene] = shown(source).try_into().unwrap();
+    assert_eq!(names(&scene, Role::Lane), ["no owner"]);
+    let found = check(source);
+    let message = &found[0].message;
+    assert!(message.contains("in the lane `no owner`."), "{message}");
+    assert!(!message.contains("no owner stated"), "{message}");
+}
+
+#[test]
 fn describe_counts_each_thing_of_a_lanes_picture_once() {
     let source = "story s {\n  A -> B\n  B -> C\n  C -> A\n  A -> D\n  D -> E\n  E -> A\n  A -> B\n}\nshow lanes of s\n";
     let [scene] = shown(source).try_into().unwrap();
