@@ -3,8 +3,10 @@ id: 247
 uid: 677099b8-88b2-4450-91f0-08bc35a46b46
 title: The linear-time lowering test holds under a loaded machine
 type: bug
-status: backlog
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-30
 created: 2026-11-30
 updated: 2026-11-30
 priority: p2
@@ -26,5 +28,9 @@ Use the bound of BUG-233 in `tests/syntax.rs`: lower the fan at a quarter of its
 
 ### Acceptance criteria
 
-- [ ] The linear-time lowering test passes while 10 other test processes run on the machine at the same time.
-- [ ] A lowering made quadratic on purpose for the check fails the test.
+- [x] The linear-time lowering test passes while 10 other test processes run on the machine at the same time.
+- [x] A lowering made quadratic on purpose for the check fails the test.
+
+## 2026-11-30
+
+Criterion 1: ran the built test binary 5 times with 10 busy-loop processes on a 10-core machine; 5 of 5 passed (1.05 to 1.54 s). Criterion 2: a temporary linear scan over links in the link-adding function of src/model.rs made the test fail in all 30 rounds (full fan 1.67 s against 0.45 s for four small fans). The scan is removed; src/model.rs is unchanged.
