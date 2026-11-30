@@ -3,12 +3,12 @@ id: 246
 uid: 103e94ce-405a-4aa6-a12c-3f06e4de8980
 title: A safe fix for an error on a Mermaid label line leaves the label in a name
 type: bug
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-30
 created: 2026-11-30
 updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p2
 risk: low
 surface: diagnostics
