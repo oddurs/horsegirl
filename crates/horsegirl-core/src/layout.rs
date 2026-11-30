@@ -648,7 +648,7 @@ fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
         reversed,
         ranks,
     } = parts;
-    let (centres, edges) = place::place(net, &graph.groups, chains);
+    let (centres, edges) = place::place(net, &graph.groups, &graph.labels, chains);
     let keep_out = label_bands(graph, net, chains, &edges);
     let mut looped = vec![0; graph.nodes.len()];
     for &ends in &graph.links {

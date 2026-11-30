@@ -267,6 +267,11 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `no owner` keeps its own lane: the things with no owner go in the lane
   `no owner stated`, and `describe` reads the handoffs between them. The
   `things` count of `describe` counts each thing once in a lanes picture.
+- On `draw --to text`, the name of a group no longer lies across a line
+  that enters a box of its first rank off the middle, where the layout moves
+  the line clear of a label on the join of two links. A box with two links in
+  and a labelled one keeps room for such a line. 10 files of the corpus of
+  240 draw differently, and together they are 19 columns wider.
 - `draw --to mermaid` writes the `participant` lines of a sequence in the
   order of the columns of the SVG, which is the order of the things in the
   file, and no longer in the order that the story first names them.
