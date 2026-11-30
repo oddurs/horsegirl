@@ -3,12 +3,14 @@ id: 237
 uid: d0b5bbc5-ccab-4ef7-92df-0908ea6b13ca
 title: The overlap detector finds a label across a lifeline or an activation bar
 type: feature
-status: backlog
+status: done
 milestone: v0.2
+assignee: Oddur Sigurdsson
 depends_on:
 - 56
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p2
 risk: low
 surface: diagnostics
@@ -26,8 +28,12 @@ Add a `Kind` for a label of a step that lies across a lifeline or shares room wi
 
 ## Acceptance criteria
 
-- [ ] A scene with a step label across the lifeline of another thing gives one overlap of the new kind. A test in `crates/horsegirl-core/tests/overlap.rs` holds this.
-- [ ] A scene with a step label that shares room with an activation bar gives one overlap of the new kind. The same test file holds this.
-- [ ] The checkout and sign-in stories through `layout::sequence::place` give `overlap::overlaps(&scene) == []`, and `tests/lens.rs` has no `across` helper.
-- [ ] Every flow test in `tests/overlap.rs` and `tests/layout.rs` passes unchanged.
-- [ ] `CHANGELOG.md` has an entry under Unreleased.
+- [x] A scene with a step label across the lifeline of another thing gives one overlap of the new kind. A test in `crates/horsegirl-core/tests/overlap.rs` holds this.
+- [x] A scene with a step label that shares room with an activation bar gives one overlap of the new kind. The same test file holds this.
+- [x] The checkout and sign-in stories through `layout::sequence::place` give `overlap::overlaps(&scene) == []`, and `tests/lens.rs` has no `across` helper.
+- [x] Every flow test in `tests/overlap.rs` and `tests/layout.rs` passes unchanged.
+- [x] `CHANGELOG.md` has an entry under Unreleased.
+
+## 2026-11-30
+
+Ran cargo test -p horsegirl-core --test overlap: 24 passed, including a_step_label_across_a_lifeline_overlaps_it and a_step_label_that_shares_room_with_a_bar_overlaps_it (one overlap of Kind::LabelOnLifeline each; a lifeline on the box border gives none). Ran scripts/task check: exit 0. The checkout and sign-in tests in tests/lens.rs call overlaps through collisions() and pass; the across helper is gone (grep finds none). tests/layout.rs flow tests pass unchanged. CHANGELOG.md has an entry under Unreleased > Changed.
