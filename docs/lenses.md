@@ -156,7 +156,12 @@ that is no step of that story gets `W0110`.
 keeps no step gives `E0304`: a step is drawn only when the clause keeps both
 of its things. A `show sequence`
 line must name its story with `of`: with no `of`, `check` gives `E0303` and a
-fix that adds the first story. The lens draws in pixels only, so
+fix that adds the first story. The keywords `from` and `by` take a name as
+`of` does, so `show sequence from S` and `show sequence by S` draw the story
+`S` too, with no warning. Write `of`, as the card does. `at depth` has no
+effect on a sequence: the lens draws no group, so every depth gives the same
+picture, with no warning. `draw --to mermaid` writes the participants of a
+sequence in the order of its columns. The lens draws in pixels only, so
 `draw --to text` gives `E0302` for it.
 
 ## lanes

@@ -257,6 +257,11 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `draw --to mermaid` writes the `participant` lines of a sequence in the
+  order of the columns of the SVG, which is the order of the things in the
+  file, and no longer in the order that the story first names them.
+  `docs/lenses.md` states that `at depth` has no effect on a sequence and
+  that `from` and `by` name a story as `of` does.
 - `W0110` is off in a file whose `show` lines all pick `sequence` or `lanes`
   only for a link that is a step of a story that a line names. A link that
   is no step gets the warning again. `E0304` writes a `where` value in
