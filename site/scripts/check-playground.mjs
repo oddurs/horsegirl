@@ -8,6 +8,7 @@
 // - axe finds nothing, in light and dark, at a desktop and a phone width, and
 //   Tab reaches the editor, each lens, the theme menu and both panels;
 // - Escape and then Tab leave the editor;
+// - the skip link changes the hash and leaves the source as it is;
 // - each lens button draws its lens.
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -58,10 +59,12 @@ function checkBundle() {
 const key = {
   Tab: { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 },
   Escape: { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 },
+  Enter: { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" },
 };
 
 async function press(cdp, name) {
-  await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...key[name] });
+  const type = key[name].text ? "keyDown" : "rawKeyDown";
+  await cdp.send("Input.dispatchKeyEvent", { type, ...key[name] });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...key[name] });
 }
 
@@ -185,6 +188,24 @@ async function checkKeyboard(cdp, origin) {
   else console.log(`check-playground: Escape and then Tab moved the focus to ${left}`);
 }
 
+// The first Tab stop is the skip link of the shell, to #main. A hash that
+// holds no source must leave the editor as it is.
+async function checkSkipLink(cdp, origin) {
+  const source = "My work -> Lost\n";
+  await open(cdp, origin, encodeSource(source));
+  await until(cdp, drawn, "the first picture");
+  await press(cdp, "Tab");
+  const stop = await evaluate(cdp, focused);
+  if (!stop.startsWith("a Skip")) fail(`the first Tab stop is ${stop}, not the skip link`);
+  await press(cdp, "Enter");
+  await until(cdp, `window.location.hash === "#main"`, "the skip link");
+  // Longer than the pause before the page writes the address.
+  await new Promise((done) => setTimeout(done, 400));
+  const held = await evaluate(cdp, `${field}.value`);
+  if (held !== source) fail(`after the skip link the editor holds ${JSON.stringify(held)}`);
+  else console.log("check-playground: the skip link set the hash to #main and kept the source");
+}
+
 // A story lens takes the story that the fix of E0303 names, and draws.
 async function checkLens(cdp, origin) {
   await open(cdp, origin);
@@ -255,6 +276,7 @@ try {
   await open(cdp, server.origin);
   await until(cdp, drawn, "the first picture");
   await checkKeyboard(cdp, server.origin);
+  await checkSkipLink(cdp, server.origin);
   await checkLens(cdp, server.origin);
   await checkAxe(cdp, server.origin);
   cdp.close();

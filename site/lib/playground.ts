@@ -21,10 +21,14 @@ export const themes = [
 
 export type ThemeName = (typeof themes)[number]["value"];
 
+// The hash of a source starts with this prefix. Every other hash is a link
+// inside the page, such as the `#main` of the skip link, and holds no source.
+const prefix = "#src=";
+
 // encodeURIComponent keeps every character, so the hash gives back the source
 // byte for byte, and a short source stays readable in the address bar.
 export function encodeSource(source: string): string {
-  return `#${encodeURIComponent(source)}`;
+  return `${prefix}${encodeURIComponent(source)}`;
 }
 
 export type Decoded = { source: string } | { error: string } | null;
@@ -32,10 +36,9 @@ export type Decoded = { source: string } | { error: string } | null;
 // null means the hash holds no source. A hash that is not percent-encoded
 // UTF-8 gives an error the page shows, and the editor keeps what it has.
 export function decodeHash(hash: string): Decoded {
-  const raw = hash.startsWith("#") ? hash.slice(1) : hash;
-  if (raw === "") return null;
+  if (!hash.startsWith(prefix)) return null;
   try {
-    return { source: decodeURIComponent(raw) };
+    return { source: decodeURIComponent(hash.slice(prefix.length)) };
   } catch (error) {
     if (!(error instanceof URIError)) throw error;
     return {
@@ -96,9 +99,15 @@ export function withLens(source: string, lens: string): { text: string; line: nu
   return { text, line: text.split("\n").length - 1 };
 }
 
+type Kind = "arg" | "depth" | "where";
+
 // One show line with its lens word replaced. The line is split into words as
 // the lexer splits it, each with the blank before it, so a keyword inside
-// quotes does not start a clause. A clause runs from its keyword to the next.
+// quotes does not start a clause. The clauses are found as the parser of the
+// core finds them (`ends_show_text` in syntax/parser.rs): the first word of a
+// name or a value never starts a clause, and in a bare name a keyword starts
+// a clause only when the line has not had a clause of its kind. `of`, `from`
+// and `by` are one kind.
 function showWithLens(line: string, lens: string): string {
   const head = /^[ \t]*show/.exec(line)?.[0] ?? "";
   const words = line.slice(head.length).match(/[ \t]*(?:"[^"]*"?|[^ \t"]+)|[ \t]+$/g) ?? [];
@@ -106,32 +115,65 @@ function showWithLens(line: string, lens: string): string {
     const word = words[k];
     return word === undefined || /^[ \t]*"/.test(word) ? null : word.trim();
   };
-  const startsClause = (k: number) => {
+  const isArg = (w: string | null) => w === "of" || w === "from" || w === "by";
+  const kindAt = (k: number): Kind | null => {
     const w = bare(k);
-    return (
-      w === "of" ||
-      w === "from" ||
-      w === "by" ||
-      w === "where" ||
-      (w === "at" && bare(k + 1) === "depth")
-    );
+    if (isArg(w)) return "arg";
+    if (w === "where") return "where";
+    return w === "at" && bare(k + 1) === "depth" ? "depth" : null;
   };
-  const clauses: { keyword: string | null; text: string }[] = [];
-  const first = bare(0) !== null && bare(0) !== "" && !startsClause(0) ? 1 : 0;
-  words.slice(first).forEach((word, n) => {
+  // A clause is its keyword and its parts. A part is one word, or the words
+  // of one bare name.
+  const clauses: { kind: Kind | null; keyword: string | null; parts: string[][] }[] = [];
+  const seen = new Set<Kind>();
+  // What the parser reads next: a clause keyword, the first word of a name,
+  // more words of a bare name, `depth` and its number, or the `is` after a
+  // quoted field.
+  let next: "clause" | "first" | "more" | "depth" | "number" | "is" = "clause";
+  // The name that is being read is the field of a `where` clause.
+  let field = false;
+  const first = bare(0) !== null && bare(0) !== "" && kindAt(0) === null ? 1 : 0;
+  for (let k = first; k < words.length; k++) {
+    const word = words[k] ?? "";
+    const w = bare(k);
+    const kind = kindAt(k);
     const last = clauses[clauses.length - 1];
-    if (last === undefined || startsClause(first + n)) {
-      clauses.push({ keyword: bare(first + n), text: word });
-    } else last.text += word;
-  });
-  const takes = ({ keyword }: { keyword: string | null }) => {
-    if (keyword === "from" || keyword === "by") return false;
-    return keyword !== "of" || storyLenses.includes(lens);
+    if (
+      last === undefined ||
+      (kind !== null && (next === "clause" || (next === "more" && !seen.has(kind))))
+    ) {
+      clauses.push({ kind, keyword: w, parts: [[word]] });
+      if (kind === null) continue;
+      seen.add(kind);
+      field = kind === "where";
+      next = kind === "depth" ? "depth" : "first";
+    } else if (next === "more" && !(field && w === "is")) {
+      last.parts[last.parts.length - 1]?.push(word);
+    } else {
+      last.parts.push([word]);
+      if (next === "depth") next = "number";
+      else if (next === "number") next = "clause";
+      else if (next === "first") next = w === null ? (field ? "is" : "clause") : "more";
+      else if (field && w === "is") {
+        field = false;
+        next = "first";
+      }
+    }
+  }
+  const story = storyLenses.includes(lens);
+  const kept = clauses.filter(({ kind, keyword }) => kind !== "arg" || (story && keyword === "of"));
+  // With no `of`, `from` or `by` clause left, such a word in a bare name
+  // would start one, so the name goes in quotes to keep what it names.
+  const argLeft = kept.some((clause) => clause.kind === "arg");
+  const write = (part: string[]) => {
+    const text = part.join("");
+    if (argLeft || part.length < 2 || !part.slice(1).some((word) => isArg(word.trim())))
+      return text;
+    const blank = /^[ \t]*/.exec(text)?.[0] ?? "";
+    const name = text.slice(blank.length).replace(/[ \t]+$/, "");
+    return `${blank}"${name}"${text.slice(blank.length + name.length)}`;
   };
-  return `${head} ${lens}${clauses
-    .filter(takes)
-    .map((clause) => clause.text)
-    .join("")}`;
+  return `${head} ${lens}${kept.map((clause) => clause.parts.map(write).join("")).join("")}`;
 }
 
 // A picture label is the lens, with -2 after it for a second show line.

@@ -41,15 +41,17 @@ test("the hash gives back every corpus file byte for byte", () => {
   sources.push('"Sensors: wind" -> Hub # 100% ünïcødé 🐎 & <tags>\n\ttab  \n');
   for (const source of sources) {
     const hash = encodeSource(source);
-    assert.ok(/^#[A-Za-z0-9%\-_.!~*'()]*$/.test(hash), hash);
+    assert.ok(/^#src=[A-Za-z0-9%\-_.!~*'()]*$/.test(hash), hash);
     assert.deepEqual(decodeHash(hash), { source });
   }
 });
 
-test("an empty hash holds no source and a broken one says so", () => {
+test("an empty hash or a link in the page holds no source, and a broken one says so", () => {
   assert.equal(decodeHash(""), null);
   assert.equal(decodeHash("#"), null);
-  const broken = decodeHash("#%E0%A4%A");
+  assert.equal(decodeHash("#main"), null);
+  assert.deepEqual(decodeHash("#src="), { source: "" });
+  const broken = decodeHash("#src=%E0%A4%A");
   assert.ok(broken && "error" in broken, JSON.stringify(broken));
 });
 
@@ -92,6 +94,27 @@ test("a lens replaces the lens of the first show line, or adds one", () => {
     'show flow where owner is "at depth of"',
   );
   assert.equal(withLens("show rings from T at depth 1", "flow").text, "show flow at depth 1");
+  // A keyword of a clause kind that the line has had is a word of the name.
+  assert.equal(
+    withLens("show sequence of S where team is Pay by card", "flow").text,
+    'show flow where team is "Pay by card"',
+  );
+  assert.equal(
+    withLens("show lanes of S where team is Pay by card  ", "sequence").text,
+    "show sequence of S where team is Pay by card  ",
+  );
+  assert.equal(
+    withLens("show lanes of S where Paid by is card", "flow").text,
+    'show flow where "Paid by" is card',
+  );
+  assert.equal(withLens("show sequence of Pay by card", "lanes").text, "show lanes of Pay by card");
+  assert.equal(withLens("show sequence of go by car", "lanes").text, "show lanes of go by car");
+  // The first word of a name or a value never starts a clause.
+  assert.equal(
+    withLens("show flow where team is from here", "lanes").text,
+    "show lanes where team is from here",
+  );
+  assert.equal(withLens("show sequence of by", "lanes").text, "show lanes of by");
   assert.equal(withLens("  show", "flow").text, "  show flow");
   assert.deepEqual(withLens("A -> B\n\n", "sequence"), {
     text: "A -> B\n\nshow sequence\n",
