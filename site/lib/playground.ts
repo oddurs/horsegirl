@@ -1,6 +1,7 @@
 // The parts of the playground that need no browser: the source in the URL
 // hash, the spans of a diagnostic in the editor, and the edits of a fix. The
-// core in WebAssembly does all reading of horsegirl source; nothing here parses it.
+// core in WebAssembly reads horsegirl source. The one exception is the lens
+// tab, which splits a show line into words to replace its lens.
 import type { Diagnostic, Edit, Position } from "horsegirl";
 import { escapeHtml } from "./highlight.ts";
 
@@ -75,19 +76,58 @@ export function applyEdits(text: string, edits: readonly Edit[]): string {
   return out;
 }
 
-// The source with its first show line set to `show <lens>`, or with that line
-// added at the end, and the number of that line. A story lens then needs a
-// story, which the fix of E0303 names.
+// The lenses that draw one story and so take `of <story>`.
+const storyLenses: readonly string[] = ["sequence", "lanes"];
+
+// The source with the lens of its first show line set to `lens`, or with a
+// line `show <lens>` added at the end, and the number of that line. Every
+// other clause of the line stays, because each clause works with each lens.
+// The `of`, `from` or `by` clause stays only when the new lens takes it. A
+// story lens with no story then gets one from the fix of E0303.
 export function withLens(source: string, lens: string): { text: string; line: number } {
   const lines = source.split("\n");
   const at = lines.findIndex((line) => /^[ \t]*show(?:[ \t]|$)/.test(line));
   if (at >= 0) {
-    lines[at] = `show ${lens}`;
+    lines[at] = showWithLens(lines[at], lens);
     return { text: lines.join("\n"), line: at + 1 };
   }
   const body = source.replace(/\s+$/, "");
   const text = `${body}${body === "" ? "" : "\n\n"}show ${lens}\n`;
   return { text, line: text.split("\n").length - 1 };
+}
+
+// One show line with its lens word replaced. The line is split into words as
+// the lexer splits it, each with the blank before it, so a keyword inside
+// quotes does not start a clause. A clause runs from its keyword to the next.
+function showWithLens(line: string, lens: string): string {
+  const head = /^[ \t]*show/.exec(line)?.[0] ?? "";
+  const words = line.slice(head.length).match(/[ \t]*(?:"[^"]*"?|[^ \t"]+)|[ \t]+$/g) ?? [];
+  const bare = (k: number) => (/^[ \t]*"/.test(words[k] ?? '"') ? null : words[k].trim());
+  const startsClause = (k: number) => {
+    const w = bare(k);
+    return (
+      w === "of" ||
+      w === "from" ||
+      w === "by" ||
+      w === "where" ||
+      (w === "at" && bare(k + 1) === "depth")
+    );
+  };
+  const clauses: string[][] = [];
+  const first = words.length > 0 && bare(0) !== "" && !startsClause(0) ? 1 : 0;
+  for (let k = first; k < words.length; k++) {
+    if (clauses.length === 0 || startsClause(k)) clauses.push([]);
+    clauses[clauses.length - 1].push(words[k]);
+  }
+  const takes = (clause: string[]) => {
+    const w = clause[0].trim();
+    if (w === "from" || w === "by") return false;
+    return w !== "of" || storyLenses.includes(lens);
+  };
+  return `${head} ${lens}${clauses
+    .filter(takes)
+    .map((clause) => clause.join(""))
+    .join("")}`;
 }
 
 // A picture label is the lens, with -2 after it for a second show line.

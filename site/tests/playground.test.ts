@@ -72,11 +72,27 @@ test("a fix with several edits applies each at its own place", () => {
   assert.equal(fixed, "Orders -> Payments\nshow sequence of s\n");
 });
 
-test("a lens replaces the first show line, or adds one", () => {
+test("a lens replaces the lens of the first show line, or adds one", () => {
   assert.deepEqual(withLens("A -> B\nshow flow at depth 2\nshow flow\n", "lanes"), {
-    text: "A -> B\nshow lanes\nshow flow\n",
+    text: "A -> B\nshow lanes at depth 2\nshow flow\n",
     line: 2,
   });
+  const filtered = "show flow at depth 2 where owner is X";
+  assert.equal(withLens(filtered, "sequence").text, "show sequence at depth 2 where owner is X");
+  assert.equal(
+    withLens("show sequence of S where owner is X at depth 2", "lanes").text,
+    "show lanes of S where owner is X at depth 2",
+  );
+  assert.equal(
+    withLens("show lanes of S at depth 2 where owner is X", "flow").text,
+    "show flow at depth 2 where owner is X",
+  );
+  assert.equal(
+    withLens('show sequence of "Login of user" where owner is "at depth of"', "flow").text,
+    'show flow where owner is "at depth of"',
+  );
+  assert.equal(withLens("show rings from T at depth 1", "flow").text, "show flow at depth 1");
+  assert.equal(withLens("  show", "flow").text, "  show flow");
   assert.deepEqual(withLens("A -> B\n\n", "sequence"), {
     text: "A -> B\n\nshow sequence\n",
     line: 3,

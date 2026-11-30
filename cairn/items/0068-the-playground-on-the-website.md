@@ -3,7 +3,7 @@ id: 68
 uid: 98495692-f8fd-4ae6-a9cb-243279065c6b
 title: The playground on the website
 type: feature
-status: done
+status: doing
 milestone: v0.2
 assignee: Oddur Sigurdsson
 depends_on:
@@ -15,7 +15,6 @@ depends_on:
 - 67
 created: 2026-11-25
 updated: 2026-11-30
-closed_at: 2026-11-30
 priority: p0
 risk: medium
 surface: none
@@ -35,7 +34,7 @@ Build the playground page: an editor with highlighting and inline diagnostics, t
 
 ## Acceptance criteria
 
-- [x] A headless Chrome test in CI types 50 keystrokes into `corpus/horse/0208.horse` and reads `performance.measure` from input to the new SVG. The median is under 16 ms and the maximum under 50 ms.
+- [ ] A headless Chrome test in CI types 50 keystrokes into `corpus/horse/0208.horse` and reads `performance.measure` from input to the new SVG. The median is under 16 ms and the maximum under 50 ms.
 - [x] The playground runs the WebAssembly build of 0067. A test asserts that the parser of the concept page is not in the bundle.
 - [x] A test opens `#<encoded source>`, and the editor holds the same source byte for byte.
 - [x] axe reports 0 violations, and a scripted Tab sequence reaches the editor, each lens tab, the theme menu and both panels.
@@ -60,3 +59,7 @@ Criterion 4: check-playground runs axe with every impact counted on /play/ in li
 ## 2026-11-30
 
 Criterion 5: Tab indents only after a key press in the editor; Escape stops that. check-playground focuses the editor, types X, presses Tab (focus stays, value starts 'X  W'), presses Escape and Tab: printed 'Escape and then Tab moved the focus to section Picture'. Tabbing through without typing passes the editor, which is why check-a11y's walk passes.
+
+## 2026-11-30
+
+Review round 1: criterion 1 unticked. It was ticked from local runs only; a reviewer measured median 39.0 ms and max 77.4 ms at load average 11 to 13. It is ticked again only from the check-playground line of a green CI run.
