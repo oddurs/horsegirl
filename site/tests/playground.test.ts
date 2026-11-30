@@ -115,6 +115,29 @@ test("a lens replaces the lens of the first show line, or adds one", () => {
     "show lanes where team is from here",
   );
   assert.equal(withLens("show sequence of by", "lanes").text, "show lanes of by");
+  // The core reads every Unicode blank as a space, so the playground does too.
+  for (const b of [" ", "　", "﻿", "\u0085"]) {
+    assert.equal(
+      withLens(`show sequence of S${b}where team is x`, "flow").text,
+      `show flow${b}where team is x`,
+    );
+    assert.equal(
+      withLens(`show flow${b}where team is x`, "lanes").text,
+      `show lanes${b}where team is x`,
+    );
+    assert.equal(
+      withLens(`show sequence of S at${b}depth 2`, "flow").text,
+      `show flow at${b}depth 2`,
+    );
+    assert.equal(
+      withLens(`show sequence of S where team is Pay${b}by card`, "flow").text,
+      `show flow where team is "Pay${b}by card"`,
+    );
+    assert.deepEqual(withLens(`A -> B\n${b}show${b}sequence of S`, "flow"), {
+      text: `A -> B\n${b}show flow`,
+      line: 2,
+    });
+  }
   assert.equal(withLens("  show", "flow").text, "  show flow");
   assert.deepEqual(withLens("A -> B\n\n", "sequence"), {
     text: "A -> B\n\nshow sequence\n",

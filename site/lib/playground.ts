@@ -89,7 +89,7 @@ const storyLenses: readonly string[] = ["sequence", "lanes"];
 // story lens with no story then gets one from the fix of E0303.
 export function withLens(source: string, lens: string): { text: string; line: number } {
   const lines = source.split("\n");
-  const at = lines.findIndex((line) => /^[ \t]*show(?:[ \t]|$)/.test(line));
+  const at = lines.findIndex((line) => /^[\s\u0085]*show(?:[\s\u0085]|$)/.test(line));
   if (at >= 0) {
     lines[at] = showWithLens(lines[at] ?? "", lens);
     return { text: lines.join("\n"), line: at + 1 };
@@ -101,6 +101,13 @@ export function withLens(source: string, lens: string): { text: string; line: nu
 
 type Kind = "arg" | "depth" | "where";
 
+// The lexer of the core reads every Unicode blank as a space (`is_space` in
+// syntax/lexer.rs). `\s` of JavaScript holds each of them and U+FEFF, but not
+// U+0085, so every pattern here adds U+0085 to `\s`.
+function unblank(word: string): string {
+  return word.replace(/^[\s\u0085]+|[\s\u0085]+$/g, "");
+}
+
 // One show line with its lens word replaced. The line is split into words as
 // the lexer splits it, each with the blank before it, so a keyword inside
 // quotes does not start a clause. The clauses are found as the parser of the
@@ -109,11 +116,12 @@ type Kind = "arg" | "depth" | "where";
 // a clause only when the line has not had a clause of its kind. `of`, `from`
 // and `by` are one kind.
 function showWithLens(line: string, lens: string): string {
-  const head = /^[ \t]*show/.exec(line)?.[0] ?? "";
-  const words = line.slice(head.length).match(/[ \t]*(?:"[^"]*"?|[^ \t"]+)|[ \t]+$/g) ?? [];
+  const head = /^[\s\u0085]*show/.exec(line)?.[0] ?? "";
+  const words =
+    line.slice(head.length).match(/[\s\u0085]*(?:"[^"]*"?|[^\s\u0085"]+)|[\s\u0085]+$/g) ?? [];
   const bare = (k: number) => {
     const word = words[k];
-    return word === undefined || /^[ \t]*"/.test(word) ? null : word.trim();
+    return word === undefined || /^[\s\u0085]*"/.test(word) ? null : unblank(word);
   };
   const isArg = (w: string | null) => w === "of" || w === "from" || w === "by";
   const kindAt = (k: number): Kind | null => {
@@ -167,10 +175,10 @@ function showWithLens(line: string, lens: string): string {
   const argLeft = kept.some((clause) => clause.kind === "arg");
   const write = (part: string[]) => {
     const text = part.join("");
-    if (argLeft || part.length < 2 || !part.slice(1).some((word) => isArg(word.trim())))
+    if (argLeft || part.length < 2 || !part.slice(1).some((word) => isArg(unblank(word))))
       return text;
-    const blank = /^[ \t]*/.exec(text)?.[0] ?? "";
-    const name = text.slice(blank.length).replace(/[ \t]+$/, "");
+    const blank = /^[\s\u0085]*/.exec(text)?.[0] ?? "";
+    const name = text.slice(blank.length).replace(/[\s\u0085]+$/, "");
     return `${blank}"${name}"${text.slice(blank.length + name.length)}`;
   };
   return `${head} ${lens}${kept.map((clause) => clause.parts.map(write).join("")).join("")}`;
