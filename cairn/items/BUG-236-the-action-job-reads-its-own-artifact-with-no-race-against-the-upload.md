@@ -3,10 +3,12 @@ id: 236
 uid: 24d8eb21-a039-4c39-ad20-3d5f5f80d889
 title: The action job reads its own artifact with no race against the upload
 type: bug
-status: planned
+status: done
 milestone: v0.2
+assignee: Oddur Sigurdsson
 created: 2026-11-29
 updated: 2026-11-29
+closed_at: 2026-11-29
 priority: p1
 risk: low
 surface: none
@@ -24,6 +26,22 @@ Read the pictures with `actions/download-artifact`, pinned to a commit SHA, by t
 
 ## Acceptance criteria
 
-- [ ] The step that counts the pictures no longer calls the artifact API right after the upload, or it retries at most 5 times, 5 seconds apart. The pull request shows which.
-- [ ] The `action` job passes on three runs of the pull request in a row, shown by their run links.
-- [ ] The job still fails when the artifact holds fewer than 10 pictures, proved once with a deliberately wrong count on the pull request and then restored.
+- [x] The step that counts the pictures no longer calls the artifact API right after the upload, or it retries at most 5 times, 5 seconds apart. The pull request shows which.
+- [x] The `action` job passes on three runs of the pull request in a row, shown by their run links.
+- [x] The job still fails when the artifact holds fewer than 10 pictures, proved once with a deliberately wrong count on the pull request and then restored.
+
+## 2026-11-29
+
+Criterion 1: the step that counts pictures now reads the artifact with actions/download-artifact (SHA 9000827, v8.0.2) by artifact-ids. It no longer calls the REST artifact API. scripts/task check passed locally.
+
+## 2026-11-29
+
+Correction: the download action failed on its own PR run 46322681227 with 'None of the provided artifact IDs were found', the same lag. The change now keeps gh api and retries at most 5 times, 5 seconds apart. Criterion 1 holds by the retry branch.
+
+## 2026-11-29
+
+Criterion 2: the action job passed three times on the same tree of pull request 160: https://github.com/oddurs/horsegirl/actions/runs/46323409034/job/141536542995 (attempt 1), .../job/141538274415 (attempt 2), .../job/141538527605 (attempt 3).
+
+## 2026-11-29
+
+Criterion 3: with the count set to 11 pictures, the action job failed at the count step: https://github.com/oddurs/horsegirl/actions/runs/46324475863/job/141539973070. The next commit restores the count to 10.
