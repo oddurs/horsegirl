@@ -13,7 +13,7 @@ depends_on:
 - 214
 - 215
 created: 2026-11-25
-updated: 2026-11-29
+updated: 2026-11-30
 closed_at: 2026-11-29
 priority: p0
 risk: medium
@@ -73,3 +73,11 @@ Approach for criterion 4: a lane for each step that leaves a box (route.rs fans)
 ## 2026-11-29
 
 Fix round 1: a where clause kept step numbers (Step::number); lanes boxes grow to hold a fan. Old build: describe of the selection repro printed 'Handoffs: 1. C -> D'; new prints 'Handoffs: 2. C -> D (Z to W).' Old fan repro: 2 overlaps (LinkOnLabel); new: 0. 1,500 random lanes stories (seed 58): old 2 with overlaps, new 0. scripts/task check exit 0. Criterion 2 holds under a where clause too.
+
+## 2026-11-29
+
+Fix round 2: fan_room in crates/horsegirl-core/src/layout.rs now sizes a lanes box for a level step at the middle with every other step on one side (2 * (close + (count - 1) * step)). Test no_step_goes_on_from_the_end_of_the_label_of_another_step_in_a_fan in tests/lens.rs: without the fix it printed 'step 3 goes on from the end of label `1. a long label for the fan one`: (247.47, 48) to (627.75, 48)', and for the second input 'step 5 goes on from the end of label `2. a long label for the fan two`: (347.23, 52) to (818.71, 52)'; with the fix it passes. The first box of A and the B box with three steps in tests/stories/fan.horse grow from 36 px to 56 px; the checkout lanes SVG is byte for byte the same. Filed BUG-242 for two corridor labels that stand end to end at one height (route.rs label places, shared with flow).
+
+## 2026-11-30
+
+Fix round 3: the label places in crates/horsegirl-core/src/layout/route.rs rank a place lower when a level line of another step goes on from an end of the label at its height, within Spacing::close (Obstacles::goes_on). Test no_step_goes_on_from_the_end_of_the_label_of_another_step_in_a_fan now holds the review input (A -> B: x; A -> C: handoff; A -> C: ok; A -> B: fetch the thing); without the change it printed 'step 4 goes on from the end of label `2. handoff`: (127.36, 78) to (279.48, 78)'. New test no_step_goes_on_from_the_label_of_another_in_a_generated_hub_story runs the same check over 300 generated hub stories, seed 1: without the change 34 flagged, with it 0. Seeds 2, 3, 58 (not in the suite): 36 to 3, 32 to 2, 29 to 1; BUG-242 now holds the rest and is proposed for v0.2. Counting the line in Obstacles::cost as well raised no_generated_graph_has_a_fault's trunk-label count from 21 to 22 (graph 225), so the change ranks only. layout.positions unchanged. webshot of the review input reads '2. handoff' going down to C and '4. fetch the thing' to B.

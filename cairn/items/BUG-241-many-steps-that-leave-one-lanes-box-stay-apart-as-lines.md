@@ -8,7 +8,7 @@ milestone: later
 depends_on:
 - 58
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 priority: p2
 risk: low
 surface: svg
@@ -34,3 +34,7 @@ Grow a lanes box that starts more than seven steps, so that its heights stay at 
 ## 2026-11-29
 
 PR #163 (LENS-58 fix round 1) adds layout::fan_room: a lanes box grows so its fan heights stay a label step apart (at least bend_gap, 12 px). A -> B nine times now leaves A at heights 12 px apart with 0 overlaps (looked at with webshot). Criterion 1 may already hold after #163 merges; it still needs its test.
+
+## 2026-11-30
+
+Lead review of PR #163: fan_room (crates/horsegirl-core/src/layout.rs) already removes this fault. A -> B nine times leaves A at heights 12 px apart with 0 overlaps. After #163 merges, add the test of criterion 1 and close this item, or close it with that evidence.
