@@ -3,8 +3,9 @@ id: 68
 uid: 98495692-f8fd-4ae6-a9cb-243279065c6b
 title: The playground on the website
 type: feature
-status: planned
+status: done
 milestone: v0.2
+assignee: Oddur Sigurdsson
 depends_on:
 - 45
 - 57
@@ -13,7 +14,8 @@ depends_on:
 - 66
 - 67
 created: 2026-11-25
-updated: 2026-11-28
+updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p0
 risk: medium
 surface: none
@@ -33,8 +35,28 @@ Build the playground page: an editor with highlighting and inline diagnostics, t
 
 ## Acceptance criteria
 
-- [ ] A headless Chrome test in CI types 50 keystrokes into `corpus/horse/0208.horse` and reads `performance.measure` from input to the new SVG. The median is under 16 ms and the maximum under 50 ms.
-- [ ] The playground runs the WebAssembly build of 0067. A test asserts that the parser of the concept page is not in the bundle.
-- [ ] A test opens `#<encoded source>`, and the editor holds the same source byte for byte.
-- [ ] axe reports 0 violations, and a scripted Tab sequence reaches the editor, each lens tab, the theme menu and both panels.
-- [ ] Escape and then Tab leave the editor, so the editor is no keyboard trap.
+- [x] A headless Chrome test in CI types 50 keystrokes into `corpus/horse/0208.horse` and reads `performance.measure` from input to the new SVG. The median is under 16 ms and the maximum under 50 ms.
+- [x] The playground runs the WebAssembly build of 0067. A test asserts that the parser of the concept page is not in the bundle.
+- [x] A test opens `#<encoded source>`, and the editor holds the same source byte for byte.
+- [x] axe reports 0 violations, and a scripted Tab sequence reaches the editor, each lens tab, the theme menu and both panels.
+- [x] Escape and then Tab leave the editor, so the editor is no keyboard trap.
+
+## 2026-11-30
+
+Criterion 1: site/scripts/check-playground.mjs runs in the site build (pnpm run build, inside scripts/task build, which CI runs with CHROME set). It types 50 keystrokes with Input.dispatchKeyEvent at the end of corpus/horse/0208.horse and reads the measure playground:draw (from the input event timeStamp to the layout effect after the new SVG is in the DOM) through a PerformanceObserver. scripts/task check exited 0 and printed: '50 keystrokes into 0208.horse: median 12.5 ms, max 16.2 ms from input to the new SVG'. Separate local runs under load average 11: median 12.7 to 15.5 ms, max 20.8 to 31.7 ms. About 8 to 10 ms of each key is draw in the core, so the median has little headroom on a slow runner.
+
+## 2026-11-30
+
+Criterion 2: the page imports the package horsegirl, linked to target/npm/package that scripts/wasm-package builds; Turbopack emits its horsegirl.wasm into _next/static/media. check-playground asserts that the one .wasm of the export equals target/npm/package/horsegirl.wasm byte for byte, that a script holds the index.js sentence 'call and await init() before any other function', and that no script holds any of the 20 string literals of parse() in docs/concept/index.html. Printed: 'the bundle holds the package and none of 20 messages of the concept parser'.
+
+## 2026-11-30
+
+Criterion 3: check-playground opens /play/#encodeURIComponent(checkout.horse plus a line with é, ☕, %, &, <b>, #, 🐎, a tab and trailing spaces) and compares the textarea value. Printed: 'the address gave the editor 606 characters, byte for byte'. tests/playground.test.ts also round-trips corpus files 0001 and 0208. A textarea turns CRLF into LF, so a CRLF source does not survive; no corpus file has CRLF. Also watched: an edit writes the source back into the hash (decodeURIComponent(location.hash) equals the textarea value after typing).
+
+## 2026-11-30
+
+Criterion 4: check-playground runs axe with every impact counted on /play/ in light and dark at 1280 px and 390 px: 0 violations in all four. A scripted walk of 60 Tab presses from the top reached button Flow, button Sequence, button Lanes, select Plain, textarea horsegirl source, section Diagnostics, section Read-back. check-a11y also passes on /play/ with 15 focus stops, each with a visible outline. webshot-style CDP screenshots at 1280 and 390 px in light and dark were looked at.
+
+## 2026-11-30
+
+Criterion 5: Tab indents only after a key press in the editor; Escape stops that. check-playground focuses the editor, types X, presses Tab (focus stays, value starts 'X  W'), presses Escape and Tab: printed 'Escape and then Tab moved the focus to section Picture'. Tabbing through without typing passes the editor, which is why check-a11y's walk passes.
