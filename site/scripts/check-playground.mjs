@@ -4,7 +4,8 @@
 //   concept page;
 // - a source in the address comes back into the editor byte for byte;
 // - 50 keystrokes into corpus/horse/0208.horse each draw a new SVG with a
-//   median under 16 ms and a maximum under 50 ms, as the page measures them;
+//   median under 16 ms and a maximum under 50 ms, as the page measures them,
+//   when HORSEGIRL_TIMING=strict (CI), and under a far bound elsewhere;
 // - axe finds nothing, in light and dark, at a desktop and a phone width, and
 //   Tab reaches the editor, each lens, the theme menu and both panels;
 // - Escape and then Tab leave the editor;
@@ -137,8 +138,21 @@ async function checkTyping(cdp, origin) {
   const line = `check-playground: ${draws.length} keystrokes into 0208.horse: median ${median.toFixed(1)} ms, max ${max.toFixed(1)} ms from input to the new SVG`;
   console.log(line);
   if (draws.length !== 50) fail(`${draws.length} drawings for 50 keystrokes`);
-  if (!(median < 16)) fail(`the median drawing took ${median.toFixed(1)} ms; the budget is 16 ms`);
-  if (!(max < 50)) fail(`the slowest drawing took ${max.toFixed(1)} ms; the budget is 50 ms`);
+  // The budget is a gate only on the CI runner, which does nothing else while
+  // it measures. On a shared machine the same commit measures two or three
+  // times slower under load (BUG-245), so a local run fails only past a far
+  // bound that a real regression still crosses.
+  const strict = process.env.HORSEGIRL_TIMING === "strict";
+  const [medianBudget, maxBudget] = strict ? [16, 50] : [100, 400];
+  const where = strict ? "" : " for a local run; CI holds 16 ms and 50 ms";
+  if (!(median < medianBudget)) {
+    fail(
+      `the median drawing took ${median.toFixed(1)} ms; the budget is ${medianBudget} ms${where}`,
+    );
+  }
+  if (!(max < maxBudget)) {
+    fail(`the slowest drawing took ${max.toFixed(1)} ms; the budget is ${maxBudget} ms${where}`);
+  }
   if (!svg.includes("in one system")) fail("the last picture does not show the typed name");
 }
 
