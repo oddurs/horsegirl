@@ -934,19 +934,19 @@ impl<'s> Parser<'s> {
                 return closes
                     && (start..arrow).any(|index| {
                         let word = self.tokens[index].text;
-                        self.kind_at(index) == Some(TokenKind::Word)
-                            && (word.starts_with("-.") || word.ends_with("-."))
+                        self.kind_at(index) == Some(TokenKind::Word) && word.contains("-.")
                     });
             }
             let after = self.skip(arrow + 1);
             let piped = after < end && self.tokens[after].text.starts_with('|');
             let mark = self.text_mark(arrow);
-            // The mark can stand alone, as in `A -- ok --> B`, or touch a
-            // word, as in `A-- ok -->B`, `A --ok--> B` and `A <-- ok --> B`.
+            // The mark can stand alone, as in `A -- ok --> B`, or sit in a
+            // word, as in `A-- ok -->B`, `A --ok--> B` and `A--yes-->B`, which
+            // the lexer reads as the word `A--yes`. A name that only holds the
+            // mark loses its safe fix too, which is the safe side.
             let dashed = (start..arrow).any(|index| {
-                let word = self.tokens[index].text;
                 self.kind_at(index) == Some(TokenKind::Word)
-                    && (word.starts_with(mark) || word.ends_with(mark))
+                    && self.tokens[index].text.contains(mark)
             });
             piped || dashed
         })

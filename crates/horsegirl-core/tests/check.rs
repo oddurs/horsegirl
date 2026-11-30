@@ -1120,6 +1120,11 @@ fn an_error_on_a_line_with_a_mermaid_label_has_no_safe_fix() {
         // The dotted label, from corpus/flowcharts/0225.mmd.
         ("G4 -. flail or fail: regenerate .-> G1{x}\n", "E0004"),
         ("A -. ok .-> B{x}\n", "E0004"),
+        // The mark sits inside a word that the lexer reads whole.
+        ("A--yes-->B{x}\n", "E0004"),
+        ("A--a b-->B{x}\n", "E0004"),
+        ("A-.yes.->B{x}\n", "E0004"),
+        ("G4-.flail or fail: regenerate.->P4{x}\n", "E0004"),
     ] {
         let diagnostics = check(source);
         let error = diagnostics.iter().find(|d| d.code == code);
