@@ -207,7 +207,7 @@ fn differ_in_a_digit(a: &str, b: &str) -> bool {
         .take_while(|(x, y)| x == y)
         .count();
     let (a, b) = (&a[..a.len() - end], &b[..b.len() - end]);
-    !(a.is_empty() && b.is_empty()) && a.iter().chain(b).all(char::is_ascii_digit)
+    !(a.is_empty() && b.is_empty()) && a.iter().chain(b).all(|c| c.is_numeric())
 }
 
 /// W0107: a thing that no link and no rule names, and that no group around it

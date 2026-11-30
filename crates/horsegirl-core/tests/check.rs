@@ -147,6 +147,31 @@ fn a_misspelt_letter_beside_a_digit_is_still_a_typo() {
 }
 
 #[test]
+fn names_that_differ_only_in_a_digit_of_any_script_are_not_typos() {
+    // Arabic-Indic and Devanagari digits number a series as ASCII digits do.
+    for (two, one) in [
+        ("Block\u{662}", "Block\u{663}"),
+        ("Block\u{968}", "Block\u{969}"),
+    ] {
+        let source = format!("Charlie -> {two}\n{two} -> Charlie\nCharlie -> {one}\n");
+        let codes: Vec<_> = check(&source).into_iter().map(|d| d.code).collect();
+        assert!(!codes.contains(&"E0412"), "{source:?}: {codes:?}");
+        assert_eq!(fix_all(&source).text, source, "{source:?}");
+    }
+}
+
+#[test]
+fn a_digit_typed_for_a_letter_is_still_a_typo() {
+    // `Bl0ck` has a zero where `Block` has the letter o: the edit changes a
+    // letter, not only digits, so the name is a typo.
+    let codes: Vec<_> = check("Block -> Gate\nGate -> Block\nC -> Bl0ck\n")
+        .into_iter()
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(codes, ["E0412"]);
+}
+
+#[test]
 fn a_plural_beside_its_singular_is_not_a_typo() {
     // The corpus writes `Agents` beside two nodes called `Agent`: a group and
     // its members, which the author meant as two things.
@@ -511,8 +536,8 @@ fn kept_model_after_fix(name: &str, source: &str) {
 // the name it removes, and this test cannot tell a right merge from a wrong
 // one. BUG-249 stopped the merge of names that differ only in a digit, such as
 // `BB0_state` and `BB2_state` in 0012. With the typo fix included, the test
-// still fails on 10 flowcharts: some merges are right, such as `OpenAI@`
-// into `OpenAI` in 0044, and some are wrong, such as `APP` into `API` in 0095
+// still fails on 10 flowcharts: some merges are right, such as a name with a
+// trailing `@` into the same name without it in 0044, and some are wrong, such as `APP` into `API` in 0095
 // and `EXS` into `ES` in 0174. The
 // N0101 fix for a Mermaid label in pipes or after `--` moves text out of a
 // name, so it is only suggested and `fix` leaves the line as it is.
