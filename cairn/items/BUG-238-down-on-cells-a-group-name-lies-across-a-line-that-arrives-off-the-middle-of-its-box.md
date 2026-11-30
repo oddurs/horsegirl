@@ -45,9 +45,9 @@ Bound the port of every node by `item.height / 2 - close`, the bound that lanes 
 
 ## Acceptance criteria
 
-- [ ] The input above is in `SMALL` of `crates/horsegirl-core/tests/terminal.rs`, and `every_name_is_in_its_box_and_no_label_covers_a_shape_a_head_or_another_line` passes.
-- [ ] `horsegirl draw --to text examples/checkout.horse -o -` is at most 45 columns wide.
-- [ ] `crates/horsegirl-core/tests/layout.positions` does not change.
+- [x] The input above is in `SMALL` of `crates/horsegirl-core/tests/terminal.rs`, and `every_name_is_in_its_box_and_no_label_covers_a_shape_a_head_or_another_line` passes.
+- [x] `horsegirl draw --to text examples/checkout.horse -o -` is at most 45 columns wide.
+- [x] `crates/horsegirl-core/tests/layout.positions` does not change.
 
 ## 2026-11-30
 
@@ -56,3 +56,7 @@ Measured the proposal as written (bound the port of every node): checkout.horse 
 ## 2026-11-30
 
 Criterion 2: horsegirl draw --to text examples/checkout.horse -o - printed a picture 42 columns wide; the_reference_file_draws_down_in_at_most_45_columns passed. Criterion 3: git diff --quiet origin/main -- crates/horsegirl-core/tests/layout.positions printed 'layout.positions unchanged'; cargo test --test layout: 53 passed.
+
+## 2026-11-30
+
+2026-11-30, after the rebase on 758e79d: scripts/task check exited 0 (774 tests run, 774 passed, 1 skipped), and every_name_is_in_its_box_and_no_label_covers_a_shape_a_head_or_another_line passed with the bug input in SMALL. horsegirl draw --to text examples/checkout.horse -o - is 42 columns wide. git diff origin/main -- crates/horsegirl-core/tests/layout.positions prints nothing.
