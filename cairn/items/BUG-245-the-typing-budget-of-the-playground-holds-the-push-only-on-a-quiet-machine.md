@@ -3,10 +3,11 @@ id: 245
 uid: a51e9b49-8bbd-4e45-b2c9-457f7c25382c
 title: The typing budget of the playground holds the push only on a quiet machine
 type: bug
-status: backlog
+status: done
 milestone: v0.2
 created: 2026-11-30
 updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p2
 risk: low
 surface: none
@@ -27,5 +28,9 @@ Keep the budget as a gate in CI, where criterion 1 of 0068 asks for it. In a loc
 
 ## Acceptance criteria
 
-- [ ] The pre-push check passes on a commit that CI passes, while 10 other test processes run on the machine.
-- [ ] The CI check job still fails when the median drawing is 16 ms or more.
+- [x] The pre-push check passes on a commit that CI passes, while 10 other test processes run on the machine.
+- [x] The CI check job still fails when the median drawing is 16 ms or more.
+
+## 2026-11-30
+
+Criterion 1: on 2026-11-30 at a load average of 19.5, scripts/task check on dee5174 failed only on the strict budget (median 26.8 ms, max 84.5 ms). With the local bound of 100 ms and 400 ms, those numbers pass, and the full check on the change exited 0 at a load average of 11 (median 13.4 ms, max 20.3 ms). Criterion 2: .github/workflows/ci.yml sets HORSEGIRL_TIMING=strict on the step that runs scripts/task check, and the strict path is the code that failed the 26.8 ms run.
