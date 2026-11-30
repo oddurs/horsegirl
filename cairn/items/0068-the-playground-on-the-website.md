@@ -3,7 +3,7 @@ id: 68
 uid: 98495692-f8fd-4ae6-a9cb-243279065c6b
 title: The playground on the website
 type: feature
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
 depends_on:
@@ -15,6 +15,7 @@ depends_on:
 - 67
 created: 2026-11-25
 updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p0
 risk: medium
 surface: none
@@ -83,3 +84,11 @@ The typing budget of criterion 1 is now held on the fastest of three rounds of 5
 ## 2026-11-30
 
 Owner decision 2026-11-30: the strict CI budget of criterion 1 is now 25 ms for the median and 50 ms for the maximum, on the fastest of three rounds (BUG-251). The 16 ms figure came from the core alone under Node (3.3 ms); the page on CI runners measured medians of 13.2 to 19.2 ms for the same code, against 12.7 ms on a desktop, so a 16 ms gate failed pull requests by runner speed alone. A real slowdown of 20 ms a drawing still fails the 25 ms gate at 41 ms. The one-frame goal is item 0252 in v0.3.
+
+## 2026-11-30
+
+Closed by the owner, 2026-11-30: all five criteria hold on main. #167 merged; the CI check job measures the typing budget on the fastest of three rounds (BUG-251). A full scripts/task check on main at 63479ee exited 0 with best-round median 12.2 ms.
+
+## Result
+
+The playground at /play/ runs the WebAssembly package: an editor with diagnostics and fixes, the flow, sequence and lanes tabs, a theme menu and the read-back, with the source in the URL hash. CI holds its typing budget (BUG-251, 0252).
