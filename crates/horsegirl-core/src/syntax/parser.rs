@@ -30,6 +30,7 @@ pub(super) fn parse(source: &str) -> Parse<'_> {
     let mut parser = Parser {
         source,
         closes: closes(&tokens),
+        in_link: in_link(&tokens),
         tokens,
         pos: 0,
         last: None,
@@ -179,6 +180,52 @@ fn closes(tokens: &[Token<'_>]) -> Vec<Option<usize>> {
     closes
 }
 
+/// For each `{`, whether an arrow or `-x` is on its line in the same block.
+/// In `A -> B {x}` one is, and in `X { A -> B } Team {x}` and
+/// `A -> X { Team {x} }` the arrow is in another block than `{x}`. The lines
+/// are read once here, as for `closes`: a scan of the line for each `{` made
+/// a long line quadratic.
+fn in_link(tokens: &[Token<'_>]) -> Vec<bool> {
+    let mut in_link = vec![false; tokens.len()];
+    // One entry for each block that is open at the current token, the line
+    // itself first: whether the block has an arrow at its own depth so far,
+    // and the `{` tokens at that depth that wait for the answer.
+    let mut blocks: Vec<(bool, Vec<usize>)> = vec![(false, Vec::new())];
+    let mut settle = |(arrow, opens): (bool, Vec<usize>)| {
+        for open in opens {
+            in_link[open] = arrow;
+        }
+    };
+    for (index, token) in tokens.iter().enumerate() {
+        match token.kind {
+            TokenKind::Newline => {
+                blocks.drain(..).for_each(&mut settle);
+                blocks.push((false, Vec::new()));
+            }
+            TokenKind::Open => {
+                if let Some((_, opens)) = blocks.last_mut() {
+                    opens.push(index);
+                }
+                blocks.push((false, Vec::new()));
+            }
+            // A `}` that closes nothing on its line leaves the line open.
+            TokenKind::Close if blocks.len() > 1 => {
+                if let Some(block) = blocks.pop() {
+                    settle(block);
+                }
+            }
+            TokenKind::Arrow | TokenKind::Cross => {
+                if let Some((arrow, _)) = blocks.last_mut() {
+                    *arrow = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    blocks.drain(..).for_each(settle);
+    in_link
+}
+
 /// The start of `text` for a message, with `...` in place of the rest when
 /// the text is long.
 fn quote(text: &str) -> String {
@@ -261,6 +308,8 @@ struct Parser<'s> {
     tokens: Vec<Token<'s>>,
     /// The `}` that closes each `{` on its line. See `closes`.
     closes: Vec<Option<usize>>,
+    /// Whether each `{` is in a link. See `in_link`.
+    in_link: Vec<bool>,
     pos: usize,
     /// The first token of the last text that the current fact read, and what
     /// the text is. A `@` or an arrow that cannot be read is a part of it.
@@ -279,6 +328,43 @@ struct Parser<'s> {
     /// The lines that are being read are inside a story, where a line is a
     /// link and never a fact.
     in_story: bool,
+}
+
+/// Whether the tokens of a bad line, from its first token up to a token, hold
+/// an arrow and then a colon outside their blocks. The parser asks at each `{`
+/// of the line, so the scan goes on from where the last question stopped. A
+/// scan from the start for each `{` makes a long line quadratic.
+struct LinkColon {
+    next: usize,
+    depth: usize,
+    arrow: bool,
+    found: bool,
+}
+
+impl LinkColon {
+    fn new(start: usize) -> Self {
+        LinkColon {
+            next: start,
+            depth: 0,
+            arrow: false,
+            found: false,
+        }
+    }
+
+    /// The answer for the tokens before `pos`.
+    fn before(&mut self, tokens: &[Token<'_>], pos: usize) -> bool {
+        for token in tokens.get(self.next..pos).unwrap_or_default() {
+            match token.kind {
+                TokenKind::Open => self.depth += 1,
+                TokenKind::Close => self.depth = self.depth.saturating_sub(1),
+                TokenKind::Arrow | TokenKind::Cross if self.depth == 0 => self.arrow = true,
+                TokenKind::Colon if self.depth == 0 && self.arrow => self.found = true,
+                _ => {}
+            }
+        }
+        self.next = self.next.max(pos);
+        self.found
+    }
 }
 
 /// A clause of a `show` line.
@@ -315,44 +401,6 @@ impl<'s> Parser<'s> {
             index += 1;
         }
         index
-    }
-
-    /// Whether an arrow or `-x` is on the line of the token at `index`, in the
-    /// same block. In `A -> B {x}` it is, and in `X { A -> B } Team {x}` and
-    /// `A -> X { Team {x} }` the arrow is in another block than `{x}`.
-    fn in_link(&self, index: usize) -> bool {
-        let mut start = index;
-        while start > 0 && self.kind_at(start - 1) != Some(TokenKind::Newline) {
-            start -= 1;
-        }
-        let step = |depth: usize, kind: TokenKind| match kind {
-            TokenKind::Open => depth + 1,
-            TokenKind::Close => depth.saturating_sub(1),
-            _ => depth,
-        };
-        let depth = self.tokens[start..index]
-            .iter()
-            .fold(0, |depth, token| step(depth, token.kind));
-        let mut found = false;
-        let mut current = 0;
-        for (at, token) in self.tokens.iter().enumerate().skip(start) {
-            let kind = token.kind;
-            if kind == TokenKind::Newline {
-                break;
-            }
-            // The end of the block ends the statement.
-            let ends = current < depth;
-            if ends && at > index {
-                break;
-            }
-            if ends {
-                found = false;
-            } else if current == depth && matches!(kind, TokenKind::Arrow | TokenKind::Cross) {
-                found = true;
-            }
-            current = step(current, kind);
-        }
-        found
     }
 
     /// The kind of the next token that is not a space.
@@ -522,13 +570,16 @@ impl<'s> Parser<'s> {
                 if too_deep && self.kind() == Some(TokenKind::Open) {
                     self.skip_block(&mut children);
                 }
+                let mut colon = LinkColon::new(start);
                 loop {
                     match self.kind() {
                         None | Some(TokenKind::Newline | TokenKind::Close) => break,
                         // Any other `{` is a stray mark of the bad line, as in
                         // `A -> B: uses {braces`. A block for it would swallow
                         // the good lines after it.
-                        Some(TokenKind::Open) if self.opens_block(start) => {
+                        Some(TokenKind::Open)
+                            if self.opens_block(colon.before(&self.tokens, self.pos)) =>
+                        {
                             if depth < MAX_DEPTH {
                                 self.block_nested(depth, &mut children);
                             } else {
@@ -2132,38 +2183,20 @@ impl<'s> Parser<'s> {
         Ok(())
     }
 
-    /// Whether the `{` at the current token opens a block of the bad line
-    /// that starts at token `start`. A label or a value cannot open a group,
-    /// so a `{` in one is a stray mark, as in `A -> B: uses {braces`, unless it
+    /// Whether the `{` at the current token opens a block of a bad line.
+    /// `after_link_colon` says whether an arrow and then a colon come before
+    /// it outside its blocks: the `{` is then in the label of a link. A label
+    /// or a value cannot open a group, so a `{` in one is a stray mark, as in `A -> B: uses {braces`, unless it
     /// closes on its line or ends the line. A `{` in any other place opens a
     /// block, as in `G@x { A`, because quotes repair that line into a group.
-    fn opens_block(&self, start: usize) -> bool {
-        let stray = matches!(self.last, Some((_, Text::Label | Text::Value)))
-            || self.after_link_colon(start);
+    fn opens_block(&self, after_link_colon: bool) -> bool {
+        let stray = matches!(self.last, Some((_, Text::Label | Text::Value))) || after_link_colon;
         !stray
             || self.closes[self.pos].is_some()
             || matches!(
                 self.kind_at(self.skip(self.pos + 1)),
                 None | Some(TokenKind::Newline)
             )
-    }
-
-    /// Whether the line that starts at token `start` has, before the current
-    /// token, an arrow and then a colon outside its blocks: the current token
-    /// is then in the label of a link.
-    fn after_link_colon(&self, start: usize) -> bool {
-        let mut depth = 0usize;
-        let mut arrow = false;
-        for token in &self.tokens[start..self.pos] {
-            match token.kind {
-                TokenKind::Open => depth += 1,
-                TokenKind::Close => depth = depth.saturating_sub(1),
-                TokenKind::Arrow | TokenKind::Cross if depth == 0 => arrow = true,
-                TokenKind::Colon if depth == 0 && arrow => return true,
-                _ => {}
-            }
-        }
-        false
     }
 
     /// Reads a block that nests too deep as plain tokens, up to the `}` that
@@ -2219,8 +2252,8 @@ impl<'s> Parser<'s> {
         let close = self.closes[index]?;
         (close == index + 2
             && self.kind_at(index + 1) == Some(TokenKind::Word)
-            && self.in_link(index))
-        .then_some(close)
+            && self.in_link[index])
+            .then_some(close)
     }
 
     /// The index after the last token of the text that starts at token

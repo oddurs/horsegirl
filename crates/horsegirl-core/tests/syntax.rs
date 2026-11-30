@@ -488,45 +488,98 @@ fn a_long_line_of_quoted_names_parses_in_linear_time() {
         "{a: b {y} ",
         "A {a: b {x} ",
         "{A -> B: x {y} ",
+        // A bad line once read its start again at each `{`.
         "{a: b {y} } ",
         "A @b {x} ",
+        "{x} ",
         "A @ a\"b:1 ",
         "A @ a:1 @ \"b ",
     ] {
-        linear(&piece.repeat(60_000 / piece.len()));
+        linear(|scale| piece.repeat(scale * 15_000 / piece.len()));
     }
     // Past 64 levels the parser opens no block, so the braces of a line do
     // not pair the way the parser reads them. Each fact once quoted most of
     // the line in its fix: 4.7 GB for 480 KB.
     for piece in ["a@b {}{", "a@b{}{", "a@b {} {"] {
-        let count = 60_000 / piece.len();
-        linear(&format!("{}{}", piece.repeat(count), "}".repeat(count)));
+        linear(|scale| {
+            let count = scale * 15_000 / piece.len();
+            format!("{}{}", piece.repeat(count), "}".repeat(count))
+        });
     }
-    linear(&format!(
-        "{}{}{}",
-        "{ } {a: b ".repeat(8_000),
-        "-x:?".repeat(20_000),
-        " {x} }  a: b ".repeat(6_000)
-    ));
+    // A name once read its whole line for each pair of braces in it.
+    for piece in ["B/{x}", "B {x} {y} "] {
+        linear(|scale| format!("A -> {}", piece.repeat(scale * 15_000 / piece.len())));
+    }
+    linear(|scale| {
+        format!(
+            "{}{}{}",
+            "{ } {a: b ".repeat(scale * 2_000),
+            "-x:?".repeat(scale * 5_000),
+            " {x} }  a: b ".repeat(scale * 1_500)
+        )
+    });
 }
 
-/// Parses `source` and holds the time and the size of what comes back.
+/// Parses the source that `make` writes at scale 1 and at scale 4, and holds
+/// how the time grows and the size of what comes back.
+// A fixed limit on the time fails on a busy machine. So the test compares 4n
+// parses of the small source with n parses of the large source in one round. A
+// linear parse takes about as long for each, and a quadratic one takes four
+// times as long for the large source. The two measures of a round run back to
+// back, so a burst of load falls on both. Each measure lasts about 150 ms, so a
+// few lost scheduler slices do not double it. One round that holds the bound is
+// enough: a quadratic parse passes only if load doubles the small measure and
+// spares the large one in the same round. A count of parser steps would need a
+// counter in every scan of the lexer and the parser, and a scan without one
+// could go quadratic unseen.
 #[cfg(not(target_family = "wasm"))]
-fn linear(source: &str) {
-    let piece: String = source.chars().take(20).collect();
-    let start = std::time::Instant::now();
-    let parse = parse(source);
-    let spent = start.elapsed();
-    assert!(parse.tree.to_string() == source, "lost a byte of {piece:?}");
-    assert!(spent.as_secs() < 5, "{piece:?} took {spent:?}");
-    let text = parse
+fn linear(make: impl Fn(usize) -> String) {
+    use std::time::{Duration, Instant};
+    let (small, large) = (make(1), make(4));
+    let piece: String = small.chars().take(20).collect();
+    let parsed = parse(&large);
+    assert!(parsed.tree.to_string() == large, "lost a byte of {piece:?}");
+    let text = parsed
         .diagnostics
         .iter()
         .map(|d| d.message.len() + d.fix.as_ref().map_or(0, fix_len));
     let text: usize = text.sum();
     assert!(
-        text < 100 * source.len(),
+        text < 100 * large.len(),
         "{piece:?} gave {text} bytes of diagnostics"
+    );
+    let time = |source: &str, times: u32| {
+        let start = Instant::now();
+        for _ in 0..times {
+            drop(parse(source));
+        }
+        start.elapsed()
+    };
+    // The far bound: a parse this slow is wrong whatever the ratio says.
+    let once = time(&large, 1);
+    assert!(once.as_secs() < 5, "{piece:?} took {once:?}");
+    let target = Duration::from_millis(150);
+    let times = (target.as_nanos() / once.as_nanos().max(1)).clamp(1, 64) as u32;
+    let mut rounds = Vec::new();
+    for round in 0..30 {
+        // The order alternates, so neither measure always runs first.
+        let (small_time, large_time) = if round % 2 == 0 {
+            let small_time = time(&small, 4 * times);
+            (small_time, time(&large, times))
+        } else {
+            let large_time = time(&large, times);
+            (time(&small, 4 * times), large_time)
+        };
+        if large_time < 2 * small_time {
+            return;
+        }
+        rounds.push((small_time, large_time));
+    }
+    panic!(
+        "{piece:?} took longer than twice the time of {} parses of {} bytes for {times} parses of {} bytes in each of 30 rounds: {rounds:?}",
+        4 * times,
+        small.len(),
+        large.len()
     );
 }
 
