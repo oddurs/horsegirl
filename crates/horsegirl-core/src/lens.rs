@@ -87,6 +87,14 @@ pub struct Lens {
 /// read. The largest file of the layout corpus draws 43 boxes, and stays whole.
 pub const BUDGET: usize = 60;
 
+/// The widest that a lanes picture draws, in px, without the margin. A lanes
+/// picture adds a box to the right for each step, so a long story is wider
+/// than a screen, and the screen shows it scaled down. A screen 1920 px wide
+/// shows a picture of 2400 px with its 14 px labels at 11 px, the smallest
+/// text that stays easy to read. The sign-in story of LENS-58 has 11 steps
+/// and draws 1857 px wide, so a story of about 14 such steps fits.
+pub const LANES_WIDTH: f64 = 2400.0;
+
 /// The flow lens: what depends on what.
 pub const FLOW: Lens = Lens {
     name: "flow",

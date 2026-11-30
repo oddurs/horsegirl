@@ -48,6 +48,7 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(empty_stories(model));
     diagnostics.extend(no_lane(model));
     diagnostics.extend(budgets(model));
+    diagnostics.extend(wide_lanes(model));
     sort(&mut diagnostics);
     diagnostics
 }
@@ -1088,6 +1089,55 @@ fn no_lane(model: &Model) -> Vec<Diagnostic> {
                 names.join(", "),
                 crate::lens::no_value(key),
                 crate::describe::written(&shown.things[first].name),
+            ),
+            fix: None,
+        });
+    }
+    found
+}
+
+/// N0301: a lanes picture wider than [`crate::lens::LANES_WIDTH`]. Each step
+/// adds a box to the right, so the cure is a shorter story. The note names
+/// the last step of the longest start of the story that fits, so the writer
+/// knows where to split.
+fn wide_lanes(model: &Model) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for show in &model.shows {
+        let Some(lens) = crate::lens::find(&show.lens).filter(|lens| lens.pins_steps()) else {
+            continue;
+        };
+        let mut shown = crate::lens::shown(model, Some(show));
+        let width =
+            |shown: &Model| crate::lens::draw(shown, lens, show.depth, crate::picture::STYLE).width;
+        let wide = width(&shown);
+        if wide <= crate::lens::LANES_WIDTH {
+            continue;
+        }
+        let story = shown.stories[0].clone();
+        // The search runs from the long end, so it finds the longest start
+        // that fits. A start of one step can be too wide when its names or
+        // its label are long, and then no split helps.
+        let fits = (1..story.steps.len()).rev().find(|&kept| {
+            shown.stories[0].steps.truncate(kept);
+            width(&shown) <= crate::lens::LANES_WIDTH
+        });
+        let cure = match fits {
+            Some(kept) => {
+                let first = story.steps[0].number;
+                let last = story.steps[kept - 1].number;
+                format!(
+                    "Split the story: steps {first} to {last} fit in one picture. Move the steps after step {last} into a new story, and give it a `show lanes of` line of its own."
+                )
+            }
+            None => "Even its first step is too wide. Shorten the names of its things and the labels of its steps.".to_owned(),
+        };
+        found.push(Diagnostic {
+            code: "N0301",
+            span: show.span.clone(),
+            message: format!(
+                "The `lanes` picture of the story `{}` is {wide:.0} px wide, and a lanes picture stays within {:.0} px, because each step adds a box to the right. {cure}",
+                crate::describe::written(&story.name),
+                crate::lens::LANES_WIDTH,
             ),
             fix: None,
         });

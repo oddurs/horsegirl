@@ -23,6 +23,10 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   number in the story when a `where` clause drops an earlier step, in lanes
   and in a sequence. In the library, `lens::LANES`, `lens::no_value`,
   `Lens::pins_steps` and `model::Step::number` are new.
+- A `show lanes` picture wider than 2400 px gives the note `N0301`. The note
+  names the story and its width, says to split the story and names the last
+  step of the longest start that fits in one picture. In the library,
+  `lens::LANES_WIDTH` is new.
 - The MCP `draw` tool takes `format` `text`, with `chars` and `width`, and
   returns the same text as `horsegirl draw --to text`. Each picture and the
   result have a `text` field, and `svg` is `null` when `format` is `text`.

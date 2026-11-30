@@ -3,12 +3,14 @@ id: 219
 uid: 80741ddc-c61c-40c6-b56e-e522ac324707
 title: A lanes picture of a long story stays within a width budget
 type: feature
-status: planned
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-30
 depends_on:
 - 186
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 priority: p2
 risk: low
 surface: diagnostics

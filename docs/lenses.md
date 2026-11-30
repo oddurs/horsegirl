@@ -201,5 +201,13 @@ file whose `show` lines all pick `lanes` gets no `W0110`.
 
 `show lanes` with no story in the file gives `E0301`. A `show lanes` line
 must name its story with `of`, as a `show sequence` line must. The lens
-draws in pixels only, so `draw --to text` gives `E0302` for it. A wide story
-gives a wide picture: the width grows with the steps.
+draws in pixels only, so `draw --to text` gives `E0302` for it.
+
+The width of a lanes picture grows with the steps of its story. A lanes
+picture stays within 2400 px, the budget `lens::LANES_WIDTH`, measured
+without the margin. A screen 1920 px wide shows a picture of that width with
+its 14 px labels at 11 px, the smallest text that stays easy to read. The
+sign-in story of 11 steps draws 1857 px wide, so a story of about 14 such
+steps fits. A wider picture is still drawn, and `check` gives the note
+`N0301`. The note names the story, says to split it, and names the last step
+of the longest start of the story that fits.

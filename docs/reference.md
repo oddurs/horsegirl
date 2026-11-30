@@ -241,6 +241,11 @@ note `N0300` names each folded group and each open group, with the number of
 things inside each one. The folds of `at depth` come first, and the budget
 counts what they leave.
 
+A lanes picture also has a width budget: 2400 px, the number
+`lens::LANES_WIDTH`. Each step of the story adds a box to the right, so a
+long story gives a wide picture. A wider picture is still drawn, and the
+note `N0301` says to split the story at the step that it names.
+
 ## The commands
 
 Every command reads standard input when the file is `-` or absent. Every
@@ -687,6 +692,7 @@ from it.
 | `N0101` | Write the canonical form. The fix does it. |
 | `N0200` | Confirm the guess against the system, then remove the final `?`. |
 | `N0300` | Nothing, or draw less: move a folded group and its links into a file of its own, or write `at depth`. |
+| `N0301` | Split the story at the step that the note names, and give the new story a `show lanes of` line of its own. |
 | `W0010` | Nothing. No version since v0.2 gives it. |
 | `W0012` | Move the line outside the story. A fact belongs in the braces of a thing. |
 | `W0107` | Link the thing, or remove it. |
