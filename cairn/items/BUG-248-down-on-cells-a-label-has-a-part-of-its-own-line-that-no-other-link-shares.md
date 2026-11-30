@@ -37,3 +37,7 @@ Down on cells, give a labelled link a port of its own at a box where it would sh
 ## 2026-11-30
 
 Owner triage 2026-11-30: moved to v0.3. The terminal picture works, more room does not close this case, and the fix needs a design of its own.
+
+## 2026-11-30
+
+From the review of #175 (BUG-232): when this item lowers SHARED_STRETCHES, also tighten two things in faults of crates/horsegirl-core/tests/cells.rs. (1) A cell that holds the label's own line and another line counts as shared even for a one-cell crossing; count it shared only when a neighbouring cell also holds both lines, and report any other cell as the line of another link. (2) The generated-flow test keeps only line faults; assert that found holds nothing except shared-stretch faults, so arrow-head and group-name faults also fail it. Neither occurs in 3000 flows today.
