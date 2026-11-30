@@ -15,6 +15,7 @@ const types = {
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
+  ".wasm": "application/wasm",
 };
 
 async function resolve(pathname) {

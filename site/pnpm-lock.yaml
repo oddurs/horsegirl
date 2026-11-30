@@ -185,6 +185,9 @@ importers:
 
   .:
     dependencies:
+      horsegirl:
+        specifier: link:../target/npm/package
+        version: link:../target/npm/package
       marked:
         specifier: 18.3.0
         version: 18.3.0

@@ -11,6 +11,7 @@ export const metadata: Metadata = {
 };
 
 const nav = [
+  { href: "/play/", label: "Playground" },
   { href: "/docs/", label: "Docs" },
   { href: "/gallery/", label: "Gallery" },
   { href: "/design/", label: "Design" },

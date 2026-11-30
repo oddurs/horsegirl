@@ -1,0 +1,337 @@
+/* The playground, after the tool window of the concept page. Every value is a
+   token from app/tokens.css. */
+
+.play {
+  border: 1.5px solid var(--ink);
+  border-radius: var(--r3);
+  background: var(--surface);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1) var(--s2);
+  padding: 0.7rem var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+.seg {
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.seg button {
+  font: 500 0.85rem var(--body);
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  padding: 0.5rem 0.95rem;
+  cursor: pointer;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+/* The group clips its children, so the ring is drawn inside the button. */
+.seg button:focus-visible {
+  outline-offset: -3px;
+}
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.pick select {
+  font: 500 0.85rem var(--body);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  padding: 0.4rem 0.6rem;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+}
+.left {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-right: 1px solid var(--line);
+}
+
+/* The gutter, the layers and the textarea set text the same way, so each
+   character of a layer sits under the same character of the textarea. */
+.editor {
+  --pad: 0.9rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  height: 30rem;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  font-variant-ligatures: none;
+  tab-size: 2;
+  overflow: hidden;
+}
+.gutter,
+.code,
+.marks,
+.field {
+  margin: 0;
+  font: inherit;
+  line-height: inherit;
+  font-variant-ligatures: none;
+  letter-spacing: 0;
+  tab-size: 2;
+  white-space: pre;
+}
+.gutter {
+  padding: var(--pad) 0.6rem var(--pad) 0.9rem;
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+  will-change: transform;
+}
+.gutter .error {
+  color: var(--accent);
+  font-weight: 700;
+}
+.gutter .warning {
+  color: var(--saddle);
+  font-weight: 700;
+}
+.gutter .note {
+  color: var(--turf);
+  font-weight: 700;
+}
+.stack {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+.layers {
+  position: absolute;
+  inset: 0 auto auto 0;
+  will-change: transform;
+}
+.code,
+.marks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: var(--pad);
+}
+.marks {
+  color: transparent;
+}
+/* lib/playground.ts names the spans of this layer by severity, outside the module. */
+.marks span {
+  text-decoration: underline wavy;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+.marks :global(.error) {
+  text-decoration-color: var(--accent);
+}
+.marks :global(.warning) {
+  text-decoration-color: var(--saddle);
+}
+.marks :global(.note) {
+  text-decoration-color: var(--turf);
+}
+.field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--pad);
+  border: 0;
+  resize: none;
+  overflow: auto;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--code-fg);
+}
+.field::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+/* The field fills its box, so the ring is drawn inside it. */
+.field:focus-visible {
+  outline-offset: -2px;
+}
+.help {
+  font-size: 0.8rem;
+  color: var(--muted);
+  padding: 0.6rem var(--s2);
+  border-top: 1px solid var(--line);
+}
+.alert {
+  color: var(--accent);
+  font-size: 0.85rem;
+  padding: 0 var(--s2) 0.6rem;
+}
+.waiting {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.canvas {
+  background: var(--d-paper);
+  height: 30rem;
+  overflow: auto;
+  padding: var(--s2);
+  min-width: 0;
+  box-sizing: border-box;
+}
+.canvas:focus-visible {
+  outline-offset: -2px;
+}
+.picture {
+  margin: 0 0 var(--s2);
+}
+.picture figcaption {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-bottom: 0.4rem;
+}
+.picture svg {
+  display: block;
+  margin: 0 auto;
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+}
+.panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.panel + .panel {
+  border-left: 1px solid var(--line);
+}
+.panelTitle {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+  padding: 0.7rem var(--s2) 0;
+  max-width: none;
+}
+.panelBody {
+  margin: 0;
+  height: 14rem;
+  overflow: auto;
+  padding: 0.6rem var(--s2) var(--s2);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  font-variant-ligatures: none;
+  box-sizing: border-box;
+}
+.panelBody:focus-visible {
+  outline-offset: -2px;
+}
+.readBack {
+  margin: 0;
+  font: inherit;
+  font-variant-ligatures: none;
+  white-space: pre-wrap;
+}
+.summary {
+  color: var(--muted);
+}
+.diagnostics {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.diagnostics li {
+  border-left: 3px solid var(--line);
+  padding-left: 0.6rem;
+}
+.diagnostics li.error {
+  border-left-color: var(--accent);
+}
+.diagnostics li.warning {
+  border-left-color: var(--saddle);
+}
+.diagnostics li.note {
+  border-left-color: var(--turf);
+}
+.diagnostics p {
+  font-family: var(--body);
+  font-size: 0.85rem;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+}
+.diagCode {
+  font-weight: 600;
+}
+.btn {
+  font: 500 0.75rem var(--body);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  padding: 0.15rem 0.5rem;
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .split,
+  .panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .left {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .editor {
+    height: 20rem;
+  }
+  .canvas {
+    height: auto;
+    max-height: 24rem;
+  }
+  /* A phone shows the whole picture; a desktop shows it at its own size. */
+  .picture svg {
+    max-width: 100%;
+    height: auto;
+  }
+  .panelBody {
+    height: auto;
+    max-height: 14rem;
+  }
+  .panel + .panel {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}

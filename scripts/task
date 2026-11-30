@@ -111,6 +111,10 @@ test_all() {
 
 build() {
   cargo build --workspace --locked
+  # The playground of the site bundles the npm package, so it is built first.
+  if [ -d site ] && command -v pnpm >/dev/null 2>&1; then
+    scripts/wasm-package
+  fi
   # Builds site/out and serves it under the base path to prove every link resolves.
   site build
 }
