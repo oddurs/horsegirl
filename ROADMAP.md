@@ -67,13 +67,12 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 4 done · due 2027-03-31
+`··········` 0% · 0 of 3 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
 - [ ] [`BUG-246`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-246-a-safe-fix-for-an-error-on-a-mermaid-label-line-leaves-the-label-in-a-name.md) A safe fix for an error on a Mermaid label line leaves the label in a name <sup>bug · p2 · language</sup>
-- [ ] [`BUG-247`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-247-the-linear-time-lowering-test-holds-under-a-loaded-machine.md) The linear-time lowering test holds under a loaded machine <sup>bug · p2 · model</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 
 ## v0.3 — Canter

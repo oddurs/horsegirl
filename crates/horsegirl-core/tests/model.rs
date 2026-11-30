@@ -465,18 +465,69 @@ fn two_runs_give_the_same_model() {
     );
 }
 
+// Each link once measured the whole line again: a fan of 20,000 names cost
+// the square of the line, and a cross of n names the cube. A fixed limit on
+// the time fails on a busy machine, so the test compares four lowerings of a
+// fan of a quarter of the size with one lowering of the full fan, in one
+// round. Linear lowering takes about as long for each. A quadratic one takes
+// four times as long for the full fan. The two measures of a round run back
+// to back, so a burst of load falls on both. One round that holds the bound is
+// enough. The WebAssembly target has no clock to hold the bound with.
+#[cfg(not(target_family = "wasm"))]
 #[test]
 fn a_long_line_of_names_lowers_in_linear_time() {
-    // Each link once measured the whole line again: a fan of 20,000 names
-    // cost the square of the line, and a cross of n names the cube.
-    let fan: Vec<String> = (0..20_000).map(|i| format!("N{i}")).collect();
-    let fan = fan.join(",");
-    for source in [format!("{fan} -> B: go\n"), format!("A -> {fan}: go\n")] {
-        let tree = parse(&source).tree;
-        let start = std::time::Instant::now();
-        let model = lower(&tree);
-        let spent = start.elapsed();
+    use std::time::{Duration, Instant};
+    type Shape = fn(&str) -> String;
+    let fan = |count: usize| -> String {
+        let names: Vec<String> = (0..count).map(|i| format!("N{i}")).collect();
+        names.join(",")
+    };
+    let (small, large) = (fan(5_000), fan(20_000));
+    let shapes: [(&str, Shape); 2] = [
+        ("many to one", |f| format!("{f} -> B: go\n")),
+        ("one to many", |f| format!("A -> {f}: go\n")),
+    ];
+    for (shape, write) in shapes {
+        let (small_source, large_source) = (write(&small), write(&large));
+        let small_tree = parse(&small_source).tree;
+        let large_tree = parse(&large_source).tree;
+        let time = |tree, times: u32| {
+            let start = Instant::now();
+            for _ in 0..times {
+                drop(lower(tree));
+            }
+            start.elapsed()
+        };
+        assert_eq!(lower(&small_tree).links.len(), 5_000);
+        // The far bound: a lowering this slow is wrong whatever the ratio says.
+        let start = Instant::now();
+        let model = lower(&large_tree);
+        let once = start.elapsed();
         assert_eq!(model.links.len(), 20_000);
-        assert!(spent.as_secs() < 5, "took {spent:?}");
+        assert!(once.as_secs() < 5, "{shape} took {once:?}");
+        let target = Duration::from_millis(150);
+        let times = (target.as_nanos() / once.as_nanos().max(1)).clamp(1, 64) as u32;
+        let mut rounds = Vec::new();
+        let mut held = false;
+        for round in 0..30 {
+            // The order alternates, so neither measure always runs first.
+            let (small_time, large_time) = if round % 2 == 0 {
+                let small_time = time(&small_tree, 4 * times);
+                (small_time, time(&large_tree, times))
+            } else {
+                let large_time = time(&large_tree, times);
+                (time(&small_tree, 4 * times), large_time)
+            };
+            if large_time < 2 * small_time {
+                held = true;
+                break;
+            }
+            rounds.push((small_time, large_time));
+        }
+        assert!(
+            held,
+            "{shape}: {times} lowerings of 20,000 names took twice as long as {} lowerings of 5,000 in each of 30 rounds: {rounds:?}",
+            4 * times
+        );
     }
 }
