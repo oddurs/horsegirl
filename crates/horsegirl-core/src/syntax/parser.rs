@@ -2427,14 +2427,34 @@ impl<'s> Parser<'s> {
             from = edit.span.end;
         }
         canonical.push_str(&self.source[from..span.end]);
-        let message = format!(
-            "`{}` is written the way Mermaid writes it. horsegirl reads it, and the canonical form is `{}`.",
-            quote(&self.source[span.clone()]),
-            quote(&canonical)
-        );
+        // The line as written has no label: `A -- p` and `|q| C` are names. The
+        // edit that adds a label moves text out of a name, so the canonical
+        // form means something else and the fix is only suggested.
+        let moves_label = edits
+            .iter()
+            .any(|edit| edit.span.is_empty() && edit.text.starts_with(": "));
+        let (confidence, message) = if moves_label {
+            (
+                Confidence::Suggested,
+                format!(
+                    "`{}` is written the way Mermaid writes a label. horsegirl reads the text of the label as part of a name, and the canonical form is `{}`. Check that this is the line you mean, then apply the fix.",
+                    quote(&self.source[span.clone()]),
+                    quote(&canonical)
+                ),
+            )
+        } else {
+            (
+                Confidence::Safe,
+                format!(
+                    "`{}` is written the way Mermaid writes it. horsegirl reads it, and the canonical form is `{}`.",
+                    quote(&self.source[span.clone()]),
+                    quote(&canonical)
+                ),
+            )
+        };
         self.diagnostics.push(Diagnostic {
             fix: Some(Fix {
-                confidence: Confidence::Safe,
+                confidence,
                 description: "Write the line in the canonical form.".to_owned(),
                 edits,
             }),

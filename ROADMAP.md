@@ -67,17 +67,18 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 7 done · due 2027-03-31
+`··········` 0% · 0 of 8 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
-- [ ] [`BUG-228`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-228-the-n0101-fix-for-a-dashed-or-piped-mermaid-label-changes-the-model.md) The N0101 fix for a dashed or piped Mermaid label changes the model <sup>bug · p1 · check</sup>
 - [ ] [`BUG-232`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-232-down-on-cells-no-label-covers-the-line-of-another-link.md) Down on cells, no label covers the line of another link <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-233`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-233-the-linear-time-parse-tests-hold-under-a-loaded-machine.md) The linear-time parse tests hold under a loaded machine <sup>bug · p2 · language</sup>
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
 - [ ] [`BUG-238`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-238-down-on-cells-a-group-name-lies-across-a-line-that-arrives-off-the-middle-of-its-box.md) Down on cells, a group name lies across a line that arrives off the middle of its box <sup>bug · p1 · layout</sup>
 - [ ] [`BUG-243`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-243-w0221-wording-the-no-owner-lane-and-the-describe-things-count-are-wrong-for-lanes.md) W0221 wording, the no-owner lane and the describe things count are wrong for lanes <sup>bug · p1 · lens</sup>
+- [ ] [`BUG-246`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-246-a-safe-fix-for-an-error-on-a-mermaid-label-line-leaves-the-label-in-a-name.md) A safe fix for an error on a Mermaid label line leaves the label in a name <sup>bug · p2 · language</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
+- [ ] [`BUG-228`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-228-the-n0101-fix-for-a-dashed-or-piped-mermaid-label-changes-the-model.md) The N0101 fix for a dashed or piped Mermaid label changes the model <sup>bug · p1 · check</sup>
 
 ## v0.3 — Canter
 
