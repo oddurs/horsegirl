@@ -473,7 +473,7 @@ fn in_place(model: &Model, mut things: Vec<ThingId>) -> Vec<ThingId> {
 }
 
 /// The story of a `show sequence` line as a Mermaid `sequenceDiagram`: each
-/// thing of the story is a participant, in the order it first takes part,
+/// thing of the story is a participant, in the order of the columns of the picture,
 /// and each step is a message.
 fn sequence(model: &Model, show: &Show) -> Result<String, Diagnostic> {
     let name = show
@@ -497,20 +497,25 @@ fn sequence(model: &Model, show: &Show) -> Result<String, Diagnostic> {
         return Err(error(show.span.clone(), message));
     };
     let mut out = String::from("sequenceDiagram\n");
-    let mut seen: Vec<ThingId> = Vec::new();
-    for step in &story.steps {
-        let link = &model.links[step.link];
-        for thing in [link.from, link.to] {
-            if !seen.contains(&thing) {
-                seen.push(thing);
-                let _ = writeln!(
-                    out,
-                    "  participant {} as {}",
-                    id(thing),
-                    escape(&model.things[thing].name)
-                );
-            }
-        }
+    let mut things: Vec<ThingId> = story
+        .steps
+        .iter()
+        .flat_map(|step| {
+            let link = &model.links[step.link];
+            [link.from, link.to]
+        })
+        .collect();
+    // The sequence solver puts the columns in the order of the things of the
+    // model, so the participants stand in that order too.
+    things.sort_unstable();
+    things.dedup();
+    for thing in things {
+        let _ = writeln!(
+            out,
+            "  participant {} as {}",
+            id(thing),
+            escape(&model.things[thing].name)
+        );
     }
     for step in &story.steps {
         let link = &model.links[step.link];

@@ -3,10 +3,12 @@ id: 240
 uid: 812a06d3-b53f-4644-a161-81809889af8d
 title: A sequence ignores at depth and other keywords without a word, and Mermaid orders its participants differently
 type: bug
-status: backlog
+status: doing
 milestone: v0.2
+assignee: Oddur Sigurdsson
+claimed: 2026-11-30
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 priority: p1
 risk: low
 surface: diagnostics
@@ -32,6 +34,10 @@ Review of #159 (item 57) found three places where `show sequence` does something
 
 ## Acceptance criteria
 
-- [ ] `show sequence of s at depth 1` gives a warning, or `docs/lenses.md` states that the depth has no effect.
-- [ ] `docs/lenses.md` states how `from` and `by` act on `show sequence`, or a warning names the keyword.
-- [ ] The Mermaid participant order equals the SVG column order for the checkout and sign-in fixtures, and a test holds it.
+- [x] `show sequence of s at depth 1` gives a warning, or `docs/lenses.md` states that the depth has no effect.
+- [x] `docs/lenses.md` states how `from` and `by` act on `show sequence`, or a warning names the keyword.
+- [x] The Mermaid participant order equals the SVG column order for the checkout and sign-in fixtures, and a test holds it.
+
+## 2026-11-30
+
+scripts/task check exit 0. New test the_participants_of_a_sequence_stand_in_the_order_of_its_columns fails before the fix (checkout: Orders before Payments) and passes after. docs/lenses.md states the at depth, from and by behaviour.
