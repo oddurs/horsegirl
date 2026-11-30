@@ -476,11 +476,7 @@ fn in_place(model: &Model, mut things: Vec<ThingId>) -> Vec<ThingId> {
 /// thing of the story is a participant, in the order of the columns of the picture,
 /// and each step is a message.
 fn sequence(model: &Model, show: &Show) -> Result<String, Diagnostic> {
-    let name = show
-        .arg
-        .as_ref()
-        .filter(|(keyword, _)| keyword == "of")
-        .map(|(_, name)| name.as_str());
+    let name = show.arg.as_ref().map(|(_, name)| name.as_str());
     let story = name.and_then(|name| model.stories.iter().find(|story| story.name == name));
     let Some(story) = story else {
         let names: Vec<&str> = model.stories.iter().map(|s| s.name.as_str()).collect();

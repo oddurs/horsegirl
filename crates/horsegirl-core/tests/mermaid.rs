@@ -99,3 +99,26 @@ fn the_participants_of_a_sequence_stand_in_the_order_of_its_columns() {
         assert_eq!(participants.join(", "), columns, "{story}");
     }
 }
+
+/// `from` and `by` name the story as `of` does, and the Mermaid block is the
+/// same. The check and the SVG backend take any word, so this backend does too.
+#[test]
+fn a_sequence_names_its_story_after_any_keyword() {
+    let story = include_str!("stories/sign-in.horse");
+    let block = |keyword: &str| {
+        let source = format!("{story}show sequence {keyword} sign in\n");
+        let written = blocks(&source).unwrap();
+        assert!(
+            written.diagnostics.iter().all(|d| d.code != "E0601"),
+            "{keyword}: {:?}",
+            written.diagnostics
+        );
+        let [block] = written.blocks.as_slice() else {
+            panic!("{keyword}: {} blocks", written.blocks.len());
+        };
+        block.text.clone()
+    };
+    let of = block("of");
+    assert_eq!(block("from"), of);
+    assert_eq!(block("by"), of);
+}
