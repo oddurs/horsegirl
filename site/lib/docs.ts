@@ -1,10 +1,12 @@
 // Turns the Markdown files under docs/ into site pages. The files stay the only
 // copy: a new file becomes a page with no other change. A link that names a
 // missing page or heading throws, so the build fails.
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { Marked, type Token, type Tokens } from "marked";
 import { basePath } from "./base.ts";
+import { binaryPath } from "./gallery.ts";
 import { escapeHtml, highlightHorsegirl } from "./highlight.ts";
 
 // docs/concept is a prototype, not documentation.
@@ -87,7 +89,23 @@ export function loadPages(docsDir = join(process.cwd(), "..", "docs")): Page[] {
     });
 }
 
-export function renderPages(pages: Page[]): RenderedPage[] {
+// A block fenced as "horsegirl draw" is drawn by the binary of the same commit
+// and the picture follows the block. A block that does not draw throws, so the
+// build fails. A plain "horsegirl" block is a fragment and is not drawn.
+function drawExample(binary: string, source: string, file: string): string {
+  try {
+    return execFileSync(binary, ["draw", "-o", "-", "-"], {
+      encoding: "utf8",
+      input: source,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`${file}: an example block does not draw.\n${source}\n${detail}`);
+  }
+}
+
+export function renderPages(pages: Page[], binary?: string): RenderedPage[] {
   const lexed = new Map(pages.map((p) => [p.file, new Marked().lexer(p.source)]));
   const anchors = new Map(pages.map((p) => [p.file, new Set(headings(lexed.get(p.file) ?? []))]));
   const errors: string[] = [];
@@ -102,13 +120,16 @@ export function renderPages(pages: Page[]): RenderedPage[] {
           return `<h${depth} id="${id}">${text} <a class="anchor" href="#${id}" aria-label="Link to this heading">#</a></h${depth}>\n`;
         },
         code({ text, lang }) {
-          const language = (lang ?? "").split(/\s/)[0];
+          const [language, ...flags] = (lang ?? "").split(/\s+/);
+          const picture = flags.includes("draw")
+            ? `<figure class="picture">${drawExample(binary ?? binaryPath(), text, page.file)}</figure>\n`
+            : "";
           const body =
             language === "horsegirl" || language === "horse"
               ? highlightHorsegirl(text)
               : escapeHtml(text);
           // A long line scrolls inside the block, so the block takes keyboard focus.
-          return `<pre tabindex="0"><code${language ? ` class="language-${escapeHtml(language)}"` : ""}>${body}\n</code></pre>\n`;
+          return `<pre tabindex="0"><code${language ? ` class="language-${escapeHtml(language ?? "")}"` : ""}>${body}\n</code></pre>\n${picture}`;
         },
         link({ href, title, tokens }) {
           const target = resolveLink(page, href);

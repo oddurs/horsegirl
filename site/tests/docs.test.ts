@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { loadPages, renderPages } from "../lib/docs.ts";
+import { binaryPath, root } from "../lib/gallery.ts";
 import { highlightHorsegirl } from "../lib/highlight.ts";
 
 function tree(files: Record<string, string>): string {
@@ -83,4 +84,43 @@ test("horsegirl code is highlighted and escaped", () => {
 test("a code block takes keyboard focus, so a keyboard user can scroll it", () => {
   const [page] = renderPages(loadPages(tree({ "a.md": "# A\n\n```horsegirl\nA -> B\n```\n" })));
   assert.match(page?.html ?? "", /<pre tabindex="0"><code class="language-horsegirl">/);
+});
+
+// A stand-in for the horsegirl binary: it reads the source on standard input.
+function stub(body: string): string {
+  const path = join(mkdtempSync(join(tmpdir(), "docs-bin-")), "horsegirl");
+  writeFileSync(path, `#!/bin/sh\n${body}\n`);
+  chmodSync(path, 0o755);
+  return path;
+}
+
+test("a draw block is followed by the picture the binary prints", () => {
+  const pages = loadPages(
+    tree({ "a.md": "# A\n\n```horsegirl draw\nA -> B\n```\n\n```horsegirl\nA\n```\n" }),
+  );
+  const [page] = renderPages(pages, stub('echo "<svg>$(cat)</svg>"'));
+  assert.equal((page?.html.match(/<figure class="picture">/g) ?? []).length, 1);
+  assert.match(page?.html ?? "", /<svg>A -> B<\/svg>/);
+  assert.match(page?.html ?? "", /<code class="language-horsegirl">/);
+});
+
+test("a draw block that does not draw fails the build", () => {
+  const pages = loadPages(tree({ "a.md": "# A\n\n```horsegirl draw\nshow flow\n```\n" }));
+  assert.throws(
+    () => renderPages(pages, stub("cat >/dev/null; echo E0301 no link >&2; exit 1")),
+    /a\.md: an example block does not draw[\s\S]*E0301/,
+  );
+});
+
+test("docs/lenses.md draws an example for each lens with the real binary", () => {
+  const pages = renderPages(loadPages(join(root, "docs")), binaryPath());
+  const page = pages.find((p) => p.slug === "lenses");
+  for (const lens of ["flow", "sequence", "lanes"]) {
+    const start = page?.html.indexOf(`<h2 id="${lens}">`) ?? -1;
+    assert.ok(start >= 0, `no section for ${lens}`);
+    const next = page?.html.indexOf("<h2 ", start + 1) ?? -1;
+    const section = page?.html.slice(start, next < 0 ? undefined : next) ?? "";
+    assert.match(section, /<figure class="picture"><svg /, `${lens} has no drawn example`);
+  }
+  assert.match(page?.html ?? "", /<h2 id="which-lens">/);
 });

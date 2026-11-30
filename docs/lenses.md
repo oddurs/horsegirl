@@ -15,6 +15,20 @@ This page lists each lens that this version draws. A test makes the table from
 | `lanes` | Where the handoffs between owners are. | `x: step`, `y: owner` | story | layered |
 <!-- lenses: end -->
 
+## Which lens
+
+Pick the lens by the question. Then check that the file holds the facts the
+lens needs.
+
+| If the question is | Use | The file must hold |
+| --- | --- | --- |
+| What depends on what? | `flow` | At least one link, as `A -> B`. |
+| Who calls whom, in what order? | `sequence` | A `story` with steps, and `show sequence of <story>`. |
+| Where are the handoffs between owners? | `lanes` | A `story` with steps, an `owner` fact on each thing, and `show lanes of <story>`. |
+
+Each example below is drawn by the program when the site builds. A block that
+does not draw fails `scripts/task build`.
+
 ## Channels and fields
 
 A channel is a property of the picture. A field is what the facts say.
@@ -36,13 +50,15 @@ A channel is a property of the picture. A field is what the facts say.
 
 ## flow
 
+Dials: `x: depth`, `inside: group`, `colour: owner`. Needs: links.
+
 The flow lens answers the question "what depends on what". A thing stands to
 the right of each thing that links to it, so the picture reads from left to
 right. A group is a box around the things it holds. Each thing takes the
 palette slot of its `owner`: the first three owners take slots 1 to 3, and a
 fourth owner takes slot 1 again.
 
-```horsegirl
+```horsegirl draw
 Web app, Mobile app -> API gateway
 API gateway -> Orders
 show flow
@@ -70,7 +86,7 @@ draws the top-level groups open and folds each group inside them.
 
 A link can start or end at a group:
 
-```horsegirl
+```horsegirl draw
 API gateway -> Services
 Services -> Postgres
 Services {
@@ -100,13 +116,15 @@ or two things inside it.
 
 ## sequence
 
+Dials: `x: thing`, `y: step`. Needs: a story.
+
 The sequence lens answers the question "who calls whom, in what order". It
 draws one story. Each thing that a step names has a column: a box at the top
 and a lifeline down from it. The columns stand in the order of the file, from
 left to right. Each step is an arrow on its own row, so the picture reads from
 top to bottom.
 
-```horsegirl
+```horsegirl draw
 Browser, Auth, Users db
 story sign in {
   Browser -> Auth: POST /login
@@ -142,13 +160,16 @@ fix that adds the first story. The lens draws in pixels only, so
 
 ## lanes
 
+Dials: `x: step`, `y: owner`. Needs: a story, and an `owner` fact on each
+thing.
+
 The lanes lens answers the question "where are the handoffs between owners".
 It draws one story. Each `owner` has a lane: a band across the picture. The
 lanes stand from top to bottom in the order that the story first meets each
 owner. Each step runs from left to right, so the picture reads along x in
 the order of the steps.
 
-```horsegirl
+```horsegirl draw
 Web app { owner: Apps }
 API gateway { owner: Platform }
 Orders { owner: Commerce }
