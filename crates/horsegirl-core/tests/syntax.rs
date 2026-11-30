@@ -488,46 +488,90 @@ fn a_long_line_of_quoted_names_parses_in_linear_time() {
         "{a: b {y} ",
         "A {a: b {x} ",
         "{A -> B: x {y} ",
+        // A bad line once read its start again at each `{`.
         "{a: b {y} } ",
         "A @b {x} ",
+        "{x} ",
         "A @ a\"b:1 ",
         "A @ a:1 @ \"b ",
     ] {
-        linear(&piece.repeat(60_000 / piece.len()));
+        linear(|scale| piece.repeat(scale * 15_000 / piece.len()));
     }
     // Past 64 levels the parser opens no block, so the braces of a line do
     // not pair the way the parser reads them. Each fact once quoted most of
     // the line in its fix: 4.7 GB for 480 KB.
     for piece in ["a@b {}{", "a@b{}{", "a@b {} {"] {
-        let count = 60_000 / piece.len();
-        linear(&format!("{}{}", piece.repeat(count), "}".repeat(count)));
+        linear(|scale| {
+            let count = scale * 15_000 / piece.len();
+            format!("{}{}", piece.repeat(count), "}".repeat(count))
+        });
     }
-    linear(&format!(
-        "{}{}{}",
-        "{ } {a: b ".repeat(8_000),
-        "-x:?".repeat(20_000),
-        " {x} }  a: b ".repeat(6_000)
-    ));
+    // A name once read its whole line for each pair of braces in it.
+    for piece in ["B/{x}", "B {x} {y} "] {
+        linear(|scale| format!("A -> {}", piece.repeat(scale * 15_000 / piece.len())));
+    }
+    linear(|scale| {
+        format!(
+            "{}{}{}",
+            "{ } {a: b ".repeat(scale * 2_000),
+            "-x:?".repeat(scale * 5_000),
+            " {x} }  a: b ".repeat(scale * 1_500)
+        )
+    });
 }
 
-/// Parses `source` and holds the time and the size of what comes back.
+/// Parses the source that `make` writes at scale 1 and at scale 4, and holds
+/// how the time grows and the size of what comes back.
+// A fixed limit on the time fails on a busy machine. So the test compares four
+// parses of the small source with one parse of the large source. A linear
+// parse takes about as long for each, and a quadratic one takes four times as
+// long for the large source. The two measures take the same time, so other
+// processes take about the same share of each. The fastest of several rounds
+// is the time least disturbed by them. A count of parser steps would need a
+// counter in every scan of the lexer and the parser, and a scan without one
+// could go quadratic unseen.
 #[cfg(not(target_family = "wasm"))]
-fn linear(source: &str) {
-    let piece: String = source.chars().take(20).collect();
-    let start = std::time::Instant::now();
-    let parse = parse(source);
-    let spent = start.elapsed();
-    assert!(parse.tree.to_string() == source, "lost a byte of {piece:?}");
-    assert!(spent.as_secs() < 5, "{piece:?} took {spent:?}");
-    let text = parse
+fn linear(make: impl Fn(usize) -> String) {
+    use std::time::{Duration, Instant};
+    let (small, large) = (make(1), make(4));
+    let piece: String = small.chars().take(20).collect();
+    let parsed = parse(&large);
+    assert!(parsed.tree.to_string() == large, "lost a byte of {piece:?}");
+    let text = parsed
         .diagnostics
         .iter()
         .map(|d| d.message.len() + d.fix.as_ref().map_or(0, fix_len));
     let text: usize = text.sum();
     assert!(
-        text < 100 * source.len(),
+        text < 100 * large.len(),
         "{piece:?} gave {text} bytes of diagnostics"
     );
+    let time = |source: &str, times: usize| {
+        let start = Instant::now();
+        for _ in 0..times {
+            drop(parse(source));
+        }
+        start.elapsed()
+    };
+    let (mut fast_small, mut fast_large) = (Duration::MAX, Duration::MAX);
+    // The two measures take turns, so a burst of load falls on both of them.
+    // A round that holds the bound ends the test, and so does a large parse
+    // past the far bound.
+    for _ in 0..10 {
+        fast_small = fast_small.min(time(&small, 4));
+        fast_large = fast_large.min(time(&large, 1));
+        if fast_large < 2 * fast_small || fast_large.as_secs() >= 5 {
+            break;
+        }
+    }
+    assert!(
+        fast_large < 2 * fast_small,
+        "{piece:?} took {fast_small:?} for 4 parses of {} bytes and {fast_large:?} for 1 parse of {} bytes",
+        small.len(),
+        large.len()
+    );
+    // The far bound: a parse this slow is wrong whatever the ratio says.
+    assert!(fast_large.as_secs() < 5, "{piece:?} took {fast_large:?}");
 }
 
 #[test]
