@@ -76,7 +76,7 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 22 done · due 2027-06-15
+`··········` 0% · 0 of 23 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -101,6 +101,7 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0216`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0216-the-grid-solver-a-cell-for-each-pair-of-things.md) The grid solver: a cell for each pair of things <sup>feature · p2 · layout</sup>
 - [ ] [`BUG-248`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-248-down-on-cells-a-label-has-a-part-of-its-own-line-that-no-other-link-shares.md) Down on cells, a label has a part of its own line that no other link shares <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-250`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-250-a-dotted-mermaid-label-line-gets-a-warning-that-says-what-horsegirl-reads.md) A dotted Mermaid label line gets a warning that says what horsegirl reads <sup>bug · p1 · check</sup>
+- [ ] [`0252`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0252-a-keystroke-in-the-playground-redraws-within-one-frame-on-a-ci-runner.md) A keystroke in the playground redraws within one frame on a CI runner <sup>feature · p1 · site</sup>
 - [ ] [`ADR-253`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-253-whether-the-e0412-typo-fix-is-ever-safe.md) Whether the E0412 typo fix is ever safe <sup>decision · p1 · check</sup>
 
 ## v1.0 — Gallop
