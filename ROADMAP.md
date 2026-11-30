@@ -67,17 +67,16 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 3 done · due 2027-03-31
+`··········` 0% · 0 of 2 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
-- [ ] [`BUG-249`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-249-the-e0412-typo-fix-merges-numbered-names-such-as-bb0-state-and-bb2-state.md) The E0412 typo fix merges numbered names such as BB0_state and BB2_state <sup>bug · p1 · check</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 21 done · due 2027-06-15
+`··········` 0% · 0 of 22 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -102,6 +101,7 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0216`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0216-the-grid-solver-a-cell-for-each-pair-of-things.md) The grid solver: a cell for each pair of things <sup>feature · p2 · layout</sup>
 - [ ] [`BUG-248`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-248-down-on-cells-a-label-has-a-part-of-its-own-line-that-no-other-link-shares.md) Down on cells, a label has a part of its own line that no other link shares <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-250`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-250-a-dotted-mermaid-label-line-gets-a-warning-that-says-what-horsegirl-reads.md) A dotted Mermaid label line gets a warning that says what horsegirl reads <sup>bug · p1 · check</sup>
+- [ ] [`ADR-253`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-253-whether-the-e0412-typo-fix-is-ever-safe.md) Whether the E0412 typo fix is ever safe <sup>decision · p1 · check</sup>
 
 ## v1.0 — Gallop
 

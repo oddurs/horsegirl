@@ -309,7 +309,9 @@ def row(label, n, note=""):
 
 
 def siblings(a, b):
-    # Mirrors check.rs: a numbered or lettered series is not a typo.
+    # Follows the final-word rule of check.rs: a numbered or lettered series is
+    # not a typo. check.rs also leaves alone names that differ only in digits
+    # and version names, so this count of typos is an upper bound.
     if len(a) < 3 and len(b) < 3:
         return True
     # A stem that ends in "s" is a dropped letter, not a plural.
