@@ -1,0 +1,129 @@
+/* The semantic tokens: what each value is for. Pages and components read only
+   these names. Each colour is a primitive, so a theme or a rebrand changes this
+   file and nothing else. The dark block redefines colours only. */
+:root {
+  color-scheme: light dark;
+
+  --color-bg: var(--gray-25);
+  --color-surface: var(--gray-0);
+  --color-surface-muted: var(--gray-50);
+  --color-surface-inverse: var(--gray-900);
+  --color-text: var(--gray-900);
+  --color-text-muted: var(--gray-600);
+  --color-text-inverse: var(--gray-25);
+  --color-border: var(--gray-200);
+  --color-border-strong: var(--gray-300);
+  /* The edge of a control: 3:1 on the surface, as WCAG 1.4.11 asks. */
+  --color-border-control: var(--gray-500);
+  --color-accent: var(--pink-600);
+  --color-accent-hover: var(--pink-700);
+  --color-accent-subtle: var(--pink-50);
+  --color-accent-text: var(--pink-700);
+  --color-on-accent: var(--gray-0);
+  --color-focus: var(--pink-600);
+  --color-danger: var(--red-700);
+  --color-danger-subtle: var(--red-50);
+  --color-warning: var(--amber-700);
+  --color-warning-subtle: var(--amber-50);
+  --color-success: var(--green-700);
+  --color-success-subtle: var(--green-50);
+
+  /* Code and highlighted horsegirl source. */
+  --color-code-bg: var(--gray-50);
+  --color-code-text: var(--gray-900);
+  --color-code-keyword: var(--pink-700);
+  --color-code-key: var(--green-700);
+  --color-code-arrow: var(--amber-700);
+  --color-code-quiet: var(--gray-600);
+
+  /* Diagram paper and its dot grid. */
+  --color-paper: var(--gray-0);
+  --color-paper-dot: var(--gray-200);
+
+  --font-body: var(--font-sans);
+  --font-code: var(--font-mono);
+  --text-body: var(--size-md);
+  --leading-body: var(--leading-normal);
+  /* Mono runs larger than Inter at one size, so code in a line steps down. */
+  --text-code-inline: 0.9em;
+
+  --focus-ring: var(--border-thick) solid var(--color-focus);
+  --focus-offset: 2px;
+
+  --page-gutter: var(--space-5);
+  --page-width: var(--measure-page);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: var(--gray-950);
+    --color-surface: var(--gray-900);
+    --color-surface-muted: var(--gray-850);
+    --color-surface-inverse: var(--gray-50);
+    --color-text: var(--gray-50);
+    --color-text-muted: var(--gray-400);
+    --color-text-inverse: var(--gray-900);
+    --color-border: var(--gray-800);
+    --color-border-strong: var(--gray-700);
+    --color-border-control: var(--gray-500);
+    --color-accent: var(--pink-400);
+    --color-accent-hover: var(--pink-300);
+    --color-accent-subtle: var(--pink-950);
+    --color-accent-text: var(--pink-300);
+    --color-on-accent: var(--pink-950);
+    --color-focus: var(--pink-400);
+    --color-danger: var(--red-400);
+    --color-danger-subtle: var(--red-950);
+    --color-warning: var(--amber-400);
+    --color-warning-subtle: var(--amber-950);
+    --color-success: var(--green-400);
+    --color-success-subtle: var(--green-950);
+
+    --color-code-bg: var(--gray-850);
+    --color-code-text: var(--gray-50);
+    --color-code-keyword: var(--pink-300);
+    --color-code-key: var(--green-400);
+    --color-code-arrow: var(--amber-400);
+    --color-code-quiet: var(--gray-400);
+
+    --color-paper: var(--gray-900);
+    --color-paper-dot: var(--gray-800);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}
+
+/* A picture that horsegirl drew reads the --hg-* variables, and falls back to
+   the colours of the theme it was drawn with. Inside .hg-brand the site's own
+   colours win. The playground leaves them out, so its theme picker works.
+   The font stays the picture's own: the core measures each label in it, and
+   a wider face would overrun its box. */
+.hg-brand {
+  --hg-ink: var(--color-text);
+  --hg-paper: var(--color-paper);
+  --hg-line: var(--color-border-strong);
+  --hg-muted: var(--gray-500);
+  --hg-accent: var(--color-accent);
+  --hg-accent-ink: var(--color-on-accent);
+  --hg-c0: var(--color-surface-muted);
+  --hg-c1: var(--pink-50);
+  --hg-c2: var(--blue-50);
+  --hg-c3: var(--amber-50);
+  --hg-s2: var(--blue-700);
+  --hg-s3: var(--amber-700);
+}
+@media (prefers-color-scheme: dark) {
+  .hg-brand {
+    --hg-c1: var(--pink-950);
+    --hg-c2: var(--blue-950);
+    --hg-c3: var(--amber-950);
+    --hg-s2: var(--blue-400);
+    --hg-s3: var(--amber-400);
+  }
+}

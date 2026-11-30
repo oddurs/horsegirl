@@ -1,41 +1,32 @@
 import type { Metadata } from "next";
-import { CodeBlock } from "../../components/CodeBlock";
-import { Section } from "../../components/Section";
+import { PageHeader, Section } from "../../components/Shell";
 import { drawGallery } from "../../lib/gallery.ts";
 import { highlightHorsegirl } from "../../lib/highlight.ts";
-import styles from "./gallery.module.css";
+import { CodeBlock, Figure } from "../../system";
 
 export const metadata: Metadata = {
   title: "Gallery · horsegirl",
   description: "Pictures that the horsegirl program drew from the files beside them.",
 };
 
-function Source({ text }: { text: string }) {
-  // biome-ignore lint/security/noDangerouslySetInnerHtml: highlightHorsegirl escapes every character of the source.
-  return <span dangerouslySetInnerHTML={{ __html: highlightHorsegirl(text) }} />;
-}
-
 export default function Gallery() {
   const pictures = drawGallery();
   return (
     <>
-      <div className={styles.intro}>
-        <h1>Gallery</h1>
-        <p className={styles.lede}>
-          Each picture here was drawn when this site was built. The build ran the command under it
-          on the file beside it, with the horsegirl program of the same commit. No picture is drawn
-          by hand or kept as a file. All use the <code>flow</code> lens.
-        </p>
-      </div>
+      <PageHeader
+        title="Gallery"
+        lede={
+          <>
+            The build of this site drew each picture with the horsegirl program of the same commit,
+            from the file beside it. No picture is drawn by hand or kept as a file. All use the{" "}
+            <code>flow</code> lens.
+          </>
+        }
+      />
       {pictures.map((picture) => (
         <Section key={picture.name} id={picture.name.replace(/\.horse$/, "")} title={picture.name}>
-          <div className={styles.pair}>
-            {/* biome-ignore lint/security/noDangerouslySetInnerHtml: the SVG is the output of our own program, drawn from a file of this repository. */}
-            <div className={styles.canvas} dangerouslySetInnerHTML={{ __html: picture.svg }} />
-            <CodeBlock file={picture.command}>
-              <Source text={picture.source} />
-            </CodeBlock>
-          </div>
+          <Figure svg={picture.svg} />
+          <CodeBlock label={picture.command} html={highlightHorsegirl(picture.source)} />
         </Section>
       ))}
     </>

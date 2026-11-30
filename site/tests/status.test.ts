@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
-import { parseCommands, readCommands } from "../lib/status.ts";
+import { parseCommands, parseVersion, readCommands, readVersion } from "../lib/status.ts";
 
 const main = `const USAGE: &str = "\\
 horsegirl: an agent-first diagram language
@@ -47,4 +47,12 @@ test("the commands read from main.rs are the commands the binary prints", () => 
     readCommands().map((command) => command.name),
     printed,
   );
+});
+
+test("the version is the one of [workspace.package]", () => {
+  const cargo =
+    '[package]\nversion = "9.9.9"\n\n[workspace.package]\nedition = "2024"\nversion = "0.2.0"\n';
+  assert.equal(parseVersion(cargo), "0.2.0");
+  assert.throws(() => parseVersion('[package]\nversion = "1.0.0"\n'), /no \[workspace.package\]/);
+  assert.match(readVersion(), /^\d+\.\d+\.\d+/);
 });

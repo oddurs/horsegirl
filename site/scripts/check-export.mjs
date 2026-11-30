@@ -32,9 +32,10 @@ const foreign = files
       readFileSync(file, "utf8"),
     ),
   );
-if (fonts.length !== 3 || licences.length !== 3 || foreign.length > 0) {
+// Two families: Inter and JetBrains Mono, one variable file and one licence each.
+if (fonts.length !== 2 || licences.length !== 2 || foreign.length > 0) {
   console.error(
-    `check-export: expected 3 font files and 3 licences and no foreign font origin; found ${fonts.length}, ${licences.length}, ${foreign.length}`,
+    `check-export: expected 2 font files and 2 licences and no foreign font origin; found ${fonts.length}, ${licences.length}, ${foreign.length}`,
   );
   process.exit(1);
 }

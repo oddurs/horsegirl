@@ -1,0 +1,203 @@
+/* Layout and type primitives. They have no look of their own: each class maps
+   one token step to one property. */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.inline {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.nowrap {
+  flex-wrap: nowrap;
+}
+.grid {
+  display: grid;
+  min-width: 0;
+}
+.grid > * {
+  min-width: 0;
+}
+/* A primitive that is a list lays out its items; the items carry no marker. */
+:is(ul, ol):is(.stack, .inline, .grid) {
+  list-style: none;
+  padding: 0;
+}
+
+.gap0 {
+  gap: var(--space-0);
+}
+.gap1 {
+  gap: var(--space-1);
+}
+.gap2 {
+  gap: var(--space-2);
+}
+.gap3 {
+  gap: var(--space-3);
+}
+.gap4 {
+  gap: var(--space-4);
+}
+.gap5 {
+  gap: var(--space-5);
+}
+.gap6 {
+  gap: var(--space-6);
+}
+.gap7 {
+  gap: var(--space-7);
+}
+.gap8 {
+  gap: var(--space-8);
+}
+.gap9 {
+  gap: var(--space-9);
+}
+
+.alignStart {
+  align-items: flex-start;
+}
+.alignCenter {
+  align-items: center;
+}
+.alignEnd {
+  align-items: flex-end;
+}
+.alignBaseline {
+  align-items: baseline;
+}
+.alignStretch {
+  align-items: stretch;
+}
+.justifyStart {
+  justify-content: flex-start;
+}
+.justifyCenter {
+  justify-content: center;
+}
+.justifyEnd {
+  justify-content: flex-end;
+}
+.justifyBetween {
+  justify-content: space-between;
+}
+
+.cols2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cols3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.colsSidebar {
+  grid-template-columns: 14rem minmax(0, 1fr);
+}
+.colsSplit {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+}
+.minSm {
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+}
+.minMd {
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+}
+@media (max-width: 40rem) {
+  .cols2,
+  .cols3,
+  .colsSidebar,
+  .colsSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.container {
+  width: 100%;
+  max-width: calc(var(--page-width) + 2 * var(--page-gutter));
+  margin-inline: auto;
+  padding-left: max(var(--page-gutter), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--page-gutter), env(safe-area-inset-right, 0px));
+}
+@media (max-width: 40rem) {
+  .container {
+    padding-left: max(var(--space-4), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--space-4), env(safe-area-inset-right, 0px));
+  }
+}
+
+/* Type. */
+.text {
+  font-family: var(--font-body);
+}
+.prose {
+  max-width: var(--measure-prose);
+}
+.mono {
+  font-family: var(--font-code);
+  font-variant-ligatures: none;
+}
+.sizeXs {
+  font-size: var(--size-xs);
+  line-height: var(--leading-normal);
+}
+.sizeSm {
+  font-size: var(--size-sm);
+  line-height: var(--leading-normal);
+}
+.sizeMd {
+  font-size: var(--size-md);
+  line-height: var(--leading-normal);
+}
+.sizeLg {
+  font-size: var(--size-lg);
+  line-height: var(--leading-normal);
+}
+.sizeXl {
+  font-size: var(--size-xl);
+  line-height: var(--leading-snug);
+}
+.size2xl {
+  font-size: var(--size-2xl);
+  line-height: var(--leading-snug);
+  letter-spacing: var(--tracking-tight);
+}
+.size3xl {
+  font-size: clamp(var(--size-2xl), 4vw, var(--size-3xl));
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+}
+.size4xl {
+  font-size: clamp(var(--size-3xl), 6vw, var(--size-4xl));
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tighter);
+}
+.weightRegular {
+  font-weight: var(--weight-regular);
+}
+.weightMedium {
+  font-weight: var(--weight-medium);
+}
+.weightSemibold {
+  font-weight: var(--weight-semibold);
+}
+.toneDefault {
+  color: var(--color-text);
+}
+.toneMuted {
+  color: var(--color-text-muted);
+}
+.toneAccent {
+  color: var(--color-accent-text);
+}
+.toneDanger {
+  color: var(--color-danger);
+}
+.toneWarning {
+  color: var(--color-warning);
+}
+.toneSuccess {
+  color: var(--color-success);
+}

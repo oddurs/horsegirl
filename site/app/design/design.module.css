@@ -1,70 +1,55 @@
-.intro {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-}
-.lede {
-  font-size: 1.2rem;
-  line-height: 1.5;
-  color: var(--muted);
-}
-
-.swatches {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: var(--s2);
-}
-.swatches li {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-}
+/* The specimens of the design page. Each one shows a token, so a few set the
+   token they show inline; every value here is still a token. */
 .chip {
-  display: block;
-  height: 3rem;
-  border: 1px solid var(--line);
-  border-radius: var(--r1);
+  display: inline-block;
+  flex: none;
+  width: var(--space-5);
+  height: var(--space-5);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
 }
-
-.scale,
-.radii {
+.ramp {
   list-style: none;
-  margin: 0;
   padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: var(--space-3);
+}
+.swatch {
   display: flex;
   flex-direction: column;
-  gap: var(--s1);
+  gap: var(--space-1);
+  min-width: 0;
 }
-.scale li {
+.swatch .chip {
+  width: 100%;
+  height: var(--space-8);
+}
+.typeRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block: var(--space-4);
+  border-top: var(--border-thin) solid var(--color-border);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.spaceRow {
   display: grid;
-  grid-template-columns: 4rem 1fr;
+  grid-template-columns: 10rem 1fr;
   align-items: center;
-  gap: var(--s2);
+  gap: var(--space-4);
 }
-.bar {
+.spaceBar {
   display: block;
-  height: var(--s1);
-  background: var(--ink);
+  height: var(--space-3);
+  background: var(--color-accent);
+  border-radius: var(--radius-sm);
 }
-.radii {
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: var(--s2);
-}
-.radii li {
-  width: 7rem;
-  height: 4rem;
+.shape {
   display: grid;
   place-items: center;
-  background: var(--surface);
-  border: 1px solid var(--ink);
-}
-
-.type {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
+  min-height: 6rem;
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-border-strong);
 }

@@ -99,7 +99,7 @@ test("a draw block is followed by the picture the binary prints", () => {
     tree({ "a.md": "# A\n\n```horsegirl draw\nA -> B\n```\n\n```horsegirl\nA\n```\n" }),
   );
   const [page] = renderPages(pages, stub('echo "<svg>$(cat)</svg>"'));
-  assert.equal((page?.html.match(/<figure class="picture">/g) ?? []).length, 1);
+  assert.equal((page?.html.match(/<figure class="picture hg-brand">/g) ?? []).length, 1);
   assert.match(page?.html ?? "", /<svg>A -> B<\/svg>/);
   assert.match(page?.html ?? "", /<code class="language-horsegirl">/);
 });
@@ -120,7 +120,7 @@ test("docs/lenses.md draws an example for each lens with the real binary", () =>
     assert.ok(start >= 0, `no section for ${lens}`);
     const next = page?.html.indexOf("<h2 ", start + 1) ?? -1;
     const section = page?.html.slice(start, next < 0 ? undefined : next) ?? "";
-    assert.match(section, /<figure class="picture"><svg /, `${lens} has no drawn example`);
+    assert.match(section, /<figure class="picture hg-brand"><svg /, `${lens} has no drawn example`);
   }
   assert.match(page?.html ?? "", /<h2 id="which-lens">/);
 });

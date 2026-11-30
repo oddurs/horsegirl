@@ -27,6 +27,7 @@ import {
   themes,
   withLens,
 } from "../lib/playground.ts";
+import { Button, SegmentedControl, Select, Text } from "../system";
 import styles from "./playground.module.css";
 
 type Drawing = { pictures: Picture[]; diagnostics: Diagnostic[]; failure: string | null };
@@ -243,28 +244,18 @@ export function Playground({ initial }: { initial: string }) {
   return (
     <div className={styles.play}>
       <div className={styles.bar}>
-        <fieldset className={styles.seg} aria-label="Lens">
-          {lenses.map((lens) => (
-            <button
-              key={lens.value}
-              type="button"
-              aria-pressed={lens.value === shown}
-              onClick={() => pickLens(lens.value)}
-            >
-              {lens.label}
-            </button>
-          ))}
-        </fieldset>
-        <label className={styles.pick}>
-          Theme
-          <select value={theme} onChange={(event) => setTheme(event.target.value as ThemeName)}>
-            {themes.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SegmentedControl
+          label="Lens"
+          options={lenses}
+          value={shown ?? undefined}
+          onChange={pickLens}
+        />
+        <Select
+          label="Theme"
+          value={theme}
+          options={themes}
+          onChange={(value) => setTheme(value as ThemeName)}
+        />
       </div>
 
       <div className={styles.split}>
@@ -310,16 +301,22 @@ export function Playground({ initial }: { initial: string }) {
             Tab indents while you type. Press Escape, then Tab, to leave the editor. The address
             holds the source, so a link to this page opens what you wrote.
           </p>
-          {notice && <p className={styles.alert}>{notice}</p>}
+          {notice && (
+            <div className={styles.notice}>
+              <Text size="sm" tone="danger">
+                {notice}
+              </Text>
+            </div>
+          )}
         </div>
 
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a picture wider than its box scrolls, and a scrolling region must take focus. */}
         <section className={styles.canvas} tabIndex={0} aria-label="Picture">
-          {loadError && <p className={styles.alert}>The core did not load: {loadError}</p>}
-          {!ready && !loadError && <p className={styles.waiting}>Loading the core…</p>}
-          {drawing?.failure && <p className={styles.alert}>{drawing.failure}</p>}
+          {loadError && <Text tone="danger">The core did not load: {loadError}</Text>}
+          {!ready && !loadError && <Text tone="muted">Loading the core…</Text>}
+          {drawing?.failure && <Text tone="danger">{drawing.failure}</Text>}
           {drawing && drawing.pictures.length === 0 && !drawing.failure && (
-            <p className={styles.waiting}>No picture. The check panel names what to fix.</p>
+            <Text tone="muted">No picture. The check panel names what to fix.</Text>
           )}
           {drawing?.pictures.map((picture) => (
             <figure key={picture.label} className={styles.picture}>
@@ -350,17 +347,16 @@ export function Playground({ initial }: { initial: string }) {
                     <span className={styles.diagCode}>
                       {d.severity}[{d.code}]
                     </span>
-                    <button type="button" className={styles.btn} onClick={() => select(d)}>
+                    <Button size="sm" variant="ghost" onClick={() => select(d)}>
                       line {d.span.start.line}
-                    </button>
+                    </Button>
                     {d.fix && (
-                      <button
-                        type="button"
-                        className={styles.btn}
+                      <Button
+                        size="sm"
                         onClick={() => d.fix && edit(applyEdits(source, d.fix.edits))}
                       >
                         {d.fix.confidence === "safe" ? "Apply fix" : "Apply suggestion"}
-                      </button>
+                      </Button>
                     )}
                   </div>
                   <p>{d.message}</p>

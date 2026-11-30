@@ -22,7 +22,7 @@ function stub(body: string): string {
 
 test("the gallery holds at least six named files of corpus/horse", () => {
   const files = sourceFiles();
-  const corpus = sourceFilesList.filter((file) => file.startsWith(join("corpus", "horse") + "/"));
+  const corpus = sourceFilesList.filter((file) => file.startsWith(`${join("corpus", "horse")}/`));
   assert.ok(corpus.length >= 6, `found ${corpus.length}`);
   assert.ok(sourceFilesList.includes(join("examples", "checkout.horse")));
   for (const file of files) assert.ok(existsSync(file), `${file} does not exist`);
@@ -53,6 +53,9 @@ test("no picture is committed under site/", () => {
   const found = readdirSync(join(root, "site"), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.(svg|png)$/.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name))
-    .filter((path) => !/\/(node_modules|\.next|out)\//.test(path));
+    .filter((path) => !/\/(node_modules|\.next|out)\//.test(path))
+    // The favicon is the brand mark, not a drawn picture. tests/system.test.ts
+    // holds it to the mark that the header draws.
+    .filter((path) => path !== join(root, "site", "app", "icon.svg"));
   assert.deepEqual(found, []);
 });
