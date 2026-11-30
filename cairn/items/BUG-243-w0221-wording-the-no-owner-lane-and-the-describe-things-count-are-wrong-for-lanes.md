@@ -3,12 +3,12 @@ id: 243
 uid: ba7be15a-f081-4815-a007-c22e3d4cf5f0
 title: W0221 wording, the no-owner lane and the describe things count are wrong for lanes
 type: bug
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-30
 created: 2026-11-30
 updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p1
 risk: low
 surface: diagnostics
