@@ -257,6 +257,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `W0110` is off in a file whose `show` lines all pick `sequence` or `lanes`
+  only for a link that is a step of a story that a line names. A link that
+  is no step gets the warning again. `E0304` writes a `where` value in
+  quotes when the file needs them. The `E0303` fix for a `show` line with
+  no `of` names the first story that has a step. `E0303` writes the story
+  names as a file writes them after `of`.
 - The SVG of a fan of 400 labelled links out of one thing and 400 into another
   stays under twice the size of the same fan with no label at 12 px. The layout
   now gives each label a line of its own, and a test holds the size.

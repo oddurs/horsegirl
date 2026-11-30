@@ -3,10 +3,12 @@ id: 239
 uid: b5835be5-f6b8-44db-83ec-e4d422d9c7c6
 title: The sequence diagnostics name the wrong story, drop quotes and switch off W0110 too widely
 type: bug
-status: backlog
+status: done
 milestone: v0.2
+assignee: Oddur Sigurdsson
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p1
 risk: low
 surface: diagnostics
@@ -34,7 +36,11 @@ Review of #159 (item 57) found four defects in the diagnostics for `show sequenc
 
 ## Acceptance criteria
 
-- [ ] The W0110 reproduction gives W0110 for `G -> X`, and a test holds it.
-- [ ] The E0304 message for a quoted value writes the quotes, and the text after `where` parses; a test holds it.
-- [ ] The E0303 fix for the empty-first-story reproduction names `b`, and the fixed file checks clean; a test holds it.
-- [ ] The E0303 unknown-name message writes `"pay where ok"` in quotes, and a test holds it.
+- [x] The W0110 reproduction gives W0110 for `G -> X`, and a test holds it.
+- [x] The E0304 message for a quoted value writes the quotes, and the text after `where` parses; a test holds it.
+- [x] The E0303 fix for the empty-first-story reproduction names `b`, and the fixed file checks clean; a test holds it.
+- [x] The E0303 unknown-name message writes `"pay where ok"` in quotes, and a test holds it.
+
+## 2026-11-30
+
+Ran scripts/task check: 747 tests run, 747 passed, 1 skipped, exit 0. New tests in crates/horsegirl-core/tests/check.rs: a_link_that_is_no_step_still_gives_w0110_in_a_sequence, e0304_writes_a_quoted_value_with_its_quotes, the_e0303_fix_skips_a_story_with_no_step, the_e0303_unknown_name_message_quotes_the_stories. All pass. Note: a value such as 'x y' is bare and parses unquoted, so the quote test uses 'x, y'.

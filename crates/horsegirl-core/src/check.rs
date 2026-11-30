@@ -351,22 +351,42 @@ fn inward_ends(model: &Model, from: ThingId, to: ThingId) -> Option<(ThingId, Th
 /// W0110: a link between a group and itself or a thing inside it. A picture
 /// draws a group as a box around its parts, so such a link would start and
 /// end in one box, and the flow lens leaves it out. The sequence and the
-/// lanes lens draw a group as a box like any other thing, so the link is
-/// drawn there, and a file whose `show` lines all pick such a lens gets no
-/// warning.
+/// lanes lens draw a group as a box like any other thing, so a step of the
+/// story that such a line names is drawn there. A file whose `show` lines all
+/// pick such a lens gets no warning for a step, and still gets one for a link
+/// that the picture does not draw.
 fn inward(model: &Model) -> Vec<Diagnostic> {
     let boxes_groups = model.shows.is_empty()
         || model.shows.iter().any(|show| {
             crate::lens::find(&show.lens)
                 .is_some_and(|lens| lens.field(Channel::Inside) == Some(Field::Group))
         });
+    // The links that a named story draws as steps. Empty when a line boxes
+    // groups, because then the picture leaves such a link out.
+    let mut drawn = vec![false; model.links.len()];
     if !boxes_groups {
-        return Vec::new();
+        for show in &model.shows {
+            let Some((_, name)) = &show.arg else {
+                continue;
+            };
+            if !crate::suggest::draws_story(&show.lens) {
+                continue;
+            }
+            for story in model.stories.iter().filter(|story| &story.name == name) {
+                for step in &story.steps {
+                    drawn[step.link] = true;
+                }
+            }
+        }
     }
     model
         .links
         .iter()
-        .filter_map(|link| {
+        .enumerate()
+        .filter_map(|(index, link)| {
+            if drawn[index] {
+                return None;
+            }
             let (group, part) = inward_ends(model, link.from, link.to)?;
             let name = |id: ThingId| &model.things[id].name;
             let joins = if group == part {
@@ -850,7 +870,7 @@ fn stories(model: &Model) -> Vec<Diagnostic> {
     let names: Vec<String> = model
         .stories
         .iter()
-        .map(|story| format!("`{}`", story.name))
+        .map(|story| format!("`{}`", after_of(&story.name)))
         .collect();
     let mut found = Vec::new();
     for show in &model.shows {
@@ -886,21 +906,27 @@ fn stories(model: &Model) -> Vec<Diagnostic> {
     found
 }
 
+/// A name after `of` ends before a word that starts a clause, such as
+/// `where`, so a name that holds one is written in quotes there.
+fn after_of(name: &str) -> String {
+    if crate::format::starts_clause(name) && crate::format::bare(name) {
+        format!("\"{name}\"")
+    } else {
+        crate::describe::written(name)
+    }
+}
+
 /// E0303 for a `show` line of a story lens with no `of`, when the file has
 /// a story. A file with no story gets E0301 from `needs` instead. The fix adds
-/// `of` and the first story after the lens name. It is safe when the file has
-/// one story, and an agent decides when it has more.
+/// `of` and the first story that has a step after the lens name, because a
+/// story with no step gives E0301. It is safe when the file has one story, and
+/// an agent decides when it has more.
 fn unnamed_story(model: &Model, show: &Show) -> Option<Diagnostic> {
-    // A name after `of` ends before a word that starts a clause, such as
-    // `where`, so a name that holds one is written in quotes there.
-    let after_of = |name: &str| {
-        if crate::format::starts_clause(name) && crate::format::bare(name) {
-            format!("\"{name}\"")
-        } else {
-            crate::describe::written(name)
-        }
-    };
-    let first = model.stories.first()?;
+    let first = model
+        .stories
+        .iter()
+        .find(|story| !story.steps.is_empty())
+        .or_else(|| model.stories.first())?;
     let written = after_of(&first.name);
     let names: Vec<String> = model
         .stories
@@ -936,8 +962,13 @@ fn unnamed_story(model: &Model, show: &Show) -> Option<Diagnostic> {
 /// thing states for that field. The picture would be empty, so the message
 /// lists the fields, or the values of the field, that the file has.
 fn selects(model: &Model) -> Vec<Diagnostic> {
+    // Each text is written as the language reads it, so a listed value that
+    // needs quotes keeps them and can be pasted after `where`.
     let list = |texts: &[&str]| {
-        let quoted: Vec<String> = texts.iter().map(|text| format!("`{text}`")).collect();
+        let quoted: Vec<String> = texts
+            .iter()
+            .map(|text| format!("`{}`", crate::describe::written(text)))
+            .collect();
         quoted.join(", ")
     };
     let keys = model.keys();
@@ -948,11 +979,12 @@ fn selects(model: &Model) -> Vec<Diagnostic> {
         };
         let (key, value) = (&select.fact.key, &select.fact.value);
         let values = model.values(key);
+        let written = crate::describe::written(value);
         let (span, message) = if keys.is_empty() {
             (
                 select.key.clone(),
                 format!(
-                    "`where {key} is {value}` selects the things that state the fact `{key}: {value}`, and this file states no fact. Add one in braces, as in `Payments {{ owner: Commerce }}`, or remove the clause."
+                    "`where {key} is {written}` selects the things that state the fact `{key}: {written}`, and this file states no fact. Add one in braces, as in `Payments {{ owner: Commerce }}`, or remove the clause."
                 ),
             )
         } else if values.is_empty() {
@@ -967,7 +999,7 @@ fn selects(model: &Model) -> Vec<Diagnostic> {
             (
                 select.value.clone(),
                 format!(
-                    "No thing states `{key}: {value}`, so `where` selects nothing. The values of `{key}` in this file are: {}. Write one of them.",
+                    "No thing states `{key}: {written}`, so `where` selects nothing. The values of `{key}` in this file are: {}. Write one of them.",
                     list(&values)
                 ),
             )
@@ -1026,6 +1058,7 @@ fn empty_stories(model: &Model) -> Vec<Diagnostic> {
             continue;
         }
         let shown = crate::lens::shown(model, Some(show));
+        let clause = crate::describe::written(value);
         if shown.stories.iter().any(|story| !story.steps.is_empty()) {
             continue;
         }
@@ -1033,7 +1066,7 @@ fn empty_stories(model: &Model) -> Vec<Diagnostic> {
             code: "E0304",
             span: select.key.start..select.value.end,
             message: format!(
-                "`where {key} is {value}` keeps no step of the story `{written}`, so the picture would be empty. A step is drawn when both of its things state `{key}: {value}`. Remove the clause, or write a value that both ends of a step state."
+                "`where {key} is {clause}` keeps no step of the story `{written}`, so the picture would be empty. A step is drawn when both of its things state `{key}: {clause}`. Remove the clause, or write a value that both ends of a step state."
             ),
             fix: None,
         });
