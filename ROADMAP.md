@@ -64,16 +64,14 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 15 done · due 2027-03-31
+`··········` 0% · 0 of 13 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
 - [ ] [`BUG-228`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-228-the-n0101-fix-for-a-dashed-or-piped-mermaid-label-changes-the-model.md) The N0101 fix for a dashed or piped Mermaid label changes the model <sup>bug · p1 · check</sup>
-- [ ] [`BUG-231`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-231-down-on-cells-no-line-of-a-link-crosses-the-name-of-a-group.md) Down on cells, no line of a link crosses the name of a group <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-232`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-232-down-on-cells-no-label-covers-the-line-of-another-link.md) Down on cells, no label covers the line of another link <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-233`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-233-the-linear-time-parse-tests-hold-under-a-loaded-machine.md) The linear-time parse tests hold under a loaded machine <sup>bug · p2 · language</sup>
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
-- [ ] [`0235`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0235-the-mcp-draw-tool-and-the-webassembly-package-draw-text-pictures.md) The MCP draw tool and the WebAssembly package draw text pictures <sup>feature · p2 · mcp</sup>
 - [ ] [`0237`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0237-the-overlap-detector-finds-a-label-across-a-lifeline-or-an-activation-bar.md) The overlap detector finds a label across a lifeline or an activation bar <sup>feature · p2 · check</sup>
 - [ ] [`BUG-238`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-238-down-on-cells-a-group-name-lies-across-a-line-that-arrives-off-the-middle-of-its-box.md) Down on cells, a group name lies across a line that arrives off the middle of its box <sup>bug · p1 · layout</sup>
 - [ ] [`BUG-239`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-239-the-sequence-diagnostics-name-the-wrong-story-drop-quotes-and-switch-off-w0110-too-widely.md) The sequence diagnostics name the wrong story, drop quotes and switch off W0110 too widely <sup>bug · p1 · check</sup>
