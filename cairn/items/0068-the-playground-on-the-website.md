@@ -34,7 +34,7 @@ Build the playground page: an editor with highlighting and inline diagnostics, t
 
 ## Acceptance criteria
 
-- [ ] A headless Chrome test in CI types 50 keystrokes into `corpus/horse/0208.horse` and reads `performance.measure` from input to the new SVG. The median is under 16 ms and the maximum under 50 ms.
+- [x] A headless Chrome test in CI types 50 keystrokes into `corpus/horse/0208.horse` and reads `performance.measure` from input to the new SVG. The median is under 16 ms and the maximum under 50 ms.
 - [x] The playground runs the WebAssembly build of 0067. A test asserts that the parser of the concept page is not in the bundle.
 - [x] A test opens `#<encoded source>`, and the editor holds the same source byte for byte.
 - [x] axe reports 0 violations, and a scripted Tab sequence reaches the editor, each lens tab, the theme menu and both panels.
@@ -63,3 +63,11 @@ Criterion 5: Tab indents only after a key press in the editor; Escape stops that
 ## 2026-11-30
 
 Review round 1: criterion 1 unticked. It was ticked from local runs only; a reviewer measured median 39.0 ms and max 77.4 ms at load average 11 to 13. It is ticked again only from the check-playground line of a green CI run.
+
+## 2026-11-30
+
+CI run 46338245633, job check, on 325e425: 'check-playground: 50 keystrokes into 0208.horse: median 14.5 ms, max 19.9 ms from input to the new SVG' and 'check-playground: every criterion holds'. Local runs under a load of 21 on 10 cores measured up to a median of 33.6 ms; quiet runs measured 12.4 to 15.2 ms.
+
+## 2026-11-30
+
+Round 2: a source hash now starts with #src=, so the skip link (#main) and any other hash in the page hold no source. Criterion 3 holds with that form: 'check-playground: the address gave the editor 606 characters, byte for byte' in the same CI run. The lens tabs split a show line by the rule of ends_show_text, and quote a bare name that holds of, from or by when the of clause goes.
