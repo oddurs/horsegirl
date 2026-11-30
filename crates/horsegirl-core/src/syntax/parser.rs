@@ -925,16 +925,28 @@ impl<'s> Parser<'s> {
             if self.kind_at(arrow) != Some(TokenKind::Arrow) {
                 return false;
             }
-            // The lexer reads the dotted `-.->` as the word `-.` and the arrow `->`.
-            let dotted = self.source[..self.span_at(arrow).start].ends_with("-.");
-            if self.tokens[arrow].text == "->" && !dotted {
-                return false;
+            // A native `->` holds no Mermaid label, except at the end of the
+            // dotted label `A -. text .-> B`, which the lexer reads as a word
+            // ending in `.` and the arrow `->`. `-.->`, `-->` and `==>` are
+            // arrows of their own.
+            if self.tokens[arrow].text == "->" {
+                let closes = self.source[..self.span_at(arrow).start].ends_with('.');
+                return closes
+                    && (start..arrow).any(|index| {
+                        let word = self.tokens[index].text;
+                        self.kind_at(index) == Some(TokenKind::Word)
+                            && (word.starts_with("-.") || word.ends_with("-."))
+                    });
             }
             let after = self.skip(arrow + 1);
             let piped = after < end && self.tokens[after].text.starts_with('|');
             let mark = self.text_mark(arrow);
+            // The mark can stand alone, as in `A -- ok --> B`, or touch a
+            // word, as in `A-- ok -->B`, `A --ok--> B` and `A <-- ok --> B`.
             let dashed = (start..arrow).any(|index| {
-                self.kind_at(index) == Some(TokenKind::Word) && self.tokens[index].text == mark
+                let word = self.tokens[index].text;
+                self.kind_at(index) == Some(TokenKind::Word)
+                    && (word.starts_with(mark) || word.ends_with(mark))
             });
             piped || dashed
         })

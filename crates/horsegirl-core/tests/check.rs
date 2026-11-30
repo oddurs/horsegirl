@@ -472,7 +472,12 @@ fn kept_model_after_fix(name: &str, source: &str) {
     );
     let labelled: Vec<_> = after
         .difference(&before)
-        .filter(|fact| fact.starts_with("thing") && (fact.contains('|') || fact.contains(" -- ")))
+        .filter(|fact| {
+            fact.starts_with("thing")
+                && ["|", "--", "==", "-."]
+                    .iter()
+                    .any(|mark| fact.contains(mark))
+        })
         .collect();
     assert!(
         labelled.is_empty(),
@@ -1101,6 +1106,20 @@ fn an_error_on_a_line_with_a_mermaid_label_has_no_safe_fix() {
         ("VF -- a b --> X[..] --> P4\n", "E0010"),
         ("A -.->|ok| B{x}\n", "E0004"),
         ("A == ok ==> B{x}\n", "E0004"),
+        // The error comes before the arrow, so only the guard of the parser
+        // stands between the line and a safe fix.
+        ("A{x} -.->|ok| B\n", "E0004"),
+        ("A{x} -->|ok| B\n", "E0004"),
+        ("A{x} ==>|ok| B\n", "E0004"),
+        // The mark of a dashed label touches a word.
+        ("A-- ok -->B{x}\n", "E0004"),
+        ("A --ok--> B{x}\n", "E0004"),
+        ("VoteBot --REST--> EmojiUI{x}\n", "E0004"),
+        ("v2 --\"a\"--> graph0c2{x}\n", "E0004"),
+        ("s31 <-- CRR --> s32{x}\n", "E0004"),
+        // The dotted label, from corpus/flowcharts/0225.mmd.
+        ("G4 -. flail or fail: regenerate .-> G1{x}\n", "E0004"),
+        ("A -. ok .-> B{x}\n", "E0004"),
     ] {
         let diagnostics = check(source);
         let error = diagnostics.iter().find(|d| d.code == code);
