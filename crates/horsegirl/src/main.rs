@@ -95,8 +95,9 @@ Usage: horsegirl draw [--to svg|mermaid|text] [-o OUT] [--theme THEME]
 Draws FILE through the lens of each `show` line, or through flow when it has
 none. A FILE that ends in .mmd, or any FILE with --from mermaid, is Mermaid:
 draw converts it, then draws the result. A `show sequence` line draws as svg
-or mermaid, and as text it gives E0302. Writes the picture beside FILE,
-or to OUT. `-o -`, or standard input with no -o, prints it. A file with several
+or mermaid, a `show lanes` line as svg, and as text each gives E0302. Writes
+the picture beside FILE, or to OUT. `-o -`, or standard input with no -o,
+prints it. A file with several
 `show` lines gives one picture each, named <stem>-<lens>, and OUT is then a
 directory. A file with an error gives no picture: draw names each error and
 exits 1.

@@ -8,7 +8,7 @@
 //! two stories with one name and a line in a story that is not a link.
 
 use crate::diagnostic::{Confidence, Diagnostic, Edit, Fix, Fixed, LineIndex, apply_safe};
-use crate::lens::{Need, Solver};
+use crate::lens::{Channel, Field, Need};
 use crate::model::{Model, Show, Thing, ThingId, Why, lower};
 use crate::syntax::{Element, Node, NodeKind, TokenKind, parse};
 
@@ -46,6 +46,7 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(stories(model));
     diagnostics.extend(selects(model));
     diagnostics.extend(empty_stories(model));
+    diagnostics.extend(no_lane(model));
     diagnostics.extend(budgets(model));
     sort(&mut diagnostics);
     diagnostics
@@ -348,15 +349,17 @@ fn inward_ends(model: &Model, from: ThingId, to: ThingId) -> Option<(ThingId, Th
 
 /// W0110: a link between a group and itself or a thing inside it. A picture
 /// draws a group as a box around its parts, so such a link would start and
-/// end in one box, and the flow lens leaves it out. The sequence lens draws
-/// a group as a column like any other thing, so the link is drawn there, and
-/// a file whose `show` lines all pick such a lens gets no warning.
+/// end in one box, and the flow lens leaves it out. The sequence and the
+/// lanes lens draw a group as a box like any other thing, so the link is
+/// drawn there, and a file whose `show` lines all pick such a lens gets no
+/// warning.
 fn inward(model: &Model) -> Vec<Diagnostic> {
-    let layered = model.shows.is_empty()
+    let boxes_groups = model.shows.is_empty()
         || model.shows.iter().any(|show| {
-            crate::lens::find(&show.lens).is_some_and(|lens| lens.solver == Solver::Layered)
+            crate::lens::find(&show.lens)
+                .is_some_and(|lens| lens.field(Channel::Inside) == Some(Field::Group))
         });
-    if !layered {
+    if !boxes_groups {
         return Vec::new();
     }
     model
@@ -1030,6 +1033,61 @@ fn empty_stories(model: &Model) -> Vec<Diagnostic> {
             span: select.key.start..select.value.end,
             message: format!(
                 "`where {key} is {value}` keeps no step of the story `{written}`, so the picture would be empty. A step is drawn when both of its things state `{key}: {value}`. Remove the clause, or write a value that both ends of a step state."
+            ),
+            fix: None,
+        });
+    }
+    found
+}
+
+/// W0221: a thing in the story of a lanes picture that states no value of
+/// the fact on y, such as `owner`. The picture puts it in the lane
+/// `no owner`, so the handoffs to it are not the handoffs of an owner. The
+/// warning lists every such thing of the picture once, at its `show` line.
+fn no_lane(model: &Model) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for show in &model.shows {
+        let Some(lens) = crate::lens::find(&show.lens).filter(|lens| lens.pins_steps()) else {
+            continue;
+        };
+        let Some(Field::Fact(key)) = lens.field(Channel::Y) else {
+            continue;
+        };
+        let shown = crate::lens::shown(model, Some(show));
+        let Some(story) = shown.stories.first() else {
+            continue;
+        };
+        let mut missing: Vec<ThingId> = Vec::new();
+        for step in &story.steps {
+            let link = &shown.links[step.link];
+            for thing in [link.from, link.to] {
+                let states = shown.things[thing].facts.iter().any(|f| f.key == key);
+                if !states && !missing.contains(&thing) {
+                    missing.push(thing);
+                }
+            }
+        }
+        let Some(&first) = missing.first() else {
+            continue;
+        };
+        let names: Vec<String> = missing
+            .iter()
+            .map(|&thing| format!("`{}`", crate::describe::written(&shown.things[thing].name)))
+            .collect();
+        let (things, state) = if missing.len() == 1 {
+            ("thing", "states")
+        } else {
+            ("things", "state")
+        };
+        found.push(Diagnostic {
+            code: "W0221",
+            span: show.span.clone(),
+            message: format!(
+                "`show {}` draws a lane for each `{key}`, and these {things} of the story {state} no `{key}`: {}. They go in the lane `{}`. Add the fact in braces, as in `{} {{ {key}: Commerce }}`.",
+                lens.name,
+                names.join(", "),
+                crate::lens::no_value(key),
+                crate::describe::written(&shown.things[first].name),
             ),
             fix: None,
         });

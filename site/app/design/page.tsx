@@ -38,7 +38,7 @@ const radii = ["r1", "r2", "r3"];
 const lenses = [
   { lens: "flow", dials: "x: depth, inside: group", solver: "layered" },
   { lens: "sequence", dials: "x: thing, y: step", solver: "sequence" },
-  { lens: "lanes", dials: "x: step, y: owner", solver: "grid" },
+  { lens: "lanes", dials: "x: step, y: owner", solver: "layered" },
   { lens: "matrix", dials: "x: to, y: from", solver: "grid" },
 ];
 

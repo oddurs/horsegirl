@@ -132,6 +132,9 @@ pub struct Step {
     pub label: Option<String>,
     /// The bytes of the line that states the step.
     pub span: Range<usize>,
+    /// The number of the step in its story, from 1. A selection that drops
+    /// earlier steps keeps it, so a drawn step reads as the line it came from.
+    pub number: usize,
 }
 
 /// `show lens`, with `of name`, `at depth n` and `where field is value`.
@@ -326,10 +329,12 @@ impl Lowering {
             for &b in &to {
                 let link = self.add_link(a, b, label.as_deref(), span.clone(), guess);
                 if let Scope::Story(Some(story)) = scope {
-                    self.model.stories[story].steps.push(Step {
+                    let steps = &mut self.model.stories[story].steps;
+                    steps.push(Step {
                         link,
                         label: label.clone(),
                         span: span.clone(),
+                        number: steps.len() + 1,
                     });
                 }
             }

@@ -7,6 +7,22 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `show lanes of S` draws the story `S` in lanes: a band for each `owner`,
+  from top to bottom in the order that the story first meets it, and a box
+  for each step, so every step runs to the right. Each step label starts
+  with its number, as in `1. POST /checkout`. Steps that leave one box leave
+  at heights of their own, so no two steps share a line. A thing of the
+  story with no `owner` goes in the lane `no owner`, and the new warning
+  `W0221` names it. `describe` reads lanes back as the steps, the owners and
+  each handoff with its step: `--json` and the MCP `describe` tool add
+  `story.lanes`, and a handoff in a picture of a story has `step`.
+  `show lanes` in a file with no story gives `E0301`, a `show lanes` line
+  with no `of` gives `E0303`, and `draw --to text` gives `E0302`. A link
+  between a group and its part gives no `W0110` when every `show` line picks
+  `sequence` or `lanes`. `suggest` lists `lanes` as drawn. A step keeps its
+  number in the story when a `where` clause drops an earlier step, in lanes
+  and in a sequence. In the library, `lens::LANES`, `lens::no_value`,
+  `Lens::pins_steps` and `model::Step::number` are new.
 - The MCP `draw` tool takes `format` `text`, with `chars` and `width`, and
   returns the same text as `horsegirl draw --to text`. Each picture and the
   result have a `text` field, and `svg` is `null` when `format` is `text`.
@@ -201,6 +217,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A link label in every lens, flow included, now avoids a place where a
+  level line of another link goes on from an end of the label at its height.
+  Some flow labels and paths move.
 - `LabelOffLink` reads the label of a step as on its link when the label
   box, grown by `LABEL_CUT` on each side, meets the link, so a label above
   its arrow or beside its loop is on it. A flow label is still on its link

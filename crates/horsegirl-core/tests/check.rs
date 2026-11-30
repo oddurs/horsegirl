@@ -511,7 +511,7 @@ fn every_lens_is_on_the_language_card() {
         } else {
             ""
         };
-        let source = format!("story s {{\n  A -> B\n}}\nshow {lens}{of}\n");
+        let source = format!("A, B {{ owner: X }}\nstory s {{\n  A -> B\n}}\nshow {lens}{of}\n");
         assert_eq!(codes(&check(&source)), [""; 0], "{lens}");
     }
 }

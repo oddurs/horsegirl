@@ -291,7 +291,7 @@ struct Description {
     /// How many points two links cross at.
     #[schemars(schema_with = "count")]
     crossings: usize,
-    /// The story that a sequence draws. Absent for a flow.
+    /// The story that a sequence or lanes picture draws. Absent for a flow.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     story: Option<StoryRead>,
 }
@@ -305,8 +305,11 @@ struct StoryRead {
     /// The steps that answer an open call. Each gives an activation bar.
     #[schemars(schema_with = "count")]
     replies: usize,
-    /// The names of the things, from the left column to the right.
+    /// The names of the things, from the left column to the right. Empty for lanes.
     columns: Vec<String>,
+    /// The owner of each lane, from top to bottom. Absent for a sequence.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    lanes: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
@@ -322,6 +325,10 @@ struct Handoff {
     to: String,
     from_owner: String,
     to_owner: String,
+    /// The number of the step that hands off. Absent for a flow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(schema_with = "count")]
+    step: Option<usize>,
 }
 
 /// The `structuredContent` of a `suggest` result.

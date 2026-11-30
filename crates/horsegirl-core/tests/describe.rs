@@ -1,7 +1,7 @@
 //! The read-back of a scene: what an agent learns of a picture it cannot see.
 
 use horsegirl_core::describe::{Handoff, describe};
-use horsegirl_core::lens::{self, FLOW, SEQUENCE};
+use horsegirl_core::lens::{self, FLOW, LANES, SEQUENCE};
 use horsegirl_core::model::{Fact, lower};
 use horsegirl_core::overlap::crossings;
 use horsegirl_core::scene::{Point, Rect, Role, Scene, Shape};
@@ -113,6 +113,7 @@ fn the_reference_file_reads_back_its_path_its_busiest_thing_and_its_handoffs() {
         to: "API gateway".to_owned(),
         from_owner: "Apps".to_owned(),
         to_owner: "Platform".to_owned(),
+        step: None,
     };
     assert_eq!(found.handoffs.first(), Some(&first));
     assert_eq!((found.overlaps, found.crossings), (0, 0));
@@ -233,4 +234,80 @@ fn a_flow_reads_back_with_no_story() {
     let read = describe(&draw("A -> B\n"));
     assert_eq!(read.story, None);
     assert!(!read.to_json().contains("story"));
+}
+
+#[test]
+fn lanes_read_back_as_steps_owners_and_handoffs() {
+    let source = CHECKOUT.replace("show flow", "show lanes of checkout");
+    let model = lower(&parse(&source).tree);
+    let scene = lens::draw(
+        &lens::shown(&model, model.shows.first()),
+        &LANES,
+        None,
+        STYLE,
+    );
+    let read = describe(&scene);
+    let text = read.text();
+    let (head, tail) = text.split_once("Drawn size: ").unwrap();
+    assert_eq!(
+        head,
+        "Lanes of checkout: 7 steps across 5 owners. 6 handoffs.\n\
+         Lanes: Apps, Platform, Commerce, Growth, External.\n\
+         Handoffs: 1. Web app -> API gateway (Apps to Platform), 2. API gateway -> Orders (Platform to Commerce), \
+         4. Orders -> Postgres (Commerce to Platform), 5. Payments -> Notify (Commerce to Growth), \
+         6. Notify -> Events (Growth to Platform), 7. Events -> Email provider (Platform to External).\n"
+    );
+    assert!(
+        tail.ends_with(" pixels.\n0 overlaps and 0 crossings."),
+        "{text}"
+    );
+    let json = read.to_json();
+    assert!(
+        json.contains(r#""from_owner":"Apps","to_owner":"Platform","step":1}"#)
+            && json.contains(
+                r#""columns":[],"lanes":["Apps","Platform","Commerce","Growth","External"]}"#
+            ),
+        "{json}"
+    );
+}
+
+#[test]
+fn a_step_to_a_thing_with_no_owner_is_a_handoff_in_lanes() {
+    let source = "A { owner: X }\nstory s {\n  A -> B\n}\nshow lanes of s\n";
+    let model = lower(&parse(source).tree);
+    let scene = lens::draw(
+        &lens::shown(&model, model.shows.first()),
+        &LANES,
+        None,
+        STYLE,
+    );
+    let text = describe(&scene).text();
+    assert!(
+        text.starts_with("Lanes of s: 1 step across 2 owners. 1 handoff.\nLanes: X, no owner.\nHandoffs: 1. A -> B (X to no owner)."),
+        "{text}"
+    );
+}
+
+// The selection dropped step 1, and the handoffs once counted the drawn
+// steps, so the handoff of step 2 read as step 1.
+#[test]
+fn a_selection_keeps_the_number_of_each_step_in_its_story() {
+    let source = "A { owner: X, tier: a }\nB { owner: Y }\nC { owner: Z, tier: a }\n\
+                  D { owner: W, tier: a }\nstory s {\n  A -> B: one\n  C -> D: two\n}\n\
+                  show lanes of s where tier is a\n";
+    let model = lower(&parse(source).tree);
+    let scene = lens::draw(
+        &lens::shown(&model, model.shows.first()),
+        &LANES,
+        None,
+        STYLE,
+    );
+    let read = describe(&scene);
+    let text = read.text();
+    assert!(text.contains("\nHandoffs: 2. C -> D (Z to W).\n"), "{text}");
+    let json = read.to_json();
+    assert!(
+        json.contains(r#""from_owner":"Z","to_owner":"W","step":2}"#),
+        "{json}"
+    );
 }
