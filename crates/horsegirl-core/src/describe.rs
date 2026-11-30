@@ -16,7 +16,8 @@ use crate::scene::{Rect, Role, Scene, number};
 #[derive(Clone, Debug, PartialEq)]
 pub struct Description {
     /// The things that hold nothing, the groups and the links that the
-    /// picture draws.
+    /// picture draws. A thing counts once, though a lanes picture draws a
+    /// box for each step that reaches it.
     pub things: usize,
     pub groups: usize,
     pub links: usize,
@@ -88,6 +89,16 @@ pub fn describe(scene: &Scene) -> Description {
     // A lanes picture puts a thing with no owner in a lane of its own, so a
     // step to it hands off too.
     let lanes = scene.shapes.iter().any(|s| s.role == Role::Lane);
+    let none = crate::lens::no_value_lane(
+        "owner",
+        scene
+            .shapes
+            .iter()
+            .filter(|s| matches!(s.role, Role::Thing | Role::Group))
+            .flat_map(|s| &s.facts)
+            .filter(|fact| fact.key == "owner")
+            .map(|fact| fact.value.as_str()),
+    );
     let owner = |name: &str| {
         let shape = scene
             .shapes
@@ -98,7 +109,7 @@ pub fn describe(scene: &Scene) -> Description {
             .filter(|fact| fact.key == "owner")
             .map(|fact| fact.value.clone())
             .next();
-        stated.or_else(|| lanes.then(|| crate::lens::no_value("owner")))
+        stated.or_else(|| lanes.then(|| none.clone()))
     };
     let handoffs = drawn
         .iter()
@@ -114,7 +125,15 @@ pub fn describe(scene: &Scene) -> Description {
         })
         .collect();
     Description {
-        things: count(Role::Thing),
+        // A lanes picture draws a box for each step, so a thing can have
+        // several boxes. Each thing counts once.
+        things: scene
+            .shapes
+            .iter()
+            .filter(|s| s.role == Role::Thing)
+            .map(|s| &s.of)
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
         groups: count(Role::Group),
         links: count(Role::Link),
         deepest: deepest(&links, &held(scene))

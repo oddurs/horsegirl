@@ -166,7 +166,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "W0221",
-        summary: "A thing in the story of a `show lanes` picture states no `owner`, so the picture puts it in the lane `no owner`. The warning lists each such thing once, at the `show` line. Add the fact in braces, as in `Payments { owner: Commerce }`.",
+        summary: "A thing in the story of a `show lanes` picture states no `owner`, so the picture puts it in the lane `no owner`. The warning lists each such thing once, at the `show` line. Add the fact in braces. The example copies an owner that the file states. When a thing states the owner `no owner`, the lane of the things with no owner is `no owner stated`.",
     },
     Code {
         code: "W0600",
