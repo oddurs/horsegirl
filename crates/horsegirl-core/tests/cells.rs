@@ -75,6 +75,25 @@ const BESIDE: [(&str, &str); 2] = [
     ),
 ];
 
+/// Flows where a label lies along its line, many cells long across a rank
+/// that kept room for the boxes only, and so covered the line of another
+/// link: the labels of a fan on one trunk, and two links each way between
+/// the same boxes.
+const LABELS: [(&str, &str); 3] = [
+    (
+        "a labelled fan",
+        "a -> b, c, d, e: fan out label\nb, c, d, e -> f: back in\na -> f: skip over\n",
+    ),
+    (
+        "two links each way",
+        "A -> B: one\nB -> A: two\nA -> B: three\n",
+    ),
+    (
+        "a link back beside a wide group",
+        "A very long group name indeed { X }\nX -> Y: go\nY -> X: back\n",
+    ),
+];
+
 fn chars(text: &str) -> usize {
     text.chars().count()
 }
@@ -254,9 +273,15 @@ fn faults(picture: &Picture) -> (Grid, Vec<String>) {
                     "the label {text:?} lies before the picture at {p:?}"
                 ));
             }
+            // A cell that the line of the label's own link holds too is on
+            // a part of the line that the two links share.
+            let own = grid.marks(p).contains(&Mark::Line(link));
             for &mark in grid.marks(p) {
                 let fault = match mark {
                     Mark::Head(_) => "an arrow head",
+                    Mark::Line(other) if other != link && other != usize::MAX && own => {
+                        "a line that its own link shares with another link"
+                    }
                     Mark::Line(other) if other != link && other != usize::MAX => {
                         "the line of another link"
                     }
@@ -288,9 +313,9 @@ fn every_position_down_on_cells_is_a_whole_number() {
 }
 
 #[test]
-fn every_group_name_has_room_and_no_label_covers_a_head_or_a_line_down() {
+fn no_box_covers_a_group_name_and_no_label_covers_a_head_or_a_line_down() {
     let mut all = Vec::new();
-    for (name, source) in DIAGRAMS.into_iter().chain(LOOPS) {
+    for (name, source) in DIAGRAMS.into_iter().chain(LOOPS).chain(LABELS) {
         let (_, found) = faults(&picture(source));
         all.extend(found.into_iter().map(|fault| format!("{name}: {fault}")));
     }
@@ -343,4 +368,89 @@ fn the_ranks_run_down_on_cells() {
             }
         }
     }
+}
+
+/// A fixed sequence of numbers, so a failure repeats.
+struct Random(u64);
+
+impl Random {
+    fn below(&mut self, limit: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        usize::try_from(self.0 % limit as u64).expect("the limit is a usize")
+    }
+}
+
+const WORDS: [&str; 8] = [
+    "go",
+    "retry",
+    "fan out",
+    "back in",
+    "skip over",
+    "a long retry label",
+    "ok",
+    "send",
+];
+
+/// A flow of three to eight boxes and up to twelve links, half of them
+/// labelled, and now and then a group around two boxes.
+fn flow(random: &mut Random) -> String {
+    let boxes = 3 + random.below(6);
+    let mut lines = Vec::new();
+    if random.below(4) == 0 {
+        let a = random.below(boxes);
+        lines.push(format!("Group {{ N{a}, N{} }}\n", (a + 1) % boxes));
+    }
+    for _ in 0..boxes + random.below(boxes + 1).min(12 - boxes) {
+        let (a, b) = (random.below(boxes), random.below(boxes));
+        if a == b {
+            continue;
+        }
+        lines.push(if random.below(2) == 0 {
+            format!("N{a} -> N{b}: {}\n", WORDS[random.below(WORDS.len())])
+        } else {
+            format!("N{a} -> N{b}\n")
+        });
+    }
+    lines.concat()
+}
+
+/// The count of the generated flows down on cells where a label lies on a
+/// part of its own line that another link shares, and covers no line that
+/// is not its own. Such a part is the line of a split or of a join, where
+/// the two links leave or reach a box at one port. For example, in case 62 a
+/// label 9 cells long has a line of its own only 6 cells long between the
+/// split and the join. Over 3000 flows, 90 have such a label; 8 rounds of
+/// more room along the rank, with no limit on the width, leave 52. The rest
+/// need a port of their own for a labelled link. Lower the count when a
+/// change removes some.
+const SHARED_STRETCHES: usize = 9;
+
+#[test]
+fn no_label_covers_the_line_of_another_link_in_300_generated_flows_down() {
+    let mut random = Random(0x2545_F491_4F6C_DD1D);
+    let (mut foreign, mut shared) = (Vec::new(), 0);
+    for case in 0..300 {
+        let source = flow(&mut random);
+        let (_, found) = faults(&picture(&source));
+        let lines: Vec<&str> = found
+            .iter()
+            .map(String::as_str)
+            .filter(|fault| fault.contains("the line of another link"))
+            .collect();
+        if !lines.is_empty() {
+            foreign.push(format!("case {case}:\n{source}{}", lines.join("\n")));
+        }
+        shared += usize::from(
+            found
+                .iter()
+                .any(|fault| fault.contains("its own link shares")),
+        );
+    }
+    assert!(foreign.is_empty(), "{}", foreign.join("\n\n"));
+    assert!(
+        shared <= SHARED_STRETCHES,
+        "{shared} flows have a label on a shared part of its own line"
+    );
 }
