@@ -28,7 +28,7 @@ Check that the binary runs:
 
 ```text
 $ horsegirl --version
-horsegirl 0.1.0
+horsegirl 0.2.0
 ```
 
 ## Read the card
