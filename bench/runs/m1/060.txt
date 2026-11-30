@@ -1,0 +1,3 @@
+Profile -> PII vault: store
+Analytics -> Events: read
+-x Analytics -> PII vault: privacy

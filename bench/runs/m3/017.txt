@@ -1,0 +1,3 @@
+Partner -> Webhook endpoint: event
+Webhook endpoint -> Secrets: verify
+Webhook endpoint -> Event bus: publish

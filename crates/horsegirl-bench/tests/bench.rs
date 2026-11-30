@@ -716,3 +716,20 @@ fn a_run_records_no_part_of_its_command() {
     assert_eq!(files, 120);
     fs::remove_dir_all(dir).expect("the scratch directory is removed");
 }
+
+#[test]
+fn each_model_run_scores_as_its_report_and_catches_nine_of_ten() {
+    // The recorded replies score with no network, so each report stays true.
+    let tasks = tasks();
+    let seeds = seeds();
+    for name in ["m1", "m2", "m3"] {
+        let dir = root().join("bench/runs").join(name);
+        let mut model = Recorded { dir: dir.clone() };
+        let scores = run(&tasks, &mut model).expect("the run scores");
+        let cases = read_back(&tasks, &seeds, &mut model).expect("the cases score");
+        let expected = fs::read_to_string(dir.join("report.txt")).expect("a report");
+        assert_eq!(report::render(name, &scores, &cases), expected, "{name}");
+        let caught = cases.iter().filter(|c| c.caught == Some(true)).count();
+        assert!(caught >= 9, "{name} catches {caught} of 10");
+    }
+}

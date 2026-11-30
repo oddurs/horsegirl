@@ -1,0 +1,6 @@
+Ward { Nurse station, Bedside monitor }
+Bedside monitor -> Nurse station: alarm
+Nurse station -> Records: write
+Ward { owner: Nursing }
+Records { owner: IT }
+show seams by owner

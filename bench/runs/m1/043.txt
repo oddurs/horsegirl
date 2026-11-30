@@ -1,0 +1,11 @@
+Edge
+Search
+Profile
+Rust
+Go
+
+Edge -> Search: calls
+Edge -> Profile: calls
+
+Search { language: Rust }
+Profile { language: Go }

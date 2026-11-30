@@ -1,0 +1,7 @@
+# Phone app writes locally, even offline.
+Phone app -> Local database: write
+
+# The sync engine runs only when online.
+Sync engine -> Local database: read
+Sync engine -> Sync API: push
+Sync API -> Cloud database: save

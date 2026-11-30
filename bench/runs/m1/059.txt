@@ -1,0 +1,4 @@
+Orders -> Order topic: publish
+Order topic -> Analytics: read
+Order topic -> Fraud: read?
+Order topic -> Emails: read?

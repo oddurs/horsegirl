@@ -1,0 +1,3 @@
+Thermometer, Barometer, Anemometer -> Logger
+Logger -> SD card: write
+Logger -> Website: summary

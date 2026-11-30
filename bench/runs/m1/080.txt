@@ -1,0 +1,4 @@
+"Web app" -> "API: v2": calls
+"API: v2" -> "Users, Groups": calls
+"Users, Groups" -> Database: write
+"Users, Groups" { kind: service }

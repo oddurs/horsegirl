@@ -1,0 +1,9 @@
+story oauth {
+  User -> App: sign in
+  App -> User: redirect
+  User -> Identity provider: log in
+  Identity provider -> App: code
+  App -> Identity provider: trade code
+}
+
+show sequence of oauth

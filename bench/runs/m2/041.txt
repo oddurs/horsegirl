@@ -1,0 +1,5 @@
+Checkout -> Inventory, Fraud: calls
+Checkout { owner: Shop }
+Inventory { owner: Supply }
+Fraud { owner: Risk }
+show seams by owner

@@ -1,0 +1,7 @@
+Feature store -> Trainer: feed
+Trainer -> Model registry: write
+Serving -> Model registry: load
+Serving -> Feature store: read
+App -> Serving
+-x App -> Trainer
+Serving -> Monitoring: log ?

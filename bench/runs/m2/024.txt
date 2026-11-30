@@ -1,0 +1,5 @@
+Shop -> Event stream: clicks
+Trainer -> Event stream: read
+Trainer -> Model store: write model
+Recommender -> Model store: load
+Shop -> Recommender: ask

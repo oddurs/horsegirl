@@ -1,0 +1,2 @@
+Alerts -> On-call: page
+On-call { contact: "ops@example.com" }

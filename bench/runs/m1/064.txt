@@ -1,0 +1,8 @@
+story deploy {
+  Engineer -> GitHub: merge
+  GitHub -> CI: start
+  CI -> Registry: push
+  Argo -> Registry: pull
+}
+
+show sequence of deploy

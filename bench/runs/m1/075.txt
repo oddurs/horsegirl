@@ -1,0 +1,2 @@
+Gateway -> API: calls
+API { note: "django :8000" }

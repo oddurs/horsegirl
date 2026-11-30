@@ -1,0 +1,3 @@
+Office { Router, Printer, File server }
+Router -> Internet: connects
+Laptops -> Router, Printer, File server: connects

@@ -1,0 +1,2 @@
+no
+Gateway -> Cart (Edge to Shop)

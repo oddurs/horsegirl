@@ -1,0 +1,5 @@
+Web app -> API gateway: sends each order
+API gateway -> Orders: passes the order
+Orders -> Payments: asks to charge the card
+
+show flow

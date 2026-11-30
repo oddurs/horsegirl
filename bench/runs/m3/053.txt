@@ -1,0 +1,3 @@
+Web app, Mobile app -> Gateway
+Web app, Mobile app -x Postgres: never directly
+Gateway -> Postgres

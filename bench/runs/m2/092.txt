@@ -1,0 +1,5 @@
+Web -> Auth
+Mobile -> Auth
+Admin -> Auth
+Auth -> Users
+show rings from Auth

@@ -1,0 +1,3 @@
+Web app, Mobile app, Backend -> Flag service: read flags
+Product manager -> Flag console: change
+Flag console -> Flag service: write

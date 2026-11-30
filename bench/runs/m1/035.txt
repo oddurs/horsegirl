@@ -1,0 +1,5 @@
+Cluster { Ingress, Web pod, Worker pod }
+Queue { outside: Cluster }
+Ingress -> Web pod: route
+Web pod -> Queue: jobs
+Worker pod -> Queue: read

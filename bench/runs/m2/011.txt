@@ -1,0 +1,5 @@
+Client -> Chat server: connect
+Chat server -> Messages: store
+Chat server -> Presence: fan out
+Presence -> Client: deliver
+show flow

@@ -1,0 +1,7 @@
+Frontier -> Fetcher: urls
+Web -> Fetcher: download
+Fetcher -> Parser: pages
+Parser -> Frontier: new urls
+Parser -> Index: text
+
+show flow

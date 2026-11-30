@@ -1,0 +1,2 @@
+no
+handoffs: Gateway -> Search (Edge to People), Gateway -> Cart (Edge to Shop), Gateway -> Profile (Edge to People)

@@ -1,0 +1,3 @@
+Web app -> API
+API -> Database
+Web app -x Database

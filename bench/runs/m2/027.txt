@@ -1,0 +1,4 @@
+Front desk -> Patient record: register
+Nurse -> Patient record: read
+Nurse -> Lab: order tests
+Lab -> Patient record: results

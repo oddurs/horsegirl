@@ -1,0 +1,4 @@
+Waiter -> Kitchen display: ticket
+Grill cook, Salad cook -> Kitchen display: read
+Grill cook, Salad cook -> Pass: plate
+Pass -> Waiter: collect

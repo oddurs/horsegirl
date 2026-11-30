@@ -1,0 +1,3 @@
+Search box -> Search API
+Search API -> Index: query
+Search API -> Ranker: rank

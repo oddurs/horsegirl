@@ -1,0 +1,5 @@
+Storage { Postgres, S3 }
+Postgres { owner: Platform }
+S3 { owner: Infra }
+API -> Postgres: write
+API -> S3: write
