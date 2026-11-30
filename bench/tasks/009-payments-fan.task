@@ -4,3 +4,8 @@ One service, three providers
 with the label `charge`.
 ---
 Payments -> Stripe, Adyen, PayPal: charge
+---
+things: 4
+links: 3
+deepest path: Payments -> Adyen
+busiest: Payments

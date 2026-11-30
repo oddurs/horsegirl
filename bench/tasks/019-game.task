@@ -6,3 +6,7 @@ label `inputs`. The `Game server` sends state back to both, with the label
 ---
 Player 1, Player 2 -> Game server: inputs
 Game server -> Player 1, Player 2: state
+---
+things: 3
+links: 4
+busiest: Game server

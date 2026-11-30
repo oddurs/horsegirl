@@ -4,3 +4,8 @@ One link with evidence
 `src/repo.ts`.
 ---
 Orders -> Postgres: save @ src/repo.ts:17
+---
+things: 2
+links: 1
+deepest path: Orders -> Postgres
+busiest: Orders

@@ -1,0 +1,6 @@
+Compiler { Lexer, Parser, Checker, Code generator }
+Source -> Lexer
+Lexer -> Parser: tokens
+Parser -> Checker: tree
+Checker -> Code generator: tree
+Code generator -> Binary: write

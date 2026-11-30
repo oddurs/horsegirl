@@ -7,3 +7,8 @@ to the `Farm cloud` with the label `upload`, and the `Farm cloud` sends to the
 Soil sensor, Rain gauge -> Field hub
 Field hub -> Farm cloud: upload
 Farm cloud -> Farmer's phone: alert
+---
+things: 5
+links: 4
+deepest path: Rain gauge -> Field hub -> Farm cloud -> Farmer's phone
+busiest: Field hub

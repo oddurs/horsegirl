@@ -7,6 +7,14 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The benchmark scores the read-back. 86 tasks state an intent in the words
+  of `describe`, and the fourth score "Read-back matches the intent" counts
+  the answers whose first picture meets it. Ten seeds in `bench/tasks` are
+  wrong diagrams that check with no error, and the report counts "Seeded
+  wrong diagrams caught" and "Correct diagrams passed" from the read-back
+  alone. A run is labelled with `--name`, records only the scored part of
+  each reply, and never prints its command. `bench/runs/m1`, `bench/runs/m2`
+  and `bench/runs/m3` hold the runs of three models.
 - `show lanes of S` draws the story `S` in lanes: a band for each `owner`,
   from top to bottom in the order that the story first meets it, and a box
   for each step, so every step runs to the right. Each step label starts

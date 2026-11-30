@@ -1,0 +1,7 @@
+story login {
+  Browser -> Auth: password
+  Auth -> Users: check
+  Auth -> Browser: token
+}
+
+show sequence of login

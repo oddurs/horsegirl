@@ -1,0 +1,6 @@
+Frontend
+API
+Database
+
+Frontend -> API: calls
+-x Frontend -> Database: must never call @ docs/rules.md:3

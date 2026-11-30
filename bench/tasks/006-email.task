@@ -7,3 +7,8 @@ Sending an email
 Signup -> Mail queue: welcome
 Mail worker -> Mail queue: take
 Mail worker -> Email provider: send
+---
+things: 4
+links: 3
+deepest path: Mail worker -> Email provider
+busiest: Mail queue

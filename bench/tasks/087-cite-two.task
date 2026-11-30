@@ -5,3 +5,8 @@ The `API` calls `Auth`, as `src/api.rs` line 40 shows. The `API` calls the
 ---
 API -> Auth @ src/api.rs:40
 API -> Cache @ src/cache.rs:9
+---
+things: 3
+links: 2
+deepest path: API -> Auth
+busiest: API

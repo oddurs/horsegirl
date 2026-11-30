@@ -1,0 +1,3 @@
+Cart -> Pricing, Stock: calls
+Pricing -> Stock: calls
+show matrix

@@ -1,0 +1,5 @@
+story coffee {
+Customer -> Till: order
+Till -> Barista: ticket
+Barista -> Customer: cup
+}

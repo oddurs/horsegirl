@@ -7,3 +7,8 @@ the reason `retired`.
 New API -> New billing
 Old API -> Old billing ?
 New API -x Old billing: retired
+---
+things: 4
+links: 2
+deepest path: New API -> New billing
+busiest: New API

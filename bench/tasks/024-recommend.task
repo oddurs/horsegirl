@@ -11,3 +11,8 @@ Trainer -> Event stream: read
 Trainer -> Model store: write model
 Recommender -> Model store: load
 Shop -> Recommender: ask
+---
+things: 5
+links: 5
+deepest path: Shop -> Recommender -> Model store
+busiest: Event stream

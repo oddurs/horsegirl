@@ -1,0 +1,2 @@
+"apply trial -> new current"
+Migrator -> "apply trial -> new current": run

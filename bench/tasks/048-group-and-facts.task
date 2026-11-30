@@ -9,3 +9,10 @@ Storage {
   S3 { owner: Infra }
 }
 API -> Postgres, S3: write
+---
+things: 3
+groups: 1
+links: 2
+deepest path: API -> Postgres
+busiest: API
+handoffs: none

@@ -6,3 +6,8 @@ The `Edge` calls `Search` and `Profile`. `Search` is written in `Rust` and
 Edge -> Search, Profile
 Search { language: Rust }
 Profile { language: Go }
+---
+things: 3
+links: 2
+deepest path: Edge -> Profile
+busiest: Edge

@@ -6,3 +6,8 @@ A traced call path
 main -> serve @ src/main.rs:5
 serve -> route @ src/server.rs:22
 route -> handler @ src/routes.rs:8
+---
+things: 4
+links: 3
+deepest path: main -> serve -> route -> handler
+busiest: route

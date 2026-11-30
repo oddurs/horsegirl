@@ -1,0 +1,5 @@
+Web app -> Orders: calls
+Orders -> Payments: calls
+Web app { owner: Apps }
+Orders { owner: Commerce }
+Payments { owner: Commerce }

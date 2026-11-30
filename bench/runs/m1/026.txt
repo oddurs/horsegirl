@@ -1,0 +1,3 @@
+Voter -> Poll API: vote
+Poll API -> Tally: add
+Results page -> Tally: read

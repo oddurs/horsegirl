@@ -11,3 +11,7 @@ Fetcher -> Web: download
 Fetcher -> Parser: pages
 Parser -> Frontier: new urls
 Parser -> Index: text
+---
+things: 5
+links: 5
+busiest: Fetcher

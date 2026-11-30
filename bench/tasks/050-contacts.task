@@ -6,3 +6,8 @@ Who to call
 Billing -> Ledger
 Billing { oncall: billing-team }
 Ledger { oncall: finance-team }
+---
+things: 2
+links: 1
+deepest path: Billing -> Ledger
+busiest: Billing

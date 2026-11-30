@@ -1,0 +1,4 @@
+Frontend -> BFF
+BFF -> Accounts
+Frontend -> Accounts ?
+Accounts -x Frontend

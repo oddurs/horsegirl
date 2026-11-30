@@ -1,0 +1,9 @@
+Shop { Cart, Checkout }
+Bank { Gateway }
+
+story pay {
+  Cart -> Checkout: hand over
+  Checkout -> Gateway: charge
+}
+
+show sequence of pay

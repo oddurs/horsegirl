@@ -11,3 +11,7 @@ Chat server -> Messages: store
 Chat server -> Presence: fan out
 Presence -> Client: deliver
 show flow
+---
+things: 4
+links: 4
+busiest: Chat server

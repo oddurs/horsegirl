@@ -4,3 +4,8 @@ A template is called `Hello {name}`. The `Mailer` uses `Hello {name}`, with the
 label `render`.
 ---
 Mailer -> "Hello {name}": render
+---
+things: 2
+links: 1
+deepest path: Mailer -> "Hello {name}"
+busiest: "Hello {name}"

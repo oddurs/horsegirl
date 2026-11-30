@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 47 done
+`··········` 0% · 0 of 48 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -63,10 +63,11 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`BUG-230`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-230-the-sequence-reader-reads-a-front-matter-title-and-a-semicolon-as-mermaid-does.md) The sequence reader reads a front-matter title and a semicolon as Mermaid does <sup>bug · p2 · interop</sup>
 - [ ] [`BUG-241`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-241-many-steps-that-leave-one-lanes-box-stay-apart-as-lines.md) Many steps that leave one lanes box stay apart as lines <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-242`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-242-a-step-label-of-a-lanes-corridor-reads-as-part-of-another-step.md) A step label of a lanes corridor reads as part of another step <sup>bug · p2 · layout</sup>
+- [ ] [`0244`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0244-the-read-back-prompt-makes-the-handoffs-line-read-as-one-fact.md) The read-back prompt makes the handoffs line read as one fact <sup>chore · p2 · bench</sup>
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 10 done · due 2027-03-31
+`··········` 0% · 0 of 9 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
@@ -79,7 +80,6 @@ Stories draw as sequences and lanes, the agent reads any picture back as text, M
 - [ ] [`BUG-240`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-240-a-sequence-ignores-at-depth-and-other-keywords-without-a-word-and-mermaid-orders-its-participants-differently.md) A sequence ignores at depth and other keywords without a word, and Mermaid orders its participants differently <sup>bug · p1 · lens</sup>
 - [ ] [`BUG-243`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-243-w0221-wording-the-no-owner-lane-and-the-describe-things-count-are-wrong-for-lanes.md) W0221 wording, the no-owner lane and the describe things count are wrong for lanes <sup>bug · p1 · lens</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
-- [ ] [`0070`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0070-benchmark-the-read-back-across-three-models.md) Benchmark the read-back across three models <sup>feature · p0 · bench</sup>
 
 ## v0.3 — Canter
 

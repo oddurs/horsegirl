@@ -1,0 +1,6 @@
+Scheduler -> Extract job: start
+Extract job -> Sales database: read
+Extract job -> Data lake: write
+Load job -> Data lake: read
+Load job -> Warehouse: write
+Dashboard -> Warehouse: read

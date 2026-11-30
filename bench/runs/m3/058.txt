@@ -1,0 +1,4 @@
+UI -> Domain
+Domain -> Storage
+UI -x Storage
+Storage -x Domain, UI

@@ -1,0 +1,3 @@
+Signup -> Mail queue: welcome
+Mail queue -> Mail worker: take
+Mail worker -> Email provider: send

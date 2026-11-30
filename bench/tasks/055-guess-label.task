@@ -5,3 +5,8 @@ with the label `suggest`, but nobody has confirmed it. Mark it as a guess.
 ---
 Search -> Index
 Search -> Spellcheck: suggest ?
+---
+things: 3
+links: 2
+deepest path: Search -> Index
+busiest: Search

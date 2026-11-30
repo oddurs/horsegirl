@@ -9,3 +9,8 @@ Orders -> Order topic: publish
 Analytics -> Order topic: read
 Fraud -> Order topic: read ?
 Emails -> Order topic: read ?
+---
+things: 5
+links: 4
+deepest path: Analytics -> Order topic
+busiest: Order topic

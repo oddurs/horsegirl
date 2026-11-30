@@ -1,0 +1,4 @@
+Web, Mobile, Admin -> Auth: is called by
+Auth -> Users: calls
+
+show rings from Auth

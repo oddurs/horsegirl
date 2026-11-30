@@ -7,3 +7,8 @@ to the `Printer` with the label `print slip`.
 Member -> Front desk: borrow
 Front desk -> Catalogue: update
 Front desk -> Printer: print slip
+---
+things: 4
+links: 3
+deepest path: Member -> Front desk -> Catalogue
+busiest: Front desk

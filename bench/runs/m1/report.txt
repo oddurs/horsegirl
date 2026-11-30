@@ -1,0 +1,150 @@
+# Benchmark report: m1
+
+100 tasks. 100 have a reply. A task with no reply scores as a failure.
+
+| Score | Tasks |
+| --- | ---: |
+| Valid on the first try | 91 of 100 |
+| Valid after one `fix` | 91 of 100 |
+| Valid after one `fix`, with every expected fact | 82 of 100 |
+| Read-back matches the intent | 71 of 86 |
+
+## The diagnostics that replies hit most often
+
+Counted on the first try. "Left" counts the replies that still have the code after one `fix`.
+
+| Code | Replies | Times | Left | Meaning |
+| --- | ---: | ---: | ---: | --- |
+| `E0006` | 9 | 9 | 9 | A name or a value is missing. At the end of a line, the span is empty. |
+| `W0107` | 3 | 5 | 3 | A thing has no link and no rule, so it stands alone in every picture. A link or a rule that names its group, at any depth, counts as its own. A link from a group to itself or to a part of it does not count, because `W0110` reports it and the picture leaves it out. A group needs no link of its own. |
+| `N0101` | 2 | 4 | 0 | A line is written the way Mermaid writes it: `-->`, quotes that a name does not need, a space before the colon of a label, or a `;` at the end, or a first line `graph` or `flowchart` with an optional direction. The fix writes the canonical form, or removes the header line. |
+| `N0200` | 2 | 2 | 2 | A link or a rule ends in `?` in every statement, so it is a guess. |
+| `W0111` | 1 | 1 | 1 | A bare name ends the line and ends in `?` with no space, as in `A -> Archive?`. Only a `?` on its own marks a guess, so the line states a firm link to a thing named `Archive?`. The fix adds the space and makes the link a guess. It is only suggested, because it changes the meaning of the line, so `fix` leaves the line as it is. A name that must end in `?` is written in double quotes, as in `"Archive?"`. When the file writes the same name with its `?` where the `?` cannot be a guess, as in `Archive? -> Store` or `"Archive?"`, the name is a name and there is no warning. |
+
+## Each task
+
+"Facts" counts the facts of the checker that the file states after one `fix`. "Read-back" gives the first intent line that the first picture breaks.
+
+| Task | Title | First try | After `fix` | Facts | Diagnostics on the first try | First missing fact | Read-back |
+| --- | --- | --- | --- | ---: | --- | --- | --- |
+| 001 | A web shop's checkout | valid | valid | 8/8 |  |  | matches |
+| 002 | Signing in | valid | valid | 6/6 |  |  | matches |
+| 003 | A static blog | valid | valid | 9/9 |  |  | matches |
+| 004 | Two apps and one cache | valid | valid | 5/5 |  |  | matches |
+| 005 | Logs from three services | valid | valid | 9/9 |  |  | matches |
+| 006 | Sending an email | valid | valid | 6/7 |  | `Mail worker -> Mail queue: take` | `deepest path: Mail worker -> Email provider` |
+| 007 | A search box | valid | valid | 7/7 |  |  | matches |
+| 008 | Sensors on a farm | valid | valid | 9/9 |  |  | matches |
+| 009 | One service, three providers | valid | valid | 7/7 |  |  | matches |
+| 010 | A build pipeline | valid | valid | 11/11 |  |  | matches |
+| 011 | A chat app | valid | valid | 9/9 |  |  | matches |
+| 012 | A weather station | valid | valid | 11/11 |  |  | matches |
+| 013 | Resolving a name | valid | valid | 12/12 |  |  | matches |
+| 014 | Uploading a video | valid | valid | 10/10 |  |  | matches |
+| 015 | A library loan | valid | valid | 7/7 |  |  | matches |
+| 016 | A restaurant kitchen | valid | valid | 10/11 |  | `Waiter -> Pass: collect` | `deepest path: Grill cook -> Kitchen display` |
+| 017 | Receiving a webhook | valid | valid | 7/7 |  |  | matches |
+| 018 | Offline sync | valid | valid | 9/9 |  |  | matches |
+| 019 | A multiplayer game | valid | valid | 7/7 |  |  | matches |
+| 020 | A nightly data load | valid | valid | 13/13 |  |  | matches |
+| 021 | Printing a document | valid | valid | 6/6 |  |  | matches |
+| 022 | Booking a ride | valid | valid | 9/9 |  |  | matches |
+| 023 | Feature flags | valid | valid | 11/11 |  |  | matches |
+| 024 | Recommendations | valid | valid | 9/10 |  | `Recommender -> Model store: load` | `deepest path: Shop -> Recommender -> Model store` |
+| 025 | Backups | valid | valid | 7/7 |  |  | matches |
+| 026 | An online poll | valid | valid | 7/7 |  |  | matches |
+| 027 | A hospital admission | valid | valid | 8/8 |  |  | matches |
+| 028 | A web crawler | valid | valid | 9/10 |  | `Fetcher -> Web: download` | matches |
+| 029 | Monitoring | valid | valid | 13/13 |  |  | matches |
+| 030 | Services in a group | valid | valid | 8/8 |  |  | matches |
+| 031 | A private network | valid | valid | 8/8 |  |  | matches |
+| 032 | Two regions | valid | valid | 14/14 |  |  | matches |
+| 033 | Frontend and backend | valid | valid | 13/13 |  |  | matches |
+| 034 | A group inside a group | valid | valid | 11/11 |  |  | matches |
+| 035 | A cluster | valid | valid | 11/11 |  |  | matches |
+| 036 | A smart home | valid | valid | 12/12 |  |  | matches |
+| 037 | Four services | valid | valid | 14/14 |  |  | matches |
+| 038 | Office network | valid | valid | 13/13 |  |  | matches |
+| 039 | A compiler | valid | valid | 16/16 |  |  | matches |
+| 040 | Who owns what | valid | valid | 8/8 |  |  | matches |
+| 041 | Seams between teams | valid | valid | 9/9 |  |  |  |
+| 042 | Service tiers | valid | valid | 7/7 |  |  | matches |
+| 043 | Languages of services | valid | valid | 7/7 | W0107 |  | `things: 3` |
+| 044 | A group with an owner | valid | valid | 7/7 |  |  | matches |
+| 045 | Versions | valid | valid | 5/5 |  |  | matches |
+| 046 | Where things run | valid | valid | 8/8 |  |  | matches |
+| 047 | Five services and three teams | valid | valid | 14/14 |  |  | matches |
+| 048 | Parts with facts | valid | valid | 10/10 |  |  | matches |
+| 049 | What may fail | valid | valid | 7/7 |  |  | matches |
+| 050 | Who to call | valid | valid | 5/5 |  |  | matches |
+| 051 | No direct database access | invalid | invalid | 5/6 | E0006 | `Web app -x Database` | no picture |
+| 052 | A rule with a reason | invalid | invalid | 3/4 | E0006 | `Payments -x Orders: no cycles` | no picture |
+| 053 | Two apps, one rule | invalid | invalid | 7/9 | E0006 | `Web app -x Postgres: never directly` | no picture |
+| 054 | One link is a guess | valid | valid | 3/5 | W0111 | `thing Archive` | `deepest path: Scheduler -> Report job -> Archive` |
+| 055 | A guessed link with a label | valid | valid | 4/5 |  | `Search -> Spellcheck: suggest ?` | matches |
+| 056 | A guess and a rule | invalid | invalid | 5/7 | E0006 | `Frontend -> Accounts ?` | no picture |
+| 057 | Legacy calls | valid | valid | 7/7 | N0200 |  | matches |
+| 058 | Layered architecture | valid | valid | 8/8 |  |  | matches |
+| 059 | Who reads the topic? | valid | valid | 6/9 |  | `Analytics -> Order topic: read` | `deepest path: Analytics -> Order topic` |
+| 060 | Personal data rules | invalid | invalid | 6/7 | E0006 | `Analytics -x PII vault: privacy` | no picture |
+| 061 | The checkout story | valid | valid | 9/9 |  |  |  |
+| 062 | The login story | valid | valid | 8/8 |  |  |  |
+| 063 | A refund in lanes | valid | valid | 10/10 | W0107 |  |  |
+| 064 | A deploy | valid | valid | 11/11 |  |  |  |
+| 065 | A story and a flow | valid | valid | 10/10 |  |  |  |
+| 066 | Placing an order at a cafe | valid | valid | 7/7 |  |  | matches |
+| 067 | Two stories | valid | valid | 7/7 |  |  | matches |
+| 068 | OAuth | valid | valid | 10/10 |  |  |  |
+| 069 | An incident | valid | valid | 10/10 |  |  |  |
+| 070 | A story with a guess | valid | valid | 6/8 |  | `Sync API -> Tablet: notify ?` | matches |
+| 071 | A story across groups | valid | valid | 12/12 |  |  |  |
+| 072 | A story and a rule | invalid | invalid | 6/7 | E0006 | `Client -x Bucket` | no picture |
+| 073 | A name with a colon | valid | valid | 3/3 |  |  | matches |
+| 074 | A name with a comma | valid | valid | 3/3 |  |  | matches |
+| 075 | A port in a fact | valid | valid | 4/4 |  |  | matches |
+| 076 | A list in a fact | valid | valid | 4/4 |  |  | matches |
+| 077 | An arrow in a name | valid | valid | 3/3 |  |  | matches |
+| 078 | An at sign in a name | valid | valid | 3/3 |  |  | matches |
+| 079 | Braces in a name | valid | valid | 3/3 |  |  | matches |
+| 080 | Some names need quotes | valid | valid | 7/7 | N0101 |  | matches |
+| 081 | A time in a fact | valid | valid | 4/4 |  |  | matches |
+| 082 | A group whose name has a colon | valid | valid | 6/6 |  |  | matches |
+| 083 | No quotes needed | valid | valid | 5/5 |  |  | matches |
+| 084 | A URL in a fact | valid | valid | 4/4 |  |  | matches |
+| 085 | An email in a fact | valid | valid | 4/4 |  |  | matches |
+| 086 | One link with evidence | valid | valid | 3/3 |  |  | matches |
+| 087 | Two links with evidence | valid | valid | 5/5 |  |  | matches |
+| 088 | Evidence and a guess | valid | valid | 5/5 | N0200 |  | matches |
+| 089 | A cited rule | invalid | invalid | 4/5 | W0107 E0006 | `Frontend -x Database` | no picture |
+| 090 | A traced call path | valid | valid | 7/7 |  |  | matches |
+| 091 | A matrix | valid | valid | 7/7 |  |  |  |
+| 092 | Rings around a thing | valid | valid | 10/10 |  |  |  |
+| 093 | Two lenses | valid | valid | 7/7 |  |  |  |
+| 094 | A whole shop | valid | valid | 23/23 |  |  | matches |
+| 095 | A data platform | valid | valid | 19/20 |  | `Spark -> Cache: write ?` | matches |
+| 096 | A bank transfer | valid | valid | 15/15 |  |  |  |
+| 097 | Quotes and owners | valid | valid | 8/8 | N0101 |  | matches |
+| 098 | A game backend | invalid | invalid | 10/12 | E0006 | `Player -x Stats` | no picture |
+| 099 | Hospital teams | valid | valid | 11/11 |  |  |  |
+| 100 | A model in production | invalid | invalid | 9/13 | E0006 | `Serving -> Model registry: load` | no picture |
+
+## The read-back
+
+A seed is a wrong diagram that checks with no error. The model reads the intent of its task and the read-back of the seed, and must reply `no` and one intent line that the picture breaks. The control is the checker of the same task, and the model must reply `yes`.
+
+Seeded wrong diagrams caught: 9 of 10
+
+Correct diagrams passed: 10 of 10
+
+| Task | Title | Lines the seed breaks | Seed | Control |
+| --- | --- | --- | --- | --- |
+| 001 | A web shop's checkout | `things: 4`, `links: 3`, `deepest path: Web app -> API gateway -> Orders -> Payments` | caught | passed |
+| 005 | Logs from three services | `things: 5`, `links: 4` | caught | passed |
+| 008 | Sensors on a farm | `deepest path: Rain gauge -> Field hub -> Farm cloud -> Farmer's phone`, `busiest: Field hub` | caught | passed |
+| 010 | A build pipeline | `deepest path: Developer -> GitHub -> CI -> Registry` | caught | passed |
+| 020 | A nightly data load | `deepest path: Scheduler -> Extract job -> Data lake` | caught | passed |
+| 030 | Services in a group | `groups: 1` | caught | passed |
+| 040 | Who owns what | `handoffs: Web app -> Orders (Apps to Commerce)` | caught | passed |
+| 047 | Five services and three teams | `handoffs: Gateway -> Search (Edge to People), Gateway -> Cart (Edge to Shop), Gateway -> Profile (Edge to People)` | missed | passed |
+| 094 | A whole shop | `deepest path: Mobile app -> API gateway -> Orders -> Payments -> Notify`, `busiest: API gateway`, `handoffs: Payments -> Notify (Commerce to Growth)` | caught | passed |
+| 100 | A model in production | `things: 6`, `links: 6` | caught | passed |

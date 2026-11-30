@@ -1,0 +1,9 @@
+story signup {
+Browser -> Accounts: post
+Accounts -> Mailer: welcome mail
+}
+
+story reset {
+Browser -> Accounts: reset
+Accounts -> Mailer: reset link
+}

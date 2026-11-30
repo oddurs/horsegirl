@@ -1,0 +1,5 @@
+Living room { Lamp, Speaker }
+Hallway { Motion sensor }
+Motion sensor -> Home hub: motion
+Home hub -> Lamp: turn on
+Home hub -> Speaker: announce

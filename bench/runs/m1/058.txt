@@ -1,0 +1,8 @@
+# Rule 1: UI calls Domain.
+# Rule 2: Domain calls Storage.
+# Rule 3: UI must not call Storage. Storage must not call Domain or UI.
+UI -> Domain: calls
+Domain -> Storage: calls
+UI -x Storage
+Storage -x Domain
+Storage -x UI

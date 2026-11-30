@@ -5,3 +5,8 @@ value `install, list`.
 ---
 Installer -> Registry
 Installer { note: "install, list" }
+---
+things: 2
+links: 1
+deepest path: Installer -> Registry
+busiest: Installer

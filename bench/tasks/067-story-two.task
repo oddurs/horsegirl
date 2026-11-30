@@ -13,3 +13,8 @@ story reset {
   Browser -> Accounts: reset
   Accounts -> Mailer: reset link
 }
+---
+things: 3
+links: 2
+deepest path: Browser -> Accounts -> Mailer
+busiest: Accounts

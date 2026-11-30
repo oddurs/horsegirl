@@ -7,3 +7,8 @@ with the label `read`.
 Voter -> Poll API: vote
 Poll API -> Tally: add
 Results page -> Tally: read
+---
+things: 4
+links: 3
+deepest path: Voter -> Poll API -> Tally
+busiest: Poll API

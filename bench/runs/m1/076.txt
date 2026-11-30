@@ -1,0 +1,2 @@
+Installer -> Registry: calls
+Installer { note: "install, list" }

@@ -1,0 +1,4 @@
+Checkout -> Payments: calls
+Checkout -> Reviews: calls
+Payments { critical: yes }
+Reviews { critical: no }

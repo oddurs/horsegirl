@@ -9,3 +9,8 @@ story coffee {
   Till -> Barista: ticket
   Barista -> Customer: cup
 }
+---
+things: 3
+links: 3
+deepest path: Customer -> Till -> Barista
+busiest: Barista

@@ -1,0 +1,3 @@
+Private network { App server, Database }
+Load balancer -> App server: traffic
+App server -> Database: query

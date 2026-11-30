@@ -7,3 +7,8 @@ Web app -> API gateway
 API gateway -> Orders
 Orders -> Payments
 show flow
+---
+things: 4
+links: 3
+deepest path: Web app -> API gateway -> Orders -> Payments
+busiest: API gateway

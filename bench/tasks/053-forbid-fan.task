@@ -7,3 +7,8 @@ The `Web app` and the `Mobile app` both call the `Gateway`. Neither may call
 Web app, Mobile app -> Gateway
 Gateway -> Postgres
 Web app, Mobile app -x Postgres: never directly
+---
+things: 4
+links: 3
+deepest path: Mobile app -> Gateway -> Postgres
+busiest: Gateway

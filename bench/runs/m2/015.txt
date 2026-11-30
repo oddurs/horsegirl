@@ -1,0 +1,3 @@
+Member -> Front desk: borrow
+Front desk -> Catalogue: update
+Front desk -> Printer: print slip

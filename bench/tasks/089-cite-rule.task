@@ -5,3 +5,8 @@ and the rule is written down at line 3 of `docs/rules.md`.
 ---
 Frontend -> API
 Frontend -x Database @ docs/rules.md:3
+---
+things: 3
+links: 1
+deepest path: Frontend -> API
+busiest: API

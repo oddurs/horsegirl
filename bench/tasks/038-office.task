@@ -7,3 +7,9 @@ The `Office` holds the `Router`, the `Printer` and the `File server`. The
 Office { Router, Printer, File server }
 Router -> Internet
 Laptops -> Router, Printer, File server
+---
+things: 5
+groups: 1
+links: 4
+deepest path: Laptops -> Router -> Internet
+busiest: Laptops

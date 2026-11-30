@@ -1,0 +1,11 @@
+App -> API
+API -> Cache, Database
+
+story read {
+  App -> API: ask
+  API -> Cache: miss
+  API -> Database: read
+}
+
+show flow
+show sequence of read

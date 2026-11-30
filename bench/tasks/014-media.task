@@ -11,3 +11,7 @@ Storage -> Transcoder: new file
 Transcoder -> Storage: renditions
 Player -> CDN: stream
 CDN -> Storage: pull
+---
+things: 5
+links: 5
+busiest: Storage

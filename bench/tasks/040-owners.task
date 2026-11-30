@@ -8,3 +8,7 @@ Web app -> Orders
 Orders -> Payments
 Orders, Payments { owner: Commerce }
 Web app { owner: Apps }
+---
+deepest path: Web app -> Orders -> Payments
+busiest: Orders
+handoffs: Web app -> Orders (Apps to Commerce)

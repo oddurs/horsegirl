@@ -1,0 +1,10 @@
+# Recursive DNS lookup: the Resolver follows each referral to the next server.
+story Lookup {
+  Laptop -> Resolver: ask
+  Resolver -> Root server: ask
+  Root server -> Resolver: referral
+  Resolver -> TLD server: ask
+  TLD server -> Resolver: referral
+  Resolver -> Authoritative server: ask
+  Authoritative server -> Resolver: referral
+}

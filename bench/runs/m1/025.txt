@@ -1,0 +1,7 @@
+Backup agent { schedule: nightly }
+Database
+Object storage
+Restore tool
+Backup agent -> Database: copy
+Backup agent -> Object storage: write
+Restore tool -> Object storage: read

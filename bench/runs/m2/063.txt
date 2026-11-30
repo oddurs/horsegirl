@@ -1,0 +1,12 @@
+Support { kind: team }
+Finance { kind: team }
+Agent { owner: Support }
+Refund tool { owner: Finance }
+Bank { owner: Finance }
+
+story refund {
+  Agent -> Refund tool: open refund
+  Refund tool -> Bank: send money
+}
+
+show lanes of refund

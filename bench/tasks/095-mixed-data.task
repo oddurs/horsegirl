@@ -16,3 +16,10 @@ Spark -> Warehouse: write
 Query API -> Warehouse, Cache: read
 Spark -> Cache: write ?
 Spark, Warehouse { owner: Data }
+---
+things: 6
+groups: 2
+links: 6
+deepest path: Collector -> Kafka
+busiest: Spark
+handoffs: none

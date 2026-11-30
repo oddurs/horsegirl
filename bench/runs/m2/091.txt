@@ -1,0 +1,3 @@
+Cart -> Pricing, Stock
+Pricing -> Stock
+show matrix

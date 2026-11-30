@@ -1,0 +1,7 @@
+Gateway -> Search, Cart, Profile: calls
+Cart -> Pricing: calls
+Gateway { owner: Edge }
+Search { owner: People }
+Cart { owner: Shop }
+Pricing { owner: Shop }
+Profile { owner: People }

@@ -4,3 +4,8 @@ A migration is called `apply trial -> new current`. The `Migrator` calls it,
 with the label `run`.
 ---
 Migrator -> "apply trial -> new current": run
+---
+things: 2
+links: 1
+deepest path: Migrator -> "apply trial -> new current"
+busiest: Migrator

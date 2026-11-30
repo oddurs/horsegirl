@@ -1,0 +1,7 @@
+story upload {
+  Client -> Upload API: file
+  Upload API -> Bucket: store
+}
+
+# The Client must never write to the Bucket directly.
+Client -x-> Bucket

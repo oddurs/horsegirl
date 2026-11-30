@@ -1,0 +1,4 @@
+Author -> Git repo: writes posts
+Build job -> Git repo: reads
+Build job -> CDN: publishes pages
+Reader -> CDN: reads pages

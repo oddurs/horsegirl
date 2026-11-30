@@ -7,3 +7,8 @@ and writes the copy to `Object storage`, with the label `write`. A
 Backup agent -> Database: copy
 Backup agent -> Object storage: write
 Restore tool -> Object storage: read
+---
+things: 4
+links: 3
+deepest path: Backup agent -> Database
+busiest: Backup agent

@@ -7,3 +7,9 @@ The `Load balancer` is outside. `App server` and `Database` are inside the
 Private network { App server, Database }
 Load balancer -> App server: traffic
 App server -> Database: query
+---
+things: 3
+groups: 1
+links: 2
+deepest path: Load balancer -> App server -> Database
+busiest: App server

@@ -7,3 +7,8 @@ The `Partner` posts to the `Webhook endpoint`, with the label `event`. The
 Partner -> Webhook endpoint: event
 Webhook endpoint -> Secrets: verify
 Webhook endpoint -> Event bus: publish
+---
+things: 4
+links: 3
+deepest path: Partner -> Webhook endpoint -> Event bus
+busiest: Webhook endpoint

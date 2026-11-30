@@ -10,3 +10,8 @@ EU API -> EU database
 US API -> US database
 EU database -> US database: replicate
 US database -> EU database: replicate
+---
+things: 4
+groups: 2
+links: 4
+busiest: EU database

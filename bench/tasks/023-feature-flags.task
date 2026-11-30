@@ -8,3 +8,8 @@ The `Web app`, the `Mobile app` and the `Backend` each read from the
 Web app, Mobile app, Backend -> Flag service: read flags
 Product manager -> Flag console: change
 Flag console -> Flag service: write
+---
+things: 6
+links: 5
+deepest path: Product manager -> Flag console -> Flag service
+busiest: Flag service

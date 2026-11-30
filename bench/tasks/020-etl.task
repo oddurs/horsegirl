@@ -12,3 +12,8 @@ Extract job -> Data lake: write
 Load job -> Data lake: read
 Load job -> Warehouse: write
 Dashboard -> Warehouse: read
+---
+things: 7
+links: 6
+deepest path: Scheduler -> Extract job -> Data lake
+busiest: Extract job

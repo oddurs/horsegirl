@@ -1,0 +1,5 @@
+"Edge: CDN" -> Web app: serve
+Web app -> "API, v1"
+"Edge: CDN" { owner: Platform }
+Web app { owner: Apps }
+"API, v1" { owner: Apps }

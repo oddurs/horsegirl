@@ -1,0 +1,5 @@
+Services { Users, Orders, Stock, Billing }
+Gateway -> Users: calls
+Gateway -> Orders: calls
+Orders -> Stock: calls
+Orders -> Billing: calls

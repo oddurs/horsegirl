@@ -1,0 +1,3 @@
+Web app -> API: calls
+API -> Database: calls
+Web app -x-> Database: must never call directly

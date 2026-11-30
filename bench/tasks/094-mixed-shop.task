@@ -18,3 +18,10 @@ Payments -> Notify
 Orders -> Postgres: save
 Web app, Mobile app -x Postgres: never directly
 show flow
+---
+things: 7
+groups: 1
+links: 6
+deepest path: Mobile app -> API gateway -> Orders -> Payments -> Notify
+busiest: API gateway
+handoffs: Payments -> Notify (Commerce to Growth)

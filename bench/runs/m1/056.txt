@@ -1,0 +1,4 @@
+Frontend -> BFF: calls
+BFF -> Accounts: calls
+Frontend -> Accounts: calls directly?
+-x Accounts -> Frontend: must never call
