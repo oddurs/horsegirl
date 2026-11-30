@@ -430,9 +430,9 @@ fn fans(
         let last = real(links.len() - 1);
         // A link whose next item is level with the box keeps the middle, so
         // that its line stays straight, when the box has room for the links
-        // on its far side. `layout::fan_room` grows the box to hold the fan
-        // spread evenly round its middle, never closer than `unit`: nearer
-        // heights put the label of one link on the lines of the others.
+        // on its far side. `layout::fan_room` grows the box of a lane to hold
+        // every link on one side of the middle, never closer than `unit`:
+        // nearer heights put the label of one link on the lines of the others.
         let level = links
             .iter()
             .position(|&link| (onward(link) - centres[item]).abs() < net.spacing.close)
@@ -877,8 +877,10 @@ struct Along {
 /// under it, or on a level line to its left or right. A place across no
 /// border comes first, then a place outside every other group, then a place
 /// that no line crosses, then a place that keeps the corridor as wide as it
-/// is, and then the nearer place. A place on a level line right of every
-/// placed label always covers none, so a place is always found. Some steps
+/// is, and then the nearer place. Of the places that no line crosses, one
+/// from whose ends no line of another step goes on comes first. A place on a
+/// level line right of every placed label always covers none, so a place is
+/// always found. Some steps
 /// have no place that no line crosses: a line of another step can run close
 /// beside the whole path. The label then takes the place that the fewest
 /// lines cross. The second value is the count of the lines that cross the
@@ -915,13 +917,15 @@ fn place_label(
     } else {
         0.0
     };
+    // A line that goes on from an end of the label is in reach too.
     let reach = Obstacles::reach(size, spacing);
+    let across = reach.0.max(size.width / 2.0 + spacing.close);
     let others: Vec<Line> = others
         .iter()
         .copied()
         .filter(|line| {
             own.iter()
-                .any(|part| line.near(part, (reach.0, reach.1 + aside)))
+                .any(|part| line.near(part, (across, reach.1 + aside)))
         })
         .collect();
     let (apart, along) = split(&others, &own);
@@ -935,7 +939,7 @@ fn place_label(
         let across = within(&bands.borders, at) || within(&bands.cut, at);
         (across, within(&bands.others, at))
     };
-    if obstacles.clear(&first) && in_bands(&first) == (false, false) {
+    if obstacles.clear(&first) && in_bands(&first) == (false, false) && !obstacles.goes_on(&first) {
         let cost = obstacles.cost(&first, 1);
         if cost == (0, 0) {
             return (first, cost);
@@ -996,16 +1000,17 @@ fn place_label(
         .map(|at| {
             let grows = 2.0 * (at.x.abs() + size.width / 2.0 + spacing.label_pad) - gap;
             let far = (at.x - first.x).abs() + (at.y - first.y).abs();
-            (at, (in_bands(&at), obstacles.on(&at), grows.max(0.0), far))
+            let on = (obstacles.on(&at), obstacles.goes_on(&at));
+            (at, (in_bands(&at), on, grows.max(0.0), far))
         })
         .collect();
     choose(ranked, &obstacles)
 }
 
 /// The bands that a spot is in, whether it is on a line that another link
-/// shares, how much it widens the corridor and how far it is
-/// from the first choice.
-type Rank = ((bool, bool), bool, f64, f64);
+/// shares and whether a line of another link goes on from an end of it, how
+/// much it widens the corridor and how far it is from the first choice.
+type Rank = ((bool, bool), (bool, bool), f64, f64);
 
 /// The best of `spots`: the clear spot of the least [`Rank`] whose bands no
 /// line crosses, or else the one of those bands that the fewest lines cross.
@@ -1140,6 +1145,22 @@ impl<'a> Obstacles<'a> {
             0
         };
         (across, along)
+    }
+
+    /// A level line of another step goes on from an end of a label at `at`,
+    /// at its height. The picture then reads as one step with this label, so
+    /// such a place ranks after every place that no line goes on from, as a
+    /// place on a shared line does. The test is not counted as work: it reads
+    /// only the level lines at the height of the label.
+    fn goes_on(&self, at: &Point) -> bool {
+        let (half_width, half_height) = (self.size.width / 2.0, self.size.height / 2.0);
+        let (left, right) = (at.x - half_width, at.x + half_width);
+        let close = self.spacing.close;
+        near(&self.level, at.y, half_height).any(|line| {
+            let past_left = line.low <= left && left - close <= line.high;
+            let past_right = line.low <= right + close && right <= line.high;
+            (line.at - at.y).abs() < half_height && (past_left || past_right)
+        })
     }
 
     /// A label at `at` is near a part that lies on its path. The union has

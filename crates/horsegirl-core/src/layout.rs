@@ -802,6 +802,12 @@ fn label(graph: &Graph, link: usize) -> Option<Size> {
 /// space a label keeps from a line, and at least [`Spacing::bend_gap`].
 /// A box of the usual height has room for few such heights, and nearer
 /// heights put the label of one link on the lines of the others.
+///
+/// The box holds the fan with its level link at the middle and every other
+/// link on one side, because the routes, not this function, find which link
+/// is level. A box with less room moves the level link off the middle: its
+/// line then bends back to the middle height, along the line of the label
+/// of another link.
 fn fan_room(graph: &Graph, links: &[(usize, usize)], spacing: &Spacing, items: &mut [Item]) {
     let mut fans = vec![(0_usize, spacing.bend_gap); items.len()];
     for (link, &(from, _)) in links.iter().enumerate() {
@@ -813,7 +819,7 @@ fn fan_room(graph: &Graph, links: &[(usize, usize)], spacing: &Spacing, items: &
     }
     for (item, &(count, step)) in items.iter_mut().zip(&fans) {
         if count > 1 {
-            let need = 2.0 * spacing.close + real(count - 1) * step;
+            let need = 2.0 * (spacing.close + real(count - 1) * step);
             item.height = item.height.max(need);
         }
     }

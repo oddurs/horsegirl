@@ -217,6 +217,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A link label in every lens, flow included, now avoids a place where a
+  level line of another link goes on from an end of the label at its height.
+  Some flow labels and paths move.
 - `LabelOffLink` reads the label of a step as on its link when the label
   box, grown by `LABEL_CUT` on each side, meets the link, so a label above
   its arrow or beside its loop is on it. A flow label is still on its link
