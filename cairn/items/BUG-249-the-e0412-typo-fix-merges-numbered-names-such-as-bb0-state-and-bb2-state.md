@@ -3,12 +3,12 @@ id: 249
 uid: 141631c3-7be1-46a2-90b5-a485063cf7c0
 title: The E0412 typo fix merges numbered names such as BB0_state and BB2_state
 type: bug
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-30
 created: 2026-11-30
 updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p1
 risk: low
 surface: diagnostics
