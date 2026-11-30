@@ -3,12 +3,12 @@ id: 247
 uid: 677099b8-88b2-4450-91f0-08bc35a46b46
 title: The linear-time lowering test holds under a loaded machine
 type: bug
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-30
 created: 2026-11-30
 updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p2
 risk: low
 surface: none
