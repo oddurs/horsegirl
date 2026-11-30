@@ -3,12 +3,12 @@ id: 228
 uid: ebdbc357-81a5-4a4a-a450-29e0ca9b9404
 title: The N0101 fix for a dashed or piped Mermaid label changes the model
 type: bug
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-30
 created: 2026-11-29
 updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p1
 risk: low
 surface: diagnostics
