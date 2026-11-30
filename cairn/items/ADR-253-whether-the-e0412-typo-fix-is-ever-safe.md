@@ -32,3 +32,7 @@ A benchmark run shows that agents leave E0412 unfixed often when its fix is only
 ## Acceptance criteria
 
 - [ ] The choice, its evidence and its consequences are recorded, with a benchmark run of both options.
+
+## 2026-11-30
+
+Evidence from the review of #179 (BUG-249): these pairs still get E0412 with a safe fix that merges two different things: "Phase II" and "Phase III", PhaseI and PhaseII, ServiceA and ServiceB, Room٣A and Room٣B, and Han numerals such as 步骤一 and 步骤二 (category Lo, so char::is_numeric is false). Each is a letter series that the final-word rule misses when the series has no space. A fifth exception would be needed for these alone.
