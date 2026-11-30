@@ -3,12 +3,12 @@ id: 232
 uid: b9a0f718-9b55-43c8-81cd-dbc70e8b1b7b
 title: Down on cells, no label covers the line of another link
 type: bug
-status: doing
+status: done
 milestone: v0.2
 assignee: Oddur Sigurdsson
-claimed: 2026-11-30
 created: 2026-11-29
 updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p2
 risk: low
 surface: none
