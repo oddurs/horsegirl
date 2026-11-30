@@ -63,3 +63,18 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* A drawn example sits on the paper colour of the picture, as in the gallery. */
+.docs .picture {
+  margin: var(--s2) 0;
+  padding: var(--s2);
+  background: var(--d-paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  overflow-x: auto;
+}
+.docs .picture svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
