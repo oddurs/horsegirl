@@ -39,9 +39,9 @@ Down, keep room along the rank for each label: let the place phase spread the it
 
 ## Acceptance criteria
 
-- [ ] The three inputs above are in the fixtures of `no_box_covers_a_group_name_and_no_label_covers_a_head_or_a_line_down` in `crates/horsegirl-core/tests/cells.rs`, and the test passes.
-- [ ] A test over at least 300 generated flows down on cells finds no label on the line of another link, or states the count it allows and why.
-- [ ] `crates/horsegirl-core/tests/layout.positions` does not change.
+- [x] The three inputs above are in the fixtures of `no_box_covers_a_group_name_and_no_label_covers_a_head_or_a_line_down` in `crates/horsegirl-core/tests/cells.rs`, and the test passes.
+- [x] A test over at least 300 generated flows down on cells finds no label on the line of another link, or states the count it allows and why.
+- [x] `crates/horsegirl-core/tests/layout.positions` does not change.
 
 ## 2026-11-29
 
@@ -66,3 +66,7 @@ no_label_covers_the_line_of_another_link_in_300_generated_flows_down: 300 flows 
 ## 2026-11-30
 
 git diff main -- crates/horsegirl-core/tests/layout.positions is empty; no layout source changed.
+
+## 2026-11-30
+
+2026-11-30 on the rebased branch: scripts/task check exited 0 (775 tests run, 775 passed, 1 skipped). no_box_covers_a_group_name_and_no_label_covers_a_head_or_a_line_down passed with the three inputs in its fixtures. no_label_covers_the_line_of_another_link_in_300_generated_flows_down passed: it allows 0 labels on the line of another link, and at most SHARED_STRETCHES = 9 flows with a label on a shared part of its own line, the case BUG-248 holds. git diff origin/main -- crates/horsegirl-core/tests/layout.positions prints nothing.

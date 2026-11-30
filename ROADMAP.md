@@ -67,20 +67,19 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 6 done · due 2027-03-31
+`··········` 0% · 0 of 5 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
 - [ ] [`BUG-246`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-246-a-safe-fix-for-an-error-on-a-mermaid-label-line-leaves-the-label-in-a-name.md) A safe fix for an error on a Mermaid label line leaves the label in a name <sup>bug · p2 · language</sup>
 - [ ] [`BUG-247`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-247-the-linear-time-lowering-test-holds-under-a-loaded-machine.md) The linear-time lowering test holds under a loaded machine <sup>bug · p2 · model</sup>
-- [ ] [`BUG-248`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-248-down-on-cells-a-label-has-a-part-of-its-own-line-that-no-other-link-shares.md) Down on cells, a label has a part of its own line that no other link shares <sup>bug · p2 · layout</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
 - [ ] [`BUG-232`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-232-down-on-cells-no-label-covers-the-line-of-another-link.md) Down on cells, no label covers the line of another link <sup>bug · p2 · layout</sup>
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 19 done · due 2027-06-15
+`··········` 0% · 0 of 20 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -103,6 +102,7 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0091`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0091-gate-language-changes-on-the-benchmark.md) Gate language changes on the benchmark <sup>feature · p1 · bench</sup>
 - [ ] [`0092`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0092-guide-keep-diagrams-true-in-a-repository.md) Guide: keep diagrams true in a repository <sup>docs · p2 · site</sup>
 - [ ] [`0216`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0216-the-grid-solver-a-cell-for-each-pair-of-things.md) The grid solver: a cell for each pair of things <sup>feature · p2 · layout</sup>
+- [ ] [`BUG-248`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-248-down-on-cells-a-label-has-a-part-of-its-own-line-that-no-other-link-shares.md) Down on cells, a label has a part of its own line that no other link shares <sup>bug · p2 · layout</sup>
 
 ## v1.0 — Gallop
 

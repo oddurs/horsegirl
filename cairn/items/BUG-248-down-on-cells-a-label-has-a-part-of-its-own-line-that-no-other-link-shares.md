@@ -4,7 +4,7 @@ uid: 20d4f465-1d49-4d5d-a33a-a4e409d35b3a
 title: Down on cells, a label has a part of its own line that no other link shares
 type: bug
 status: backlog
-milestone: v0.2
+milestone: v0.3
 created: 2026-11-30
 updated: 2026-11-30
 priority: p2
@@ -33,3 +33,7 @@ Down on cells, give a labelled link a port of its own at a box where it would sh
 - [ ] Case 62 above draws down on cells with `skip over` on a part of its line that no other link shares.
 - [ ] `SHARED_STRETCHES` in `crates/horsegirl-core/tests/cells.rs` is 0, or a lower count with the reason stated.
 - [ ] `crates/horsegirl-core/tests/layout.positions` does not change.
+
+## 2026-11-30
+
+Owner triage 2026-11-30: moved to v0.3. The terminal picture works, more room does not close this case, and the fix needs a design of its own.
