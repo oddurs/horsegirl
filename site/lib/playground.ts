@@ -88,7 +88,7 @@ export function withLens(source: string, lens: string): { text: string; line: nu
   const lines = source.split("\n");
   const at = lines.findIndex((line) => /^[ \t]*show(?:[ \t]|$)/.test(line));
   if (at >= 0) {
-    lines[at] = showWithLens(lines[at], lens);
+    lines[at] = showWithLens(lines[at] ?? "", lens);
     return { text: lines.join("\n"), line: at + 1 };
   }
   const body = source.replace(/\s+$/, "");
@@ -102,7 +102,10 @@ export function withLens(source: string, lens: string): { text: string; line: nu
 function showWithLens(line: string, lens: string): string {
   const head = /^[ \t]*show/.exec(line)?.[0] ?? "";
   const words = line.slice(head.length).match(/[ \t]*(?:"[^"]*"?|[^ \t"]+)|[ \t]+$/g) ?? [];
-  const bare = (k: number) => (/^[ \t]*"/.test(words[k] ?? '"') ? null : words[k].trim());
+  const bare = (k: number) => {
+    const word = words[k];
+    return word === undefined || /^[ \t]*"/.test(word) ? null : word.trim();
+  };
   const startsClause = (k: number) => {
     const w = bare(k);
     return (
@@ -113,20 +116,21 @@ function showWithLens(line: string, lens: string): string {
       (w === "at" && bare(k + 1) === "depth")
     );
   };
-  const clauses: string[][] = [];
-  const first = words.length > 0 && bare(0) !== "" && !startsClause(0) ? 1 : 0;
-  for (let k = first; k < words.length; k++) {
-    if (clauses.length === 0 || startsClause(k)) clauses.push([]);
-    clauses[clauses.length - 1].push(words[k]);
-  }
-  const takes = (clause: string[]) => {
-    const w = clause[0].trim();
-    if (w === "from" || w === "by") return false;
-    return w !== "of" || storyLenses.includes(lens);
+  const clauses: { keyword: string | null; text: string }[] = [];
+  const first = bare(0) !== null && bare(0) !== "" && !startsClause(0) ? 1 : 0;
+  words.slice(first).forEach((word, n) => {
+    const last = clauses[clauses.length - 1];
+    if (last === undefined || startsClause(first + n)) {
+      clauses.push({ keyword: bare(first + n), text: word });
+    } else last.text += word;
+  });
+  const takes = ({ keyword }: { keyword: string | null }) => {
+    if (keyword === "from" || keyword === "by") return false;
+    return keyword !== "of" || storyLenses.includes(lens);
   };
   return `${head} ${lens}${clauses
     .filter(takes)
-    .map((clause) => clause.join(""))
+    .map((clause) => clause.text)
     .join("")}`;
 }
 
