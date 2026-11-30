@@ -72,8 +72,8 @@ Nothing on a date. Good ideas wait here until a release needs them.
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
-- [ ] [`BUG-249`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-249-the-e0412-typo-fix-merges-numbered-names-such-as-bb0-state-and-bb2-state.md) The E0412 typo fix merges numbered names such as BB0_state and BB2_state <sup>bug · p1 · check</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
+- [ ] [`BUG-249`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-249-the-e0412-typo-fix-merges-numbered-names-such-as-bb0-state-and-bb2-state.md) The E0412 typo fix merges numbered names such as BB0_state and BB2_state <sup>bug · p1 · check</sup>
 
 ## v0.3 — Canter
 

@@ -262,6 +262,10 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `E0412` leaves alone two names whose one edit changes, adds or removes a
+  digit, such as `Block0` and `Block2` or `BB0_state` and `BB2_state`. Its
+  safe fix merged them, so `fix` on `corpus/flowcharts/0012.mmd` lost three
+  blocks and drew two loops.
 - An error on a line that holds a Mermaid label, in pipes or after `--`,
   has no safe fix. The fix kept the label in a name: `L -- ok --> C{Classifier}`
   became `L -- ok --> "C{Classifier}"`, and `fix` made the thing `L -- ok`.

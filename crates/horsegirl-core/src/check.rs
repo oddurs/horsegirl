@@ -158,8 +158,18 @@ fn typos(source: &str, model: &Model) -> Vec<(ThingId, Diagnostic)> {
 /// things too: a fix that merged them would be a guess, and the corpus holds
 /// no plural that is a typo.
 /// The exception is a stem that ends in `s`: `Addres` beside `Address` stays a typo.
+/// Two names whose one edit changes, adds or removes a digit anywhere
+/// (`Block0` and `Block2`, `BB0_state` and `BB2_state`) are a series too.
 fn siblings(a: &str, b: &str) -> bool {
     if a.chars().count() < 3 && b.chars().count() < 3 {
+        return true;
+    }
+    // No diagnostic, not a suggested fix: a digit that changes is more often
+    // a sequence than a typo, and E0412 is an error, so a correct file of
+    // numbered blocks would fail `check` with no way to quiet it but a rename.
+    // The final-word rule above already gives nothing for `Service 1` and
+    // `Service 2`; a digit with no space before it is the same series.
+    if differ_in_a_digit(a, b) {
         return true;
     }
     // A stem that ends in `s` is excluded: `Addres` beside `Address` is a
@@ -181,6 +191,23 @@ fn siblings(a: &str, b: &str) -> bool {
         }
         _ => false,
     }
+}
+
+/// Whether every character that differs between `a` and `b`, once their
+/// common start and end are taken away, is an ASCII digit.
+fn differ_in_a_digit(a: &str, b: &str) -> bool {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let start = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let (a, b) = (&a[start..], &b[start..]);
+    let end = a
+        .iter()
+        .rev()
+        .zip(b.iter().rev())
+        .take_while(|(x, y)| x == y)
+        .count();
+    let (a, b) = (&a[..a.len() - end], &b[..b.len() - end]);
+    !(a.is_empty() && b.is_empty()) && a.iter().chain(b).all(char::is_ascii_digit)
 }
 
 /// W0107: a thing that no link and no rule names, and that no group around it

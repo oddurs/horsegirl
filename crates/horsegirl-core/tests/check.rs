@@ -126,6 +126,27 @@ fn version_names_are_not_typos() {
 }
 
 #[test]
+fn names_that_differ_only_in_a_digit_are_not_typos() {
+    // BUG-249: `fix` merged `Block0` and `Block1` into `Block2`, and the
+    // picture lost blocks and gained loops.
+    let source = "Block0 -> Gate\nBlock1 -> Block2\nBlock2 -> Block3\nGate -> Block2\n";
+    assert_eq!(codes(&check(source)), [""; 0]);
+    assert_eq!(fix_all(source).text, source);
+    // From corpus/flowcharts/0012: the digit is inside the name.
+    let source = "BB0_state -> Gate1_state\nBB1_state -> BB2_state\nBB2_state -> BB3_state\n";
+    assert_eq!(fix_all(source).text, source);
+    // A digit added or dropped is a sequence too.
+    let source = "Step1 -> Step12\nStep12 -> Done\n";
+    assert_eq!(fix_all(source).text, source);
+}
+
+#[test]
+fn a_misspelt_letter_beside_a_digit_is_still_a_typo() {
+    let source = "Block2 -> Gate\nGate -> Block2\nC -> Blok2\n";
+    assert_eq!(codes(&check(source)), ["E0412"]);
+}
+
+#[test]
 fn a_plural_beside_its_singular_is_not_a_typo() {
     // The corpus writes `Agents` beside two nodes called `Agent`: a group and
     // its members, which the author meant as two things.
@@ -486,7 +507,13 @@ fn kept_model_after_fix(name: &str, source: &str) {
 }
 
 // BUG-196: a safe fix must never change what a line means. A typo fix is
-// left out on purpose: it merges two things, and the corpus has none. The
+// left out on purpose: it merges two things, so it always loses the facts of
+// the name it removes, and this test cannot tell a right merge from a wrong
+// one. BUG-249 stopped the merge of names that differ only in a digit, such as
+// `BB0_state` and `BB2_state` in 0012. With the typo fix included, the test
+// still fails on 10 flowcharts: some merges are right, such as `OpenAI@`
+// into `OpenAI` in 0044, and some are wrong, such as `APP` into `API` in 0095
+// and `EXS` into `ES` in 0174. The
 // N0101 fix for a Mermaid label in pipes or after `--` moves text out of a
 // name, so it is only suggested and `fix` leaves the line as it is.
 #[cfg(not(target_family = "wasm"))]
