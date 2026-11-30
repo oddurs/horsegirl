@@ -7,7 +7,7 @@
 use std::fmt::Write as _;
 
 use horsegirl_core::check::{LENSES, check, fix_all, of_model};
-use horsegirl_core::diagnostic::{Confidence, Diagnostic};
+use horsegirl_core::diagnostic::{Confidence, Diagnostic, apply_safe};
 use horsegirl_core::model::lower;
 use horsegirl_core::syntax::parse;
 
@@ -402,6 +402,84 @@ fn same_model_after_fix(name: &str, source: &str) {
     );
 }
 
+/// Each fact of the model, with things written by name: the fix of an error
+/// adds a line, so the ids of the things after it move.
+#[cfg(not(target_family = "wasm"))]
+fn facts_by_name(source: &str) -> std::collections::BTreeSet<String> {
+    let model = lower(&parse(source).tree);
+    let name = |id: usize| model.things[id].name.as_str();
+    let link = |id: usize| {
+        let l = &model.links[id];
+        format!("{:?}", (name(l.from), name(l.to), &l.labels, l.guess))
+    };
+    let mut facts = std::collections::BTreeSet::new();
+    for t in &model.things {
+        facts.insert(format!(
+            "thing {:?}",
+            (&t.name, t.parent.map(name), &t.facts)
+        ));
+    }
+    for id in 0..model.links.len() {
+        facts.insert(format!("link {}", link(id)));
+    }
+    for r in &model.rules {
+        facts.insert(format!(
+            "rule {:?}",
+            (name(r.from), name(r.to), &r.reason, r.guess)
+        ));
+    }
+    for s in &model.stories {
+        let steps: Vec<_> = s.steps.iter().map(|x| (link(x.link), &x.label)).collect();
+        facts.insert(format!("story {:?}", (&s.name, steps)));
+    }
+    for s in &model.shows {
+        facts.insert(format!("show {:?}", (&s.lens, &s.arg, s.depth, &s.select)));
+    }
+    facts
+}
+
+/// The text after the passes of `fix_all` with every safe fix but the E0412
+/// typo fix. The typo fix merges two things on purpose, so it keeps no model.
+#[cfg(not(target_family = "wasm"))]
+fn fix_all_but_typos(source: &str) -> String {
+    let mut text = source.to_owned();
+    for _ in 0..16 {
+        let diagnostics: Vec<_> = check(&text)
+            .into_iter()
+            .filter(|d| d.code != "E0412")
+            .collect();
+        let pass = apply_safe(&text, &diagnostics);
+        if pass.applied == 0 {
+            break;
+        }
+        text = pass.text;
+    }
+    text
+}
+
+/// A line with an error states nothing, and its fix states the line. So the
+/// fix of a file with an error keeps every fact of the model and adds the
+/// facts of the fixed lines. A thing named after a Mermaid label is no fact
+/// that a fix may add.
+#[cfg(not(target_family = "wasm"))]
+fn kept_model_after_fix(name: &str, source: &str) {
+    let before = facts_by_name(source);
+    let after = facts_by_name(&fix_all_but_typos(source));
+    let lost: Vec<_> = before.difference(&after).collect();
+    assert!(
+        lost.is_empty(),
+        "a safe fix lost facts of {name}: {lost:#?}"
+    );
+    let labelled: Vec<_> = after
+        .difference(&before)
+        .filter(|fact| fact.starts_with("thing") && (fact.contains('|') || fact.contains(" -- ")))
+        .collect();
+    assert!(
+        labelled.is_empty(),
+        "a safe fix named a thing after a label in {name}: {labelled:#?}"
+    );
+}
+
 // BUG-196: a safe fix must never change what a line means. A typo fix is
 // left out on purpose: it merges two things, and the corpus has none. The
 // N0101 fix for a Mermaid label in pipes or after `--` moves text out of a
@@ -427,15 +505,18 @@ fn the_safe_fixes_leave_the_model_of_every_corpus_file_and_fixture_as_it_was() {
         .collect();
     paths.sort();
     assert_eq!(paths.len(), 239);
+    let mut errors = 0;
     for path in paths {
         let source = std::fs::read_to_string(&path).unwrap();
-        // The fix for an error gives a line that the model had left out, as in
-        // the chain `A --> B --> C`, so a file with an error has no model to keep. See BUG-246.
         if check(&source).iter().any(|d| d.code.starts_with('E')) {
-            continue;
+            errors += 1;
+            kept_model_after_fix(&path.display().to_string(), &source);
+        } else {
+            same_model_after_fix(&path.display().to_string(), &source);
         }
-        same_model_after_fix(&path.display().to_string(), &source);
     }
+    // The rule for a file with an error has files to hold it to.
+    assert!(errors > 0);
     for source in [
         "A -- p --> B\n",
         "A -->|q| C\n",
@@ -964,11 +1045,6 @@ fn no_safe_fix_makes_a_thing_named_after_a_pipe_label() {
         for line in text.lines().filter(mermaid) {
             let line = format!("{line}\n");
             tried += 1;
-            // The fix of an error states a line that the model had left out,
-            // so the line has no names to keep. See BUG-246.
-            if check(&line).iter().any(|d| d.code.starts_with('E')) {
-                continue;
-            }
             // A suggested fix moves the label out of the name, as an author
             // who checked the line would apply it.
             let moved = check(&line).iter().any(|d| {
@@ -1010,6 +1086,46 @@ fn no_safe_fix_makes_a_thing_named_after_a_pipe_label() {
         bad.len(),
         &bad[..bad.len().min(10)]
     );
+}
+
+// BUG-246: the fix of another error on a line with a Mermaid label kept the
+// label in a name, as in `L -- ok --> "C{Classifier}"`.
+#[test]
+fn an_error_on_a_line_with_a_mermaid_label_has_no_safe_fix() {
+    for (source, code) in [
+        ("L -- ok --> C{Classifier}\n", "E0004"),
+        (
+            "UI[Browser: public/ app] -->|session cookie| S[server.mjs]\n",
+            "E0004",
+        ),
+        ("VF -- a b --> X[..] --> P4\n", "E0010"),
+        ("A -.->|ok| B{x}\n", "E0004"),
+        ("A == ok ==> B{x}\n", "E0004"),
+    ] {
+        let diagnostics = check(source);
+        let error = diagnostics.iter().find(|d| d.code == code);
+        assert!(error.is_some(), "{source:?}: {diagnostics:#?}");
+        assert!(
+            error.unwrap().message.contains("Mermaid label"),
+            "{source:?}"
+        );
+        assert!(
+            diagnostics.iter().all(|d| d
+                .fix
+                .as_ref()
+                .is_none_or(|f| f.confidence != Confidence::Safe)),
+            "{source:?}: {diagnostics:#?}"
+        );
+        assert_eq!(fix_all(source).text, source, "{source:?}");
+    }
+    // A line with no Mermaid label keeps the fix of its error.
+    for source in [
+        "L --> C{Classifier}\n",
+        "A --> B --> C\n",
+        "A - b --> C{x}\n",
+    ] {
+        assert_ne!(fix_all(source).text, source, "{source:?}");
+    }
 }
 
 #[test]

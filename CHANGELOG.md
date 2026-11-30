@@ -262,6 +262,11 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- An error on a line that holds a Mermaid label, in pipes or after `--`,
+  has no safe fix. The fix kept the label in a name: `L -- ok --> C{Classifier}`
+  became `L -- ok --> "C{Classifier}"`, and `fix` made the thing `L -- ok`.
+  The error now says that the line holds a Mermaid label and names the form
+  `A -> B: label`.
 - `W0221` for one thing now reads "this thing ... states" and "It goes", and
   its example copies an owner that the file states. A thing with the owner
   `no owner` keeps its own lane: the things with no owner go in the lane
