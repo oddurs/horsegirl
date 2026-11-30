@@ -522,12 +522,14 @@ fn a_long_line_of_quoted_names_parses_in_linear_time() {
 
 /// Parses the source that `make` writes at scale 1 and at scale 4, and holds
 /// how the time grows and the size of what comes back.
-// A fixed limit on the time fails on a busy machine. So the test compares four
-// parses of the small source with one parse of the large source. A linear
-// parse takes about as long for each, and a quadratic one takes four times as
-// long for the large source. The two measures take the same time, so other
-// processes take about the same share of each. The fastest of several rounds
-// is the time least disturbed by them. A count of parser steps would need a
+// A fixed limit on the time fails on a busy machine. So the test compares 4n
+// parses of the small source with n parses of the large source in one round. A
+// linear parse takes about as long for each, and a quadratic one takes four
+// times as long for the large source. The two measures of a round run back to
+// back, so a burst of load falls on both. Each measure lasts about 150 ms, so a
+// few lost scheduler slices do not double it. One round that holds the bound is
+// enough: a quadratic parse passes only if load doubles the small measure and
+// spares the large one in the same round. A count of parser steps would need a
 // counter in every scan of the lexer and the parser, and a scan without one
 // could go quadratic unseen.
 #[cfg(not(target_family = "wasm"))]
@@ -546,32 +548,39 @@ fn linear(make: impl Fn(usize) -> String) {
         text < 100 * large.len(),
         "{piece:?} gave {text} bytes of diagnostics"
     );
-    let time = |source: &str, times: usize| {
+    let time = |source: &str, times: u32| {
         let start = Instant::now();
         for _ in 0..times {
             drop(parse(source));
         }
         start.elapsed()
     };
-    let (mut fast_small, mut fast_large) = (Duration::MAX, Duration::MAX);
-    // The two measures take turns, so a burst of load falls on both of them.
-    // A round that holds the bound ends the test, and so does a large parse
-    // past the far bound.
-    for _ in 0..10 {
-        fast_small = fast_small.min(time(&small, 4));
-        fast_large = fast_large.min(time(&large, 1));
-        if fast_large < 2 * fast_small || fast_large.as_secs() >= 5 {
-            break;
+    // The far bound: a parse this slow is wrong whatever the ratio says.
+    let once = time(&large, 1);
+    assert!(once.as_secs() < 5, "{piece:?} took {once:?}");
+    let target = Duration::from_millis(150);
+    let times = (target.as_nanos() / once.as_nanos().max(1)).clamp(1, 64) as u32;
+    let mut rounds = Vec::new();
+    for round in 0..30 {
+        // The order alternates, so neither measure always runs first.
+        let (small_time, large_time) = if round % 2 == 0 {
+            let small_time = time(&small, 4 * times);
+            (small_time, time(&large, times))
+        } else {
+            let large_time = time(&large, times);
+            (time(&small, 4 * times), large_time)
+        };
+        if large_time < 2 * small_time {
+            return;
         }
+        rounds.push((small_time, large_time));
     }
-    assert!(
-        fast_large < 2 * fast_small,
-        "{piece:?} took {fast_small:?} for 4 parses of {} bytes and {fast_large:?} for 1 parse of {} bytes",
+    panic!(
+        "{piece:?} took longer than twice the time of {} parses of {} bytes for {times} parses of {} bytes in each of 30 rounds: {rounds:?}",
+        4 * times,
         small.len(),
         large.len()
     );
-    // The far bound: a parse this slow is wrong whatever the ratio says.
-    assert!(fast_large.as_secs() < 5, "{piece:?} took {fast_large:?}");
 }
 
 #[test]
