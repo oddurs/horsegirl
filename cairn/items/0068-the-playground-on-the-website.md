@@ -75,3 +75,7 @@ Round 2: a source hash now starts with #src=, so the skip link (#main) and any o
 ## 2026-11-30
 
 Fix round 3: show-line split uses [\s\u0085] as the core is_space. node --test tests/playground.test.ts: pass 7 fail 0; the new cases failed on the old code. scripts/task check exit 0. Pushed 9fa0c83.
+
+## 2026-11-30
+
+The typing budget of criterion 1 is now held on the fastest of three rounds of 50 keystrokes (BUG-251), because one round on a CI runner measured 13 to 17 ms for the same code. The budget stays 16 ms and 50 ms.

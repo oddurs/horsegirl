@@ -129,9 +129,13 @@ async function checkTyping(cdp, origin) {
   // Three rounds of the same 50 keystrokes. The round with the lowest median
   // is the one that other work on the host disturbed least, so it is the one
   // held to the budget; one round on a CI runner crossed 16 ms by noise alone.
+  // The cost: a slowdown in the first round only, such as a cold start, can
+  // pass, and the maximum is one sample of the chosen round, not a bound over
+  // all three. Later rounds type into a line 50 characters longer, which can
+  // only make them slower, so the choice leans to the safe side.
   const rounds = [];
   for (let round = 0; round < 3; round++) {
-    const before = (await evaluate(cdp, "window.__draws.length")) ?? 0;
+    const before = await evaluate(cdp, "window.__draws.length");
     for (const [i, char] of [...text].entries()) {
       await type(cdp, char);
       await until(
