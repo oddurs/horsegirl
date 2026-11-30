@@ -1415,6 +1415,23 @@ fn w0221_for_one_thing_agrees_in_number_and_copies_a_stated_owner() {
 }
 
 #[test]
+fn w0221_example_quotes_a_stated_owner_that_needs_quotes() {
+    let source = "Orders { owner: \"Sales, EU\" }\nstory s {\n  Orders -> B\n}\nshow lanes of s\n";
+    let found = check(source);
+    let [found] = &found[..] else {
+        panic!("{found:?}")
+    };
+    assert!(
+        found.message.contains("`B { owner: \"Sales, EU\" }`"),
+        "{}",
+        found.message
+    );
+    // The line the warning proposes parses and gives no warning.
+    let fixed = format!("{source}B {{ owner: \"Sales, EU\" }}\n");
+    assert!(check(&fixed).is_empty(), "{:?}", check(&fixed));
+}
+
+#[test]
 fn a_stated_owner_no_owner_keeps_its_own_lane() {
     let source = "A { owner: \"no owner\" }\nstory s {\n  A -> B\n}\nshow lanes of s\n";
     let [scene] = shown(source).try_into().unwrap();

@@ -1128,7 +1128,12 @@ fn no_lane(model: &Model) -> Vec<Diagnostic> {
         let lane = crate::lens::no_value_lane(key, drawn_values);
         // The example copies a value that the file states, so an agent does
         // not invent an owner.
-        let example = stated.first().copied().unwrap_or("Name");
+        // It is written as a file writes it, so a value such as `Sales, EU`
+        // stays one value when an agent pastes the line.
+        let example = stated.first().map_or_else(
+            || "Name".to_owned(),
+            |value| crate::describe::written(value),
+        );
         let who = if missing.len() == 1 {
             "this thing of the story states no"
         } else {
