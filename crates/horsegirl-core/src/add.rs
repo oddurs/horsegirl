@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 
 use crate::check::{check, fix_all};
-use crate::diagnostic::{Diagnostic, LineIndex, Severity};
+use crate::diagnostic::{Confidence, Diagnostic, LineIndex, Severity};
 use crate::format::{format, unquotable_name};
 use crate::model::{Model, lower};
 use crate::syntax::{Element, Node, NodeKind, TokenKind, parse};
@@ -229,6 +229,24 @@ fn first_line(statement: &str) -> String {
 /// and the closing brace that follow it. A comment and a blank line state
 /// nothing, so they are left out.
 fn statements(fact: &str) -> Result<Vec<String>, Refusal> {
+    // A Mermaid label moves text out of a name. The fix is only suggested, so
+    // `fix_all` leaves it, and `format` would then print a thing named after
+    // the label. The agent must check the line first.
+    if let Some(note) = check(fact).into_iter().find(|d| {
+        d.code == "N0101"
+            && d.fix
+                .as_ref()
+                .is_some_and(|fix| fix.confidence == Confidence::Suggested)
+    }) {
+        return Err(Refusal::errors(
+            format!(
+                "{} Nothing was added. Add the canonical form instead.",
+                note.message
+            ),
+            fact,
+            vec![note],
+        ));
+    }
     let fixed = fix_all(fact).text;
     let formatted = match format(&fixed) {
         Ok(text) => text,

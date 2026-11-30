@@ -404,8 +404,8 @@ fn same_model_after_fix(name: &str, source: &str) {
 
 // BUG-196: a safe fix must never change what a line means. A typo fix is
 // left out on purpose: it merges two things, and the corpus has none. The
-// N0101 fix for a Mermaid label in pipes or after `--` does change the model,
-// so `corpus/flowcharts` is left out until BUG-228 is done.
+// N0101 fix for a Mermaid label in pipes or after `--` moves text out of a
+// name, so it is only suggested and `fix` leaves the line as it is.
 #[cfg(not(target_family = "wasm"))]
 #[test]
 fn the_safe_fixes_leave_the_model_of_every_corpus_file_and_fixture_as_it_was() {
@@ -420,7 +420,26 @@ fn the_safe_fixes_leave_the_model_of_every_corpus_file_and_fixture_as_it_was() {
         let source = std::fs::read_to_string(&path).unwrap();
         same_model_after_fix(&path.display().to_string(), &source);
     }
+    let flowcharts = concat!(env!("CARGO_MANIFEST_DIR"), "/../../corpus/flowcharts");
+    let mut paths: Vec<_> = std::fs::read_dir(flowcharts)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    paths.sort();
+    assert_eq!(paths.len(), 239);
+    for path in paths {
+        let source = std::fs::read_to_string(&path).unwrap();
+        // The fix for an error gives a line that the model had left out, as in
+        // the chain `A --> B --> C`, so a file with an error has no model to keep. See BUG-246.
+        if check(&source).iter().any(|d| d.code.starts_with('E')) {
+            continue;
+        }
+        same_model_after_fix(&path.display().to_string(), &source);
+    }
     for source in [
+        "A -- p --> B\n",
+        "A -->|q| C\n",
+        "A == p ==> B\n",
         CHECKOUT,
         "A -> Archive?\n",
         "A -x B?\n",
@@ -803,6 +822,22 @@ fn a_link_between_a_group_and_what_it_holds_is_a_warning() {
     );
 }
 
+/// The line after the suggested N0101 fix that moves a Mermaid label, and then
+/// the safe fixes. `fix_all` alone leaves such a line as written.
+fn with_moved_label(source: &str) -> String {
+    let diagnostics = check(source);
+    let note = diagnostics
+        .iter()
+        .find(|d| {
+            d.code == "N0101"
+                && d.fix
+                    .as_ref()
+                    .is_some_and(|f| f.confidence == Confidence::Suggested)
+        })
+        .unwrap_or_else(|| panic!("no suggested N0101 for {source:?}"));
+    fix_all(&note.fix.as_ref().unwrap().apply(source)).text
+}
+
 #[test]
 fn a_mermaid_label_becomes_the_label_of_the_link() {
     for (habit, canonical) in [
@@ -814,16 +849,18 @@ fn a_mermaid_label_becomes_the_label_of_the_link() {
         ("A -->|\"yes\"| B\n", "A -> B: yes\n"),
         ("A -->|a; b| B\n", "A -> B: \"a; b\"\n"),
     ] {
-        let fixed = fix_all(habit);
-        assert_eq!(fixed.text, canonical, "{habit:?}");
-        assert!(check(&fixed.text).is_empty(), "{habit:?}");
-        let model = lower(&parse(&fixed.text).tree);
+        // BUG-228: the safe fixes keep the model, so they leave the line.
+        assert_eq!(fix_all(habit).text, habit, "{habit:?}");
+        let fixed = with_moved_label(habit);
+        assert_eq!(fixed, canonical, "{habit:?}");
+        assert!(check(&fixed).is_empty(), "{habit:?}");
+        let model = lower(&parse(&fixed).tree);
         let names: Vec<&str> = model.things.iter().map(|t| t.name.as_str()).collect();
         assert_eq!(names, ["A", "B"], "{habit:?}");
     }
     // The guess mark and the citation stay after the label.
-    let fixed = fix_all("A -->|yes| B ? @ src/a.ts:1\n");
-    assert_eq!(fixed.text, "A -> B: yes ? @ src/a.ts:1\n");
+    let fixed = with_moved_label("A -->|yes| B ? @ src/a.ts:1\n");
+    assert_eq!(fixed, "A -> B: yes ? @ src/a.ts:1\n");
 }
 
 #[test]
@@ -904,9 +941,9 @@ fn the_pipe_and_dashed_forms_treat_a_comma_after_the_target_alike() {
         "A -->|yes| B, C\n",
         "A --> |yes| B, C\n",
     ] {
-        let fixed = fix_all(habit);
-        assert_eq!(fixed.text, "A -> B, C: yes\n", "{habit:?}");
-        assert!(check(&fixed.text).is_empty(), "{habit:?}");
+        let fixed = with_moved_label(habit);
+        assert_eq!(fixed, "A -> B, C: yes\n", "{habit:?}");
+        assert!(check(&fixed).is_empty(), "{habit:?}");
     }
 }
 
@@ -926,9 +963,26 @@ fn no_safe_fix_makes_a_thing_named_after_a_pipe_label() {
         let mermaid = |line: &&str| line.contains('|') || line.contains(" -- ");
         for line in text.lines().filter(mermaid) {
             let line = format!("{line}\n");
-            let fixed = fix_all(&line);
             tried += 1;
-            if fixed.text == line {
+            // The fix of an error states a line that the model had left out,
+            // so the line has no names to keep. See BUG-246.
+            if check(&line).iter().any(|d| d.code.starts_with('E')) {
+                continue;
+            }
+            // A suggested fix moves the label out of the name, as an author
+            // who checked the line would apply it.
+            let moved = check(&line).iter().any(|d| {
+                d.code == "N0101"
+                    && d.fix
+                        .as_ref()
+                        .is_some_and(|f| f.confidence == Confidence::Suggested)
+            });
+            let fixed = if moved {
+                with_moved_label(&line)
+            } else {
+                fix_all(&line).text
+            };
+            if fixed == line {
                 continue;
             }
             changed += 1;
@@ -941,9 +995,11 @@ fn no_safe_fix_makes_a_thing_named_after_a_pipe_label() {
                     .map(|t| t.name.clone())
                     .collect::<Vec<_>>()
             };
-            // The fix keeps no thing that holds a label, new or old.
-            if !named(&fixed.text).is_empty() {
-                bad.push(format!("{line:?} became {:?}", fixed.text));
+            // The fixes leave a line as written, or move its label. No fix makes
+            // a new name that holds one.
+            let before = named(&line);
+            if named(&fixed).iter().any(|name| !before.contains(name)) {
+                bad.push(format!("{line:?} became {fixed:?}"));
             }
         }
     }
@@ -1099,12 +1155,12 @@ fn a_mermaid_text_on_a_link_with_a_foreign_arrow_moves_to_the_label() {
         assert!(!found.contains(&"E0011"), "{source:?}: {found:?}");
         assert!(found.contains(&"W0112"), "{source:?}: {found:?}");
     }
-    // The safe fix moves the text, and the things are `A` and `B`.
+    // The suggested fix moves the text, and the things are `A` and `B`.
     for source in ["A -- yes --- B\n", "A -- yes --x B\n", "A -- yes --o B\n"] {
-        let fixed = fix_all(source);
-        let model = lower(&parse(&fixed.text).tree);
+        let fixed = with_moved_label(source);
+        let model = lower(&parse(&fixed).tree);
         let names: Vec<&str> = model.things.iter().map(|t| t.name.as_str()).collect();
-        assert_eq!(names, ["A", "B"], "{source:?} became {:?}", fixed.text);
+        assert_eq!(names, ["A", "B"], "{source:?} became {fixed:?}");
         assert_eq!(model.links[0].labels, ["yes"], "{source:?}");
     }
     // The suggested fix of a thick arrow writes the link and keeps the label.
@@ -1580,4 +1636,29 @@ fn the_e0303_unknown_name_message_quotes_the_stories() {
         "{}",
         error.message
     );
+}
+
+// BUG-228: `A -- p --> B` names a thing `A -- p`, and `A -->|q| C` names a
+// thing `|q| C`. A fix that writes a label would change the model, so the
+// note says what horsegirl reads and only suggests the fix.
+#[test]
+#[cfg(not(target_family = "wasm"))]
+fn a_dashed_or_piped_label_is_a_suggested_fix_and_the_safe_fixes_keep_the_model() {
+    for (source, canonical) in [
+        ("A -- p --> B\n", "A -> B: p\n"),
+        ("A -->|q| C\n", "A -> C: q\n"),
+    ] {
+        let diagnostics = check(source);
+        let (note, _) = only(source, &diagnostics, "N0101");
+        assert!(
+            note.message.contains("part of a name"),
+            "{source:?}: {}",
+            note.message
+        );
+        let fix = note.fix.as_ref().expect("the note carries a fix");
+        assert_eq!(fix.confidence, Confidence::Suggested, "{source:?}");
+        assert_eq!(fix.apply(source), canonical, "{source:?}");
+        assert_eq!(fix_all(source).text, source, "{source:?}");
+        same_model_after_fix(source, source);
+    }
 }

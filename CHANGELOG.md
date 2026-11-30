@@ -250,6 +250,11 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   cells, with every position a whole number. The px constants `NODE_GAP`,
   `BEND_GAP`, `RANK_GAP`, `GROUP_PAD`, `GROUP_TITLE` and `LABEL_CLEAR` are
   now the fields of `Spacing::PIXELS`.
+- The `N0101` fix for a Mermaid label after `--` or between pipes, as in
+  `A -- p --> B` and `A -->|q| C`, is a suggested fix. The safe fix changed
+  the model: horsegirl reads the label as part of a name, and the fix gave
+  the line a label. `fix` leaves such a line as written, and the note says
+  what horsegirl reads.
 
 ### Removed
 

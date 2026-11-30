@@ -163,3 +163,17 @@ fn a_story_with_a_comment_and_tight_spacing_in_the_file_matches() {
     assert_eq!(again.present.len(), 1);
     assert_eq!(again.present[0].1, Some(3));
 }
+
+#[test]
+fn a_piped_mermaid_label_is_refused_with_its_canonical_form() {
+    let refusal = add("A -> B\n", "A -->|q| C").expect_err("a suggested fix");
+    assert!(refusal.message.contains("A -> C: q"), "{refusal:?}");
+    assert_eq!(refusal.diagnostics[0].code, "N0101");
+}
+
+#[test]
+fn a_dashed_mermaid_label_is_refused_with_its_canonical_form() {
+    let refusal = add("A -> B\n", "D -- p --> E").expect_err("a suggested fix");
+    assert!(refusal.message.contains("D -> E: p"), "{refusal:?}");
+    assert_eq!(refusal.diagnostics[0].code, "N0101");
+}
