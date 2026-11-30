@@ -566,6 +566,7 @@ impl<'s> Parser<'s> {
                 // with its `}` whatever follows it on the line, so that the
                 // `}` does not close the group around it.
                 let too_deep = error.code == "E0007";
+                let error_at = self.diagnostics.len();
                 self.diagnostics.push(error);
                 if too_deep && self.kind() == Some(TokenKind::Open) {
                     self.skip_block(&mut children);
@@ -588,6 +589,22 @@ impl<'s> Parser<'s> {
                         }
                         Some(_) => self.bump(&mut children),
                     }
+                }
+                let labelled = self.holds_mermaid_label(start, self.pos);
+                let error = &mut self.diagnostics[error_at];
+                if labelled
+                    && error
+                        .fix
+                        .as_ref()
+                        .is_some_and(|fix| fix.confidence == Confidence::Safe)
+                {
+                    // The fix of the error keeps the label in a name, as in
+                    // `L -- ok --> "C{Classifier}"`, and `fix` applies a safe
+                    // fix with no question. See BUG-246.
+                    error.fix = None;
+                    error.message.push_str(
+                        " The line also holds a Mermaid label, and a fix of this error would keep the label in a name, so the error has no fix. horsegirl writes a label after the target, as in `A -> B: label`. Write the line again in that form.",
+                    );
                 }
                 let mut flat = Vec::new();
                 flatten(children, &mut flat);
@@ -895,6 +912,44 @@ impl<'s> Parser<'s> {
         let last = self.span_at(end).end;
         let label = &self.source[self.span_at(words[dashes + 1]).start..last];
         Some((kept..last, canonical_label(label)?))
+    }
+
+    /// Whether the tokens from `start` to `end` hold a Mermaid label: a word in
+    /// pipes after a Mermaid arrow, as in `A -->|yes| B`, or a bare `--`
+    /// before one, as in `A -- yes --> B`. A block after the line is no part of it.
+    fn holds_mermaid_label(&self, start: usize, end: usize) -> bool {
+        let end = (start..end)
+            .find(|&index| self.kind_at(index) == Some(TokenKind::Newline))
+            .unwrap_or(end);
+        (start..end).any(|arrow| {
+            if self.kind_at(arrow) != Some(TokenKind::Arrow) {
+                return false;
+            }
+            // A native `->` holds no Mermaid label, except at the end of the
+            // dotted label `A -. text .-> B`, which the lexer reads as a word
+            // ending in `.` and the arrow `->`. `-.->`, `-->` and `==>` are
+            // arrows of their own.
+            if self.tokens[arrow].text == "->" {
+                let closes = self.source[..self.span_at(arrow).start].ends_with('.');
+                return closes
+                    && (start..arrow).any(|index| {
+                        let word = self.tokens[index].text;
+                        self.kind_at(index) == Some(TokenKind::Word) && word.contains("-.")
+                    });
+            }
+            let after = self.skip(arrow + 1);
+            let piped = after < end && self.tokens[after].text.starts_with('|');
+            let mark = self.text_mark(arrow);
+            // The mark can stand alone, as in `A -- ok --> B`, or sit in a
+            // word, as in `A-- ok -->B`, `A --ok--> B` and `A--yes-->B`, which
+            // the lexer reads as the word `A--yes`. A name that only holds the
+            // mark loses its safe fix too, which is the safe side.
+            let dashed = (start..arrow).any(|index| {
+                self.kind_at(index) == Some(TokenKind::Word)
+                    && self.tokens[index].text.contains(mark)
+            });
+            piped || dashed
+        })
     }
 
     /// The error for `A -->|a| B: no` and its kin: the line cannot move the
