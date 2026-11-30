@@ -8,7 +8,8 @@
 //! a lane is no collision: a handoff between two lanes that are not
 //! neighbours must cross the lanes between them. A lifeline is held to the
 //! boxes of things as a link is. An activation bar sits on its lifeline, so
-//! the detector does not read it.
+//! no link is held to it. A label of a step is held to every lifeline and
+//! every bar.
 
 use std::collections::BTreeMap;
 
@@ -61,6 +62,10 @@ pub enum Kind {
     /// too, such as the line that two links from one thing leave on. A reader
     /// cannot tell which of the two links the label names.
     LabelOnSharedLine,
+    /// The label of a step lies across a lifeline, or shares room with an
+    /// activation bar. A label whose box only touches a lifeline is no
+    /// collision, as a border is not.
+    LabelOnLifeline,
 }
 
 /// One collision in a scene.
@@ -92,6 +97,7 @@ impl Overlap {
             Kind::LabelOnGroup => format!("{first} lies across the border of {second}"),
             Kind::LabelOffLink => format!("{first} is not on {second}"),
             Kind::LabelOnSharedLine => format!("{first} sits on a line that {second} uses too"),
+            Kind::LabelOnLifeline => format!("{first} lies across {second}"),
         }
     }
 }
@@ -187,12 +193,8 @@ pub fn overlaps(scene: &Scene) -> Vec<Overlap> {
             report(Kind::LabelOffLink, i, own.first().map_or(i, |&(j, _)| j));
         }
     }
-    for (index, &(i, a)) in labels.iter().enumerate() {
-        for &(j, b) in &labels[index + 1..] {
-            if share(&a.rect, &b.rect) {
-                report(Kind::Labels, i, j);
-            }
-        }
+    for (i, j) in on_labels(&labels) {
+        report(Kind::Labels, i, j);
     }
     let (across, along) = links_on_labels(&links, &labels);
     for (i, j) in across {
@@ -201,7 +203,54 @@ pub fn overlaps(scene: &Scene) -> Vec<Overlap> {
     for (i, j) in along {
         report(Kind::LabelOnSharedLine, i, j);
     }
+    for (i, j) in on_lifelines(scene, &labels) {
+        report(Kind::LabelOnLifeline, i, j);
+    }
     found
+}
+
+/// Each two labels that overlap, as [`Kind::Labels`] reports them.
+fn on_labels(labels: &[(usize, &Shape)]) -> Pairs {
+    let mut found = Vec::new();
+    for (index, &(i, a)) in labels.iter().enumerate() {
+        for &(j, b) in &labels[index + 1..] {
+            if share(&a.rect, &b.rect) {
+                found.push((i, j));
+            }
+        }
+    }
+    found
+}
+
+/// Each label of a step and the lifeline or bar that it lies across, as
+/// [`Kind::LabelOnLifeline`] reports them.
+fn on_lifelines(scene: &Scene, labels: &[(usize, &Shape)]) -> Pairs {
+    let shapes = scene.shapes.iter().enumerate();
+    let mut found = Vec::new();
+    for &(i, label) in labels.iter().filter(|(_, label)| label.step.is_some()) {
+        for (j, shape) in shapes.clone() {
+            let across = match shape.role {
+                Role::Lifeline => across_lifeline(&label.rect, &shape.points),
+                Role::Activation => share(&label.rect, &shape.rect),
+                _ => false,
+            };
+            if across {
+                found.push((i, j));
+            }
+        }
+    }
+    found
+}
+
+/// A vertical lifeline runs through the inside of `label` and shares height
+/// with it.
+fn across_lifeline(label: &Rect, points: &[Point]) -> bool {
+    let (Some(top), Some(bottom)) = (points.first(), points.last()) else {
+        return false;
+    };
+    let beside = label.x + SLACK < top.x && top.x < label.x + label.width - SLACK;
+    let level = top.y < label.y + label.height - SLACK && label.y + SLACK < bottom.y;
+    beside && level
 }
 
 /// How many points two links of `scene` cross at.
