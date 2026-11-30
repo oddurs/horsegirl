@@ -1,5 +1,6 @@
-// Finds and starts headless Chrome for the checks that load the exported site.
-// check-a11y and check-lighthouse share it.
+// Finds and starts headless Chrome for the checks that load the exported site,
+// and speaks the DevTools protocol to it. check-a11y, check-playground and
+// check-lighthouse share it.
 import { spawn } from "node:child_process";
 import { accessSync, constants, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -75,4 +76,54 @@ export function launch(chrome, prefix) {
     rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   };
   return { ready, stop };
+}
+
+// A DevTools protocol session over Node's own WebSocket: `send` calls a
+// method, `once` waits for an event.
+export function connect(url) {
+  const socket = new WebSocket(url);
+  const pending = new Map();
+  const listeners = new Map();
+  let next = 0;
+  socket.addEventListener("message", ({ data }) => {
+    const message = JSON.parse(data);
+    if (message.id !== undefined) {
+      const { done, fail } = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) fail(new Error(message.error.message));
+      else done(message.result);
+    } else {
+      listeners.get(message.method)?.(message.params);
+    }
+  });
+  const send = (method, params = {}) =>
+    new Promise((done, fail) => {
+      const id = next++;
+      pending.set(id, { done, fail });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  const once = (method, ms) =>
+    new Promise((done, fail) => {
+      const timer = setTimeout(() => fail(new Error(`no ${method} in ${ms} ms`)), ms);
+      listeners.set(method, (params) => {
+        clearTimeout(timer);
+        listeners.delete(method);
+        done(params);
+      });
+    });
+  const open = new Promise((done, fail) => {
+    socket.addEventListener("open", done);
+    socket.addEventListener("error", () => fail(new Error(`cannot connect to ${url}`)));
+  });
+  return { open, send, once, close: () => socket.close() };
+}
+
+export async function evaluate(cdp, expression) {
+  const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", {
+    expression,
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? expression);
+  return result.value;
 }

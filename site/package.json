@@ -8,14 +8,15 @@
   },
   "scripts": {
     "dev": "next dev --port 3044",
-    "build": "next build && node scripts/check-export.mjs && node scripts/check-a11y.mjs && node scripts/check-lighthouse.mjs",
+    "build": "next build && node scripts/check-export.mjs && node scripts/check-a11y.mjs && node scripts/check-playground.mjs && node scripts/check-lighthouse.mjs",
     "fmt": "biome format --write",
     "fmt:check": "biome format",
     "lint": "biome lint --error-on-warnings",
     "test": "node --test tests/*.test.ts",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit -p tsconfig.check.json"
   },
   "dependencies": {
+    "horsegirl": "link:../target/npm/package",
     "marked": "18.3.0",
     "next": "16.4.6",
     "react": "19.3.1",

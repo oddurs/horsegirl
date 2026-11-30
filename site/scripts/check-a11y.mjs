@@ -7,7 +7,7 @@
 // It drives Chrome over the DevTools protocol with Node's own WebSocket, so the
 // only dependency is axe itself.
 import { createRequire } from "node:module";
-import { launch, requireChrome } from "./chrome.mjs";
+import { connect, evaluate, launch, requireChrome } from "./chrome.mjs";
 import { crawl, serve } from "./serve.mjs";
 
 const axeSource = createRequire(import.meta.url)("axe-core").source;
@@ -22,54 +22,6 @@ const failing = new Set(["serious", "critical"]);
 const failingRules = new Set(["landmark-main-is-top-level", "landmark-no-duplicate-main"]);
 
 const chrome = requireChrome("check-a11y");
-
-function connect(url) {
-  const socket = new WebSocket(url);
-  const pending = new Map();
-  const listeners = new Map();
-  let next = 0;
-  socket.addEventListener("message", ({ data }) => {
-    const message = JSON.parse(data);
-    if (message.id !== undefined) {
-      const { done, fail } = pending.get(message.id);
-      pending.delete(message.id);
-      if (message.error) fail(new Error(message.error.message));
-      else done(message.result);
-    } else {
-      listeners.get(message.method)?.(message.params);
-    }
-  });
-  const send = (method, params = {}) =>
-    new Promise((done, fail) => {
-      const id = next++;
-      pending.set(id, { done, fail });
-      socket.send(JSON.stringify({ id, method, params }));
-    });
-  const once = (method, ms) =>
-    new Promise((done, fail) => {
-      const timer = setTimeout(() => fail(new Error(`no ${method} in ${ms} ms`)), ms);
-      listeners.set(method, (params) => {
-        clearTimeout(timer);
-        listeners.delete(method);
-        done(params);
-      });
-    });
-  const open = new Promise((done, fail) => {
-    socket.addEventListener("open", done);
-    socket.addEventListener("error", () => fail(new Error(`cannot connect to ${url}`)));
-  });
-  return { open, send, once, close: () => socket.close() };
-}
-
-async function evaluate(cdp, expression) {
-  const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", {
-    expression,
-    awaitPromise: true,
-    returnByValue: true,
-  });
-  if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? expression);
-  return result.value;
-}
 
 const runAxe = `axe.run(document, { resultTypes: ["violations"] }).then((r) =>
   r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help,

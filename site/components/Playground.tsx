@@ -1,0 +1,382 @@
+"use client";
+
+import { check, type Diagnostic, describe, draw, init, type Picture } from "horsegirl";
+import {
+  type ChangeEvent,
+  type KeyboardEvent,
+  memo,
+  type UIEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { highlightHorsegirl } from "../lib/highlight.ts";
+import {
+  applyEdits,
+  decodeHash,
+  encodeSource,
+  lenses,
+  lensOf,
+  lineSeverities,
+  markDiagnostics,
+  offsetOf,
+  summary,
+  type ThemeName,
+  themes,
+  withLens,
+} from "../lib/playground.ts";
+import styles from "./playground.module.css";
+
+type Drawing = { pictures: Picture[]; diagnostics: Diagnostic[]; failure: string | null };
+
+const none: Diagnostic[] = [];
+
+// The name of the measure from an input event to the new SVG in the page.
+// scripts/check-playground.mjs reads it; it holds the typing budget.
+const measure = "playground:draw";
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+// A key press changes one line, so each line keeps its highlighted markup until
+// its text changes. A drawing of a long source then spends its time in the core.
+const Line = memo(function Line({ text }: { text: string }) {
+  // biome-ignore lint/security/noDangerouslySetInnerHtml: highlightHorsegirl escapes every character of the source.
+  return <span dangerouslySetInnerHTML={{ __html: `${highlightHorsegirl(text)}\n` }} />;
+});
+
+// The line numbers, each in the colour of the worst diagnostic on its line.
+// `worst` lists them as `line:severity`, separated by commas.
+const Gutter = memo(function Gutter({ count, worst }: { count: number; worst: string }) {
+  const marked = new Map(
+    worst
+      .split(",")
+      .filter(Boolean)
+      .map((entry) => {
+        const [line, severity] = entry.split(":");
+        return [Number(line), severity as string];
+      }),
+  );
+  return Array.from({ length: count }, (_, i) => {
+    const severity = marked.get(i + 1);
+    return (
+      // biome-ignore lint/suspicious/noArrayIndexKey: a line number is the identity of its row.
+      <span key={i} className={severity ? styles[severity] : undefined}>
+        {i + 1}
+        {"\n"}
+      </span>
+    );
+  });
+});
+
+// The editor is a textarea over two layers it keeps in step: the highlighted
+// source, and the same text with a wavy line under each diagnostic. The
+// textarea keeps everything a person and a screen reader expect of a text field.
+export function Playground({ initial }: { initial: string }) {
+  const [source, setSource] = useState(initial);
+  const [theme, setTheme] = useState<ThemeName>("plain");
+  const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // A sentence under the editor: an address it cannot read, or a call that failed.
+  const [notice, setNotice] = useState<string | null>(null);
+  const [readBack, setReadBack] = useState("");
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const layers = useRef<HTMLDivElement>(null);
+  const gutter = useRef<HTMLPreElement>(null);
+  // When the input that the next drawing answers happened, on the clock of
+  // performance.now().
+  const inputAt = useRef<number | null>(null);
+  // The address gets the source only after an edit, so a plain visit keeps a
+  // clean address.
+  const edited = useRef(false);
+  // Tab indents only after a key press in the editor, and Escape stops it. A
+  // keyboard user who tabs through the page passes the editor, and one who
+  // types in it leaves with Escape and then Tab.
+  const indents = useRef(false);
+
+  useEffect(() => {
+    const load = () => {
+      const decoded = decodeHash(window.location.hash);
+      if (decoded === null) return;
+      if ("error" in decoded) {
+        setNotice(decoded.error);
+        return;
+      }
+      setNotice(null);
+      setSource(decoded.source);
+    };
+    load();
+    window.addEventListener("hashchange", load);
+    // The bundler emits horsegirl.wasm beside the script and gives init() its address.
+    init().then(
+      () => setReady(true),
+      (error: unknown) => setLoadError(message(error)),
+    );
+    return () => window.removeEventListener("hashchange", load);
+  }, []);
+
+  const drawing = useMemo<Drawing | null>(() => {
+    if (!ready) return null;
+    try {
+      return { ...draw(source, { title: "playground", theme }), failure: null };
+    } catch (error) {
+      return { pictures: [], diagnostics: [], failure: message(error) };
+    }
+  }, [ready, source, theme]);
+
+  useLayoutEffect(() => {
+    const start = inputAt.current;
+    if (drawing === null || start === null) return;
+    inputAt.current = null;
+    performance.clearMeasures(measure);
+    performance.measure(measure, { start, end: performance.now() });
+  }, [drawing]);
+
+  // The read-back and the address wait for a pause in typing, so a key press
+  // pays only for the drawing.
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => {
+      try {
+        const { pictures } = describe(source, { title: "playground", theme });
+        setReadBack(
+          pictures.length === 0
+            ? "No picture. Fix the errors in the check panel."
+            : pictures.map((p) => p.text).join("\n"),
+        );
+      } catch (error) {
+        setReadBack(message(error));
+      }
+      if (edited.current) window.history.replaceState(null, "", encodeSource(source));
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [ready, source, theme]);
+
+  const diagnostics = drawing?.diagnostics ?? none;
+  const lines = useMemo(() => source.split("\n"), [source]);
+  const marks = useMemo(
+    () => (diagnostics.length === 0 ? null : markDiagnostics(source, diagnostics)),
+    [source, diagnostics],
+  );
+  // A string, so that the gutter draws again only when a mark moves.
+  const worst = useMemo(
+    () => [...lineSeverities(diagnostics)].map(([line, severity]) => `${line}:${severity}`).join(),
+    [diagnostics],
+  );
+  const first = drawing?.pictures[0];
+  const shown = first ? lensOf(first.label) : null;
+
+  // An edit replaces the source that a notice was about.
+  const edit = (text: string) => {
+    edited.current = true;
+    setNotice(null);
+    setSource(text);
+  };
+
+  const onChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    inputAt.current = event.timeStamp;
+    indents.current = true;
+    edit(event.target.value);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Escape") {
+      indents.current = false;
+      return;
+    }
+    const plain = !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey;
+    if (event.key !== "Tab" || !plain || !indents.current) return;
+    event.preventDefault();
+    // insertText keeps the undo history of the field. Where a browser lacks
+    // it, the indent goes in by hand and the drawing follows.
+    if (!document.execCommand("insertText", false, "  ")) {
+      const field = event.currentTarget;
+      field.setRangeText("  ", field.selectionStart, field.selectionEnd, "end");
+      inputAt.current = event.timeStamp;
+      edit(field.value);
+    }
+  };
+
+  const onScroll = (event: UIEvent<HTMLTextAreaElement>) => {
+    const { scrollLeft, scrollTop } = event.currentTarget;
+    if (layers.current)
+      layers.current.style.transform = `translate(${-scrollLeft}px, ${-scrollTop}px)`;
+    if (gutter.current) gutter.current.style.transform = `translateY(${-scrollTop}px)`;
+  };
+
+  const pickLens = (lens: string) => {
+    const { text, line } = withLens(source, lens);
+    const refuse = `The lens tab cannot change the show line on line ${line} and keep what it says. Change the lens word on that line by hand.`;
+    if (text === null || !ready) {
+      if (text === null) setNotice(refuse);
+      else edit(text);
+      return;
+    }
+    try {
+      // A story lens needs `of <story>`, and the check names the story in a safe fix.
+      const fix = check(text).find((d) => d.code === "E0303" && d.span.start.line === line)?.fix;
+      const next = fix?.confidence === "safe" ? applyEdits(text, fix.edits) : text;
+      // The tab splits the line as the core does, and the core checks that
+      // it did: a change that adds an error, other than the missing story of
+      // a story lens, changed what the line says, so the source stays.
+      const errors = (t: string) =>
+        check(t).filter(
+          (d) => d.severity === "error" && !(d.code === "E0303" && d.span.start.line === line),
+        ).length;
+      if (errors(next) > errors(source)) setNotice(refuse);
+      else edit(next);
+    } catch (error) {
+      setNotice(message(error));
+    }
+  };
+
+  const select = (d: Diagnostic) => {
+    const field = editor.current;
+    if (!field) return;
+    field.focus();
+    field.setSelectionRange(offsetOf(source, d.span.start), offsetOf(source, d.span.end));
+  };
+
+  return (
+    <div className={styles.play}>
+      <div className={styles.bar}>
+        <fieldset className={styles.seg} aria-label="Lens">
+          {lenses.map((lens) => (
+            <button
+              key={lens.value}
+              type="button"
+              aria-pressed={lens.value === shown}
+              onClick={() => pickLens(lens.value)}
+            >
+              {lens.label}
+            </button>
+          ))}
+        </fieldset>
+        <label className={styles.pick}>
+          Theme
+          <select value={theme} onChange={(event) => setTheme(event.target.value as ThemeName)}>
+            {themes.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className={styles.split}>
+        <div className={styles.left}>
+          <div className={styles.editor}>
+            <pre ref={gutter} className={styles.gutter} aria-hidden="true">
+              <Gutter count={lines.length} worst={worst} />
+            </pre>
+            <div className={styles.stack}>
+              <div ref={layers} className={styles.layers} aria-hidden="true">
+                <pre className={styles.code}>
+                  {lines.map((line, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a line number is the identity of its row.
+                    <Line key={i} text={line} />
+                  ))}
+                </pre>
+                {marks !== null && (
+                  // biome-ignore lint/security/noDangerouslySetInnerHtml: markDiagnostics escapes every character of the source.
+                  <pre className={styles.marks} dangerouslySetInnerHTML={{ __html: marks }} />
+                )}
+              </div>
+              <textarea
+                ref={editor}
+                className={styles.field}
+                value={source}
+                onChange={onChange}
+                onKeyDown={onKeyDown}
+                onFocus={() => {
+                  indents.current = false;
+                }}
+                onScroll={onScroll}
+                aria-label="horsegirl source"
+                aria-describedby="playground-help"
+                spellCheck={false}
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                wrap="off"
+              />
+            </div>
+          </div>
+          <p id="playground-help" className={styles.help}>
+            Tab indents while you type. Press Escape, then Tab, to leave the editor. The address
+            holds the source, so a link to this page opens what you wrote.
+          </p>
+          {notice && <p className={styles.alert}>{notice}</p>}
+        </div>
+
+        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a picture wider than its box scrolls, and a scrolling region must take focus. */}
+        <section className={styles.canvas} tabIndex={0} aria-label="Picture">
+          {loadError && <p className={styles.alert}>The core did not load: {loadError}</p>}
+          {!ready && !loadError && <p className={styles.waiting}>Loading the core…</p>}
+          {drawing?.failure && <p className={styles.alert}>{drawing.failure}</p>}
+          {drawing && drawing.pictures.length === 0 && !drawing.failure && (
+            <p className={styles.waiting}>No picture. The check panel names what to fix.</p>
+          )}
+          {drawing?.pictures.map((picture) => (
+            <figure key={picture.label} className={styles.picture}>
+              {drawing.pictures.length > 1 && <figcaption>{picture.label}</figcaption>}
+              {/* biome-ignore lint/security/noDangerouslySetInnerHtml: the SVG is the output of the core of this commit. */}
+              <div dangerouslySetInnerHTML={{ __html: picture.svg }} />
+            </figure>
+          ))}
+        </section>
+      </div>
+
+      <div className={styles.panels}>
+        <div className={styles.panel}>
+          <h2 className={styles.panelTitle}>$ horsegirl check</h2>
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the list scrolls, and a scrolling region must take focus. */}
+          <section className={styles.panelBody} tabIndex={0} aria-label="Diagnostics">
+            <p className={styles.summary} aria-live="polite">
+              {ready ? summary(diagnostics) : "Loading the core…"}
+            </p>
+            <ul className={styles.diagnostics}>
+              {diagnostics.map((d, i) => (
+                <li
+                  // biome-ignore lint/suspicious/noArrayIndexKey: two diagnostics can share a code and a span.
+                  key={i}
+                  className={styles[d.severity]}
+                >
+                  <div className={styles.top}>
+                    <span className={styles.diagCode}>
+                      {d.severity}[{d.code}]
+                    </span>
+                    <button type="button" className={styles.btn} onClick={() => select(d)}>
+                      line {d.span.start.line}
+                    </button>
+                    {d.fix && (
+                      <button
+                        type="button"
+                        className={styles.btn}
+                        onClick={() => d.fix && edit(applyEdits(source, d.fix.edits))}
+                      >
+                        {d.fix.confidence === "safe" ? "Apply fix" : "Apply suggestion"}
+                      </button>
+                    )}
+                  </div>
+                  <p>{d.message}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+        <div className={styles.panel}>
+          <h2 className={styles.panelTitle}>$ horsegirl describe</h2>
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the text scrolls, and a scrolling region must take focus. */}
+          <section className={styles.panelBody} tabIndex={0} aria-label="Read-back">
+            <pre className={styles.readBack}>{ready ? readBack : "Loading the core…"}</pre>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

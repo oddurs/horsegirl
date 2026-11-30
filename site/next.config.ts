@@ -11,6 +11,14 @@ const nextConfig: NextConfig = {
   // The repository's AGENTS.md carries the instructions. Without this, `next dev`
   // writes site/AGENTS.md for some callers and not others, so the tree depends on who ran it.
   agentRules: false,
+  experimental: {
+    // The playground imports the npm package that scripts/wasm-package builds,
+    // through a link in node_modules. Turbopack resolves nothing outside site/
+    // unless a root names it.
+    turbopackAdditionalRoots: {
+      horsegirl: { path: "../target/npm/package" },
+    },
+  },
 };
 
 export default nextConfig;

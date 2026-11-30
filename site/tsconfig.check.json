@@ -1,0 +1,9 @@
+{
+  "//": "The type check runs before scripts/wasm-package has built the package that node_modules/horsegirl links to, so it reads the types from their source. The bundler reads tsconfig.json, which keeps the link.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "horsegirl": ["../crates/horsegirl-wasm/package/index.d.ts"]
+    }
+  }
+}
