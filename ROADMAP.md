@@ -65,18 +65,9 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`BUG-242`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-242-a-step-label-of-a-lanes-corridor-reads-as-part-of-another-step.md) A step label of a lanes corridor reads as part of another step <sup>bug · p2 · layout</sup>
 - [ ] [`0244`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0244-the-read-back-prompt-makes-the-handoffs-line-read-as-one-fact.md) The read-back prompt makes the handoffs line read as one fact <sup>chore · p2 · bench</sup>
 
-## v0.2 — Trot
-
-`··········` 0% · 0 of 2 done · due 2027-03-31
-
-Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
-
-- [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
-- [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
-
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 23 done · due 2027-06-15
+`··········` 0% · 0 of 24 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -99,6 +90,7 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0091`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0091-gate-language-changes-on-the-benchmark.md) Gate language changes on the benchmark <sup>feature · p1 · bench</sup>
 - [ ] [`0092`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0092-guide-keep-diagrams-true-in-a-repository.md) Guide: keep diagrams true in a repository <sup>docs · p2 · site</sup>
 - [ ] [`0216`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0216-the-grid-solver-a-cell-for-each-pair-of-things.md) The grid solver: a cell for each pair of things <sup>feature · p2 · layout</sup>
+- [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
 - [ ] [`BUG-248`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-248-down-on-cells-a-label-has-a-part-of-its-own-line-that-no-other-link-shares.md) Down on cells, a label has a part of its own line that no other link shares <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-250`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-250-a-dotted-mermaid-label-line-gets-a-warning-that-says-what-horsegirl-reads.md) A dotted Mermaid label line gets a warning that says what horsegirl reads <sup>bug · p1 · check</sup>
 - [ ] [`0252`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0252-a-keystroke-in-the-playground-redraws-within-one-frame-on-a-ci-runner.md) A keystroke in the playground redraws within one frame on a CI runner <sup>feature · p1 · site</sup>

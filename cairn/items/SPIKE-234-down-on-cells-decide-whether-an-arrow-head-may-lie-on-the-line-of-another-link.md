@@ -4,9 +4,9 @@ uid: 26ca5e5b-67d5-49a2-9655-3aa7f6948c64
 title: Down on cells, decide whether an arrow head may lie on the line of another link
 type: spike
 status: backlog
-milestone: v0.2
+milestone: v0.3
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 priority: p2
 risk: low
 surface: none
@@ -28,3 +28,7 @@ Draw the three files on cells and look at each place. Decide whether links that 
 
 - [ ] A note lists each head on another line in the three files, and says for each whether it is a merge or a fault.
 - [ ] Each fault is in a new item, or the note says why there is none.
+
+## 2026-11-30
+
+Owner triage 2026-11-30: moved to v0.3. Whether merged arrow heads read well is a judgment about a terminal picture that already works; it is not needed to ship v0.2.
