@@ -67,13 +67,12 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.2 — Trot
 
-`··········` 0% · 0 of 3 done · due 2027-03-31
+`··········` 0% · 0 of 2 done · due 2027-03-31
 
 Stories draw as sequences and lanes, the agent reads any picture back as text, Mermaid goes in and out, and the playground runs in a browser.
 
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
 - [ ] [`0068`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0068-the-playground-on-the-website.md) The playground on the website <sup>feature · p0 · site</sup>
-- [ ] [`BUG-251`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-251-the-playground-typing-budget-holds-on-a-ci-runner-whatever-its-neighbours-do.md) The playground typing budget holds on a CI runner whatever its neighbours do <sup>bug · p1 · site</sup>
 
 ## v0.3 — Canter
 

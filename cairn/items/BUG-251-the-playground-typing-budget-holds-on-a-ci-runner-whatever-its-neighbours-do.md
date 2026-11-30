@@ -3,10 +3,11 @@ id: 251
 uid: a3be4812-608a-4184-b33f-8901d68dfb16
 title: The playground typing budget holds on a CI runner whatever its neighbours do
 type: bug
-status: doing
+status: done
 milestone: v0.2
 created: 2026-11-30
 updated: 2026-11-30
+closed_at: 2026-11-30
 priority: p1
 risk: low
 surface: none
@@ -26,7 +27,7 @@ Type three rounds of the 50 keystrokes and hold the round with the lowest median
 
 - [x] The check prints the median and the maximum of each of three rounds, and names the round it holds to the budget.
 - [x] A change that makes every drawing 20 ms slower fails the strict check, shown once with a deliberate delay and then removed.
-- [ ] The `check` job passes on three runs of the pull request, shown by their links.
+- [x] The `check` job passes on three runs of the pull request, shown by their links.
 
 ## 2026-11-30
 
@@ -35,3 +36,11 @@ Type three rounds of the 50 keystrokes and hold the round with the lowest median
 ## 2026-11-30
 
 Owner decision after CI run 46363626081: all three rounds on the runner measured over 16 ms (medians 16.7, 19.2, 16.8). The strict budget is now 25 ms for the median and 50 ms for the maximum; criterion 2 still holds, since the 20 ms delay measured 41.1 ms. The one-frame goal is item 0252 in v0.3.
+
+## 2026-11-30
+
+Criterion 3, 2026-11-30, head c1cc711: the check job passed on three attempts of run 46371004426 (https://github.com/oddurs/horsegirl/actions/runs/46371004426, attempts 1 to 3). Best-round medians 14.4, 16.3 and 14.2 ms; attempt 2 would have failed the old 16 ms gate and passes 25 ms.
+
+## Result
+
+The playground typing gate types three rounds of 50 keystrokes and holds the round with the lowest median to 25 ms (median) and 50 ms (max) on CI, a far bound locally. A 20 ms slowdown a drawing still fails it at 41 ms. The one-frame goal is 0252.
