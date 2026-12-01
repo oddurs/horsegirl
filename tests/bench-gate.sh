@@ -6,7 +6,14 @@
 # for the gate, and a scratch repository stands in for the change.
 # Run through scripts/task test.
 set -eu
+self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 cd "$(dirname "$0")/.."
+
+# A hook sets GIT_DIR and friends. They would send every git command of the
+# test, even one with -C, to the repository that runs the hook.
+for var in $(env | sed -n 's/^\(GIT_[A-Z0-9_]*\)=.*/\1/p'); do
+  unset "$var"
+done
 
 fail() {
   echo "tests/bench-gate.sh: FAIL: $1" >&2
@@ -16,6 +23,28 @@ fail() {
 tmp=$(mktemp -d)
 unset CI BENCH_BASE GITHUB_STEP_SUMMARY
 trap 'rm -rf "$tmp"' EXIT
+
+# The test runs itself once more with GIT_DIR and GIT_WORK_TREE on a decoy
+# repository, as a hook would set them, and the decoy must not change.
+if [ -z "${BENCH_GATE_DECOY:-}" ]; then
+  decoy=$tmp/decoy
+  mkdir "$decoy"
+  git -C "$decoy" init -q
+  echo decoy >"$decoy/file"
+  git -C "$decoy" add file
+  git -C "$decoy" -c user.name=test -c user.email=test@example.com commit -q -m decoy
+  snapshot() {
+    git -C "$decoy" for-each-ref
+    cat "$decoy/.git/HEAD" "$decoy/.git/config"
+    git -C "$decoy" status --porcelain --untracked-files=all
+  }
+  snapshot >"$tmp/decoy-before"
+  BENCH_GATE_DECOY=1 GIT_DIR=$decoy/.git GIT_WORK_TREE=$decoy sh "$self" ||
+    fail "the test fails when a hook sets GIT_DIR and GIT_WORK_TREE"
+  snapshot >"$tmp/decoy-after"
+  cmp -s "$tmp/decoy-before" "$tmp/decoy-after" ||
+    fail "the test changed the repository that GIT_DIR names: $(diff "$tmp/decoy-before" "$tmp/decoy-after")"
+fi
 
 # scripts/task runs a verb when it is run, so the test takes the function out.
 sed -n '/^bench_gate() {$/,/^}$/p' scripts/task >"$tmp/bench_gate.sh"
