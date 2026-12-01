@@ -77,3 +77,7 @@ Review fixes: recorded scores are an equality gate (a rise fails until a row kee
 ## 2026-12-01
 
 Second review fixes: a lower row in bench/gate.tsv must name a decision item that is done and that the change adds or changes (bench_gate passes the items from git diff --name-only --diff-filter=AMR against the base). bench_gate fails when a recorded reply in bench/runs is changed, removed or renamed against the base (report.* files are excluded: they are output, and a bless rewrites hand/report.md). With no merge base it now fails with a message. Choice on the header: it stays under the append-only rule, and the header comment says it can never change; a second rule for a header would be one more thing to get wrong. Limit: the check proves that a done decision is touched in the same change, not that the decision is about this drop; a reviewer still reads it.
+
+## 2026-12-01
+
+Third review fixes: bench_gate refuses every status but an addition in bench/runs (--diff-filter=a), so a reply replaced by a symlink (T) fails. It also refuses a reply added to a run that exists at the base, committed or untracked, because totals are per run and a new passing reply could make up for a lost one; new replies go into a new run with its own rows. Known limit for the PR body: a whitespace edit to any done decision still makes it count as touched and accepts a drop, but that edit is in the diff for a reviewer to see.
