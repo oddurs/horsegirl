@@ -8,7 +8,7 @@
 //! Each shape has a class for its role (`thing`, `group`, `link`, `label`,
 //! `lifeline`, `activation`, `lane`) and one for each of its facts, such as
 //! `owner-commerce`, so a theme can colour by meaning. A reply has the classes
-//! `link reply`, and each shape that draws a step of a story has
+//! `link reply`, a guess has `link guess` and draws dashed, and each shape that draws a step of a story has
 //! `data-step="<n>"`. The document holds no script and loads nothing: the
 //! style is inline and the arrow head is a marker in the same document.
 
@@ -31,7 +31,7 @@ use crate::theme::{self, Theme};
 /// and a fourth value takes slot 1 again. `color-scheme` lets `light-dark()` follow the reader's
 /// mode; a page sets `--hg-scheme` to `light` or `dark` to force one.
 ///
-/// The rules for a lane, a lifeline, an activation and a reply come only
+/// The rules for a lane, a lifeline, an activation, a reply and a guess come only
 /// with a shape that needs them, so a flow keeps the style it had before
 /// stories drew.
 fn style(theme: &Theme, scene: &Scene) -> String {
@@ -102,6 +102,10 @@ fn style(theme: &Theme, scene: &Scene) -> String {
     }
     if scene.shapes.iter().any(is_reply) {
         css.push_str(".horsegirl .link.reply{stroke-dasharray:6 4}\n");
+    }
+    // A shorter dash than a reply, so a guessed reply reads as a guess.
+    if scene.shapes.iter().any(|shape| shape.guess) {
+        css.push_str(".horsegirl .link.guess{stroke-dasharray:3 3}\n");
     }
     css
 }
@@ -390,6 +394,9 @@ fn class(shape: &Shape, colour: Option<&str>, owners: &[&str]) -> String {
     let mut class = shape.role.as_str().to_owned();
     if is_reply(shape) {
         class.push_str(" reply");
+    }
+    if shape.guess {
+        class.push_str(" guess");
     }
     if matches!(shape.role, Role::Thing | Role::Lane) {
         let owner = shape

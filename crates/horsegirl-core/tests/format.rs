@@ -17,9 +17,15 @@ fn model(source: &str) -> Model {
     }
     for link in &mut model.links {
         link.span = 0..0;
+        for evidence in &mut link.evidence {
+            evidence.span = 0..0;
+        }
     }
     for rule in &mut model.rules {
         rule.span = 0..0;
+        for evidence in &mut rule.evidence {
+            evidence.span = 0..0;
+        }
     }
     for show in &mut model.shows {
         show.span = 0..0;

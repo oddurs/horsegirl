@@ -11,8 +11,8 @@
 //! shapes that every backend draws, the overlap detector that reads a scene,
 //! the read-back that states a scene as text, the SVG backend that draws
 //! it, the text backend that draws a scene in cells for a terminal, the pictures of a file, one for each `show` line, the questions
-//! about paths and owners that a file answers, and the reader that
-//! converts a Mermaid flowchart.
+//! about paths and owners that a file answers, the reader that converts a
+//! Mermaid flowchart, and verify, which finds a citation that no longer holds.
 
 pub mod add;
 pub mod check;
@@ -34,6 +34,7 @@ pub mod syntax;
 pub mod terminal;
 pub mod text;
 pub mod theme;
+pub mod verify;
 
 /// The whole language on one page.
 ///

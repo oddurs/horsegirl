@@ -33,6 +33,7 @@ the reference file that the tests and the documents use.
 5. A `show` line picks a lens.
 
 A fact can cite its evidence: `Orders -> Postgres: save  @ src/repo.ts:17`.
+A guess draws dashed in every lens, and every other link draws solid.
 
 ## Lenses
 
@@ -83,6 +84,7 @@ WebAssembly, and gives the same bytes in each.
 | `draw` | SVG or text |
 | `diff` | One picture of what changed between two versions |
 | `convert` | A Mermaid flowchart or sequence diagram as a horsegirl file |
+| `verify` | Each citation whose file is gone or whose line no longer names the fact |
 
 Each command is also an MCP tool.
 

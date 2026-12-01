@@ -67,6 +67,20 @@ pub struct Link {
     /// Every statement of the link ends in `?`. One firm statement makes the
     /// link firm, because the file then states it as true.
     pub guess: bool,
+    /// The citation of each statement that has one, in order, each once.
+    pub evidence: Vec<Evidence>,
+}
+
+/// `@ path:line` at the end of a line: where to look to confirm the line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Evidence {
+    /// The path as the file writes it, without double quotes around it.
+    pub path: String,
+    /// The number after the last `:`. A number too large to hold is
+    /// `usize::MAX`, which is past the end of every file.
+    pub line: usize,
+    /// The bytes of the citation, from the `@` to the end of the number.
+    pub span: Range<usize>,
 }
 
 /// `from -x to: reason`: a link that must not exist.
@@ -81,6 +95,8 @@ pub struct Rule {
     /// Every statement of the rule ends in `?`. One firm statement makes the
     /// rule firm, as it does for a link.
     pub guess: bool,
+    /// The citation of each statement that has one, in order, each once.
+    pub evidence: Vec<Evidence>,
 }
 
 /// A name in braces that the model does not place in the group of the
@@ -315,10 +331,12 @@ impl Lowering {
         let guess = node.children.iter().any(
             |element| matches!(element, Element::Token(token) if token.kind == TokenKind::Guess),
         );
+        let evidence = child(node, NodeKind::Cite).map(evidence);
         if node.kind == NodeKind::Rule {
             for &a in &from {
                 for &b in &to {
-                    self.add_rule(a, b, label.as_deref(), span.clone(), guess);
+                    let rule = self.add_rule(a, b, label.as_deref(), span.clone(), guess);
+                    cite(&mut self.model.rules[rule].evidence, evidence.as_ref());
                 }
             }
             return;
@@ -328,6 +346,7 @@ impl Lowering {
         for &a in &from {
             for &b in &to {
                 let link = self.add_link(a, b, label.as_deref(), span.clone(), guess);
+                cite(&mut self.model.links[link].evidence, evidence.as_ref());
                 if let Scope::Story(Some(story)) = scope {
                     let steps = &mut self.model.stories[story].steps;
                     steps.push(Step {
@@ -373,22 +392,24 @@ impl Lowering {
         reason: Option<&str>,
         span: Range<usize>,
         guess: bool,
-    ) {
-        let known =
-            self.model.rules.iter_mut().find(|rule| {
-                rule.from == from && rule.to == to && rule.reason.as_deref() == reason
-            });
-        if let Some(rule) = known {
-            rule.guess &= guess;
-        } else {
-            self.model.rules.push(Rule {
-                from,
-                to,
-                reason: reason.map(str::to_owned),
-                span,
-                guess,
-            });
+    ) -> usize {
+        let rules = &mut self.model.rules;
+        let known = rules.iter().position(|rule| {
+            rule.from == from && rule.to == to && rule.reason.as_deref() == reason
+        });
+        if let Some(index) = known {
+            rules[index].guess &= guess;
+            return index;
         }
+        rules.push(Rule {
+            from,
+            to,
+            reason: reason.map(str::to_owned),
+            span,
+            guess,
+            evidence: Vec::new(),
+        });
+        rules.len() - 1
     }
 
     fn add_link(
@@ -407,6 +428,7 @@ impl Lowering {
                 labels: Vec::new(),
                 span,
                 guess,
+                evidence: Vec::new(),
             });
             links.len() - 1
         });
@@ -640,6 +662,40 @@ fn tokens<'a, 's>(node: &'a Node<'s>, into: &mut Vec<&'a Token<'s>>) {
             Element::Node(inner) => tokens(inner, into),
             Element::Token(token) => into.push(token),
         }
+    }
+}
+
+/// Adds `evidence` to `known` when it is new. Two citations of the same line
+/// are one.
+pub(crate) fn cite(known: &mut Vec<Evidence>, evidence: Option<&Evidence>) {
+    if let Some(evidence) = evidence
+        && !known
+            .iter()
+            .any(|old| old.path == evidence.path && old.line == evidence.line)
+    {
+        known.push(evidence.clone());
+    }
+}
+
+/// The path and the line of a `Cite` node. The parser makes a `Cite` node
+/// only for a path that ends in `:` and digits.
+fn evidence(node: &Node<'_>) -> Evidence {
+    let mut all = Vec::new();
+    tokens(node, &mut all);
+    let written: String = all
+        .iter()
+        .filter(|token| !matches!(token.kind, TokenKind::At | TokenKind::Space))
+        .map(|token| token.text)
+        .collect();
+    let (path, line) = written.rsplit_once(':').unwrap_or((&written, ""));
+    let path = path
+        .strip_prefix('"')
+        .and_then(|inner| inner.strip_suffix('"'))
+        .unwrap_or(path);
+    Evidence {
+        path: path.to_owned(),
+        line: line.parse().unwrap_or(usize::MAX),
+        span: span(node),
     }
 }
 

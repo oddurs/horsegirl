@@ -852,3 +852,42 @@ fn a_flow_has_no_rule_or_mark_of_a_story() {
         assert!(!svg.contains(absent), "{absent}");
     }
 }
+
+#[test]
+fn a_guess_draws_dashed_and_a_cited_link_solid_in_every_lens() {
+    let source = "\
+Web app { owner: Apps }
+Orders { owner: Commerce }
+Postgres { owner: Platform }
+story checkout {
+  Web app -> Orders: POST  @ src/web.rs:3
+  Orders -> Postgres: save ?
+}
+show flow
+show sequence of checkout
+show lanes of checkout
+";
+    let found = picture::pictures(source, "t", &Theme::plain()).expect("the file draws");
+    let lenses: Vec<&str> = found.iter().map(|p| p.label.as_str()).collect();
+    assert_eq!(lenses, ["flow", "sequence", "lanes"]);
+    for picture in &found {
+        let links: Vec<_> = picture
+            .scene
+            .shapes
+            .iter()
+            .filter(|s| s.role == Role::Link)
+            .collect();
+        let guessed = |from: &str| links.iter().find(|s| s.of[0] == from).map(|s| s.guess);
+        assert_eq!(guessed("Web app"), Some(false), "{}", picture.label);
+        assert_eq!(guessed("Orders"), Some(true), "{}", picture.label);
+        let svg = &picture.svg;
+        assert_eq!(svg.matches("class=\"link guess\"").count(), 1, "{svg}");
+        assert_eq!(svg.matches("class=\"link\"").count(), 1, "{svg}");
+        assert!(
+            svg.contains(".horsegirl .link.guess{stroke-dasharray:3 3}"),
+            "{svg}"
+        );
+    }
+    // A picture with no guess keeps the style it had.
+    assert!(!checkout().contains(".guess"));
+}

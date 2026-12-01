@@ -455,6 +455,7 @@ mod tests {
             text: text.to_owned(),
             facts: Vec::new(),
             step: None,
+            guess: false,
         }
     }
 

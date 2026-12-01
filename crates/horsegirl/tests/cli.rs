@@ -61,6 +61,7 @@ fn every_help_fits_on_one_screen() {
         &["describe"],
         &["query"],
         &["suggest"],
+        &["verify"],
         &["theme"],
         &["mcp"],
     ] {
@@ -1499,5 +1500,114 @@ fn draw_names_a_text_option_without_to_text_and_a_bad_value() {
         assert_eq!(out.status.code(), Some(2), "{args:?}");
         let stderr = text(&out.stderr);
         assert!(stderr.contains(want), "{args:?}: {stderr}");
+    }
+}
+
+mod verify {
+    use super::{horsegirl, scratch, text};
+    use std::path::Path;
+
+    const SHOP: &str = "Orders -> Postgres: save  @ src/repo.rs:2\n";
+
+    /// A repository in its own folder: a `.git` folder, `src/repo.rs` and the
+    /// file `docs/shop.horse` that holds `horse`.
+    fn repository(test: &str, horse: &str) -> std::path::PathBuf {
+        let root = scratch(test);
+        for dir in [".git", "src", "docs"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        std::fs::write(
+            root.join("src/repo.rs"),
+            "fn save() {\n  postgres.insert(order)\n}\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("docs/shop.horse"), horse).unwrap();
+        root
+    }
+
+    fn verify(root: &Path, args: &[&str]) -> std::process::Output {
+        horsegirl()
+            .arg("verify")
+            .args(args)
+            .arg(root.join("docs/shop.horse"))
+            .output()
+            .unwrap()
+    }
+
+    #[test]
+    fn a_citation_that_holds_exits_0() {
+        let root = repository("verify-holds", SHOP);
+        let out = verify(&root, &[]);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stdout));
+        assert!(text(&out.stdout).ends_with(": 0 errors, 0 warnings, 0 notes\n"));
+    }
+
+    #[test]
+    fn a_moved_file_exits_1_and_names_the_old_path() {
+        let root = repository("verify-moved", SHOP);
+        std::fs::create_dir_all(root.join("src/store")).unwrap();
+        std::fs::rename(root.join("src/repo.rs"), root.join("src/store/repo.rs")).unwrap();
+        let out = verify(&root, &["--json"]);
+        assert_eq!(out.status.code(), Some(1));
+        let stdout = text(&out.stdout);
+        assert_eq!(stdout.lines().count(), 1, "{stdout}");
+        assert!(stdout.starts_with("{\"code\":\"E0700\""), "{stdout}");
+        assert!(stdout.contains("cites `src/repo.rs`"), "{stdout}");
+    }
+
+    #[test]
+    fn root_names_the_folder_that_paths_are_read_from() {
+        let root = repository("verify-root", "Orders -> Postgres  @ repo.rs:2\n");
+        let src = root.join("src");
+        let out = verify(&root, &["--root", src.to_str().unwrap()]);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stdout));
+        let out = verify(&root, &[]);
+        assert_eq!(out.status.code(), Some(1));
+        assert!(text(&out.stdout).contains("error[E0700]"));
+    }
+
+    #[test]
+    fn a_path_outside_the_root_is_not_read() {
+        let root = repository(
+            "verify-outside",
+            "A -> B  @ ../outside.txt:1\nA -> C  @ /etc/hostname:1\n",
+        );
+        let out = verify(&root, &["--json"]);
+        assert_eq!(out.status.code(), Some(1));
+        let stdout = text(&out.stdout);
+        let codes: Vec<&str> = stdout.lines().map(|line| &line[9..14]).collect();
+        assert_eq!(codes, ["E0701", "E0701"], "{stdout}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symbolic_link_out_of_the_root_is_not_read() {
+        let root = repository("verify-symlink", "A -> secret  @ src/link.rs:1\n");
+        let outside = root.with_file_name("verify-symlink-outside.txt");
+        std::fs::write(&outside, "A secret\n").unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("src/link.rs")).unwrap();
+        let out = verify(&root, &["--json"]);
+        assert_eq!(out.status.code(), Some(1));
+        let stdout = text(&out.stdout);
+        assert!(stdout.starts_with("{\"code\":\"E0701\""), "{stdout}");
+    }
+
+    #[test]
+    fn an_error_of_check_comes_first_and_exits_1() {
+        let root = repository(
+            "verify-check",
+            "Orders -> Postgres -> Bank @ src/repo.rs:2\n",
+        );
+        let out = verify(&root, &["--json"]);
+        assert_eq!(out.status.code(), Some(1));
+        assert!(text(&out.stdout).starts_with("{\"code\":\"E0010\""));
+    }
+
+    #[test]
+    fn a_root_that_cannot_be_read_exits_2() {
+        let root = repository("verify-no-root", SHOP);
+        let out = verify(&root, &["--root", root.join("nowhere").to_str().unwrap()]);
+        assert_eq!(out.status.code(), Some(2));
+        assert!(text(&out.stderr).contains("cannot read --root"));
     }
 }

@@ -117,6 +117,22 @@ pub const CATALOGUE: &[Code] = &[
         summary: "`draw --to mermaid` was given a `show` line that has no Mermaid form: a lens other than `flow` and `sequence`, or a `sequence` that names no story of the file. The message says what to write. Nothing is written.",
     },
     Code {
+        code: "E0700",
+        summary: "`verify` cannot read the file that a citation names: the file moved, is gone or is a folder. The message names the old path.",
+    },
+    Code {
+        code: "E0701",
+        summary: "A citation names a path outside the repository root: an absolute path, a path with a `..` part, or a symbolic link that leads out. `verify` does not read it.",
+    },
+    Code {
+        code: "E0702",
+        summary: "A citation names a line past the end of its file, or line 0. A suggested fix cites the nearest line that names both ends of the link, when one does.",
+    },
+    Code {
+        code: "E0703",
+        summary: "The line that a citation names names neither end of its link or rule, so the evidence may be stale. Case and every character that is not a letter or a digit are ignored, so `webApp` names `Web app`. A suggested fix cites the nearest line that names both ends, when one does.",
+    },
+    Code {
         code: "N0101",
         summary: "A line is written the way Mermaid writes it: `-->`, quotes that a name does not need, a space before the colon of a label, or a `;` at the end, or a first line `graph` or `flowchart` with an optional direction. The fix writes the canonical form, or removes the header line.",
     },

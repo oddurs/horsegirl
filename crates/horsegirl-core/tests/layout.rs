@@ -1636,6 +1636,7 @@ fn named(graph: Graph, texts: Vec<Option<String>>) -> Flow {
             labels: text.into_iter().collect(),
             span: 0..0,
             guess: false,
+            evidence: Vec::new(),
         });
     let model = Model {
         things: boxes.chain(around).collect(),

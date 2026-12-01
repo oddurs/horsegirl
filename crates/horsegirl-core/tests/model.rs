@@ -148,6 +148,7 @@ fn a_rule_is_stored_with_its_reason() {
                 reason: Some("the web app never reads the table".into()),
                 span: 0..41,
                 guess: false,
+                evidence: Vec::new(),
             },
             Rule {
                 from: 0,
@@ -155,6 +156,7 @@ fn a_rule_is_stored_with_its_reason() {
                 reason: None,
                 span: 42..48,
                 guess: false,
+                evidence: Vec::new(),
             },
         ]
     );

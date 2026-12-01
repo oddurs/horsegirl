@@ -10,6 +10,7 @@ use horsegirl_core::picture::{Picture, pictures, texts};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::terminal::{self, Charset};
 use horsegirl_core::theme::{self, Theme};
+use horsegirl_core::verify::{Found, verify};
 use horsegirl_core::{describe, format, mermaid, model, query, suggest as lenses, syntax};
 
 mod mcp;
@@ -36,6 +37,7 @@ Commands:
   describe   Print what each picture of a file shows, and its faults
   query      Answer a question about the paths and the owners of a file
   suggest    Print which lenses the facts of a file support
+  verify     Report each citation that no longer holds
   theme      Check the contrast and the owner colours of a theme
   mcp        Serve every command but theme as an MCP tool over stdio
   --version  Print the version
@@ -189,6 +191,23 @@ lists at most 100 paths. A file with an error gives no answer: query names
 each error and exits 1. A question that is none of the forms, or a name that
 is no thing or story, exits 2.";
 
+const VERIFY_USAGE: &str = "\
+Usage: horsegirl verify [--root DIR] [--json] [FILE]
+
+Reads the file that each citation `@ path:line` of FILE names, and reports a
+citation that no longer holds: E0700 when the file is gone, with its old
+path; E0701 when the path leaves the root; E0702 when the line is past the
+end of the file; and E0703 when the line names neither end of its link or
+rule. A suggested fix cites the nearest line that names both ends. Each error
+of check comes first. Exits 0 when no diagnostic is an error, and 1 when one
+is.
+
+  --root DIR  The repository root. A path is read from it, and never from
+              outside it. When absent, the nearest folder above FILE, or
+              above the current folder for standard input, that holds .git,
+              or else the folder of FILE.
+  --json      Print one JSON object on one line for each diagnostic.";
+
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let command = args.next();
@@ -223,6 +242,9 @@ fn main() -> ExitCode {
         Some("query") => query_command(rest),
         Some("suggest") => run("suggest", SUGGEST_USAGE, &[], rest, |options| {
             suggest(&options)
+        }),
+        Some("verify") => run("verify", VERIFY_USAGE, &["--root"], rest, |options| {
+            verify_command(&options)
         }),
         Some("theme") => theme_command(&rest),
         Some("mcp") => mcp::main(&rest),
@@ -484,6 +506,77 @@ fn check_command(options: &Options) -> ExitCode {
         println!("{separator}{}: {}", input.label, summary(&diagnostics));
     }
     exit(&diagnostics)
+}
+
+fn verify_command(options: &Options) -> ExitCode {
+    let input = &options.input;
+    let root = match repository_root(options) {
+        Ok(root) => root,
+        Err(message) => {
+            eprintln!("horsegirl verify: {message}");
+            return ExitCode::from(2);
+        }
+    };
+    let mut diagnostics: Vec<Diagnostic> = check(&input.source)
+        .into_iter()
+        .filter(|d| d.severity() == Severity::Error)
+        .collect();
+    diagnostics.extend(verify(&input.source, |path| read_cited(&root, path)));
+    diagnostics.sort_by(|a, b| (a.span.start, a.code).cmp(&(b.span.start, b.code)));
+    print!("{}", report(input, &diagnostics, options.json));
+    if !options.json {
+        let separator = if diagnostics.is_empty() { "" } else { "\n" };
+        println!("{separator}{}: {}", input.label, summary(&diagnostics));
+    }
+    exit(&diagnostics)
+}
+
+/// The root that verify reads cited paths from, as a canonical path, so a
+/// path read under it can be compared with it.
+fn repository_root(options: &Options) -> Result<PathBuf, String> {
+    if let Some(root) = options.value("--root") {
+        return std::fs::canonicalize(root)
+            .map_err(|error| format!("cannot read --root {root}: {error}"));
+    }
+    let start = match &options.input.path {
+        Some(path) => path
+            .parent()
+            .map_or_else(|| PathBuf::from("."), Path::to_path_buf),
+        None => PathBuf::from("."),
+    };
+    // `Path::parent` of a bare file name is the empty path.
+    let start = if start.as_os_str().is_empty() {
+        PathBuf::from(".")
+    } else {
+        start
+    };
+    let start = std::fs::canonicalize(&start)
+        .map_err(|error| format!("cannot read {}: {error}", start.display()))?;
+    // A worktree has a `.git` file, and a clone has a `.git` folder.
+    let found = start.ancestors().find(|dir| dir.join(".git").exists());
+    Ok(found.unwrap_or(&start).to_path_buf())
+}
+
+/// The file at `path` under `root`. A symbolic link that leads out of the
+/// root is outside it, so verify reads nothing there.
+fn read_cited(root: &Path, path: &str) -> Found {
+    let real = match root.join(path).canonicalize() {
+        Ok(real) => real,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Found::Missing("no file is there".to_owned());
+        }
+        Err(error) => return Found::Missing(error.to_string()),
+    };
+    if !real.starts_with(root) {
+        return Found::Outside;
+    }
+    if real.is_dir() {
+        return Found::Missing("it is a folder".to_owned());
+    }
+    match std::fs::read(&real) {
+        Ok(bytes) => Found::Text(String::from_utf8_lossy(&bytes).into_owned()),
+        Err(error) => Found::Missing(error.to_string()),
+    }
 }
 
 fn fix(options: &Options) -> ExitCode {
