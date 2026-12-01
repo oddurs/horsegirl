@@ -1,0 +1,48 @@
+---
+id: 269
+uid: a5eb3590-1a79-4592-b6d0-781fc391e76c
+title: After an edit, the seeded layout keeps the rest of the picture in place
+type: feature
+status: backlog
+milestone: v0.3
+depends_on:
+- 267
+created: 2026-12-01
+updated: 2026-12-01
+priority: p2
+risk: low
+surface: none
+area: layout
+effort: m
+related:
+- 75
+---
+
+## Problem
+
+After an edit, a seed no longer covers the graph. New things, links and groups have no earlier value, and removed ones leave gaps. The rest of the picture must stay in place.
+
+## Proposal
+
+SPIKE-75 measured this design (Answer, and `spikes/stable-layout/prototype.patch`). This item extends the seeded phases of 0267 to a seed that does not cover the graph. Its output is the **kept picture**. Item 0270 chooses between the kept picture and others.
+
+1. **Rank.** A link between seeded nodes points the way their earlier ranks do; an equal rank leaves the choice to `orient`. Links with a seeded way are oriented first, then the rest in the order of the file, with the loop rule of `orient`. A seeded node keeps its earlier rank unless a predecessor needs a higher one. A new node with a ranked predecessor takes the rank after the highest one. A new node with no ranked predecessor takes the rank before its lowest successor. A connected part with a seeded node keeps its ranks unless a new node needs a rank before 0. A part with no seeded node starts at rank 0.
+2. **Order.** A new item's value is the mean of the values of its neighbours in the steps, repeated until no value changes. An item that still has none goes after every seeded item of its rank. A new group's key is the mean value of its items.
+3. **Place.** A new item starts at its value from step 2, not at the top of the picture. (Starting it at the top made one recorded edit lift a whole rank by 1040 px.) The rounds run from two starts: every variable pushed down from the starting values where a constraint needs it, and every variable pushed up. The start that leaves fewer seeded items more than half a unit off their earlier centre stays. The count is taken against the top edge of the picture: when a start moves the top edge of the boxes up by `d`, every earlier centre counts as moved up by `d`. A tie keeps the start pushed down. New items keep the wishes of today.
+
+With a `Pin`, the pinned ranks hold, and a new item in a lane goes to the mean of its neighbours inside that lane.
+
+## Acceptance criteria
+
+- [ ] A test seeds each version of the 20 recorded edits in `crates/horsegirl-core/tests/edits` with the kept picture before it in its chain. Every one of those pictures, seeded with its own seed, gives an equal `Layout`.
+- [ ] In that test, the edit `checkout/v1.horse` to `v2.horse` (a label 24 characters wider) changes no rank and no order in px or in cells. In px no thing moves along its rank. In cells only things in the two ranks of the label's link move along their rank: SPIKE-75 found 3.
+- [ ] In that test, the edit `drizzle/v0.horse` to `v1.horse` makes the px picture at most 60 px taller (SPIKE-75: 2032 to 2092 px).
+- [ ] On the 20 recorded edits, the kept picture changes rank or order for at most 4 of 543 shared things (SPIKE-75: 2, px and cells).
+
+## Proposed priority: p2 -> p0 (Oddur Sigurdsson, 2026-12-01)
+
+SPIKE-75 split 0076 (p0 in v0.3) into this item; 0076 cannot close without it.
+
+## Proposed risk: low -> high (Oddur Sigurdsson, 2026-12-01)
+
+SPIKE-75: the edit phases change rank, order and place together; the review found one version that lifted a whole rank by 1040 px.

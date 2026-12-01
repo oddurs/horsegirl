@@ -7,7 +7,7 @@ status: done
 milestone: v0.1
 assignee: Oddur Sigurdsson
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-12-01
 closed_at: 2026-11-25
 priority: p1
 risk: low
@@ -44,3 +44,7 @@ A host or a company asks for a patent grant.
 
 - [x] The choice, its evidence and its consequences are recorded.
 - [x] `Cargo.toml`, the licence files and the README agree.
+
+## 2026-12-01
+
+Widened on 2026-12-01 by SPIKE-75: the files under crates/horsegirl-core/tests/edits/drizzle derive from corpus/horse/0142.horse (MIT, mgaebler/drizzle-rest, row 0142.mmd of corpus/manifest.tsv). They keep that licence, as the files under corpus/ keep their authors' licences, and the README of that directory names the licence file.

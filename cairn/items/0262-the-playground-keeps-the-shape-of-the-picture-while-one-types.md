@@ -7,6 +7,7 @@ status: backlog
 milestone: v0.3
 depends_on:
 - 76
+- 268
 created: 2026-12-01
 updated: 2026-12-01
 priority: p2
@@ -24,7 +25,7 @@ The playground draws the picture again on each keystroke. Without a seed, one ne
 
 ## Proposal
 
-The WebAssembly API of the playground takes the `NamedSeed` of the last picture and returns the seed of the new one (0076). The page keeps the last seed in memory and passes it to the next draw. A new file, or a press of a "re-layout" button, draws with no seed.
+The WebAssembly API of the playground takes the `NamedSeed` (0268) of the last picture and returns the seed of the new one (0076). The page keeps the last seed in memory and passes it to the next draw. A new file, or a press of a "re-layout" button, draws with no seed.
 
 SPIKE-75 measured the cost: a kept draw takes 0.4 to 1.4 ms on `corpus/horse/0208.horse`, and the choice after an edit draws three candidates, about two unseeded draws. Item 0252 owns the keystroke budget, so this item must not raise the median that it measures.
 

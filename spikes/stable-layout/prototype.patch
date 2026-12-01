@@ -1,0 +1,1843 @@
+diff --git i/crates/horsegirl-core/examples/stay.rs w/crates/horsegirl-core/examples/stay.rs
+new file mode 100644
+index 0000000..aefa8bd
+--- /dev/null
++++ w/crates/horsegirl-core/examples/stay.rs
+@@ -0,0 +1,961 @@
++//! PROTOTYPE (SPIKE-75). Measures the seeded layout.
++//!
++//! cargo run --release -p horsegirl-core --example stay -- still
++//! cargo run --release -p horsegirl-core --example stay -- edits
++
++use std::collections::BTreeMap;
++use std::fs;
++use std::path::{Path, PathBuf};
++
++use horsegirl_core::layout::{End, Keep, Layout, Options, Seed, layout_seeded, rooms, unfloored};
++use horsegirl_core::lens::{Bound, FLOW, bind_in};
++use horsegirl_core::model::{Model, lower};
++use horsegirl_core::scene::{Point, Unit};
++use horsegirl_core::syntax::parse;
++use horsegirl_core::text::Style;
++
++const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
++
++struct Flow {
++    model: Model,
++    bound: Bound,
++}
++
++fn flow(source: &str, unit: Unit) -> Flow {
++    let model = lower(&parse(source).tree);
++    let bound = bind_in(&model, &FLOW, unit);
++    Flow { model, bound }
++}
++
++fn node_names(f: &Flow) -> Vec<String> {
++    f.bound.nodes.iter().map(|&t| f.model.things[t].name.clone()).collect()
++}
++
++fn group_names(f: &Flow) -> Vec<String> {
++    f.bound.groups.iter().map(|&t| f.model.things[t].name.clone()).collect()
++}
++
++/// A key for each link: its two names and how many links with those names
++/// came before it.
++fn link_keys(f: &Flow) -> Vec<(String, String, usize)> {
++    let mut seen: BTreeMap<(String, String), usize> = BTreeMap::new();
++    f.bound
++        .links
++        .iter()
++        .map(|&id| {
++            let link = &f.model.links[id];
++            let pair = (
++                f.model.things[link.from].name.clone(),
++                f.model.things[link.to].name.clone(),
++            );
++            let n = seen.entry(pair.clone()).or_default();
++            *n += 1;
++            (pair.0, pair.1, *n)
++        })
++        .collect()
++}
++
++/// The seed of `old`'s picture in the indices of `new`.
++fn carry(old: &Flow, old_seed: &Seed, new: &Flow) -> Seed {
++    let old_nodes = node_names(old);
++    let old_groups = group_names(old);
++    let old_links = link_keys(old);
++    let nodes = node_names(new)
++        .iter()
++        .map(|n| old_nodes.iter().position(|o| o == n).and_then(|i| old_seed.nodes[i]))
++        .collect();
++    let groups = group_names(new)
++        .iter()
++        .map(|n| old_groups.iter().position(|o| o == n).and_then(|i| old_seed.groups[i]))
++        .collect();
++    let at = |k: &(String, String, usize)| old_links.iter().position(|o| o == k);
++    let keys = link_keys(new);
++    let bends = keys
++        .iter()
++        .map(|k| at(k).map(|i| old_seed.bends[i].clone()).unwrap_or_default())
++        .collect();
++    let ports = if old_seed.ports.is_empty() {
++        Vec::new()
++    } else {
++        keys.iter()
++            .map(|k| at(k).map_or([None, None], |i| old_seed.ports[i]))
++            .collect()
++    };
++    let rooms = if old_seed.rooms.is_empty() {
++        Vec::new()
++    } else {
++        keys.iter().map(|k| at(k).map_or(0.0, |i| old_seed.rooms[i])).collect()
++    };
++    Seed {
++        nodes,
++        bends,
++        groups,
++        ports,
++        rooms,
++    }
++}
++
++fn crossings(paths: &[Vec<Point>]) -> usize {
++    let mut level = Vec::new();
++    let mut upright = Vec::new();
++    for (link, path) in paths.iter().enumerate() {
++        for pair in path.windows(2) {
++            let (a, b) = (pair[0], pair[1]);
++            if a.y - b.y == 0.0 {
++                level.push((link, a.y, a.x.min(b.x), a.x.max(b.x)));
++            } else if a.x - b.x == 0.0 {
++                upright.push((link, a.x, a.y.min(b.y), a.y.max(b.y)));
++            }
++        }
++    }
++    let mut count = 0;
++    for &(one, y, left, right) in &level {
++        for &(other, x, top, bottom) in &upright {
++            let inside = left < x && x < right && top < y && y < bottom;
++            count += usize::from(one != other && inside);
++        }
++    }
++    count
++}
++
++/// Things of both pictures whose centre moved against the rest: the most
++/// common shift of the shared things is the shift of the page, and a thing
++/// moved when its own shift differs from it by more than half a unit.
++fn moved(old: &Flow, a: &Layout, new: &Flow, b: &Layout) -> (usize, usize) {
++    let old_nodes = node_names(old);
++    let centre = |r: &horsegirl_core::scene::Rect| (r.x + r.width / 2.0, r.y + r.height / 2.0);
++    let mut shifts = Vec::new();
++    for (j, n) in node_names(new).iter().enumerate() {
++        if let Some(i) = old_nodes.iter().position(|o| o == n) {
++            let (x0, y0) = centre(&a.nodes[i]);
++            let (x1, y1) = centre(&b.nodes[j]);
++            shifts.push(((x1 - x0) * 2.0).round() as i64 * 1000000 + ((y1 - y0) * 2.0).round() as i64);
++        }
++    }
++    let mut count: BTreeMap<i64, usize> = BTreeMap::new();
++    for &s in &shifts {
++        *count.entry(s).or_default() += 1;
++    }
++    let mode = count
++        .iter()
++        .max_by(|a, b| a.1.cmp(b.1).then(b.0.abs().cmp(&a.0.abs())))
++        .map_or(0, |(&s, _)| s);
++    (shifts.iter().filter(|&&s| s != mode).count(), shifts.len())
++}
++
++/// Three counts over the things of both pictures: rank or order among the
++/// shared things of the rank changed; moved along the rank against the most
++/// common shift along; moved at all against the most common shift.
++fn kinds(old: &Flow, a: &Layout, new: &Flow, b: &Layout, cells: bool) -> (usize, usize, usize) {
++    let old_nodes = node_names(old);
++    let pairs: Vec<(usize, usize)> = node_names(new)
++        .iter()
++        .enumerate()
++        .filter_map(|(j, n)| old_nodes.iter().position(|o| o == n).map(|i| (i, j)))
++        .collect();
++    let along = |r: &horsegirl_core::scene::Rect| if cells { r.x + r.width / 2.0 } else { r.y + r.height / 2.0 };
++    // rank or order
++    let mut rank_shifts: BTreeMap<i64, usize> = BTreeMap::new();
++    for &(i, j) in &pairs {
++        *rank_shifts.entry(b.ranks[j] as i64 - a.ranks[i] as i64).or_default() += 1;
++    }
++    let rank_mode = rank_shifts.iter().max_by(|a, b| a.1.cmp(b.1).then(b.0.abs().cmp(&a.0.abs()))).map_or(0, |(&s, _)| s);
++    let mut rearranged = 0;
++    for &(i, j) in &pairs {
++        let rank_changed = b.ranks[j] as i64 - a.ranks[i] as i64 != rank_mode;
++        let mut order_changed = false;
++        for &(i2, j2) in &pairs {
++            if a.ranks[i2] == a.ranks[i] && b.ranks[j2] == b.ranks[j] && i2 != i {
++                let before = along(&a.nodes[i2]) < along(&a.nodes[i]);
++                let after = along(&b.nodes[j2]) < along(&b.nodes[j]);
++                order_changed |= before != after;
++            }
++        }
++        rearranged += usize::from(rank_changed || order_changed);
++    }
++    let shifts: Vec<i64> = pairs
++        .iter()
++        .map(|&(i, j)| ((along(&b.nodes[j]) - along(&a.nodes[i])) * 2.0).round() as i64)
++        .collect();
++    let mut count: BTreeMap<i64, usize> = BTreeMap::new();
++    for &s in &shifts {
++        *count.entry(s).or_default() += 1;
++    }
++    let mode = count.iter().max_by(|a, b| a.1.cmp(b.1).then(b.0.abs().cmp(&a.0.abs()))).map_or(0, |(&s, _)| s);
++    let moved_along = shifts.iter().filter(|&&s| s != mode).count();
++    if std::env::var_os("SIZES").is_some() {
++        let mut sizes: Vec<f64> = shifts.iter().filter(|&&s| s != mode).map(|&s| ((s - mode) as f64 / 2.0).abs()).collect();
++        sizes.sort_by(f64::total_cmp);
++        if !sizes.is_empty() { eprintln!("SIZES {sizes:?}"); }
++    }
++    (rearranged, moved_along, moved(old, a, new, b).0)
++}
++
++fn files() -> Vec<PathBuf> {
++    let mut all = Vec::new();
++    for dir in ["corpus/horse", "spikes/layered-layout/corpus", "examples"] {
++        let mut here: Vec<PathBuf> = fs::read_dir(Path::new(ROOT).join(dir))
++            .unwrap()
++            .map(|e| e.unwrap().path())
++            .filter(|p| p.extension().is_some_and(|e| e == "horse"))
++            .collect();
++        here.sort();
++        all.extend(here);
++    }
++    all
++}
++
++fn units() -> [(&'static str, Unit, Options); 2] {
++    [
++        ("px", Unit::Px(Style { size: 14.0 }), Options::PIXELS),
++        ("cells", Unit::Cell, Options::CELLS),
++    ]
++}
++
++fn still(ports: bool, keep: Keep) {
++    for (unit_name, unit, options) in units() {
++        let (mut diagrams, mut things, mut moved_things, mut moved_diagrams, mut unequal) = (0, 0, 0, 0, 0);
++        let (mut before, mut after) = (0, 0);
++        for path in files() {
++            let source = fs::read_to_string(&path).unwrap();
++            let f = flow(&source, unit);
++            if f.bound.graph.nodes.is_empty() {
++                continue;
++            }
++            let p = layout_seeded(&f.bound.graph, &options, None, keep);
++            let raw = if std::env::var_os("FLOORED").is_some() { p.clone() } else { unfloored().unwrap() };
++            let mut seed = Seed::of(&f.bound.graph, &options, &raw, ports);
++            if unit_name == "cells" && std::env::var_os("NOROOMS").is_none() {
++                seed.rooms = rooms();
++            }
++            let q = layout_seeded(&f.bound.graph, &options, Some(&seed), keep);
++            let (m, n) = moved(&f, &p, &f, &q);
++            diagrams += 1;
++            things += n;
++            moved_things += m;
++            let differs = p.nodes.iter().zip(&q.nodes).filter(|(a, b)| a != b).count();
++            if m > 0 || differs > 0 {
++                moved_diagrams += 1;
++                println!(
++                    "  {unit_name} {}: {m} moved, {differs} boxes differ",
++                    path.file_name().unwrap().to_string_lossy()
++                );
++            }
++            if p != q {
++                unequal += 1;
++            }
++            before += crossings(&p.paths);
++            after += crossings(&q.paths);
++        }
++        println!(
++            "{unit_name} ports={ports} {keep:?}: {diagrams} diagrams, {things} things, {moved_things} moved in {moved_diagrams} diagrams, {unequal} pictures not equal, crossings {before} -> {after}"
++        );
++    }
++}
++
++#[derive(Clone, Copy, Debug)]
++enum Policy {
++    Fresh,
++    Keep(Keep),
++    /// The lowest of crossings + weight * moved among order, sweep and fresh.
++    Cost(f64),
++    /// As Cost, with moved = things that changed rank or order or moved along the rank.
++    CostAlong(f64),
++    /// Each version seeded with the unseeded picture of the version before it.
++    OneStep,
++}
++
++/// A picture and its own exact seed.
++fn lay(f: &Flow, options: &Options, seed: Option<&Seed>, keep: Keep) -> (Layout, Seed) {
++    let picture = layout_seeded(&f.bound.graph, options, seed, keep);
++    let mut own = Seed::of(&f.bound.graph, options, &unfloored().unwrap(), true);
++    if options.spacing.whole {
++        own.rooms = rooms();
++    }
++    (picture, own)
++}
++
++fn pictures(
++    f: &Flow,
++    options: &Options,
++    (old, shown, fresh_old): (&Flow, &(Layout, Seed), &(Layout, Seed)),
++    policy: Policy,
++) -> (Layout, Seed) {
++    match policy {
++        Policy::Fresh => lay(f, options, None, Keep::Order),
++        Policy::Keep(keep) => lay(f, options, Some(&carry(old, &shown.1, f)), keep),
++        Policy::OneStep => lay(f, options, Some(&carry(old, &fresh_old.1, f)), Keep::Order),
++        Policy::Cost(weight) | Policy::CostAlong(weight) => {
++            let along = matches!(policy, Policy::CostAlong(_));
++            let cells = options.spacing.whole;
++            let seed = carry(old, &shown.1, f);
++            let candidates = [
++                lay(f, options, Some(&seed), Keep::Order),
++                lay(f, options, Some(&seed), Keep::Sweep),
++                lay(f, options, None, Keep::Order),
++            ];
++            candidates
++                .into_iter()
++                .map(|c| {
++                    let m = if along {
++                        let (r, al, _) = kinds(old, &shown.0, f, &c.0, cells);
++                        r.max(al)
++                    } else {
++                        moved(old, &shown.0, f, &c.0).0
++                    };
++                    let cost = crossings(&c.0.paths) as f64 + weight * m as f64;
++                    (cost, c)
++                })
++                .reduce(|a, b| if b.0 < a.0 { b } else { a })
++                .unwrap()
++                .1
++        }
++    }
++}
++
++fn edits() {
++    let dir = Path::new(ROOT).join("crates/horsegirl-core/tests/edits");
++    let mut chains: Vec<PathBuf> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.is_dir()).collect();
++    chains.sort();
++    let policies = [
++        ("fresh", Policy::Fresh),
++        ("order", Policy::Keep(Keep::Order)),
++        ("sweep", Policy::Keep(Keep::Sweep)),
++        ("cost w=1", Policy::Cost(1.0)),
++        ("cost w=0.25", Policy::Cost(0.25)),
++        ("along w=1", Policy::CostAlong(1.0)),
++        ("along w=0.5", Policy::CostAlong(0.5)),
++        ("along w=2", Policy::CostAlong(2.0)),
++        ("one step", Policy::OneStep),
++    ];
++    for (unit_name, unit, options) in units() {
++        println!("## {unit_name}");
++        let mut totals = vec![(0, 0_i64, 0, 0, 0); policies.len()];
++        let mut unstill = vec![0; policies.len()];
++        for chain in &chains {
++            let mut versions: Vec<PathBuf> = fs::read_dir(chain).unwrap().map(|e| e.unwrap().path()).collect();
++            versions.sort();
++            let flows: Vec<Flow> = versions.iter().map(|p| flow(&fs::read_to_string(p).unwrap(), unit)).collect();
++            let fresh: Vec<(Layout, Seed)> = flows.iter().map(|f| lay(f, &options, None, Keep::Order)).collect();
++            for (k, (name, policy)) in policies.iter().enumerate() {
++                let mut shown = fresh[0].clone();
++                let mut row = Vec::new();
++                for v in 1..flows.len() {
++                    let next = pictures(&flows[v], &options, (&flows[v - 1], &shown, &fresh[v - 1]), *policy);
++                    let again = layout_seeded(&flows[v].bound.graph, &options, Some(&next.1), Keep::Order);
++                    if again != next.0 {
++                        unstill[k] += 1;
++                    }
++                    let (_, n) = moved(&flows[v - 1], &shown.0, &flows[v], &next.0);
++                    eprintln!("POLICY {unit_name} {name}");
++                    let (r, al, m) = kinds(&flows[v - 1], &shown.0, &flows[v], &next.0, unit_name == "cells");
++                    let added = crossings(&next.0.paths) as i64 - crossings(&shown.0.paths) as i64;
++                    row.push(format!("{r} {al} {m}/{n} {added:+}"));
++                    totals[k].0 += m;
++                    totals[k].1 += added;
++                    totals[k].2 += n;
++                    totals[k].3 += r;
++                    totals[k].4 += al;
++                    shown = next;
++                }
++                println!(
++                    "| {} | {name} | {} |",
++                    chain.file_name().unwrap().to_string_lossy(),
++                    row.join(" | ")
++                );
++            }
++        }
++        for (((name, _), (m, added, n, r, al)), still) in policies.iter().zip(&totals).zip(&unstill) {
++            println!("total {unit_name} {name}: of {n} things {r} changed rank or order, {al} moved along the rank, {m} moved; crossings added {added:+}; {still} of 20 pictures move when seeded with themselves");
++        }
++    }
++}
++
++fn main() {
++    match std::env::args().nth(1).as_deref() {
++        Some("still") => {
++            for ports in [false, true] {
++                still(ports, Keep::Order);
++            }
++            still(true, Keep::Sweep);
++        }
++        Some("edits") => edits(),
++        Some("union") => union(&std::env::args().skip(2).collect::<Vec<_>>()),
++        Some("label") => label(&std::env::args().nth(2).unwrap(), std::env::args().nth(3).unwrap().parse().unwrap()),
++        Some("adds") => adds(&std::env::args().skip(2).collect::<Vec<_>>()),
++        Some("tune") => tune(&std::env::args().skip(2).collect::<Vec<_>>()),
++        Some("strict") => recorded_strict(),
++        Some("sizes") => sizes(),
++        Some("seedsize") => seedsize(&std::env::args().skip(2).collect::<Vec<_>>()),
++        Some("why") => why(&std::env::args().nth(2).unwrap(), std::env::args().nth(3).unwrap().parse().unwrap()),
++        Some("heldout") => heldout(&std::env::args().skip(2).collect::<Vec<_>>()),
++        Some("time") => time(&std::env::args().nth(2).unwrap()),
++        Some("random") => random(&std::env::args().nth(2).unwrap()),
++        Some("debug") => debug(&std::env::args().nth(2).unwrap(), std::env::args().nth(3).is_some()),
++        _ => panic!("still or edits"),
++    }
++}
++
++#[allow(dead_code)]
++fn unused(_: End) {}
++
++pub fn debug(file: &str, cells: bool) {
++    let (_, unit, options) = units()[usize::from(cells)];
++    let f = flow(&fs::read_to_string(file).unwrap(), unit);
++    let p = layout_seeded(&f.bound.graph, &options, None, Keep::Order);
++    let mut seed = Seed::of(&f.bound.graph, &options, &unfloored().unwrap(), true);
++    if cells {
++        seed.rooms = rooms();
++    }
++    let q = layout_seeded(&f.bound.graph, &options, Some(&seed), Keep::Order);
++    let names = node_names(&f);
++    for i in 0..p.nodes.len() {
++        if p.nodes[i] != q.nodes[i] || p.ranks[i] != q.ranks[i] {
++            println!("{}: rank {} -> {}, {:?} -> {:?}", names[i], p.ranks[i], q.ranks[i], p.nodes[i], q.nodes[i]);
++        }
++    }
++    for (l, (a, b)) in p.bends.iter().zip(&q.bends).enumerate() {
++        if a != b {
++            println!("bends of link {l}: {a:?} -> {b:?}; seed {:?}", seed.bends[l]);
++        }
++    }
++    for (g, (a, b)) in p.groups.iter().zip(&q.groups).enumerate() {
++        if a != b {
++            println!("group {g}: {a:?} -> {b:?}");
++        }
++    }
++}
++
++/// 100 random single additions: a new thing with one link from or to a
++/// random thing of the file.
++pub fn random(file: &str) {
++    let source = fs::read_to_string(file).unwrap();
++    for (unit_name, unit, options) in units() {
++        let base = flow(&source, unit);
++        let names = node_names(&base);
++        let start = lay(&base, &options, None, Keep::Order);
++        let mut state: u64 = 75;
++        let mut next = |n: usize| {
++            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
++            ((state >> 33) as usize) % n
++        };
++        for (name, policy) in [("fresh", Policy::Fresh), ("order", Policy::Keep(Keep::Order)), ("along w=2", Policy::CostAlong(2.0))] {
++            let mut hist: BTreeMap<usize, usize> = BTreeMap::new();
++            let mut worst = 0;
++            let mut added = 0i64;
++            let mut st: u64 = std::env::var("RSEED").ok().and_then(|v| v.parse().ok()).unwrap_or(75);
++            for k in 0..100 {
++                st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
++                let pick = ((st >> 33) as usize) % names.len();
++                let out = (st >> 13) % 2 == 0;
++                let quote = |n: &str| if n.contains(|c: char| !c.is_alphanumeric() && c != ' ' && c != '.' && c != '-' && c != '_') { format!("\"{n}\"") } else { n.to_owned() };
++                let line = if out { format!("{} -> New thing {k}", quote(&names[pick])) } else { format!("New thing {k} -> {}", quote(&names[pick])) };
++                let edited = format!("{source}\n{line}\n");
++                let f = flow(&edited, unit);
++                assert_eq!(node_names(&f).len(), names.len() + 1, "{line}");
++                let pic = pictures(&f, &options, (&base, &start, &start), policy);
++                let (r, al, _) = kinds(&base, &start.0, &f, &pic.0, unit_name == "cells");
++                let m = r.max(al);
++                if m >= 3 && std::env::var_os("SHOW").is_some() { println!("  {name} {line}: rearranged {r}, along {al}"); }
++                *hist.entry(m).or_default() += 1;
++                worst = worst.max(m);
++                added += crossings(&pic.0.paths) as i64 - crossings(&start.0.paths) as i64;
++            }
++            let under3: usize = hist.range(..3).map(|(_, c)| c).sum();
++            println!("{unit_name} {name}: {} things; {under3} of 100 edits move fewer than three; worst {worst}; crossings added {added:+}; {hist:?}", names.len());
++        }
++        let _ = next(1);
++    }
++}
++
++pub fn time(file: &str) {
++    let source = fs::read_to_string(file).unwrap();
++    for (unit_name, unit, options) in units() {
++        let f = flow(&source, unit);
++        let (p, seed) = lay(&f, &options, None, Keep::Order);
++        let runs = 20;
++        let t = std::time::Instant::now();
++        for _ in 0..runs { let _ = layout_seeded(&f.bound.graph, &options, None, Keep::Order); }
++        let fresh = t.elapsed().as_secs_f64() * 1000.0 / runs as f64;
++        let t = std::time::Instant::now();
++        for _ in 0..runs { let _ = layout_seeded(&f.bound.graph, &options, Some(&seed), Keep::Order); }
++        let kept = t.elapsed().as_secs_f64() * 1000.0 / runs as f64;
++        let t = std::time::Instant::now();
++        for _ in 0..runs { let _ = layout_seeded(&f.bound.graph, &options, Some(&seed), Keep::Sweep); }
++        let sweep = t.elapsed().as_secs_f64() * 1000.0 / runs as f64;
++        println!("{unit_name} {}: {} things; fresh {fresh:.2} ms, kept {kept:.2} ms, sweep {sweep:.2} ms", file, p.nodes.len());
++    }
++}
++
++// ---- REVIEW additions ----
++
++/// Stricter counts over shared things: (visible raw, half box raw, full box raw,
++/// visible aligned, half box aligned, full box aligned, sum of raw displacement).
++/// Raw: no alignment (both pictures start at the origin, as a reader sees them).
++/// Aligned: both axes shifted by the median shift of the shared things.
++fn strict(old: &Flow, a: &Layout, new: &Flow, b: &Layout) -> [f64; 7] {
++    let old_nodes = node_names(old);
++    let mut d = Vec::new();
++    for (j, n) in node_names(new).iter().enumerate() {
++        if let Some(i) = old_nodes.iter().position(|o| o == n) {
++            let (ra, rb) = (&a.nodes[i], &b.nodes[j]);
++            let dx = (rb.x + rb.width / 2.0) - (ra.x + ra.width / 2.0);
++            let dy = (rb.y + rb.height / 2.0) - (ra.y + ra.height / 2.0);
++            d.push((dx, dy, ra.width, ra.height));
++        }
++    }
++    let med = |mut v: Vec<f64>| { v.sort_by(f64::total_cmp); if v.is_empty() { 0.0 } else { v[v.len() / 2] } };
++    let mx = med(d.iter().map(|t| t.0).collect());
++    let my = med(d.iter().map(|t| t.1).collect());
++    let mut out = [0.0; 7];
++    for &(dx, dy, w, h) in &d {
++        let c = |dx: f64, dy: f64, k: usize, out: &mut [f64; 7]| {
++            out[k] += f64::from(u8::from(dx.abs() > 0.5 || dy.abs() > 0.5));
++            out[k + 1] += f64::from(u8::from(dx.abs() > w / 2.0 || dy.abs() > h / 2.0));
++            out[k + 2] += f64::from(u8::from(dx.abs() > w || dy.abs() > h));
++        };
++        c(dx, dy, 0, &mut out);
++        c(dx - mx, dy - my, 3, &mut out);
++        out[6] += dx.hypot(dy);
++    }
++    out
++}
++
++/// The union of rank-or-order changes and along moves, as 0076's spec words "moved".
++fn union_moved(old: &Flow, a: &Layout, new: &Flow, b: &Layout, cells: bool) -> usize {
++    let old_nodes = node_names(old);
++    let pairs: Vec<(usize, usize)> = node_names(new).iter().enumerate()
++        .filter_map(|(j, n)| old_nodes.iter().position(|o| o == n).map(|i| (i, j))).collect();
++    let along = |r: &horsegirl_core::scene::Rect| if cells { r.x + r.width / 2.0 } else { r.y + r.height / 2.0 };
++    let modeof = |v: &[i64]| { let mut c: BTreeMap<i64, usize> = BTreeMap::new(); for &s in v { *c.entry(s).or_default() += 1; } c.iter().max_by(|a, b| a.1.cmp(b.1).then(b.0.abs().cmp(&a.0.abs()))).map_or(0, |(&s, _)| s) };
++    let rs: Vec<i64> = pairs.iter().map(|&(i, j)| b.ranks[j] as i64 - a.ranks[i] as i64).collect();
++    let rm = modeof(&rs);
++    let sh: Vec<i64> = pairs.iter().map(|&(i, j)| ((along(&b.nodes[j]) - along(&a.nodes[i])) * 2.0).round() as i64).collect();
++    let sm = modeof(&sh);
++    let mut n = 0;
++    for (k, &(i, j)) in pairs.iter().enumerate() {
++        let mut moved = rs[k] != rm || sh[k] != sm;
++        for &(i2, j2) in &pairs {
++            if !moved && i2 != i && a.ranks[i2] == a.ranks[i] && b.ranks[j2] == b.ranks[j] {
++                moved |= (along(&a.nodes[i2]) < along(&a.nodes[i])) != (along(&b.nodes[j2]) < along(&b.nodes[j]));
++            }
++        }
++        n += usize::from(moved);
++    }
++    n
++}
++
++fn union_pick(f: &Flow, options: &Options, old: &Flow, shown: &(Layout, Seed), w: f64) -> (Layout, Seed) {
++    let cells = options.spacing.whole;
++    let seed = carry(old, &shown.1, f);
++    [lay(f, options, Some(&seed), Keep::Order), lay(f, options, Some(&seed), Keep::Sweep), lay(f, options, None, Keep::Order)]
++        .into_iter()
++        .map(|c| (crossings(&c.0.paths) as f64 + w * union_moved(old, &shown.0, f, &c.0, cells) as f64, c))
++        .reduce(|a, b| if b.0 < a.0 { b } else { a }).unwrap().1
++}
++
++/// Five random edits from `file`, as source texts v0..v5.
++fn chain(file: &str, seed: u64) -> Vec<String> {
++    let mut st = seed.wrapping_mul(0x9E3779B97F4A7C15) | 1;
++    let mut rnd = |n: usize| { st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); ((st >> 33) as usize) % n.max(1) };
++    let quote = |n: &str| if n.contains(|c: char| !c.is_alphanumeric() && c != ' ' && c != '.' && c != '-' && c != '_') { format!("\"{n}\"") } else { n.to_owned() };
++    let mut src = fs::read_to_string(file).unwrap();
++    let mut out = vec![src.clone()];
++    let mut k = 0;
++    let len: usize = std::env::var("LEN").ok().and_then(|v| v.parse().ok()).unwrap_or(6);
++    while out.len() < len {
++        let f = flow(&src, Unit::Cell);
++        let names = node_names(&f);
++        let kind = rnd(4);
++        let next = match kind {
++            0 => { let p = quote(&names[rnd(names.len())]); k += 1; if rnd(2) == 0 { format!("{src}\n{p} -> Added {k}\n") } else { format!("{src}\nAdded {k} -> {p}\n") } }
++            1 => { let (x, y) = (rnd(names.len()), rnd(names.len())); if x == y { continue; } format!("{src}\n{} -> {}\n", quote(&names[x]), quote(&names[y])) }
++            2 => {
++                let lines: Vec<&str> = src.lines().collect();
++                let cands: Vec<usize> = (0..lines.len()).filter(|&i| lines[i].contains(" -> ") && !lines[i].starts_with(' ') && !lines[i].contains(',') && !lines[i].contains('{') && !lines[i].contains('}')).collect();
++                if cands.is_empty() { continue; }
++                let drop = cands[rnd(cands.len())];
++                lines.iter().enumerate().filter(|&(i, _)| i != drop).map(|(_, l)| format!("{l}\n")).collect()
++            }
++            _ => { let (x, y) = (rnd(names.len()), rnd(names.len())); k += 1; if x == y { continue; } format!("{src}\n{} -> Added {k}\nAdded {k} -> {}\n", quote(&names[x]), quote(&names[y])) }
++        };
++        let g = flow(&next, Unit::Cell);
++        if g.bound.graph.nodes.is_empty() { continue; }
++        src = next;
++        out.push(src.clone());
++    }
++    out
++}
++
++fn heldout(files: &[String]) {
++    let pols: [(&str, u8, f64); 9] = [("fresh", 0, 0.0), ("order", 1, 0.0), ("sweep", 2, 0.0), ("max w=0.5", 3, 0.5), ("max w=1", 3, 1.0), ("max w=2", 3, 2.0), ("max w=4", 3, 4.0), ("union w=2", 4, 2.0), ("union w=1", 4, 1.0)];
++    for (unit_name, unit, options) in units() {
++        let cells = unit_name == "cells";
++        let mut tot = vec![[0.0f64; 12]; pols.len()];
++        let mut areas = vec![(0.0f64, 0.0f64, 0.0f64, 0.0f64); pols.len()];
++        for spec in files {
++            let (file, s) = spec.split_once('@').unwrap();
++            let texts = chain(file, s.parse().unwrap());
++            if std::env::var_os("DUMP").is_some() && unit_name == "px" {
++                let dir = format!("{}/{}-{s}", std::env::var("DUMP").unwrap(), Path::new(file).file_stem().unwrap().to_string_lossy());
++                fs::create_dir_all(&dir).unwrap();
++                for (v, t) in texts.iter().enumerate() { fs::write(format!("{dir}/v{v}.horse"), t).unwrap(); }
++            }
++            let flows: Vec<Flow> = texts.iter().map(|t| flow(t, unit)).collect();
++            for (p, &(_, kind, w)) in pols.iter().enumerate() {
++                let mut shown = lay(&flows[0], &options, None, Keep::Order);
++                for v in 1..flows.len() {
++                    let (old, f) = (&flows[v - 1], &flows[v]);
++                    let next = match kind {
++                        0 => lay(f, &options, None, Keep::Order),
++                        1 => lay(f, &options, Some(&carry(old, &shown.1, f)), Keep::Order),
++                        2 => lay(f, &options, Some(&carry(old, &shown.1, f)), Keep::Sweep),
++                        3 => pictures(f, &options, (old, &shown, &shown), Policy::CostAlong(w)),
++                        _ => union_pick(f, &options, old, &shown, w),
++                    };
++                    let (r, al, m) = kinds(old, &shown.0, f, &next.0, cells);
++                    let s = strict(old, &shown.0, f, &next.0);
++                    let (_, n) = moved(old, &shown.0, f, &next.0);
++                    let add = crossings(&next.0.paths) as f64 - crossings(&shown.0.paths) as f64;
++                    let t = &mut tot[p];
++                    t[0] += r as f64; t[1] += al as f64; t[2] += add; t[3] += m as f64; t[4] += n as f64;
++                    for q in 0..7 { t[5 + q] += s[q]; }
++                    let area = |l: &Layout| { let mx = l.nodes.iter().map(|r| r.x + r.width).fold(0.0, f64::max); let my = l.nodes.iter().map(|r| r.y + r.height).fold(0.0, f64::max); mx * my };
++                    let fr = lay(f, &options, None, Keep::Order);
++                    let ratio = area(&next.0) / area(&fr.0);
++                    areas[p].0 += ratio; areas[p].1 = areas[p].1.max(ratio); areas[p].2 += 1.0;
++                    if ratio > 1.25 { areas[p].3 += 1.0; }
++                    shown = next;
++                }
++            }
++        }
++        for (p, (name, _, _)) in pols.iter().enumerate() { println!("AREA {unit_name} {name}: mean area / fresh area {:.2}, worst {:.2}, pictures over 1.25x: {} of {}", areas[p].0 / areas[p].2, areas[p].1, areas[p].3, areas[p].2); }
++        println!("## {unit_name} ({} chains)", files.len());
++        println!("| policy | rank/order | along | crossings added | 2D-mode moved | of | raw visible | raw >half box | raw >box | median-aligned visible | aligned >half box | aligned >box | sum raw displacement |");
++        for (p, (name, _, _)) in pols.iter().enumerate() {
++            let t = tot[p];
++            println!("| {name} | {} | {} | {:+} | {} | {} | {} | {} | {} | {} | {} | {} | {:.0} |", t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8], t[9], t[10], t[11]);
++        }
++    }
++}
++
++fn recorded_strict() {
++    let dir = Path::new(ROOT).join("crates/horsegirl-core/tests/edits");
++    let mut specs = Vec::new();
++    let mut chains: Vec<PathBuf> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.is_dir()).collect();
++    chains.sort();
++    for c in chains { specs.push(c); }
++    let pols: [(&str, u8, f64); 7] = [("fresh", 0, 0.0), ("order", 1, 0.0), ("sweep", 2, 0.0), ("max w=0.5", 3, 0.5), ("max w=1", 3, 1.0), ("max w=2", 3, 2.0), ("union w=2", 4, 2.0)];
++    for (unit_name, unit, options) in units() {
++        let cells = unit_name == "cells";
++        let mut tot = vec![[0.0f64; 12]; pols.len()];
++        for c in &specs {
++            let mut vs: Vec<PathBuf> = fs::read_dir(c).unwrap().map(|e| e.unwrap().path()).collect();
++            vs.sort();
++            let flows: Vec<Flow> = vs.iter().map(|p| flow(&fs::read_to_string(p).unwrap(), unit)).collect();
++            for (p, &(_, kind, w)) in pols.iter().enumerate() {
++                let mut shown = lay(&flows[0], &options, None, Keep::Order);
++                for v in 1..flows.len() {
++                    let (old, f) = (&flows[v - 1], &flows[v]);
++                    let next = match kind {
++                        0 => lay(f, &options, None, Keep::Order),
++                        1 => lay(f, &options, Some(&carry(old, &shown.1, f)), Keep::Order),
++                        2 => lay(f, &options, Some(&carry(old, &shown.1, f)), Keep::Sweep),
++                        3 => pictures(f, &options, (old, &shown, &shown), Policy::CostAlong(w)),
++                        _ => union_pick(f, &options, old, &shown, w),
++                    };
++                    let (r, al, m) = kinds(old, &shown.0, f, &next.0, cells);
++                    let s = strict(old, &shown.0, f, &next.0);
++                    let (_, n) = moved(old, &shown.0, f, &next.0);
++                    let add = crossings(&next.0.paths) as f64 - crossings(&shown.0.paths) as f64;
++                    if std::env::var_os("PER").is_some() { println!("  {unit_name} {} v{v} {}: r{r} al{al} raw>half {} aligned>half {}", c.file_name().unwrap().to_string_lossy(), pols[p].0, s[1], s[4]); }
++                    let t = &mut tot[p];
++                    t[0] += r as f64; t[1] += al as f64; t[2] += add; t[3] += m as f64; t[4] += n as f64;
++                    for q in 0..7 { t[5 + q] += s[q]; }
++                    shown = next;
++                }
++            }
++        }
++        println!("## recorded {unit_name}");
++        println!("| policy | rank/order | along | crossings added | 2D-mode moved | of | raw visible | raw >half box | raw >box | median-aligned visible | aligned >half box | aligned >box | sum raw displacement |");
++        for (p, (name, _, _)) in pols.iter().enumerate() {
++            let t = tot[p];
++            println!("| {name} | {} | {} | {:+} | {} | {} | {} | {} | {} | {} | {} | {} | {:.0} |", t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8], t[9], t[10], t[11]);
++        }
++    }
++}
++
++fn sizes() {
++    let dir = Path::new(ROOT).join("crates/horsegirl-core/tests/edits");
++    let mut chains: Vec<PathBuf> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.is_dir()).collect();
++    chains.sort();
++    for (unit_name, unit, options) in units() {
++        for c in &chains {
++            let mut vs: Vec<PathBuf> = fs::read_dir(c).unwrap().map(|e| e.unwrap().path()).collect();
++            vs.sort();
++            let flows: Vec<Flow> = vs.iter().map(|p| flow(&fs::read_to_string(p).unwrap(), unit)).collect();
++            for (name, w) in [("fresh", -1.0), ("w=2", 2.0)] {
++                let mut shown = lay(&flows[0], &options, None, Keep::Order);
++                let ext = |l: &Layout| { let mx = l.nodes.iter().map(|r| r.x + r.width).fold(0.0, f64::max); let my = l.nodes.iter().map(|r| r.y + r.height).fold(0.0, f64::max); let nx = l.nodes.iter().map(|r| r.x).fold(f64::INFINITY, f64::min); let ny = l.nodes.iter().map(|r| r.y).fold(f64::INFINITY, f64::min); format!("{nx:.0},{ny:.0}..{mx:.0}x{my:.0}") };
++                let mut row = vec![ext(&shown.0)];
++                for v in 1..flows.len() {
++                    let next = if w < 0.0 { lay(&flows[v], &options, None, Keep::Order) } else { pictures(&flows[v], &options, (&flows[v-1], &shown, &shown), Policy::CostAlong(w)) };
++                    let s = strict(&flows[v-1], &shown.0, &flows[v], &next.0);
++                    row.push(format!("{} d={:.0}", ext(&next.0), s[6]));
++                    shown = next;
++                }
++                println!("{unit_name} {} {name}: {}", c.file_name().unwrap().to_string_lossy(), row.join(" | "));
++            }
++        }
++    }
++}
++
++fn why(chain_dir: &str, v: usize) {
++    for (unit_name, unit, options) in units() {
++        let a = flow(&fs::read_to_string(format!("{chain_dir}/v{}.horse", v - 1)).unwrap(), unit);
++        let b = flow(&fs::read_to_string(format!("{chain_dir}/v{v}.horse")).unwrap(), unit);
++        let shown = lay(&a, &options, None, Keep::Order);
++        let seed = carry(&a, &shown.1, &b);
++        let names = node_names(&b);
++        for (cn, c) in [("order", lay(&b, &options, Some(&seed), Keep::Order)), ("sweep", lay(&b, &options, Some(&seed), Keep::Sweep)), ("fresh", lay(&b, &options, None, Keep::Order))] {
++            let (r, al, _) = kinds(&a, &shown.0, &b, &c.0, unit_name == "cells");
++            let s = strict(&a, &shown.0, &b, &c.0);
++            let my = c.0.nodes.iter().map(|r| r.y + r.height).fold(0.0, f64::max);
++            let mx = c.0.nodes.iter().map(|r| r.x + r.width).fold(0.0, f64::max);
++            println!("{unit_name} {cn}: cost {} r{r} al{al} crossings {} extent {mx}x{my} raw>half {}", crossings(&c.0.paths) as f64 + 2.0 * r.max(al) as f64, crossings(&c.0.paths), s[1]);
++            if cn == "order" {
++                let on = node_names(&a);
++                for (j, n) in names.iter().enumerate() {
++                    let old = on.iter().position(|o| o == n).map(|i| (shown.0.ranks[i], shown.0.nodes[i].y as i64, shown.0.nodes[i].x as i64));
++                    println!("   {n:40} rank {} y {} x {}  was {:?}", c.0.ranks[j], c.0.nodes[j].y, c.0.nodes[j].x, old);
++                }
++            }
++        }
++        break;
++    }
++}
++
++fn seedsize(files: &[String]) {
++    for file in files {
++        let f = flow(&fs::read_to_string(file).unwrap(), Unit::Px(Style { size: 14.0 }));
++        let (_, s) = lay(&f, &Options::PIXELS, None, Keep::Order);
++        let mut out = String::from("horsegirl-seed 1 flow px\n");
++        for (n, v) in node_names(&f).iter().zip(&s.nodes) { if let Some((r, c)) = v { out += &format!("thing {n:?} {r} {c}\n"); } }
++        for (n, v) in group_names(&f).iter().zip(&s.groups) { if let Some((a, b)) = v { out += &format!("group {n:?} {a} {b}\n"); } }
++        for (k, (b, p)) in link_keys(&f).iter().zip(s.bends.iter().zip(&s.ports)) {
++            out += &format!("link {:?} {:?} {}", k.0, k.1, k.2);
++            for (r, c) in b { out += &format!(" {r} {c}"); }
++            for e in p { if let Some(v) = e { out += &format!(" port {v}"); } }
++            out += "\n";
++        }
++        let decimals: usize = out.split_whitespace().filter(|w| w.contains('.')).map(|w| w.split('.').nth(1).unwrap().len()).max().unwrap_or(0);
++        println!("{file}: seed {} bytes, {} lines, longest fraction {decimals} digits", out.len(), out.lines().count());
++    }
++}
++
++/// The area of the boxes of a picture, from the origin.
++fn area(l: &Layout) -> f64 {
++    let mx = l.nodes.iter().map(|r| r.x + r.width).fold(0.0, f64::max);
++    let my = l.nodes.iter().map(|r| r.y + r.height).fold(0.0, f64::max);
++    mx * my
++}
++
++/// A guarded choice: among kept, sweep and fresh, the candidates whose area
++/// is at most `area` times the fresh area and whose crossings are at most
++/// `cross` more than the fresh crossings, the lowest crossings + w x moved
++/// (moved as the union rule counts it). Fresh is always allowed.
++#[derive(Clone, Copy, Debug)]
++struct Guard {
++    w: f64,
++    area: f64,
++    cross: f64,
++}
++
++fn guarded(f: &Flow, options: &Options, old: &Flow, shown: &(Layout, Seed), g: Guard) -> ((Layout, Seed), (Layout, Seed)) {
++    let cells = options.spacing.whole;
++    let seed = carry(old, &shown.1, f);
++    let fresh = lay(f, options, None, Keep::Order);
++    let (fa, fc) = (area(&fresh.0), crossings(&fresh.0.paths) as f64);
++    let kept = lay(f, options, Some(&seed), Keep::Order);
++    let sweep = lay(f, options, Some(&seed), Keep::Sweep);
++    let pick = [kept, sweep, fresh.clone()]
++        .into_iter()
++        .enumerate()
++        .filter(|(k, c)| *k == 2 || (area(&c.0) <= g.area * fa && crossings(&c.0.paths) as f64 <= fc + g.cross))
++        .map(|(_, c)| (crossings(&c.0.paths) as f64 + g.w * union_moved(old, &shown.0, f, &c.0, cells) as f64, c))
++        .reduce(|a, b| if b.0 < a.0 { b } else { a })
++        .unwrap()
++        .1;
++    (pick, fresh)
++}
++
++/// Chains: `file@seed`, with LEN versions each.
++fn tune(specs: &[String]) {
++    let inf = f64::INFINITY;
++    let mut pols: Vec<(String, Option<Guard>)> = vec![("fresh".into(), None)];
++    let ws: Vec<f64> = std::env::var("WS").map(|v| v.split(',').map(|x| x.parse().unwrap()).collect()).unwrap_or(vec![0.5, 1.0, 2.0]);
++    let areas: Vec<f64> = std::env::var("AREAS").map(|v| v.split(',').map(|x| x.parse().unwrap()).collect()).unwrap_or(vec![1.15, 1.3, inf]);
++    let crosses: Vec<f64> = std::env::var("CROSSES").map(|v| v.split(',').map(|x| x.parse().unwrap()).collect()).unwrap_or(vec![0.0, 3.0, inf]);
++    for &w in &ws {
++        for &a in &areas {
++            for &c in &crosses {
++                pols.push((format!("w={w} area<={a} cross<=+{c}"), Some(Guard { w, area: a, cross: c })));
++            }
++        }
++    }
++    let units_wanted = std::env::var("UNITS").unwrap_or_else(|_| "px,cells".into());
++    for (unit_name, unit, options) in units() {
++        if !units_wanted.split(',').any(|u| u == unit_name) {
++            continue;
++        }
++        let cells = unit_name == "cells";
++        println!("## {unit_name}, {} chains", specs.len());
++        println!("| policy | moved (union) | rank or order | along | aligned > half box | raw > half box | of | crossings added | crossings over fresh at the end | area / fresh: mean | worst | over 1.25 |");
++        println!("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
++        for (name, g) in &pols {
++            let mut t = [0.0f64; 8];
++            let (mut ar_sum, mut ar_worst, mut ar_n, mut ar_over, mut over_fresh) = (0.0, 0.0f64, 0.0, 0.0, 0.0);
++            for spec in specs {
++                let (file, s) = spec.split_once('@').unwrap_or((spec.as_str(), ""));
++                let file = if Path::new(file).exists() { file.to_owned() } else { format!("{ROOT}/corpus/horse/{file}.horse") };
++                let texts = chain_texts(&file, s);
++                let flows: Vec<Flow> = texts.iter().map(|t| flow(t, unit)).collect();
++                let mut shown = lay(&flows[0], &options, None, Keep::Order);
++                for v in 1..flows.len() {
++                    let (old, f) = (&flows[v - 1], &flows[v]);
++                    let (next, fresh) = match g {
++                        None => { let fr = lay(f, &options, None, Keep::Order); (fr.clone(), fr) }
++                        Some(g) => guarded(f, &options, old, &shown, *g),
++                    };
++                    let (r, al, _) = kinds(old, &shown.0, f, &next.0, cells);
++                    let u = union_moved(old, &shown.0, f, &next.0, cells);
++                    let st = strict(old, &shown.0, f, &next.0);
++                    let (_, n) = moved(old, &shown.0, f, &next.0);
++                    t[0] += u as f64; t[1] += r as f64; t[2] += al as f64; t[3] += st[4]; t[4] += st[1]; t[5] += n as f64;
++                    t[6] += crossings(&next.0.paths) as f64 - crossings(&shown.0.paths) as f64;
++                    let ratio = area(&next.0) / area(&fresh.0);
++                    ar_sum += ratio; ar_worst = ar_worst.max(ratio); ar_n += 1.0;
++                    if ratio > 1.25 { ar_over += 1.0; }
++                    if v == flows.len() - 1 {
++                        over_fresh += crossings(&next.0.paths) as f64 - crossings(&fresh.0.paths) as f64;
++                    }
++                    shown = next;
++                }
++            }
++            println!("| {name} | {} | {} | {} | {} | {} | {} | {:+} | {:+} | {:.2} | {:.2} | {} of {} |", t[0], t[1], t[2], t[3], t[4], t[5], t[6], over_fresh, ar_sum / ar_n, ar_worst, ar_over, ar_n);
++        }
++    }
++}
++
++/// The chosen rule of SPIKE-75.
++const CHOSEN: Guard = Guard { w: 0.5, area: 1.3, cross: f64::INFINITY };
++
++/// Single additions. For each `file@seed`, N additions (env N, default 100):
++/// a state starts at the seed; each step sets
++/// state = state * 6364136223846793005 + 1442695040888963407 (wrapping),
++/// picks the thing (state >> 33) % things, and links a new thing `New thing k`
++/// from it when (state >> 13) is even, else to it.
++fn adds(specs: &[String]) {
++    let n: usize = std::env::var("N").ok().and_then(|v| v.parse().ok()).unwrap_or(100);
++    let quote = |n: &str| if n.contains(|c: char| !c.is_alphanumeric() && c != ' ' && c != '.' && c != '-' && c != '_') { format!("\"{n}\"") } else { n.to_owned() };
++    for (unit_name, unit, options) in units() {
++        let cells = unit_name == "cells";
++        let mut all: Vec<usize> = Vec::new();
++        let (mut add_c, mut add_f, mut worst_area, mut over) = (0i64, 0i64, 0.0f64, 0);
++        for spec in specs {
++            let (file, s) = spec.split_once('@').unwrap();
++            let path = format!("{ROOT}/corpus/horse/{file}.horse");
++            let source = fs::read_to_string(&path).unwrap();
++            let base = flow(&source, unit);
++            let names = node_names(&base);
++            let start = lay(&base, &options, None, Keep::Order);
++            let c0 = crossings(&start.0.paths) as i64;
++            let mut st: u64 = s.parse().unwrap();
++            let mut here = Vec::new();
++            for k in 0..n {
++                st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
++                let pick = ((st >> 33) as usize) % names.len();
++                let line = if (st >> 13) % 2 == 0 { format!("{} -> New thing {k}", quote(&names[pick])) } else { format!("New thing {k} -> {}", quote(&names[pick])) };
++                let f = flow(&format!("{source}\n{line}\n"), unit);
++                let (pic, fresh) = guarded(&f, &options, &base, &start, CHOSEN);
++                let m = union_moved(&base, &start.0, &f, &pic.0, cells);
++                here.push(m);
++                add_c += crossings(&pic.0.paths) as i64 - c0;
++                add_f += crossings(&fresh.0.paths) as i64 - c0;
++                let r = area(&pic.0) / area(&fresh.0);
++                worst_area = worst_area.max(r);
++                if r > 1.25 { over += 1; }
++            }
++            let under = here.iter().filter(|&&m| m < 3).count();
++            println!("{unit_name} {file}: {} things; {under} of {n} move fewer than three; mean {:.2}", names.len(), here.iter().sum::<usize>() as f64 / n as f64);
++            all.extend(here);
++        }
++        let under = all.iter().filter(|&&m| m < 3).count();
++        println!("{unit_name} all: {under} of {} move fewer than three ({:.1} %); mean moved {:.2}; crossings added {add_c:+} (fresh {add_f:+}); area worst {worst_area:.2}, over 1.25: {over}", all.len(), 100.0 * under as f64 / all.len() as f64, all.iter().sum::<usize>() as f64 / all.len() as f64);
++    }
++}
++
++fn label(dir: &str, v: usize) {
++    for (unit_name, unit, options) in units() {
++        let cells = unit_name == "cells";
++        let a = flow(&fs::read_to_string(format!("{dir}/v{}.horse", v - 1)).unwrap(), unit);
++        let b = flow(&fs::read_to_string(format!("{dir}/v{v}.horse")).unwrap(), unit);
++        let shown = lay(&a, &options, None, Keep::Order);
++        let (pic, _) = guarded(&b, &options, &a, &shown, CHOSEN);
++        let (r, al, _) = kinds(&a, &shown.0, &b, &pic.0, cells);
++        println!("{unit_name}: rank or order {r}, along {al}, union {}", union_moved(&a, &shown.0, &b, &pic.0, cells));
++        let on = node_names(&a);
++        for (j, n) in node_names(&b).iter().enumerate() {
++            if let Some(i) = on.iter().position(|o| o == n) {
++                let (p, q) = (shown.0.nodes[i], pic.0.nodes[j]);
++                if p.x != q.x || p.y != q.y { println!("   {n}: {:?} -> {:?}", (p.x, p.y), (q.x, q.y)); }
++            }
++        }
++    }
++}
++
++/// The versions of a chain: a folder of `vN.horse` files, or a random chain
++/// from `file` with `seed`.
++fn chain_texts(file: &str, seed: &str) -> Vec<String> {
++    if Path::new(file).is_dir() {
++        let mut vs: Vec<PathBuf> = fs::read_dir(file).unwrap().map(|e| e.unwrap().path()).collect();
++        vs.sort();
++        vs.iter().map(|p| fs::read_to_string(p).unwrap()).collect()
++    } else {
++        chain(file, seed.parse().unwrap())
++    }
++}
++
++/// For `diff` (0078): the union of each version and the one before it, laid
++/// out with the seed of the earlier picture and the kept order only. Counts
++/// the things of the earlier version that change rank or order.
++fn union(specs: &[String]) {
++    for (unit_name, unit, options) in units() {
++        let cells = unit_name == "cells";
++        let (mut changed, mut of, mut edits) = (0, 0, 0);
++        for spec in specs {
++            let (file, s) = spec.split_once('@').unwrap_or((spec.as_str(), ""));
++            let file = if Path::new(file).exists() { file.to_owned() } else { format!("{ROOT}/corpus/horse/{file}.horse") };
++            let texts = chain_texts(&file, s);
++            for v in 1..texts.len() {
++                let a = flow(&texts[v - 1], unit);
++                let old: Vec<&str> = texts[v - 1].lines().collect();
++                let mut u = texts[v - 1].clone();
++                for l in texts[v].lines() {
++                    if !old.contains(&l) {
++                        u.push_str(l);
++                        u.push('\n');
++                    }
++                }
++                let f = flow(&u, unit);
++                let shown = lay(&a, &options, None, Keep::Order);
++                let pic = lay(&f, &options, Some(&carry(&a, &shown.1, &f)), Keep::Order);
++                let (r, _, _) = kinds(&a, &shown.0, &f, &pic.0, cells);
++                changed += r;
++                of += node_names(&a).len();
++                edits += 1;
++            }
++        }
++        println!("{unit_name}: union pictures of {edits} edits: {changed} of {of} earlier things changed rank or order");
++    }
++}
+diff --git i/crates/horsegirl-core/src/layout.rs w/crates/horsegirl-core/src/layout.rs
+index 863e4e4..0d4261d 100644
+--- i/crates/horsegirl-core/src/layout.rs
++++ w/crates/horsegirl-core/src/layout.rs
+@@ -354,24 +354,154 @@ impl Net {
+ /// to itself.
+ #[must_use]
+ pub fn layout(graph: &Graph, options: &Options, _seed: Option<&Layout>) -> Layout {
++    layout_seeded(graph, options, None, Keep::Order)
++}
++
++/// PROTOTYPE (SPIKE-75). What an earlier picture says about each entry of the
++/// graph, in the indices of the new graph. "Along" is the axis along a rank:
++/// y across, x down.
++#[derive(Clone, Debug, Default, PartialEq)]
++pub struct Seed {
++    /// The earlier rank and centre along the rank of each node.
++    pub nodes: Vec<Option<(usize, f64)>>,
++    /// The earlier rank and centre along the rank of each bend of each link.
++    pub bends: Vec<Vec<(usize, f64)>>,
++    /// The earlier top and bottom edge along the rank of each group.
++    pub groups: Vec<Option<(f64, f64)>>,
++    /// The earlier centre along the rank of the port of each end of a link
++    /// at a group. Empty when the seed carries no ports.
++    pub ports: Vec<[Option<f64>; 2]>,
++    /// On cells, the room that the layout gave the label of each link
++    /// besides its own. Empty for none.
++    pub rooms: Vec<f64>,
++}
++
++impl Seed {
++    /// The seed of a picture of `graph` itself.
++    #[must_use]
++    pub fn of(graph: &Graph, options: &Options, picture: &Layout, with_ports: bool) -> Self {
++        let across = options.direction == Direction::Across;
++        let along = |r: &Rect| if across { r.y + r.height / 2.0 } else { r.x + r.width / 2.0 };
++        let middle = |r: &Rect| if across { r.x + r.width / 2.0 } else { r.y + r.height / 2.0 };
++        let mut column: BTreeMap<usize, f64> = BTreeMap::new();
++        for (r, &rank) in picture.nodes.iter().zip(&picture.ranks) {
++            column.entry(rank).or_insert_with(|| middle(r));
++        }
++        let rank_at = |x: f64| {
++            column
++                .iter()
++                .min_by(|a, b| (a.1 - x).abs().total_cmp(&(b.1 - x).abs()))
++                .map_or(0, |(&rank, _)| rank)
++        };
++        let point = |p: &Point| if across { (p.x, p.y) } else { (p.y, p.x) };
++        Self {
++            nodes: picture
++                .nodes
++                .iter()
++                .zip(&picture.ranks)
++                .map(|(r, &rank)| Some((rank, along(r))))
++                .collect(),
++            bends: picture
++                .bends
++                .iter()
++                .map(|bends| {
++                    bends
++                        .iter()
++                        .map(|p| {
++                            let (x, y) = point(p);
++                            (rank_at(x), y)
++                        })
++                        .collect()
++                })
++                .collect(),
++            groups: picture
++                .groups
++                .iter()
++                .map(|g| g.map(|r| if across { (r.y, r.y + r.height) } else { (r.x, r.x + r.width) }))
++                .collect(),
++            ports: if with_ports {
++                graph
++                    .links
++                    .iter()
++                    .zip(&picture.paths)
++                    .map(|(&(from, to), path)| {
++                        let end = |end: End, p: Option<&Point>| match end {
++                            End::Group(_) => p.map(|p| point(p).1),
++                            End::Node(_) => None,
++                        };
++                        [end(from, path.first()), end(to, path.last())]
++                    })
++                    .collect()
++            } else {
++                Vec::new()
++            },
++            rooms: Vec::new(),
++        }
++    }
++}
++
++/// PROTOTYPE (SPIKE-75). How a seeded layout weighs the earlier picture.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Keep {
++    /// Seeded entries keep their earlier order; new ones go to the mean of
++    /// their neighbours. No sweep runs.
++    Order,
++    /// The sweeps start from the seeded order and keep a new order only when
++    /// it has fewer crossings; the exchange and the pass search run after.
++    Sweep,
++}
++
++/// PROTOTYPE (SPIKE-75). [`layout`] with a seed.
++#[must_use]
++pub fn layout_seeded(graph: &Graph, options: &Options, seed: Option<&Seed>, keep: Keep) -> Layout {
++    let seed = seed.map(|s| (s, keep));
+     let mut picture = match options.direction {
+-        Direction::Across => lay_out(graph, options, &[]).0,
++        Direction::Across => lay_out(graph, options, &[], seed).0,
++        Direction::Down if seed.is_some() => {
++            let rooms = seed.map_or(&[][..], |(s, _)| &s.rooms[..]);
++            let mut kept = rooms.to_vec();
++            kept.resize(graph.links.len(), 0.0);
++            ROOMS.with(|r| r.borrow_mut().clone_from(&kept));
++            let mut turned = lay_out(&transposed(graph), options, rooms, seed).0;
++            transpose(&mut turned);
++            turned
++        }
+         // The phases rank across. Down is the same layout turned over its
+         // diagonal: the graph goes in with its two axes swapped, and the
+         // picture comes out swapped back.
+         Direction::Down if options.spacing.whole => down_on_cells(graph, options),
+         Direction::Down => {
+-            let mut turned = lay_out(&transposed(graph), options, &[]).0;
++            let mut turned = lay_out(&transposed(graph), options, &[], None).0;
+             transpose(&mut turned);
+             turned
+         }
+     };
++    UNFLOORED.with(|u| *u.borrow_mut() = Some(picture.clone()));
+     if options.spacing.whole {
+         to_whole(&mut picture);
+     }
+     picture
+ }
+ 
++thread_local! {
++    /// PROTOTYPE (SPIKE-75): the label rooms of the last picture down on cells.
++    static ROOMS: std::cell::RefCell<Vec<f64>> = const { std::cell::RefCell::new(Vec::new()) };
++    /// PROTOTYPE (SPIKE-75): the last picture before it was rounded to whole cells.
++    static UNFLOORED: std::cell::RefCell<Option<Layout>> = const { std::cell::RefCell::new(None) };
++}
++
++/// PROTOTYPE (SPIKE-75): the label rooms of the last picture down on cells.
++#[must_use]
++pub fn rooms() -> Vec<f64> {
++    ROOMS.with(|r| r.borrow().clone())
++}
++
++/// PROTOTYPE (SPIKE-75): the last picture before it was rounded to whole cells.
++#[must_use]
++pub fn unfloored() -> Option<Layout> {
++    UNFLOORED.with(|u| u.borrow().clone())
++}
++
+ /// How many times a picture down on cells is laid out again with more room
+ /// for the labels that cover the line of another link.
+ const ROOM_ROUNDS: usize = 3;
+@@ -395,8 +525,9 @@ fn down_on_cells(graph: &Graph, options: &Options) -> Layout {
+     let mut best: Option<(usize, Layout)> = None;
+     let mut widest = f64::INFINITY;
+     for _ in 0..=ROOM_ROUNDS {
+-        let mut picture = lay_out(&turned, options, &more).0;
++        let mut picture = lay_out(&turned, options, &more, None).0;
+         transpose(&mut picture);
++        let raw = picture.clone();
+         to_whole(&mut picture);
+         let covering = covering_labels(graph, &picture);
+         if best.is_none() {
+@@ -413,7 +544,8 @@ fn down_on_cells(graph: &Graph, options: &Options) -> Layout {
+                 .is_none_or(|(count, _)| covering.len() < *count);
+         let done = covering.is_empty();
+         if keep {
+-            best = Some((covering.len(), picture));
++            ROOMS.with(|r| r.borrow_mut().clone_from(&more));
++            best = Some((covering.len(), raw));
+         }
+         if done {
+             break;
+@@ -527,7 +659,12 @@ fn to_whole(picture: &mut Layout) {
+ ///
+ /// `more` holds, for each link, room along the rank that each item of the
+ /// step of its label keeps besides what [`label_rooms`] gives it.
+-fn lay_out(graph: &Graph, options: &Options, more: &[f64]) -> (Layout, usize) {
++fn lay_out(
++    graph: &Graph,
++    options: &Options,
++    more: &[f64],
++    seed: Option<(&Seed, Keep)>,
++) -> (Layout, usize) {
+     let chains = chains(&graph.groups);
+     let held = held(graph, &chains);
+     let sets: Vec<(Vec<usize>, Vec<usize>)> = graph
+@@ -549,6 +686,8 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64]) -> (Layout, usize) {
+         .collect();
+     let (reversed, ranks) = if let Some(pin) = &graph.pin {
+         (vec![false; sets.len()], pinned(graph, pin))
++    } else if let Some((seed, _)) = seed {
++        kept_ranks(graph.nodes.len(), &sets, seed)
+     } else {
+         let (reversed, apart) = orient(graph.nodes.len(), &sets);
+         (reversed, rank::rank(graph.nodes.len(), &apart))
+@@ -583,8 +722,22 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64]) -> (Layout, usize) {
+     if net.down {
+         label_rooms(graph, &mut net, more);
+     }
+-    let (work, swept) = order::order(&mut net, &graph.groups);
++    let earlier = seed.map(|(seed, keep)| (earlier(graph, &net, &forward, &reversed, &ranks, seed), keep));
++    let (work, swept) = match &earlier {
++        None => order::order(&mut net, &graph.groups),
++        Some((values, keep)) => {
++            order::kept(&mut net, &graph.groups, values);
++            if *keep == Keep::Sweep {
++                let start = net.layers.clone();
++                order::order_from(&mut net, &graph.groups, start)
++            } else {
++                (0, net.layers.clone())
++            }
++        }
++    };
++    let wished = earlier.as_ref().map(|(values, _)| values);
+     let parts = Parts {
++        wished,
+         chains: &chains,
+         forward: &forward,
+         turns: &turns,
+@@ -599,7 +752,7 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64]) -> (Layout, usize) {
+     // order of the sweeps is drawn too, and the picture with fewer crossings
+     // stays. With groups, a pass through a group has to be weighed against a
+     // crossing first: item 0166.
+-    if graph.groups.is_empty() && swept != net.layers {
++    if seed.is_none() && graph.groups.is_empty() && swept != net.layers {
+         net.layers = swept;
+         let other = draw(graph, &net, &parts);
+         if crossings(&other.paths) < crossings(&picture.paths) {
+@@ -609,6 +762,194 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64]) -> (Layout, usize) {
+     (picture, work)
+ }
+ 
++/// PROTOTYPE (SPIKE-75). The earlier centre of each item of the net, and the
++/// earlier edges of each group.
++struct Earlier {
++    items: Vec<Option<f64>>,
++    groups: Vec<Option<(f64, f64)>>,
++}
++
++fn earlier(
++    graph: &Graph,
++    net: &Net,
++    forward: &[(usize, usize)],
++    reversed: &[bool],
++    ranks: &[usize],
++    seed: &Seed,
++) -> Earlier {
++    let mut items = vec![None; net.items.len()];
++    let node = |i: usize| seed.nodes.get(i).copied().flatten();
++    for (i, slot) in items.iter_mut().enumerate().take(graph.nodes.len()) {
++        *slot = node(i).map(|(_, at)| at);
++    }
++    for (link, path) in net.paths.iter().enumerate() {
++        if path.len() < 2 {
++            continue;
++        }
++        let (a, b) = forward[link];
++        let shift = node(a)
++            .map(|(rank, _)| ranks[a].cast_signed() - rank.cast_signed())
++            .or_else(|| node(b).map(|(rank, _)| ranks[b].cast_signed() - rank.cast_signed()));
++        if let (Some(shift), Some(bends)) = (shift, seed.bends.get(link)) {
++            for &i in &path[1..path.len() - 1] {
++                let rank = net.items[i].rank.cast_signed() - shift;
++                items[i] = bends
++                    .iter()
++                    .find(|(at, _)| at.cast_signed() == rank)
++                    .map(|&(_, at)| at);
++            }
++        }
++        if let Some(ports) = seed.ports.get(link) {
++            let (start, end) = if reversed[link] { (1, 0) } else { (0, 1) };
++            let first = path[0];
++            let last = path[path.len() - 1];
++            if net.items[first].kind == Kind::Bend {
++                items[first] = ports[start];
++            }
++            if net.items[last].kind == Kind::Bend {
++                items[last] = ports[end];
++            }
++        }
++    }
++    Earlier {
++        items,
++        groups: (0..graph.groups.len())
++            .map(|g| seed.groups.get(g).copied().flatten())
++            .collect(),
++    }
++}
++
++/// PROTOTYPE (SPIKE-75). Ranks that keep the earlier rank of each seeded
++/// node. A link between seeded nodes points the way their earlier ranks do.
++/// A new node takes the rank after its latest seeded or ranked predecessor,
++/// or the rank before its earliest successor. A seeded node moves to a
++/// higher rank only when a link needs it to.
++fn kept_ranks(count: usize, sets: &[(Vec<usize>, Vec<usize>)], seed: &Seed) -> (Vec<bool>, Vec<usize>) {
++    let earlier = |v: usize| seed.nodes.get(v).copied().flatten().map(|(rank, _)| rank);
++    let way: Vec<Option<bool>> = sets
++        .iter()
++        .map(|(from, to)| {
++            let from: Option<Vec<usize>> = from.iter().map(|&v| earlier(v)).collect();
++            let to: Option<Vec<usize>> = to.iter().map(|&v| earlier(v)).collect();
++            let (from, to) = (from?, to?);
++            let (fl, fh) = (from.iter().min()?, from.iter().max()?);
++            let (tl, th) = (to.iter().min()?, to.iter().max()?);
++            if fh < tl {
++                Some(false)
++            } else if th < fl {
++                Some(true)
++            } else {
++                None
++            }
++        })
++        .collect();
++    // Seeded links first: they follow one order of ranks, so they close no
++    // loop. The rest go in the order of the file, as `orient` reads them.
++    let mut out: Vec<Vec<usize>> = vec![Vec::new(); count];
++    let mut pairs = Vec::new();
++    let mut reversed = vec![false; sets.len()];
++    let order: Vec<usize> = (0..sets.len())
++        .filter(|&l| way[l].is_some())
++        .chain((0..sets.len()).filter(|&l| way[l].is_none()))
++        .collect();
++    for l in order {
++        let (from, to) = &sets[l];
++        if from == to {
++            continue;
++        }
++        let back = way[l].unwrap_or_else(|| {
++            to.iter()
++                .any(|&b| from.iter().any(|&a| reaches(&out, b, a)))
++        });
++        reversed[l] = back;
++        let (from, to) = if back { (to, from) } else { (from, to) };
++        for &a in from {
++            for &b in to {
++                if !reaches(&out, b, a) {
++                    out[a].push(b);
++                    pairs.push((a, b));
++                }
++            }
++        }
++    }
++    // A topological order of the pairs.
++    let mut ins = vec![Vec::new(); count];
++    let mut waiting = vec![0_usize; count];
++    for &(a, b) in &pairs {
++        ins[b].push(a);
++        waiting[b] += 1;
++    }
++    let mut ready: Vec<usize> = (0..count).filter(|&v| waiting[v] == 0).rev().collect();
++    let mut topo = Vec::new();
++    while let Some(v) = ready.pop() {
++        topo.push(v);
++        for &w in out[v].iter().rev() {
++            waiting[w] -= 1;
++            if waiting[w] == 0 {
++                ready.push(w);
++            }
++        }
++    }
++    // A free node has no seeded node before it: it ranks back from its
++    // successors.
++    let mut rank: Vec<Option<isize>> = vec![None; count];
++    let mut free = vec![false; count];
++    for &v in &topo {
++        let from_ins = ins[v].iter().filter_map(|&p| rank[p]).map(|r| r + 1).max();
++        rank[v] = match (earlier(v), from_ins) {
++            (Some(e), Some(f)) => Some(e.cast_signed().max(f)),
++            (Some(e), None) => Some(e.cast_signed()),
++            (None, Some(f)) => Some(f),
++            (None, None) => {
++                free[v] = true;
++                None
++            }
++        };
++    }
++    for &v in topo.iter().rev() {
++        if free[v] {
++            rank[v] = Some(out[v].iter().filter_map(|&s| rank[s]).map(|r| r - 1).min().unwrap_or(0));
++        }
++    }
++    // Each connected part starts at rank 0, as `rank::rank` leaves it.
++    let mut near = vec![Vec::new(); count];
++    for &(a, b) in &pairs {
++        near[a].push(b);
++        near[b].push(a);
++    }
++    let mut ranks = vec![0; count];
++    let mut done = vec![false; count];
++    for root in 0..count {
++        if done[root] {
++            continue;
++        }
++        let mut part = vec![root];
++        done[root] = true;
++        let mut at = 0;
++        while at < part.len() {
++            for &w in &near[part[at]] {
++                if !done[w] {
++                    done[w] = true;
++                    part.push(w);
++                }
++            }
++            at += 1;
++        }
++        // A part with a seeded node keeps its earlier ranks, unless a new
++        // node needs a rank before the first.
++        let lowest = part.iter().map(|&v| rank[v].unwrap_or(0)).min().unwrap_or(0);
++        let lowest = if part.iter().any(|&v| earlier(v).is_some()) {
++            lowest.min(0)
++        } else {
++            lowest
++        };
++        for &v in &part {
++            ranks[v] = (rank[v].unwrap_or(0) - lowest).cast_unsigned();
++        }
++    }
++    (reversed, ranks)
++}
++
+ /// The ranks of a pinned graph, after a check of the contract of [`Pin`].
+ fn pinned(graph: &Graph, pin: &Pin) -> Vec<usize> {
+     assert_eq!(
+@@ -630,6 +971,7 @@ fn pinned(graph: &Graph, pin: &Pin) -> Vec<usize> {
+ 
+ /// What the phases after the order phase read, besides the graph and the net.
+ struct Parts<'a> {
++    wished: Option<&'a Earlier>,
+     chains: &'a [Vec<usize>],
+     forward: &'a [(usize, usize)],
+     turns: &'a [Option<Turn>],
+@@ -641,6 +983,7 @@ struct Parts<'a> {
+ /// Places, routes and draws the net in the order of its ranks.
+ fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
+     let &Parts {
++        wished,
+         chains,
+         forward,
+         turns,
+@@ -648,7 +991,7 @@ fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
+         reversed,
+         ranks,
+     } = parts;
+-    let (centres, edges) = place::place(net, &graph.groups, &graph.labels, chains);
++    let (centres, edges) = place::place(net, &graph.groups, &graph.labels, chains, wished);
+     let keep_out = label_bands(graph, net, chains, &edges);
+     let mut looped = vec![0; graph.nodes.len()];
+     for &ends in &graph.links {
+@@ -1785,7 +2128,7 @@ mod tests {
+                 .map(|_| (End::Node(next(100)), End::Node(next(100))))
+                 .collect(),
+         };
+-        let work = lay_out(&graph, &Options::PIXELS, &[]).1;
++        let work = lay_out(&graph, &Options::PIXELS, &[], None).1;
+         // The numbers are literals, so a change to `LIMIT` fails this test
+         // and the person who makes it must read it. The search checks the
+         // limit before each move, so it can end a little past 1 000 000.
+diff --git i/crates/horsegirl-core/src/layout/order.rs w/crates/horsegirl-core/src/layout/order.rs
+index 3c002b0..82dbe70 100644
+--- i/crates/horsegirl-core/src/layout/order.rs
++++ w/crates/horsegirl-core/src/layout/order.rs
+@@ -46,11 +46,120 @@ pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>)
+         }
+     }
+ 
+-    let mut keys = group_keys(net, groups.len());
++    let keys = group_keys(net, groups.len());
+     for layer in &mut net.layers {
+         let value: Vec<f64> = (0..layer.len()).map(real).collect();
+         arrange(layer, &value, &net.items, groups, &keys);
+     }
++    improve(net, groups, keys, (&before, &after))
++}
++
++/// PROTOTYPE (SPIKE-75). The sweeps, the exchange and the pass search, from
++/// the order that the net holds.
++pub(super) fn order_from(net: &mut Net, groups: &[Group], start: Vec<Vec<usize>>) -> (usize, Vec<Vec<usize>>) {
++    let count = net.items.len();
++    let mut before = vec![Vec::new(); count];
++    let mut after = vec![Vec::new(); count];
++    for &(a, b) in &net.steps {
++        after[a].push(b);
++        before[b].push(a);
++    }
++    net.layers = start;
++    let keys = group_keys(net, groups.len());
++    improve(net, groups, keys, (&before, &after))
++}
++
++/// PROTOTYPE (SPIKE-75). Sorts each rank by the earlier centre of each item.
++/// An item with no earlier centre takes the mean of its neighbours.
++/// PROTOTYPE (SPIKE-75). The earlier centre of each item; for a marker, the
++/// middle of its group's earlier edges; for a new item, the mean of its
++/// neighbours in the steps, repeated until no value changes.
++pub(super) fn guesses(net: &Net, earlier: &super::Earlier) -> Vec<Option<f64>> {
++    let count = net.items.len();
++    let mut near = vec![Vec::new(); count];
++    for &(a, b) in &net.steps {
++        near[a].push(b);
++        near[b].push(a);
++    }
++    let mut value = earlier.items.clone();
++    for (i, item) in net.items.iter().enumerate() {
++        if value[i].is_none() && item.kind == super::Kind::Marker {
++            let g = *item.chain.last().expect("a marker is in a group");
++            value[i] = earlier.groups[g].map(|(top, bottom)| f64::midpoint(top, bottom));
++        }
++    }
++    for _ in 0..count {
++        let mut changed = false;
++        for i in 0..count {
++            if value[i].is_some() {
++                continue;
++            }
++            let known: Vec<f64> = near[i].iter().filter_map(|&j| value[j]).collect();
++            if !known.is_empty() {
++                value[i] = Some(known.iter().sum::<f64>() / real(known.len()));
++                changed = true;
++            }
++        }
++        if !changed {
++            break;
++        }
++    }
++    value
++}
++
++/// PROTOTYPE (SPIKE-75). Sorts each rank by the earlier centre of each item.
++/// An item with no earlier centre takes the mean of its neighbours.
++pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &super::Earlier) {
++    let mut value = guesses(net, earlier);
++    if let Some(mode) = std::env::var_os("STAY_END") {
++        // PROTOTYPE (SPIKE-75): a new item goes to the nearer end of its
++        // rank, past every seeded item.
++        let bends_too = mode == "2";
++        for layer in &net.layers {
++            let seeded: Vec<f64> = layer.iter().filter_map(|&i| earlier.items[i]).collect();
++            if seeded.is_empty() {
++                continue;
++            }
++            let low = seeded.iter().copied().fold(f64::INFINITY, f64::min);
++            let high = seeded.iter().copied().fold(f64::NEG_INFINITY, f64::max);
++            for &i in layer {
++                let new = earlier.items[i].is_none()
++                    && (net.items[i].kind == super::Kind::Node || (bends_too && net.items[i].kind == super::Kind::Bend));
++                if new && let Some(v) = value[i] {
++                    value[i] = Some(if v - low < high - v { low - 1.0 } else { high + 1.0 });
++                }
++            }
++        }
++    }
++    let last = value.iter().flatten().copied().fold(0.0, f64::max) + 1.0;
++    let value: Vec<f64> = value.into_iter().map(|v| v.unwrap_or(last)).collect();
++    let mut sum = vec![(0.0, 0.0); groups.len()];
++    for (i, item) in net.items.iter().enumerate() {
++        for &g in &item.chain {
++            sum[g].0 += value[i];
++            sum[g].1 += 1.0;
++        }
++    }
++    let keys: Vec<f64> = (0..groups.len())
++        .map(|g| match earlier.groups[g] {
++            Some((top, _)) => top,
++            None if sum[g].1 > 0.0 => sum[g].0 / sum[g].1,
++            None => 0.0,
++        })
++        .collect();
++    for layer in &mut net.layers {
++        let at: Vec<f64> = layer.iter().map(|&i| value[i]).collect();
++        arrange(layer, &at, &net.items, groups, &keys);
++    }
++}
++
++fn improve(
++    net: &mut Net,
++    groups: &[Group],
++    mut keys: Vec<f64>,
++    (before, after): (&[Vec<usize>], &[Vec<usize>]),
++) -> (usize, Vec<Vec<usize>>) {
++    let count = net.items.len();
+     let mut best = net.layers.clone();
+     let mut best_keys = keys.clone();
+     let mut fewest = crossings(&net.layers, &net.steps, count);
+@@ -62,8 +171,8 @@ pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>)
+         // One set of keys serves a whole round, and a round sorts every
+         // rank, so every rank holds one order of the groups when it ends.
+         keys = group_keys(net, groups.len());
+-        let forward = (1..=last).map(|rank| (rank, &before));
+-        let backward = (0..last).rev().map(|rank| (rank, &after));
++        let forward = (1..=last).map(|rank| (rank, before));
++        let backward = (0..last).rev().map(|rank| (rank, after));
+         for (rank, neighbours) in forward.chain(backward) {
+             let at = positions(&net.layers, count);
+             let value: Vec<f64> = net.layers[rank]
+@@ -96,7 +205,7 @@ pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>)
+     // Once, on the best order only. A round that sweeps from untangled ranks
+     // takes another path, and the best of those can have more crossings than
+     // the best of plain sweeps.
+-    untangle(net, &before, &after);
++    untangle(net, before, after);
+     (keep_out(net, groups, &best_keys), best)
+ }
+ 
+diff --git i/crates/horsegirl-core/src/layout/place.rs w/crates/horsegirl-core/src/layout/place.rs
+index cd11125..0e95bda 100644
+--- i/crates/horsegirl-core/src/layout/place.rs
++++ w/crates/horsegirl-core/src/layout/place.rs
+@@ -65,64 +65,98 @@ pub(super) fn place(
+     groups: &[Group],
+     labels: &[Option<Size>],
+     chains: &[Vec<usize>],
++    earlier: Option<&super::Earlier>,
+ ) -> (Vec<f64>, Vec<(f64, f64)>) {
+     let vars = Vars {
+         items: net.items.len(),
+     };
+     let limits = limits(net, groups, labels, &vars);
+-    let mut at = pack(&limits);
+-    let wishes = wishes(net);
++    let mut wishes = wishes(net);
++    if let Some(earlier) = earlier {
++        let title = net.title_along().max(net.spacing.group_pad);
++        for (i, wish) in wishes.iter_mut().enumerate() {
++            if let Some(at) = earlier.items[i] {
++                *wish = Wish::At(at);
++            } else if net.items[i].kind == Kind::Marker
++                && let Wish::Mean(of) = wish
++                && let Some(&g) = net.items[i].chain.last()
++                && let Some((top, bottom)) = earlier.groups[g]
++            {
++                let (low, high) = (top + title, bottom - net.spacing.group_pad);
++                *wish = Wish::Within(std::mem::take(of), low.min(high), high.max(low));
++            }
++        }
++    }
++    let mut at = match earlier {
++        None => pack(&limits),
++        Some(earlier) => {
++            // PROTOTYPE (SPIKE-75): start at the earlier picture, pushed down
++            // only where a constraint needs it.
++            let top = earlier.items.iter().flatten().copied().fold(f64::INFINITY, f64::min);
++            let fallback = if top.is_finite() { top } else { 0.0 };
++            // A new item starts at the mean of its neighbours, as the order
++            // phase placed it, so that neither start pushes a whole rank.
++            let fixed_start = std::env::var_os("STAY_OLDSTART").is_none();
++            let guesses = super::order::guesses(net, earlier);
++            let mut initial: Vec<f64> = earlier
++                .items
++                .iter()
++                .zip(&guesses)
++                .map(|(v, g)| v.or(if fixed_start { *g } else { None }).unwrap_or(fallback))
++                .collect();
++            let mut initial_up = initial.clone();
++            for g in 0..groups.len() {
++                let edges = earlier.groups[g];
++                initial.push(edges.map_or(f64::NEG_INFINITY, |(top, _)| top));
++                initial.push(f64::NEG_INFINITY);
++                initial_up.push(edges.map_or(f64::INFINITY, |(top, _)| top));
++                initial_up.push(if fixed_start { edges.map_or(f64::INFINITY, |(_, bottom)| bottom) } else { f64::INFINITY });
++            }
++            if std::env::var_os("STAY_ONE_START").is_none() {
++                let down = pack_from(&limits, initial.clone());
++                let up = pack_up_from(&limits, initial_up);
++                let a = settle(net, groups, &limits, &vars, &outer_first_of(net, groups, chains), &wishes, down);
++                let b = settle(net, groups, &limits, &vars, &outer_first_of(net, groups, chains), &wishes, up);
++                // Count against the top edge of the picture, as `to_origin`
++                // will: a start that grows the picture upward moves every box.
++                let edge = |at: &dyn Fn(usize) -> Option<f64>| {
++                    (0..vars.items)
++                        .filter_map(|i| at(i).map(|c| c - net.items[i].half()))
++                        .fold(f64::INFINITY, f64::min)
++                };
++                let off = |at: &[f64]| {
++                    let page = if std::env::var_os("STAY_INNER").is_some() {
++                        0.0
++                    } else {
++                        let now = edge(&|i| Some(at[i]));
++                        let was = edge(&|i| earlier.items[i]);
++                        (now - was).min(0.0)
++                    };
++                    (0..vars.items)
++                        .filter(|&i| earlier.items[i].is_some_and(|e| (e + page - at[i]).abs() > 0.5))
++                        .count()
++                };
++                if off(&b) < off(&a) { b } else { a }
++            } else {
++                pack_from(&limits, initial)
++            }
++        }
++    };
+     // Groups with a node, outermost first.
+     let mut outer_first: Vec<usize> = (0..groups.len())
+         .filter(|&g| net.spans[g].is_some())
+         .collect();
+     outer_first.sort_by_key(|&g| chains[g].len());
+ 
+-    for round in 0..ROUNDS {
+-        // Open each group as far as what is around it allows, so that its
+-        // items can move. The side that opens first alternates, so that two
+-        // groups share the room between them.
+-        for side in [round % 2, 1 - round % 2] {
+-            for &g in &outer_first {
+-                if side == 0 {
+-                    let top = limits.top(vars.top(g), &at);
+-                    at[vars.top(g)] = top.unwrap_or(f64::NEG_INFINITY);
+-                } else {
+-                    let bottom = limits.bottom(vars.bottom(g), &at);
+-                    at[vars.bottom(g)] = bottom.unwrap_or(f64::INFINITY);
+-                }
+-            }
+-        }
+-        let mut sequence: Vec<usize> = net.layers.iter().flatten().copied().collect();
+-        if round % 2 == 1 {
+-            sequence.reverse();
+-        }
+-        for i in sequence {
+-            let wanted = match &wishes[i] {
+-                Wish::Stay => at[i],
+-                Wish::Middle(of) => {
+-                    let mut ys: Vec<f64> = of.iter().map(|&j| at[j]).collect();
+-                    ys.sort_by(f64::total_cmp);
+-                    f64::midpoint(ys[(ys.len() - 1) / 2], ys[ys.len() / 2])
+-                }
+-                Wish::Mean(of) => of.iter().map(|&j| at[j]).sum::<f64>() / real(of.len()),
+-            };
+-            let top = limits.top(i, &at).unwrap_or(f64::NEG_INFINITY);
+-            let bottom = limits.bottom(i, &at).unwrap_or(f64::INFINITY);
+-            // A wish is a whole pixel. A middle of two middles would halve the
+-            // distance for ever, and the last bits of a position would be
+-            // noise that keeps a straight link from being exactly straight.
+-            at[i] = wanted.round().max(top).min(bottom);
+-        }
+-        // Close each group around what it holds again, innermost first.
+-        for &g in outer_first.iter().rev() {
+-            if let Some(top) = limits.bottom(vars.top(g), &at) {
+-                at[vars.top(g)] = top;
+-            }
+-            if let Some(bottom) = limits.top(vars.bottom(g), &at) {
+-                at[vars.bottom(g)] = bottom;
++    rounds(net, &limits, &vars, &outer_first, &wishes, &mut at);
++    if std::env::var_os("STAY_DEBUG").is_some() {
++        for layer in &net.layers {
++            for &i in layer {
++                let w = match &wishes[i] { Wish::At(v) => format!("at {v}"), Wish::Within(_, l, h) => format!("within {l}..{h}"), Wish::Stay => "stay".into(), Wish::Middle(o) => format!("middle {o:?}"), Wish::Mean(_) => "mean".into() };
++                eprintln!("rank {} item {i} {:?} chain {:?}: {w} -> {}", net.items[i].rank, net.items[i].kind, net.items[i].chain, at[i]);
+             }
+         }
++        for g in 0..groups.len() { eprintln!("group {g}: {} {}", at[vars.top(g)], at[vars.bottom(g)]); }
+     }
+     let edges = (0..groups.len())
+         .map(|g| (at[vars.top(g)], at[vars.bottom(g)]))
+@@ -275,8 +309,101 @@ fn name_rooms(
+ /// When the constraints form a loop. The order phase gives the groups under
+ /// one parent one order in every rank, so no loop exists.
+ fn pack(limits: &Limits) -> Vec<f64> {
++    pack_from(limits, vec![0.0; limits.above.len()])
++}
++
++fn rounds(net: &Net, limits: &Limits, vars: &Vars, outer_first: &[usize], wishes: &[Wish], at: &mut [f64]) {
++    for round in 0..ROUNDS {
++        // Open each group as far as what is around it allows, so that its
++        // items can move. The side that opens first alternates, so that two
++        // groups share the room between them.
++        for side in [round % 2, 1 - round % 2] {
++            for &g in outer_first {
++                if side == 0 {
++                    let top = limits.top(vars.top(g), at);
++                    at[vars.top(g)] = top.unwrap_or(f64::NEG_INFINITY);
++                } else {
++                    let bottom = limits.bottom(vars.bottom(g), at);
++                    at[vars.bottom(g)] = bottom.unwrap_or(f64::INFINITY);
++                }
++            }
++        }
++        let mut sequence: Vec<usize> = net.layers.iter().flatten().copied().collect();
++        if round % 2 == 1 {
++            sequence.reverse();
++        }
++        for i in sequence {
++            let wanted = match &wishes[i] {
++                Wish::Stay => at[i],
++                Wish::Middle(of) => {
++                    let mut ys: Vec<f64> = of.iter().map(|&j| at[j]).collect();
++                    ys.sort_by(f64::total_cmp);
++                    f64::midpoint(ys[(ys.len() - 1) / 2], ys[ys.len() / 2])
++                }
++                Wish::Mean(of) => of.iter().map(|&j| at[j]).sum::<f64>() / real(of.len()),
++                Wish::At(_) | Wish::Within(..) => 0.0,
++            };
++            let wanted = match &wishes[i] {
++                Wish::At(earlier) => *earlier,
++                Wish::Within(of, low, high) => {
++                    let mean = of.iter().map(|&j| at[j]).sum::<f64>() / real(of.len());
++                    mean.round().clamp(*low, *high)
++                }
++                _ => wanted.round(),
++            };
++            let top = limits.top(i, at).unwrap_or(f64::NEG_INFINITY);
++            let bottom = limits.bottom(i, at).unwrap_or(f64::INFINITY);
++            // A wish is a whole pixel. A middle of two middles would halve the
++            // distance for ever, and the last bits of a position would be
++            // noise that keeps a straight link from being exactly straight.
++            at[i] = wanted.max(top).min(bottom);
++        }
++        // Close each group around what it holds again, innermost first.
++        for &g in outer_first.iter().rev() {
++            if let Some(top) = limits.bottom(vars.top(g), at) {
++                at[vars.top(g)] = top;
++            }
++            if let Some(bottom) = limits.top(vars.bottom(g), at) {
++                at[vars.bottom(g)] = bottom;
++            }
++        }
++    }
++}
++
++/// PROTOTYPE (SPIKE-75): [`pack`] upward, with each variable at most at its `initial` value.
++fn pack_up_from(limits: &Limits, initial: Vec<f64>) -> Vec<f64> {
+     let count = limits.above.len();
+-    let mut at = vec![0.0; count];
++    let mut at: Vec<f64> = initial.into_iter().map(|v| if v == f64::NEG_INFINITY { f64::INFINITY } else { v }).collect();
++    let mut waiting: Vec<usize> = limits.below.iter().map(Vec::len).collect();
++    let mut ready: Vec<usize> = (0..count).filter(|&v| waiting[v] == 0).collect();
++    while let Some(v) = ready.pop() {
++        for &(w, gap) in &limits.above[v] {
++            at[w] = f64::min(at[w], at[v] - gap);
++            waiting[w] -= 1;
++            if waiting[w] == 0 {
++                ready.push(w);
++            }
++        }
++    }
++    at
++}
++
++fn outer_first_of(net: &Net, groups: &[Group], chains: &[Vec<usize>]) -> Vec<usize> {
++    let mut outer_first: Vec<usize> = (0..groups.len()).filter(|&g| net.spans[g].is_some()).collect();
++    outer_first.sort_by_key(|&g| chains[g].len());
++    outer_first
++}
++
++/// PROTOTYPE (SPIKE-75): the rounds of [`place`] from `at`.
++fn settle(net: &Net, _groups: &[Group], limits: &Limits, vars: &Vars, outer_first: &[usize], wishes: &[Wish], mut at: Vec<f64>) -> Vec<f64> {
++    rounds(net, limits, vars, outer_first, wishes, &mut at);
++    at
++}
++
++/// [`pack`], with each variable at least at its `initial` value.
++fn pack_from(limits: &Limits, initial: Vec<f64>) -> Vec<f64> {
++    let count = limits.above.len();
++    let mut at = initial;
+     let mut waiting: Vec<usize> = limits.above.iter().map(Vec::len).collect();
+     let mut ready: Vec<usize> = (0..count).filter(|&v| waiting[v] == 0).collect();
+     let mut solved = 0;
+@@ -306,6 +433,11 @@ enum Wish {
+     Middle(Vec<usize>),
+     /// The mean of these items: a marker wants the middle of its group.
+     Mean(Vec<usize>),
++    /// PROTOTYPE (SPIKE-75): the earlier centre.
++    At(f64),
++    /// PROTOTYPE (SPIKE-75): the mean of these items, kept inside the
++    /// earlier edges of the group of a marker.
++    Within(Vec<usize>, f64, f64),
+ }
+ 
+ fn wishes(net: &Net) -> Vec<Wish> {

@@ -7,6 +7,7 @@ status: backlog
 milestone: v0.3
 depends_on:
 - 76
+- 268
 created: 2026-12-01
 updated: 2026-12-01
 priority: p2
@@ -20,24 +21,48 @@ related:
 
 ## Problem
 
-A picture keeps its shape across edits only when the next draw has the seed of the picture that a reader saw (0076). The CLI keeps no state between two runs. SPIKE-75 decided that the seed lives in the picture: not in git, and not in a sidecar file.
+A picture keeps its shape across edits only when the next draw has the seed of the picture that a reader saw (0076). The CLI keeps no state between two runs. SPIKE-75 decided that the seed lives in the picture, not in git and not in a sidecar file. Its Answer weighs the four options.
 
 ## Proposal
 
-The SVG that `draw` writes holds the `NamedSeed` of its picture in a `<metadata>` element with the id `horsegirl-seed`. The first line names the format and its version, `horsegirl-seed 1`, and the lens and the unit of the picture. Each further line is one entry, keyed by name as `lens::NamedSeed` keys it, with each number in the shortest form that reads back to the same `f64` (Rust's `{}` for `f64` does this). A name is written as the formatter quotes it.
+The SVG that `draw` writes holds the `NamedSeed` (0268) of its picture, in a `<metadata>` element with the id `horsegirl-seed`.
 
-`draw -o x.svg` reads the seed from `x.svg` when that file exists and holds a seed of format 1 for the same lens and unit. `--fresh` ignores it. `--seed <svg>` reads the seed from another picture. `describe --seed <svg>` describes the seeded picture, so that an agent reads back the picture that `draw` writes. A seed of another format, lens or unit is ignored, with a note that says so. The MCP tools `draw` and `describe` take the same seed as a parameter.
+- The first line names the format, its version, the lens and the unit: `horsegirl-seed 1 flow px`.
+- Each further line is one entry, keyed by name as `NamedSeed` keys it. A name is quoted as the formatter quotes it.
+- Each number is in the shortest form that reads back to the same `f64`; Rust's `{}` for `f64` does this.
 
-SPIKE-75 showed that a draw seeded with its own picture gives the same picture, so a second `draw -o x.svg` with no edit gives the same bytes.
+SPIKE-75 measured the size: 523 bytes for `examples/checkout.horse` (its SVG is 6.4 KB), and 12 KB for `corpus/horse/0208.horse` (40 KB).
+
+**Determinism.** The output of `draw` is a function of the source, the options and the seed. With a seed, the earlier SVG is an input like the source. The same three inputs give the same bytes. A draw seeded with its own picture gives that picture again (SPIKE-75, 250 of 250 diagrams), so a second `draw -o x.svg` with no edit changes no byte. The changelog and `docs/design.md` state this contract.
+
+**Where the seed comes from.**
+
+- `draw -o x.svg` reads the seed from `x.svg` when that file exists and holds a valid seed for the same lens and unit. `--fresh` ignores it.
+- `--seed <svg>` reads the seed from another picture, on `draw`, `describe` and `diff`. For `diff`, the seed applies to the picture of the first version.
+- The MCP tools `draw`, `describe` and `diff` take the text of a seed as a parameter. `describe` and the MCP tools never look for a file on their own.
+
+**Checks.** A seed is used only when the format is version 1 and the lens and the unit match. Every number must be finite, and every centre and edge at most 10^7 in size. Every rank must be lower than the number of things. An entry that fails is dropped. A seed with another lens, unit or format is ignored. A missing seed, in an `x.svg` that exists but holds no seed, is ignored too. SVGO and most editors strip `<metadata>`. In every such case `draw` prints a note that names the reason, and draws unseeded. The seed only sets where the solver starts. The solver may move anything, so the rule "a file does not place a thing by hand" still holds.
+
+**Text.** A text picture has no metadata. `draw --text` and the terminal pictures are always unseeded. `--seed` with a text picture is an error that says so.
+
+**The action.** The GitHub Action draws each file unseeded, because it keeps no earlier picture. A picture diff on a pull request comes from `diff` (0078, 0079), which has both versions.
+
+**Merge conflicts.** A committed SVG already conflicts when two branches redraw it. After a merge, `draw -o x.svg` with the merged source and either side's SVG gives a valid picture. `--fresh` starts again.
 
 ## Acceptance criteria
 
 - [ ] `horsegirl draw examples/checkout.horse -o x.svg` run twice gives the same bytes both times.
-- [ ] After the edit `crates/horsegirl-core/tests/edits/checkout/v0.horse` to `v1.horse`, `draw -o x.svg` over the picture of v0 gives the picture that `layout` gives with the seed of v0, and `--fresh` gives the unseeded picture.
+- [ ] After the edit `crates/horsegirl-core/tests/edits/checkout/v0.horse` to `v1.horse`, `draw -o x.svg` over the picture of v0 gives the picture that the layout gives with the seed of v0. `--fresh` gives the unseeded picture.
 - [ ] `describe --seed x.svg` prints the size and the crossings of the picture in `x.svg`.
-- [ ] A seed with another lens, another unit or format 2 is ignored, and the note names the reason.
-- [ ] The golden SVGs change only by the `<metadata>` element, and the changelog states the new element.
+- [ ] A seed with another lens, another unit, format 2, a NaN or a rank past the graph is ignored or dropped, and the note names the reason. An `x.svg` passed through `svgo` draws unseeded with a note.
+- [ ] `diff --seed a.svg a.horse b.horse` draws `a` with that seed.
+- [ ] `draw --text --seed x.svg` fails with a message that says text pictures take no seed.
+- [ ] The golden SVGs change only by the `<metadata>` element. The changelog states the element and the determinism contract.
 
-## Proposed priority: p2 -> p1 (Oddur Sigurdsson, 2026-12-01)
+## Proposed risk: low -> medium (Oddur Sigurdsson, 2026-12-01)
 
-SPIKE-75: without it, the shape that 0076 keeps is lost between two CLI runs; the v0.3 outcome 'a layout keeps its shape when the source changes' needs it for committed pictures.
+SPIKE-75 review: the seed in the SVG makes an earlier picture an input of draw, which changes the determinism contract, and it reads numbers from files that tools and people may edit.
+
+## 2026-12-01
+
+SPIKE-75 revised this body on 2026-12-01 after a review: the determinism contract, the checks on seed values, --seed on diff, the rule for text pictures, the note when a tool strips the metadata, the action, merge conflicts, and the measured seed sizes.
