@@ -17,13 +17,18 @@
 //! be. The centre gives no angle, so it is no neighbour in a sweep.
 //!
 //! A link is a straight line between the borders of its two boxes. Its label
-//! is centred on the line, at the first of a fixed list of places that covers
-//! no box, no earlier label and no other line.
+//! is centred on the line, at the place of a fixed list that covers the fewest
+//! boxes, earlier labels and other lines. A label whose place still covers
+//! one is in [`Layout::crowded`], so a lens can tell.
+//!
+//! No two boxes overlap. That is all that the solver promises: a line can
+//! cross a box that it does not end at, and a label can be crowded. The tests
+//! show that the reference file draws with neither.
 //!
 //! The solver uses sums, products, quotients and square roots only. The sine
-//! and the cosine are series of products, because the platform functions can
-//! differ in the last bit, so the same graph gives the same bits on every
-//! machine. The solver iterates no hash map and searches a fixed number of
+//! and the cosine are series of sums and products, because the platform
+//! functions can differ in the last bit, so the same graph gives the same
+//! bits on every machine. The solver iterates no hash map and searches a fixed number of
 //! times.
 
 use std::cmp::Reverse;
@@ -62,7 +67,8 @@ pub struct Graph {
 pub struct Node {
     pub width: f64,
     pub height: f64,
-    /// Ring 0 is the innermost. A higher ring is further out.
+    /// A higher ring is further out. Only the order of the rings counts: a
+    /// ring that holds no node takes no room.
     pub ring: usize,
 }
 
@@ -74,10 +80,8 @@ pub struct Node {
 pub struct Layout {
     /// The point that every ring is around.
     pub centre: Point,
-    /// The radius of each ring, from ring 0 to the highest ring of a node. A
-    /// ring with no node takes no room: its radius is the radius of the ring
-    /// inside it.
-    pub radii: Vec<f64>,
+    /// Each ring that holds a node, with its radius, innermost first.
+    pub radii: Vec<(usize, f64)>,
     /// The box of each node. The centre of a box is on the circle of its ring.
     pub nodes: Vec<Rect>,
     /// The path of each link, from the border of its first box to the border
@@ -86,6 +90,10 @@ pub struct Layout {
     /// The centre of the label of each link that has a label and a path. It
     /// is on the path.
     pub labels: Vec<Option<Point>>,
+    /// Each link, in order, whose label covers a box, an earlier label or
+    /// another line, with a little room around the label, at every place
+    /// that the solver tries.
+    pub crowded: Vec<usize>,
 }
 
 /// A direction of a sweep: which neighbours a node takes its angle from.
@@ -105,7 +113,8 @@ enum Sweep {
 #[must_use]
 pub fn layout(graph: &Graph) -> Layout {
     let count = graph.nodes.len();
-    let rings = rings(graph);
+    let (numbers, level) = levels(graph);
+    let rings = rings(&level, numbers.len());
     let neighbours = neighbours(graph);
     let radii = radii(graph, &rings);
 
@@ -122,7 +131,7 @@ pub fn layout(graph: &Graph) -> Layout {
         };
         for r in order {
             if radii[r] > 0.0 {
-                arrange(graph, &rings[r], &neighbours, &radii, sweep, &mut angle);
+                arrange(&level, &rings[r], &neighbours, &radii, sweep, &mut angle);
             }
         }
     }
@@ -131,9 +140,10 @@ pub fn layout(graph: &Graph) -> Layout {
         .nodes
         .iter()
         .zip(&angle)
-        .map(|(node, &t)| {
+        .zip(&level)
+        .map(|((node, &t), &l)| {
             let (cos, sin) = turn(t);
-            let radius = radii[node.ring];
+            let radius = radii[l];
             Rect {
                 x: radius * sin - node.width / 2.0,
                 y: -radius * cos - node.height / 2.0,
@@ -148,29 +158,53 @@ pub fn layout(graph: &Graph) -> Layout {
         rect.x -= left;
         rect.y -= top;
     }
-    let centre = Point { x: -left, y: -top };
+    // `0.0 - 0.0` is `0.0`, so an empty graph has its centre at `0, 0` and
+    // not at `-0, -0`.
+    let centre = Point {
+        x: 0.0 - left,
+        y: 0.0 - top,
+    };
 
     let paths: Vec<Vec<Point>> = graph
         .links
         .iter()
         .map(|&(a, b)| path(&nodes[a], &nodes[b]))
         .collect();
-    let labels = labels(graph, &nodes, &paths);
+    let (labels, crowded) = labels(graph, &nodes, &paths);
     Layout {
         centre,
-        radii,
+        radii: numbers.into_iter().zip(radii).collect(),
         nodes,
         paths,
         labels,
+        crowded,
     }
 }
 
-/// The nodes of each ring, in the order of the graph.
-fn rings(graph: &Graph) -> Vec<Vec<usize>> {
-    let highest = graph.nodes.iter().map(|node| node.ring).max();
-    let mut rings = vec![Vec::new(); highest.map_or(0, |ring| ring + 1)];
-    for (index, node) in graph.nodes.iter().enumerate() {
-        rings[node.ring].push(index);
+/// Each ring that holds a node, innermost first, and the level of each node:
+/// the place of its ring in that list. The solver works on levels, so the
+/// room it takes follows the number of nodes and not the ring numbers.
+fn levels(graph: &Graph) -> (Vec<usize>, Vec<usize>) {
+    let mut numbers: Vec<usize> = graph.nodes.iter().map(|node| node.ring).collect();
+    numbers.sort_unstable();
+    numbers.dedup();
+    let level = graph
+        .nodes
+        .iter()
+        .map(|node| {
+            numbers
+                .binary_search(&node.ring)
+                .expect("each ring of a node is in the list")
+        })
+        .collect();
+    (numbers, level)
+}
+
+/// The nodes of each level, in the order of the graph.
+fn rings(level: &[usize], count: usize) -> Vec<Vec<usize>> {
+    let mut rings = vec![Vec::new(); count];
+    for (index, &l) in level.iter().enumerate() {
+        rings[l].push(index);
     }
     rings
 }
@@ -264,14 +298,14 @@ fn chain(members: &[usize], neighbours: &[Vec<usize>]) -> Vec<usize> {
 /// comes from, and keeps its own angle when it has none there. A neighbour
 /// at the centre has no angle.
 fn arrange(
-    graph: &Graph,
+    level: &[usize],
     members: &[usize],
     neighbours: &[Vec<usize>],
     radii: &[f64],
     sweep: Sweep,
     angle: &mut [f64],
 ) {
-    let ring = |node: usize| graph.nodes[node].ring;
+    let ring = |node: usize| level[node];
     let want: Vec<(usize, f64)> = members
         .iter()
         .map(|&node| {
@@ -326,7 +360,9 @@ fn shortest(turns: f64) -> f64 {
 /// The cosine and the sine of `t` turns.
 ///
 /// The angle is brought to within an eighth of a turn of a quarter, where
-/// ten terms of each series are exact to the last bit of an `f64`.
+/// ten terms of each series leave a truncation error far below the last bit
+/// of an `f64`. A test holds the result within 1e-15 of the platform
+/// functions.
 fn turn(t: f64) -> (f64, f64) {
     let t = t.rem_euclid(1.0);
     let at = |quarter: f64| {
@@ -404,9 +440,11 @@ fn border(r: &Rect, towards: Point) -> Point {
 }
 
 /// The centre of the label of each link, at the first place on its line that
-/// covers the fewest boxes, earlier labels and other lines.
-fn labels(graph: &Graph, nodes: &[Rect], paths: &[Vec<Point>]) -> Vec<Option<Point>> {
+/// covers the fewest boxes, earlier labels and other lines, and each link
+/// whose label covers one there.
+fn labels(graph: &Graph, nodes: &[Rect], paths: &[Vec<Point>]) -> (Vec<Option<Point>>, Vec<usize>) {
     let mut placed: Vec<Rect> = Vec::new();
+    let mut crowded = Vec::new();
     let mut centres = Vec::with_capacity(paths.len());
     for (link, points) in paths.iter().enumerate() {
         let size = graph.labels.get(link).copied().flatten();
@@ -436,16 +474,19 @@ fn labels(graph: &Graph, nodes: &[Rect], paths: &[Vec<Point>]) -> Vec<Option<Poi
                 .count();
             boxes + labels + lines
         };
-        let best = PLACES
+        let (_, best, covers) = PLACES
             .iter()
-            .map(|&t| at(t))
             .enumerate()
-            .min_by_key(|&(k, p)| (cost(p), k))
-            .map_or(at(0.5), |(_, p)| p);
+            .map(|(k, &t)| (k, at(t), cost(at(t))))
+            .min_by_key(|&(k, _, covers)| (covers, k))
+            .expect("the list of places is not empty");
+        if covers > 0 {
+            crowded.push(link);
+        }
         placed.push(rect(best));
         centres.push(Some(best));
     }
-    centres
+    (centres, crowded)
 }
 
 #[cfg(test)]
