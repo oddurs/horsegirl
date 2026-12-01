@@ -58,9 +58,12 @@ The layered solver keeps an earlier picture in four steps:
    always a candidate, so the area guard is also the reset rule: when no kept
    picture fits, the picture starts again.
 
-Only when the new graph has exactly the entries of the earlier graph (no new
-thing, group or link, and none gone) is the kept picture drawn alone. It is
-then exactly the earlier picture. Every other edit, a removed link included,
+When the new graph has exactly the entries of the earlier graph (no new
+thing, group or link, and none gone), no candidate but the kept picture is
+weighed. With no edit at all, the kept picture is exactly the earlier picture.
+The area guard still applies to it, because a label-only edit has the same
+entries and a wider label can grow the picture. That costs one unseeded draw.
+Adding this guard changed no number on B, LT or the recorded edits. Every other edit, a removed link included,
 runs the guarded choice. A second review probed a looser rule: kept picture
 alone whenever every entry of the new graph has a seed. Under that rule a
 removed link skips the area guard, and the worst area rose to 1.38 times
@@ -290,6 +293,41 @@ order. On test set B, 21 of 844 change. Its random edits add links between
 two things of one rank and links against the earlier ranks, and both force a
 rank change. The cause of each of the 21 was not checked.
 
+### The gate of 0076, run once
+
+The second review ran the gate of 0076 with this harness, on generator seeds
+that had not been run (specs in 0076). Method against unseeded:
+
+| | px | cells |
+| --- | --- | --- |
+| chains G, moved | 128 against 270 (0.47) | 161 against 305 (0.53) |
+| chains G, crossings added | +14 against +16 | +10 against +8 |
+| long chains GL, moved | 669 against 1605 (0.42) | 635 against 1717 (0.37) |
+| long chains GL, crossings added | +114 against +115 | +99 against +102 |
+| long chains GL, area mean and worst | 1.03, 1.28 | 1.07, 1.29 |
+| small additions, fewer than three | 80.2 % | 73.7 % |
+| large additions, pooled mean moved | 0.63 | 0.43 |
+
+Four bounds that this answer first set for 0076 failed there:
+
+- the GL mean area in cells (1.07 against 1.05);
+- two large files: `0137` in px (0.87 against 0.7) and `0235` (0.99 px, 0.95 cells);
+- the pooled large files in px (0.63 against 0.6).
+
+The GL crossings passed by only 1 and 3. On `0235` the method gives almost
+nothing over the unseeded layout: 6.60 against 6.67 moved in px. On `0137`
+in px, only 28 of 100 additions move fewer than three other things. In cells
+the same file does well (0.09).
+
+The additions criterion "crossings at most 1.3 times the unseeded total" was
+also wrong. Both totals were negative (px -1932 against -1189), so the
+multiplier tightened the bound instead of loosening it. 0076 now counts
+crossings against the unseeded picture of the same edited file, additively.
+
+The method was not retuned against this gate. The lead set the new bounds of
+0076 after this run, and the final acceptance of 0076 runs on new seeds.
+Item 0273 looks into `0137` and `0235`.
+
 ### Follow-up items
 
 - 0267: the `Seed` type, and a picture seeded with itself does not move.
@@ -298,6 +336,7 @@ rank change. The cause of each of the 21 was not checked.
 - 0268: a seed keyed by name.
 - 0076: the end-to-end proof. Its thresholds come from sets B and LX with a margin, and it runs on new generator seeds, because B and LX are now spent. It adds a bound for files with 25 or more things.
 - 0078: `diff` draws the union, seeded with the first version.
+- 0273: the kept layout beats a fresh one on `0137` and `0235`.
 - 0261: the SVG carries its seed.
 - 0262: the playground keeps the seed between keystrokes.
 
@@ -340,3 +379,7 @@ Revised on 2026-12-01 after an adversarial review. Changes: a new box starts at 
 ## 2026-12-01
 
 Second review, 2026-12-01. The kept picture is drawn alone only when the new graph has exactly the entries of the earlier one (Seed::complete in 0267); the harness now does exactly that, and every table reran unchanged except the LX px mean area (1.02 -> 1.01). The looser covered rule the reviewer probed lets a removed link skip the area guard (worst area 1.38 on B cells, 1.44 on LT px), so 0270 forbids it. Corrected: the old '91 of 100' came from the max count, seed 75 and the old start (union rule, weight 2: 49); px single additions add more crossings than fresh (+460 vs +395); git one-step rerun under the union rule (232 vs 187 moved on the recorded edits). The moved rule moved into 0267; Seed::bends is an Option per link.
+
+## 2026-12-01
+
+Third review, 2026-12-01: the 0076 gate ran once; numbers and the four failed first bounds are in the Answer. Not retuned. 0076 bounds set by the lead; 0273 filed for 0137 and 0235. The area guard now applies to a complete seed too (B, LT, recorded: unchanged).

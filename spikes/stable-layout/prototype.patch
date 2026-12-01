@@ -1,9 +1,9 @@
 diff --git i/crates/horsegirl-core/examples/stay.rs w/crates/horsegirl-core/examples/stay.rs
 new file mode 100644
-index 0000000..c177c08
+index 0000000..394f4c6
 --- /dev/null
 +++ w/crates/horsegirl-core/examples/stay.rs
-@@ -0,0 +1,1002 @@
+@@ -0,0 +1,1007 @@
 +//! PROTOTYPE (SPIKE-75). Measures the seeded layout.
 +//!
 +//! cargo run --release -p horsegirl-core --example stay -- still
@@ -800,6 +800,11 @@ index 0000000..c177c08
 +    };
 +    if covered {
 +        KEPT_ONLY.with(|c| c.set(c.get() + 1));
++        // The area guard holds here too: a label-only edit is complete, and
++        // a wider label can grow the kept picture.
++        if area(&kept.0) > g.area * fa {
++            return (fresh.clone(), fresh);
++        }
 +        return (kept, fresh);
 +    }
 +    let sweep = lay(f, options, Some(&seed), Keep::Sweep);

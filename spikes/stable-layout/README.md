@@ -41,6 +41,7 @@ mean of its neighbours.
 | the diff picture (0078) | `$stay union crates/horsegirl-core/tests/edits/{checkout,compiler,drizzle,platform}` and `$stay union` with the set B specs |
 | the wider label | `$stay label crates/horsegirl-core/tests/edits/checkout 2` |
 | single additions with another guard | `ADDS_W=2 ADDS_AREA=inf $stay adds 0142@33` |
+| the gate of 0076, as the second review ran it | `$stay tune` and `LEN=31 $stay tune` with the G and GL specs of 0076; `$stay adds` with its small and large specs |
 | size of a seed | `$stay seedsize examples/checkout.horse corpus/horse/0208.horse` |
 
 `NNNN@S` names `corpus/horse/NNNN.horse` and the seed `S` of the random

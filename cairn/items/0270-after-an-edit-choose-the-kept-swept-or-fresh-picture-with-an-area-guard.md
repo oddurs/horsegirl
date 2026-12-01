@@ -26,7 +26,7 @@ The kept picture of 0269 never reorders. Its crossings add up over an edit, and 
 
 SPIKE-75 chose this rule on tuning data and tested it on held-out data (Answer).
 
-When `Seed::complete` is true and every entry of the graph has a seed, only the kept picture is drawn: the graph has exactly the entries of the earlier one. Every other edit, a removed link included, draws three candidates. (A looser rule, kept alone whenever every entry is seeded, lets a removed link skip the area guard. SPIKE-75's second review measured the worst area at 1.38 and 1.44 times fresh under it.)
+When `Seed::complete` is true and every entry of the graph has a seed, the graph has exactly the entries of the earlier one. Then the kept picture and the unseeded picture are drawn, and the kept picture stays unless its area is more than 1.3 times the unseeded area. A label-only edit is complete, and a wider label can grow the picture, so the guard still applies. A picture that this method drew, seeded with itself, never trips it: it passed the same guard against the same unseeded picture. A seed from elsewhere can trip it, and then the picture starts again. SPIKE-75 reran sets B and LT and the 20 recorded edits with this guard, and no number changed. Every other edit, a removed link included, draws three candidates. (A looser rule, kept alone whenever every entry is seeded, lets a removed link skip the area guard. SPIKE-75's second review measured the worst area at 1.38 and 1.44 times fresh under it.)
 
 1. the kept picture of 0269;
 2. the sweeps, exchange and pass search of `order::order`, started from the kept order, where a round stays only with fewer crossings than the best so far;
@@ -40,7 +40,8 @@ A candidate whose box area is more than 1.3 times the area of the unseeded pictu
 
 ## Acceptance criteria
 
-- [ ] A complete seed that covers the graph draws one candidate only. A test counts the calls.
+- [ ] A complete seed that covers the graph draws two candidates, the kept and the unseeded picture, and no sweep. A test counts the calls.
+- [ ] A label-only edit whose kept picture is more than 1.3 times the unseeded area gives the unseeded picture.
 - [ ] An edit that only removes a link draws all three candidates, and a kept picture more than 1.3 times the unseeded area is not chosen.
 - [ ] Over the long chains of SPIKE-75 (generator `chain` in `spikes/stable-layout/prototype.patch`, `LEN=31`, specs `0003@51 0128@52 0155@53 0183@54 0204@55 0232@56`), no picture's area is more than 1.3 times the unseeded picture's, in px and in cells.
 - [ ] With `keep` set, the output equals the kept picture.
@@ -52,3 +53,7 @@ SPIKE-75 split 0076 (p0 in v0.3) into this item; 0076 cannot close without it.
 ## Proposed risk: low -> medium (Oddur Sigurdsson, 2026-12-01)
 
 SPIKE-75: the weight and the area guard set the trade between moves and crossings for every edit.
+
+## 2026-12-01
+
+SPIKE-75, 2026-12-01: the area guard now also applies to a complete seed, since a label-only edit is complete and a wider label can grow the picture. Reran sets B and LT and the 20 recorded edits with it: no number changed.
