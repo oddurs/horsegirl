@@ -3,12 +3,14 @@ id: 91
 uid: 4fd7596f-8c47-4639-8817-e92f6c71c6ac
 title: Gate language changes on the benchmark
 type: feature
-status: backlog
+status: doing
 milestone: v0.3
+assignee: Oddur Sigurdsson
+claimed: 2026-12-01
 depends_on:
 - 41
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-12-01
 priority: p1
 risk: medium
 surface: none
@@ -29,5 +31,33 @@ Run the benchmark in CI on every pull request whose item has `surface: language`
 
 ## Acceptance criteria
 
-- [ ] A pull request that removes a forgiving-reader rule fails the gate.
-- [ ] The gate's threshold and the last three scores are in the report.
+- [x] A pull request that removes a forgiving-reader rule fails the gate.
+- [x] The gate's threshold and the last three scores are in the report.
+
+## 2026-12-01
+
+Decision: the gate runs in scripts/task test on every pull request, not only on an item with surface: language. Scoring the recorded replies needs no network and takes under a second per run, and a gate keyed on the surface field would let a mislabelled item skip it.
+
+## 2026-12-01
+
+Decision: the recorded gate has a tolerance of 0. A recorded reply does not change and the scorer is deterministic, so any drop is a real change. The live gate (scripts/bench-live, nightly bench workflow) uses a tolerance of 5 tasks, because a live model does not give the same reply twice. 5 is a first guess; tune it after real nightly runs. The gate holds the four task scores, not the seed and control counts: those replies were written against an older read-back, so they say little about a change to the language.
+
+## 2026-12-01
+
+Finding: m1, m2 and m3 use almost no Mermaid habits (only 2 replies of m1 hit N0101, for quotes), so removing a forgiving-reader rule left their scores unchanged. bench/runs/habits holds 8 hand-written replies, one per habit (-->, ;, header graph/flowchart, unneeded quotes, space before colon, pipe label, dash label). Removing the ; rule, the header rule, the --> rule or the space-before-colon rule each failed the gate locally; the m runs did not move in any of the four.
+
+## 2026-12-01
+
+Finding: bench/gate.tsv starts with three real rows per run, scored with the code of 514aab8, 1673bb2 and v0.2.0 (each built from git archive with its own target dir; a shared target dir gave stale builds because the archive mtimes are old). 1673bb2 (#172) made the label-move fix a suggestion, and the habits run lost 2 facts and 2 intents. The gate would have stopped that change and asked for a decision.
+
+## 2026-12-01
+
+Open: the nightly live run is built and tested offline only (tests/bench-live.sh replays recorded replies through the command adapter). No repository secret HORSEGIRL_BENCH_M1..M3 exists, so the nightly job fails until one is set or the workflow is disabled. That is deliberate: a nightly that passes with no model would be a silent gap.
+
+## 2026-12-01
+
+Evidence for 1: with the ; rule removed (parser.rs: if false && self.next() == Some(TokenKind::Semi)), the bench_gate step of scripts/task exited 1 and stopped the script; the report said 'habits: Valid on the first try is 7, below the threshold of 8'. The header, --> and space-before-colon removals also exited 1. Watched locally through the same step CI runs, not on a real pull request.
+
+## 2026-12-01
+
+Evidence for 2: cargo run -p horsegirl-bench -- gate prints, for each run, a table with the columns 514aab8, 1673bb2, v0.2.0 (the last three scores on record), Threshold, Now and Gate. In CI the same report goes to the job summary. Tests: the_gate_report_shows_the_threshold_and_the_last_three_scores, tests/bench-live.sh.
