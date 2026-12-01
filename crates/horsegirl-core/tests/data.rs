@@ -160,27 +160,49 @@ fn rows_add_facts_to_things_and_links_by_name() {
 fn a_row_that_names_no_thing_is_w0800_with_the_name() {
     let source = "load t.csv\nload l.csv\nA -> B\n";
     let tables = [
-        ("t.csv", "name,n\nA,1\nGhost,2\n"),
+        ("t.csv", "name,n\nA,1\nGhost,2\n,3\n"),
         ("l.csv", "from,to,n\nA,Nowhere,1\nB,A,2\n"),
     ];
     let found = checked(source, &tables);
-    assert_eq!(codes(&found), ["W0800", "W0800", "W0800"]);
+    assert_eq!(codes(&found), ["W0800", "W0800"]);
+    let message = &found[0].message;
+    assert!(message.starts_with("2 rows of `t.csv`"), "{message}");
+    assert!(message.contains("line 3 names `Ghost`"), "{message}");
     assert!(
-        found[0].message.contains("Line 3 of `t.csv` names `Ghost`"),
+        message.contains("line 4 has an empty first cell"),
+        "{message}"
+    );
+    let message = &found[1].message;
+    assert!(message.contains("names `Nowhere`"), "{message}");
+    assert!(message.contains("the link `B -> A`"), "{message}");
+    assert_eq!(&source[found[0].span.clone()], "t.csv");
+}
+
+#[test]
+fn a_large_table_gives_one_w0800_that_counts_its_rows() {
+    let rows = (0..10_000).map(|row| format!("Ghost {row},1\n"));
+    let table = format!("name,n\n{}", rows.collect::<String>());
+    let found = checked("load t.csv\nA -> B\n", &[("t.csv", &table)]);
+    assert_eq!(codes(&found), ["W0800"]);
+    let message = &found[0].message;
+    assert!(message.starts_with("10000 rows of `t.csv`"), "{message}");
+    assert!(message.contains("that name; and 9997 more."), "{message}");
+}
+
+#[test]
+fn a_name_in_two_rows_is_w0804_and_the_first_row_wins() {
+    let source = "load t.csv\nA -> B\n";
+    let table = [("t.csv", "name,n\nA,1\nA,2\nB,3\nB,4\n")];
+    let found = checked(source, &table);
+    assert_eq!(codes(&found), ["W0804"]);
+    assert!(
+        found[0].message.contains("line 3; line 5"),
         "{}",
         found[0].message
     );
-    assert!(
-        found[1].message.contains("names `Nowhere`"),
-        "{}",
-        found[1].message
-    );
-    assert!(
-        found[2].message.contains("the link `B -> A`"),
-        "{}",
-        found[2].message
-    );
-    assert_eq!(&source[found[0].span.clone()], "t.csv");
+    let (files, _) = files(source, &table);
+    let model = data::join(&lower(&parse(source).tree), &files).0;
+    assert_eq!(model.things[0].facts[0].value, "1");
 }
 
 #[test]
@@ -327,4 +349,174 @@ fn a_picture_with_thickness_is_the_same_bytes_on_every_run() {
     let bare = pictures_with(&source, "t", &Theme::plain(), &Files::new()).unwrap();
     assert!(!bare[0].svg.contains("stroke-width"));
     assert_eq!(plain[0].scene.shapes.len(), bare[0].scene.shapes.len());
+}
+
+#[test]
+fn braces_that_hold_a_name_stay_a_name() {
+    // No `word:` in the braces: a group named `show flow`.
+    let model = lower(&parse("show flow { A, B }\nA -> B\n").tree);
+    assert_eq!(model.shows, []);
+    assert_eq!(model.things[0].name, "show flow");
+    // Braces glued to a word are characters of a name, even with a colon.
+    for source in [
+        "A -> B\nshow rings from GET /users/{id}\n",
+        "A -> B\nshow rings from GET /users/{id:int}\n",
+    ] {
+        let found = check(source);
+        assert_eq!(codes(&found), ["E0004"], "{source}");
+    }
+    // Braces after a space with `word:` are dials, after any clause.
+    let found = check("A -> B\nshow rings from A { thickness: calls }\n");
+    assert_eq!(codes(&found), ["E0308"]);
+    assert!(
+        found[0].message.contains("`show rings`"),
+        "{}",
+        found[0].message
+    );
+}
+
+#[test]
+fn a_quoted_key_in_the_braces_is_a_dial_too() {
+    // N0101 may remove the quotes, so the line means the same with them.
+    let source = "A -> B\nshow flow { \"thickness\": calls }\n";
+    let model = lower(&parse(source).tree);
+    assert_eq!(model.things.len(), 2);
+    assert_eq!(model.shows[0].dials[0].channel, "thickness");
+}
+
+#[test]
+fn a_name_that_reads_as_a_load_line_keeps_its_quotes() {
+    let source = "\"load x.csv\" -> B\n\"load x.csv\"\n";
+    // No N0101 note offers to remove the quotes.
+    assert_eq!(check(source), []);
+    assert_eq!(format(source).unwrap(), source);
+    let fixed = horsegirl_core::check::fix_all(source).text;
+    assert_eq!(fixed, source);
+    assert_eq!(lower(&parse(&fixed).tree).loads, []);
+    // convert writes the Mermaid label in quotes.
+    let mermaid = "graph TD\n  a[load x.csv] --> b\n";
+    let converted = horsegirl_core::mermaid::convert(mermaid, "t").unwrap().text;
+    assert!(converted.contains("\"load x.csv\""), "{converted}");
+    assert_eq!(lower(&parse(&converted).tree).loads, []);
+}
+
+#[test]
+fn a_load_line_in_a_wrong_form_is_w0802() {
+    for source in [
+        "load a.csv, b.csv\nA -> B\n",
+        "load x.csv @ src/a.rs:1\nA -> B\n",
+        "load x.csv extra\nA -> B\n",
+        "load x.csv { owner: X }\nA -> B\n",
+        "G { load x.csv }\nA -> B\n",
+    ] {
+        let found = check(source);
+        let warned: Vec<_> = found.iter().filter(|d| d.code == "W0802").collect();
+        assert_eq!(warned.len(), 1, "{source}: {found:?}");
+        assert!(
+            warned[0].message.contains("`load data/calls.csv`"),
+            "{source}"
+        );
+        assert_eq!(lower(&parse(source).tree).loads, [], "{source}");
+    }
+    // A quoted name is a thing on purpose, and `load balancer` holds no path.
+    let quiet = check("\"load x.csv\" -> B\nload balancer -> B\n");
+    assert!(quiet.iter().all(|d| d.code != "W0802"), "{quiet:?}");
+}
+
+#[test]
+fn a_negative_or_infinite_number_is_no_number() {
+    let source = "load l.csv\nA -> B\nB -> C\nC -> D\nshow flow { thickness: n }\n";
+    let table = [("l.csv", "from,to,n\nA,B,10\nB,C,-5\nC,D,inf\n")];
+    let found = checked(source, &table);
+    assert_eq!(codes(&found), ["W0801"]);
+    assert!(
+        found[0].message.contains("`B -> C` (-5)"),
+        "{}",
+        found[0].message
+    );
+    assert!(
+        found[0].message.contains("`C -> D` (inf)"),
+        "{}",
+        found[0].message
+    );
+}
+
+#[test]
+fn the_largest_number_is_6_px_and_never_infinite() {
+    let source = "load l.csv\nA -> B\nB -> C\nshow flow { thickness: n }\n";
+    let table = [("l.csv", "from,to,n\nA,B,1.7e308\nB,C,8.5e307\n")];
+    let files = files(source, &table).0;
+    let pictures = pictures_with(source, "t", &Theme::plain(), &files).unwrap();
+    let widths: Vec<f64> = widths(&pictures[0].scene)
+        .into_iter()
+        .map(|w| w.1)
+        .collect();
+    assert_eq!(widths, [6.0, 3.0]);
+    assert!(
+        pictures[0].svg.contains("stroke-width=\"6\""),
+        "{}",
+        pictures[0].svg
+    );
+    assert!(!pictures[0].svg.contains("inf"));
+}
+
+#[test]
+fn a_fold_keeps_small_numbers_skips_others_and_stops_at_the_largest() {
+    let fold = |rows: &str| {
+        let source = "load l.csv\nG { B, C, D }\nA -> B\nA -> C\nA -> D\nshow flow at depth 1 { thickness: n }\n";
+        let table = [("l.csv", rows)];
+        let files = files(source, &table).0;
+        let model = data::join(&lower(&parse(source).tree), &files).0;
+        let folded = lens::fold(&model, &lens::folds(&model, &lens::FLOW, Some(1)).all());
+        folded.links[0].facts[0].value.clone()
+    };
+    assert_eq!(
+        fold("from,to,n\nA,B,0.001\nA,C,0.001\nA,D,0.001\n"),
+        "0.003"
+    );
+    assert_eq!(fold("from,to,n\nA,B,many\nA,C,2\nA,D,3\n"), "5");
+    assert_eq!(fold("from,to,n\nA,B,2\nA,C,many\nA,D,3\n"), "5");
+    let largest = fold("from,to,n\nA,B,1.7e308\nA,C,1.7e308\nA,D,1\n");
+    assert_eq!(largest.parse::<f64>().unwrap(), f64::MAX);
+}
+
+#[test]
+fn csv_reads_doubled_quotes_and_drops_a_byte_order_mark() {
+    let source = "load t.csv\nA -> B\n\"say \"\"hi\"\"\" -> A\n";
+    let source = source.replace("\"say \"\"hi\"\"\"", "Say");
+    let table = [(
+        "t.csv",
+        "\u{feff}name,note\nA,\"say \"\"hi\"\", then go\"\n",
+    )];
+    let (files, _) = files(&source, &table);
+    let (model, found) = data::join(&lower(&parse(&source).tree), &files);
+    assert_eq!(found, []);
+    assert_eq!(model.things[0].facts[0].key, "note");
+    assert_eq!(model.things[0].facts[0].value, "say \"hi\", then go");
+}
+
+#[test]
+fn a_table_with_carriage_returns_or_two_like_headers_is_e0802() {
+    for (table, why) in [
+        ("name,n\rA,1\r", "carriage return alone"),
+        ("name,n,n\nA,1,2\n", "the header `n` names two columns"),
+    ] {
+        let found = checked("load t.csv\nA -> B\n", &[("t.csv", table)]);
+        assert_eq!(codes(&found), ["E0802"], "{table:?}");
+        assert!(found[0].message.contains(why), "{}", found[0].message);
+    }
+    // A line feed after each carriage return is a Windows line end.
+    assert_eq!(
+        checked("load t.csv\nA -> B\n", &[("t.csv", "name,n\r\nA,1\r\n")]),
+        []
+    );
+}
+
+#[test]
+fn a_table_that_is_not_utf8_is_w0803() {
+    let found = checked(
+        "load t.csv\nA -> B\n",
+        &[("t.csv", "name,n\nA,1\nB\u{fffd},2\n")],
+    );
+    assert_eq!(codes(&found), ["W0800", "W0803"]);
 }

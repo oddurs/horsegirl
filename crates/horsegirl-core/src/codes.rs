@@ -150,7 +150,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "E0802",
-        summary: "A `load` line names a file that is not a CSV table: its name does not end in `.csv`, it has no header row, its header has one column or an empty header, a row has more cells than the header, or a double quote does not close on its line.",
+        summary: "A `load` line names a file that is not a CSV table: its name does not end in `.csv`, its lines end in a carriage return alone, it has no header row, its header has one column, an empty header or one header twice, a row has more cells than the header, or a double quote does not close on its line.",
     },
     Code {
         code: "N0101",
@@ -222,11 +222,23 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "W0800",
-        summary: "A row of a loaded table names no thing, or no link, of the file, so its facts go nowhere. The message names the table, the line and the name.",
+        summary: "Rows of a loaded table name no thing, or no link, of the file, or have an empty first cell, so their facts go nowhere. One warning for each table counts the rows and names the first three, with the line and the name.",
     },
     Code {
         code: "W0801",
         summary: "A `show flow` line binds `thickness` to a field that is no number on some link, or that no link states as a number. Each such link draws 1 px wide. The message names the links and their values.",
+    },
+    Code {
+        code: "W0802",
+        summary: "A bare name starts with `load` and a path, as in `load a.csv, b.csv`, `load x.csv extra`, `load x.csv { ... }` or `G { load x.csv }`. It names a thing, and no table is read: a `load` line is `load` and one path, alone on a top-level line. A name in double quotes gives no warning.",
+    },
+    Code {
+        code: "W0803",
+        summary: "A loaded table holds bytes that are not UTF-8. Each reads as U+FFFD, so a name that holds one matches no thing.",
+    },
+    Code {
+        code: "W0804",
+        summary: "Rows of a loaded table name a thing or a link that an earlier row names. The earlier row wins. One warning for each table counts the rows and names the first three lines.",
     },
 ];
 

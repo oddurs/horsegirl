@@ -209,13 +209,27 @@ A path is read from the repository root, as `verify` reads a cited file: the
 root is `--root DIR`, or the nearest folder above the file that holds `.git`,
 or else the folder of the file. An absolute path, a `..` part and a symbolic
 link that leads out give `E0801`, and nothing is read. A table that cannot be
-read gives `E0800`, and a file that is not a CSV table gives `E0802`. A row
-that names no thing, or no link, gives `W0800` with the name.
+read gives `E0800`, and a file that is not a CSV table gives `E0802`: a name
+that does not end in `.csv`, lines that end in a carriage return alone, no
+header row, a header with one column, an empty header or one header twice, a
+row with more cells than the header, or a double quote that does not close.
+Rows that name no thing or no link, or that have an empty first cell, give
+one `W0800` for the table, which counts them and names the first three. A
+row that names a thing or a link of an earlier row gives `W0804`, and the
+earlier row wins. A table with bytes that are not UTF-8 gives `W0803`. A
+cell is trimmed of spaces, a cell in double quotes can hold a comma, `""` in
+it is one double quote, and a byte order mark at the start is left out.
 
-`check`, `draw` and `describe` on the command line read the tables. `check`
-alone reads none, so the facts of a table are not there for `fix`, `fmt`,
-`add`, `query` and `suggest`. The MCP server and the WebAssembly package read
-no file, so there each `load` line gives `E0800`.
+A bare name that starts with `load` and a path, as in `load a.csv, b.csv`,
+`load x.csv extra` or `G { load x.csv }`, is a thing and gives `W0802`. A
+name such as `"load x.csv"` keeps its quotes in `fmt`, in the fixes and in
+`convert`, so it never becomes a `load` line.
+
+Every command line command that checks a file reads its tables: `check`,
+`fix`, `add`, `draw`, `describe`, `query` and `verify`, so they give the same
+diagnostics. `check`, `fix`, `draw`, `describe`, `query` and `verify` take
+`--root DIR`. `fmt` and `suggest` read no table. The MCP server and the
+WebAssembly package read no file, so there each `load` line gives `E0800`.
 
 ### The `show` line
 
@@ -257,7 +271,9 @@ show <lens> [of <name>] [at depth <n>] [where <field> is <value>] [{ <channel>: 
   nearest group around it that states it too, or is at the top. A field that
   no thing states, or a value that no thing states for that field, gives
   `E0304`, and the message lists the fields or the values of the file.
-- `{ <channel>: <field> }` binds a channel of the picture to a fact. This
+- `{ <channel>: <field> }` binds a channel of the picture to a fact. A space
+  comes before the `{`: braces glued to a word, as in `GET /users/{id:int}`,
+  are characters of a name. This
   version binds one channel, `thickness`, on `show flow` only: each link draws
   as wide as its number for the field. The link with the largest number is
   6 px wide, the others are in proportion, and none is thinner than 1 px. A
@@ -802,6 +818,9 @@ from it.
 | `W0603` | Read the steps of the block again. When two branches must not follow each other, write a story for each branch by hand. |
 | `W0800` | Correct the name in the table, or add the thing or the link to the file. |
 | `W0801` | Write a number of 0 or more in the column of the field for each link, or bind `thickness` to another field. |
+| `W0802` | Write `load` and one path alone on a top-level line, one line for each table. Write the name in double quotes if you mean a thing. |
+| `W0803` | Save the table as UTF-8. |
+| `W0804` | Keep one row for each thing or link in the table. |
 
 These files each show one mistake:
 

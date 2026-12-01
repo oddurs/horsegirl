@@ -19,12 +19,12 @@
 //!
 //! The module imports nothing: no clock, no file and no host function. So the
 //! same source gives the same bytes in a browser, in Node and natively. It
-//! reads no table, so `check`, `draw`, `describe` and `text` give `E0800`
+//! reads no table, so `check`, `fix`, `draw`, `describe` and `text` give `E0800`
 //! for each `load` line.
 
 use std::cell::RefCell;
 
-use horsegirl_core::check::{check as check_source, fix_all};
+use horsegirl_core::check::fix_all_with;
 use horsegirl_core::data::{self, Files};
 use horsegirl_core::describe::describe as describe_scene;
 use horsegirl_core::diagnostic::{Diagnostic, LineIndex, Severity, json_string};
@@ -72,8 +72,8 @@ pub extern "C" fn check() -> usize {
 #[unsafe(no_mangle)]
 pub extern "C" fn fix() -> usize {
     respond(|input| {
-        let fixed = fix_all(text(input));
-        let left = check_source(&fixed.text);
+        let fixed = fix_all_with(text(input), &Files::new());
+        let left = checked(&fixed.text);
         format!(
             "{{\"text\":{},\"applied\":{},\"diagnostics\":{}}}",
             json_string(&fixed.text),

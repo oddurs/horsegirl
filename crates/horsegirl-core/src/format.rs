@@ -434,7 +434,17 @@ pub(crate) fn bare(text: &str) -> bool {
         && !words.iter().any(|word| foreign(arrow_part(word)).is_some())
         // `show` and `story` start a line of their own.
         && !["show", "story"].contains(&words[0])
+        && !load_text(text)
         && !header_text(text)
+}
+
+/// Whether `text`, bare and alone on a line, reads as a `load` line: `load`
+/// and one word that holds a `.` or a `/`. Such a name keeps its quotes.
+pub(crate) fn load_text(text: &str) -> bool {
+    matches!(
+        text.split(' ').collect::<Vec<_>>().as_slice(),
+        ["load", path] if path.contains(['.', '/'])
+    )
 }
 
 /// The part of a word that the reader tests for a Mermaid arrow: the part

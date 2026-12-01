@@ -41,12 +41,17 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `from` and `to`. A fact that the file states wins. `show flow { thickness:
   calls }` draws each link as wide as its number for `calls`: the largest is
   6 px, the others in proportion, none thinner than 1 px, and a folded link
-  carries the sum. The card gains two lines for them. `check`, `draw` and
-  `describe` read each table from the repository root as `verify` does, and
-  take `--root DIR`. New codes: `E0308` (a channel that this version cannot
-  bind), `E0800` (a table that cannot be read), `E0801` (a path outside the
-  root), `E0802` (a file that is not a CSV table), `W0800` (a row that names
-  no thing or no link) and `W0801` (a thickness field that is no number). The
+  carries the sum. The card gains two lines for them. Every command that
+  checks a file (`check`, `fix`, `add`, `draw`, `describe`, `query` and
+  `verify`) reads each table from the repository root as `verify` does, so
+  they agree, and each but `add` takes `--root DIR`. New codes: `E0308` (a
+  channel that this version cannot bind), `E0800` (a table that cannot be
+  read), `E0801` (a path outside the root), `E0802` (a file that is not a
+  CSV table), `W0800` (rows that name no thing or no link, one warning for
+  each table), `W0801` (a thickness field that is no number), `W0802` (a
+  bare name that starts with `load` and a path), `W0803` (a table that is not
+  UTF-8) and `W0804` (rows that name one thing twice). A name such as
+  `"load x.csv"` keeps its quotes in `fmt`, the fixes and `convert`. The
   MCP server and the WebAssembly package read no file, so each `load` line
   there is `E0800`. A text picture and a Mermaid block draw every link one
   width. The scene JSON has `"thickness"` when a picture binds it, and a link

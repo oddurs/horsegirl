@@ -59,6 +59,7 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(story_names(source, model));
     diagnostics.extend(lenses(model));
     diagnostics.extend(dials(model));
+    diagnostics.extend(load_names(source, model));
     diagnostics.extend(needs(model));
     diagnostics.extend(stories(model));
     diagnostics.extend(focuses(model));
@@ -81,12 +82,23 @@ const FIX_PASSES: usize = 16;
 /// of a pass, so this checks again until a pass applies none.
 #[must_use]
 pub fn fix_all(source: &str) -> Fixed {
+    fix_all_in(source, None)
+}
+
+/// [`fix_all`], with the checks reading the facts of `files`, as
+/// [`crate::data::check`] reads them.
+#[must_use]
+pub fn fix_all_with(source: &str, files: &Files) -> Fixed {
+    fix_all_in(source, Some(files))
+}
+
+fn fix_all_in(source: &str, files: Option<&Files>) -> Fixed {
     let mut fixed = Fixed {
         text: source.to_owned(),
         applied: 0,
     };
     for _ in 0..FIX_PASSES {
-        let pass = apply_safe(&fixed.text, &check(&fixed.text));
+        let pass = apply_safe(&fixed.text, &checked(&fixed.text, files));
         if pass.applied == 0 {
             break;
         }
@@ -912,6 +924,36 @@ fn lenses(model: &Model) -> Vec<Diagnostic> {
 
 /// The one channel that the braces of a `show` line bind in this version.
 pub const THICKNESS: &str = "thickness";
+
+/// W0802: a bare name that starts with `load` and a path, as `load a.csv, b.csv`,
+/// `load x.csv extra`, `load x.csv { ... }` and `G { load x.csv }` write it.
+/// A `load` line is `load` and one path alone on a top-level line, so each of
+/// these names a thing, and no table is read. A name in double quotes is a
+/// thing on purpose.
+fn load_names(source: &str, model: &Model) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for thing in &model.things {
+        let mut words = thing.name.split(' ');
+        let starts = words.next() == Some("load")
+            && words.next().is_some_and(|path| path.contains(['.', '/']));
+        let Some(first) = thing.mentions.first() else {
+            continue;
+        };
+        if !starts || source[first.clone()].starts_with('"') {
+            continue;
+        }
+        found.push(Diagnostic {
+            code: "W0802",
+            span: first.clone(),
+            message: format!(
+                "`{}` is a thing, not a `load` line, and no table is read. A `load` line is `load` and one path, alone on a line outside any braces, as in `load data/calls.csv`. Write one `load` line for each table, with nothing after the path. If you mean a thing, write its name in double quotes.",
+                thing.name
+            ),
+            fix: None,
+        });
+    }
+    found
+}
 
 /// E0308: a binding in the braces of a `show` line that this version cannot
 /// draw: a channel other than `thickness`, `thickness` on a lens other than

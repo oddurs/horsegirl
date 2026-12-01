@@ -1919,4 +1919,45 @@ mod load {
         assert_eq!(out.status.code(), Some(1));
         assert!(text(&out.stdout).contains("error[E0800]"));
     }
+
+    #[test]
+    fn every_command_that_checks_reads_the_tables() {
+        let horse = "load data/tier.csv\nA -> B\nB -> C\nshow flow where tier is gold\nshow flow { thickness: calls }\n";
+        let root = repository("load-agree", horse);
+        std::fs::write(root.join("data/tier.csv"), "name,tier\nA,gold\nB,gold\n").unwrap();
+        let file = root.join("docs/shop.horse");
+        let check = command(&root, &["check"]);
+        assert_eq!(check.status.code(), Some(0), "{}", text(&check.stdout));
+        assert!(text(&check.stdout).ends_with(": 0 errors, 1 warning, 0 notes\n"));
+        let fix = command(&root, &["fix"]);
+        assert_eq!(fix.status.code(), Some(0), "{}", text(&fix.stderr));
+        let stderr = text(&fix.stderr);
+        assert!(stderr.contains("warning[W0801]"), "{stderr}");
+        assert!(
+            stderr.ends_with("left: 0 errors, 1 warning, 0 notes\n"),
+            "{stderr}"
+        );
+        let verify = command(&root, &["verify"]);
+        assert_eq!(verify.status.code(), Some(0), "{}", text(&verify.stdout));
+        let query = horsegirl()
+            .args(["query", "paths A to C"])
+            .arg(&file)
+            .output()
+            .unwrap();
+        assert_eq!(query.status.code(), Some(0), "{}", text(&query.stderr));
+        assert!(!text(&query.stderr).contains("E0304"));
+        let add = horsegirl()
+            .arg("add")
+            .arg(&file)
+            .arg("C -> D")
+            .output()
+            .unwrap();
+        assert_eq!(add.status.code(), Some(0), "{}", text(&add.stderr));
+        assert_eq!(
+            text(&add.stdout).lines().count(),
+            1,
+            "{}",
+            text(&add.stdout)
+        );
+    }
 }

@@ -8,7 +8,7 @@
 
 use std::process::ExitCode;
 
-use horsegirl_core::check::check;
+use horsegirl_core::check::{check, fix_all_with};
 use horsegirl_core::data::{self, Files};
 use horsegirl_core::diagnostic::{self, LineIndex};
 use horsegirl_core::lens;
@@ -660,8 +660,8 @@ impl Horsegirl {
         description = "Make every safe fix in the text of a horsegirl file, until none is left. Returns the fixed text, how many fixes were made, and every diagnostic that is left. A suggested fix is left for you to decide."
     )]
     fn fix(&self, Parameters(Source { source }): Parameters<Source>) -> Json<FixResult> {
-        let fixed = crate::fix_all(&source);
-        let left = CheckResult::of(&fixed.text, &check(&fixed.text));
+        let fixed = fix_all_with(&source, &Files::new());
+        let left = CheckResult::of(&fixed.text, &checked(&fixed.text));
         Json(FixResult {
             source: fixed.text,
             applied: fixed.applied,
@@ -757,36 +757,38 @@ impl Horsegirl {
         &self,
         Parameters(AddArguments { source, fact }): Parameters<AddArguments>,
     ) -> Json<AddResult> {
-        Json(match horsegirl_core::add::add(&source, &fact) {
-            Ok(added) => AddResult {
-                source: added.text,
-                added: added
-                    .added
-                    .into_iter()
-                    .map(|(line, text)| AddedLine { line, text })
-                    .collect(),
-                present: added
-                    .present
-                    .into_iter()
-                    .map(|(text, line)| PresentLine { line, text })
-                    .collect(),
-                refusal: None,
-            },
-            Err(refusal) => {
-                let lines = LineIndex::new(&refusal.source);
-                let diagnostics = refusal.diagnostics.iter();
-                AddResult {
-                    source,
-                    added: Vec::new(),
-                    present: Vec::new(),
-                    refusal: Some(AddRefusal {
-                        message: refusal.message,
-                        diagnostics: diagnostics.map(|d| Diagnostic::of(&lines, d)).collect(),
-                        checked: refusal.source,
-                    }),
+        Json(
+            match horsegirl_core::add::add_with(&source, &fact, &Files::new()) {
+                Ok(added) => AddResult {
+                    source: added.text,
+                    added: added
+                        .added
+                        .into_iter()
+                        .map(|(line, text)| AddedLine { line, text })
+                        .collect(),
+                    present: added
+                        .present
+                        .into_iter()
+                        .map(|(text, line)| PresentLine { line, text })
+                        .collect(),
+                    refusal: None,
+                },
+                Err(refusal) => {
+                    let lines = LineIndex::new(&refusal.source);
+                    let diagnostics = refusal.diagnostics.iter();
+                    AddResult {
+                        source,
+                        added: Vec::new(),
+                        present: Vec::new(),
+                        refusal: Some(AddRefusal {
+                            message: refusal.message,
+                            diagnostics: diagnostics.map(|d| Diagnostic::of(&lines, d)).collect(),
+                            checked: refusal.source,
+                        }),
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     #[tool(
@@ -856,7 +858,7 @@ impl Horsegirl {
         Parameters(QueryArguments { source, question }): Parameters<QueryArguments>,
     ) -> Result<Json<QueryResult>, String> {
         let question = horsegirl_core::query::parse(&question)?;
-        let checked = CheckResult::of(&source, &check(&source));
+        let checked = CheckResult::of(&source, &self::checked(&source));
         let answer = if checked.errors == 0 {
             let model = horsegirl_core::model::lower(&horsegirl_core::syntax::parse(&source).tree);
             Some(horsegirl_core::query::answer(&model, &question)?)
@@ -873,7 +875,8 @@ impl Horsegirl {
     }
 }
 
-/// The diagnostics of `source` for `check`, `draw` and `describe`. The server
+/// The diagnostics of `source` for `check`, `fix`, `draw`, `describe` and
+/// `query`, as `add` gives them too. The server
 /// reads no file, so each `load` line is `E0800`: a tool takes the text of
 /// one file and nothing else.
 fn checked(source: &str) -> Vec<diagnostic::Diagnostic> {

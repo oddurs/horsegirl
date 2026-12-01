@@ -300,7 +300,8 @@ impl Scene {
         if largest <= 0.0 {
             return None;
         }
-        let width = value(shape).map_or(0.0, |n| THICKEST * n / largest);
+        // Divide first: `THICKEST * n` overflows to infinity near `f64::MAX`.
+        let width = value(shape).map_or(0.0, |n| n / largest * THICKEST);
         Some(width.max(THINNEST))
     }
 }

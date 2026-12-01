@@ -613,19 +613,22 @@ pub fn fold(model: &Model, folded: &[ThingId]) -> Model {
     }
 }
 
-/// Adds `facts` to the facts of a link that a fold merges them into. Two
+/// Adds `facts` to the facts of a link that a fold merges them into. The
 /// numbers of one key add up, so a folded link of a thickness is as wide as
-/// the links it stands for. Of two values that are not both numbers, the
-/// first stays.
+/// the links it stands for. A value that is no number is left out of the
+/// sum: it stays only while no number of its key comes. The sum keeps every
+/// digit of an `f64`, so small numbers do not round to 0, and a sum past
+/// `f64::MAX` stays at `f64::MAX`.
 fn add_facts(into: &mut Vec<Fact>, facts: &[Fact]) {
     for fact in facts {
-        match into.iter_mut().find(|kept| kept.key == fact.key) {
-            Some(kept) => {
-                if let (Some(a), Some(b)) = (number(&kept.value), number(&fact.value)) {
-                    kept.value = crate::scene::number(a + b);
-                }
-            }
-            None => into.push(fact.clone()),
+        let Some(kept) = into.iter_mut().find(|kept| kept.key == fact.key) else {
+            into.push(fact.clone());
+            continue;
+        };
+        match (number(&kept.value), number(&fact.value)) {
+            (Some(a), Some(b)) => kept.value = (a + b).min(f64::MAX).to_string(),
+            (None, Some(_)) => kept.value.clone_from(&fact.value),
+            (_, None) => {}
         }
     }
 }

@@ -1952,13 +1952,16 @@ impl<'s> Parser<'s> {
             && !self.line_has_structure(close + 1)
     }
 
-    /// Whether the token at `index` is a `{` that a word and a colon follow,
-    /// as in `{ thickness: calls }`. Braces that hold a name, as in
-    /// `show rings from GET /users/{id}`, are characters of the name.
+    /// Whether the token at `index` is a `{` after a space, that a word or a
+    /// quoted text and a colon follow, as in `{ thickness: calls }`. A quoted
+    /// key counts, so the quotes that N0101 removes change no meaning. Braces
+    /// glued to a word, as in `GET /users/{id:int}`, are characters of a name.
     fn opens_dials(&self, index: usize) -> bool {
         let key = self.skip(index + 1);
-        self.kind_at(index) == Some(TokenKind::Open)
-            && self.kind_at(key) == Some(TokenKind::Word)
+        index > 0
+            && self.kind_at(index - 1) == Some(TokenKind::Space)
+            && self.kind_at(index) == Some(TokenKind::Open)
+            && matches!(self.kind_at(key), Some(TokenKind::Word | TokenKind::Quoted))
             && self.kind_at(self.skip(key + 1)) == Some(TokenKind::Colon)
     }
 
@@ -2902,6 +2905,7 @@ fn bare_is_safe(text: &str) -> bool {
         && !text.starts_with('#')
         && !text.starts_with("show")
         && !text.starts_with("story")
+        && !crate::format::load_text(text)
         && !crate::format::header_text(text)
         && !text.contains("->")
 }

@@ -58,7 +58,12 @@ pub fn join(model: &Model, files: &Files) -> (Model, Vec<Diagnostic>) {
     let mut diagnostics = Vec::new();
     for load in &model.loads {
         match table(load, files) {
-            Ok(rows) => diagnostics.extend(add(&mut joined, load, &rows)),
+            Ok((rows, lossy)) => {
+                if lossy {
+                    diagnostics.push(not_utf8(load));
+                }
+                diagnostics.extend(add(&mut joined, load, &rows));
+            }
             Err(diagnostic) => diagnostics.push(diagnostic),
         }
     }
@@ -66,9 +71,26 @@ pub fn join(model: &Model, files: &Files) -> (Model, Vec<Diagnostic>) {
     (joined, diagnostics)
 }
 
-/// The rows of the table at the path of `load`, each with its line number,
-/// with the header first.
-fn table(load: &Load, files: &Files) -> Result<Vec<(usize, Vec<String>)>, Diagnostic> {
+/// The cells of each row of a table, with the number of its line.
+type Rows = Vec<(usize, Vec<String>)>;
+
+/// W0803: a table that holds bytes that are not UTF-8. The host reads each
+/// such byte as U+FFFD, so a name with one matches no thing.
+fn not_utf8(load: &Load) -> Diagnostic {
+    Diagnostic {
+        code: "W0803",
+        span: load.span.clone(),
+        message: format!(
+            "`{}` holds bytes that are not UTF-8, and each reads as U+FFFD, so a name that holds one matches no thing. Save the table as UTF-8.",
+            load.path
+        ),
+        fix: None,
+    }
+}
+
+/// The rows of the table at the path of `load`, the header first, and
+/// whether the text holds U+FFFD, the mark of a byte that is not UTF-8.
+fn table(load: &Load, files: &Files) -> Result<(Rows, bool), Diagnostic> {
     let path = &load.path;
     let error = |code: &'static str, message: String| Diagnostic {
         code,
@@ -118,6 +140,13 @@ fn table(load: &Load, files: &Files) -> Result<Vec<(usize, Vec<String>)>, Diagno
     if !path.to_ascii_lowercase().ends_with(".csv") {
         return Err(not_a_table("its name does not end in `.csv`".to_owned()));
     }
+    // `str::lines` ends a line at `\n` only, so a file of old Mac line ends
+    // would read as one row.
+    if text.replace("\r\n", "").contains('\r') {
+        return Err(not_a_table(
+            "its lines end in a carriage return alone; end each line in a line feed".to_owned(),
+        ));
+    }
     let rows = csv(text)
         .map_err(|line| not_a_table(format!("a double quote on line {line} does not close")))?;
     let Some((_, header)) = rows.first() else {
@@ -131,6 +160,12 @@ fn table(load: &Load, files: &Files) -> Result<Vec<(usize, Vec<String>)>, Diagno
     if let Some(column) = header.iter().position(String::is_empty) {
         return Err(not_a_table(format!("column {} has no header", column + 1)));
     }
+    if let Some(column) = (1..header.len()).find(|&c| header[..c].contains(&header[c])) {
+        return Err(not_a_table(format!(
+            "the header `{}` names two columns",
+            header[column]
+        )));
+    }
     if let Some((line, row)) = rows.iter().find(|(_, row)| row.len() > header.len()) {
         return Err(not_a_table(format!(
             "line {line} has {} cells, and the header has {}",
@@ -138,7 +173,7 @@ fn table(load: &Load, files: &Files) -> Result<Vec<(usize, Vec<String>)>, Diagno
             header.len()
         )));
     }
-    Ok(rows)
+    Ok((rows, text.contains('\u{fffd}')))
 }
 
 /// The cells of each line of `text` that holds a cell, with the number of
@@ -175,13 +210,20 @@ fn csv(text: &str) -> Result<Vec<(usize, Vec<String>)>, usize> {
     Ok(rows)
 }
 
-/// Adds the facts of `rows`, the header first, to `model`, and gives W0800
-/// for each row that names no thing or no link.
+/// The most rows that one W0800 or W0804 names. The count covers the rest,
+/// so a large table gives one warning and not one for each row.
+const NAMED: usize = 3;
+
+/// Adds the facts of `rows`, the header first, to `model`. Gives one W0800
+/// for the rows that name no thing or no link, and one W0804 for the rows
+/// that name a thing or a link that an earlier row names.
 fn add(model: &mut Model, load: &Load, rows: &[(usize, Vec<String>)]) -> Vec<Diagnostic> {
     let header = &rows[0].1;
     let links = header[0].eq_ignore_ascii_case("from") && header[1].eq_ignore_ascii_case("to");
     let keys = if links { 2 } else { 1 };
-    let mut diagnostics = Vec::new();
+    let mut lost: Vec<String> = Vec::new();
+    let mut again: Vec<usize> = Vec::new();
+    let mut seen: Vec<(String, String)> = Vec::new();
     for (line, row) in &rows[1..] {
         let cell = |column: usize| row.get(column).map_or("", String::as_str);
         let facts: Vec<Fact> = (keys..header.len())
@@ -191,7 +233,15 @@ fn add(model: &mut Model, load: &Load, rows: &[(usize, Vec<String>)]) -> Vec<Dia
                 value: cell(column).to_owned(),
             })
             .collect();
-        let target = if links {
+        let named = (cell(0).to_owned(), cell(1).to_owned());
+        let target = if (0..keys).any(|column| cell(column).is_empty()) {
+            let what = if links {
+                "an empty `from` or `to` cell, so it names no link"
+            } else {
+                "an empty first cell, so it names no thing"
+            };
+            Err(format!("line {line} has {what}"))
+        } else if links {
             let (from, to) = (cell(0), cell(1));
             let ends = model.find(from).zip(model.find(to));
             let link = ends.and_then(|(from, to)| {
@@ -203,40 +253,91 @@ fn add(model: &mut Model, load: &Load, rows: &[(usize, Vec<String>)]) -> Vec<Dia
             match (ends, link) {
                 (_, Some(link)) => Ok(&mut model.links[link].facts),
                 (Some(_), None) => Err(format!(
-                    "names the link `{from} -> {to}`, and the file states no such link"
+                    "line {line} names the link `{from} -> {to}`, and the file states no such link"
                 )),
                 (None, _) => {
                     let missing = if model.find(from).is_none() { from } else { to };
-                    Err(format!("names `{missing}`, and no thing has that name"))
+                    Err(format!(
+                        "line {line} names `{missing}`, and no thing has that name"
+                    ))
                 }
             }
         } else {
             let name = cell(0);
             match model.find(name) {
                 Some(thing) => Ok(&mut model.things[thing].facts),
-                None => Err(format!("names `{name}`, and no thing has that name")),
+                None => Err(format!(
+                    "line {line} names `{name}`, and no thing has that name"
+                )),
             }
         };
+        let named = if links {
+            named
+        } else {
+            (named.0, String::new())
+        };
         match target {
+            Ok(_) if seen.contains(&named) => again.push(*line),
             Ok(into) => {
+                seen.push(named);
                 for fact in facts {
                     if !into.iter().any(|kept| kept.key == fact.key) {
                         into.push(fact);
                     }
                 }
             }
-            Err(why) => diagnostics.push(Diagnostic {
-                code: "W0800",
-                span: load.span.clone(),
-                message: format!(
-                    "Line {line} of `{}` {why}, so its facts go nowhere. Correct the name in the table, or state the missing fact in the file.",
-                    load.path
-                ),
-                fix: None,
-            }),
+            Err(why) => lost.push(why),
         }
     }
+    let mut diagnostics = Vec::new();
+    if !lost.is_empty() {
+        diagnostics.push(Diagnostic {
+            code: "W0800",
+            span: load.span.clone(),
+            message: format!(
+                "{} of `{}` name no thing or no link of the file, so their facts go nowhere: {}. Correct each name in the table, or add the thing or the link to the file.",
+                rows_of(lost.len()),
+                load.path,
+                first(&lost)
+            ),
+            fix: None,
+        });
+    }
+    if !again.is_empty() {
+        let named: Vec<String> = again.iter().map(|line| format!("line {line}")).collect();
+        diagnostics.push(Diagnostic {
+            code: "W0804",
+            span: load.span.clone(),
+            message: format!(
+                "{} of `{}` name a thing or a link that an earlier row names, so the earlier row wins and these add nothing: {}. Keep one row for each name.",
+                rows_of(again.len()),
+                load.path,
+                first(&named)
+            ),
+            fix: None,
+        });
+    }
     diagnostics
+}
+
+/// `1 row` or `N rows`.
+fn rows_of(count: usize) -> String {
+    if count == 1 {
+        "1 row".to_owned()
+    } else {
+        format!("{count} rows")
+    }
+}
+
+/// The first [`NAMED`] of `items`, with `and more` after them when there
+/// are more.
+fn first(items: &[String]) -> String {
+    let named = items[..items.len().min(NAMED)].join("; ");
+    if items.len() > NAMED {
+        format!("{named}; and {} more", items.len() - NAMED)
+    } else {
+        named
+    }
 }
 
 /// W0801: a `thickness` binding of `show flow` whose field is no number on

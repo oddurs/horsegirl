@@ -7,7 +7,8 @@
 
 use std::collections::BTreeSet;
 
-use crate::check::{check, fix_all};
+use crate::check::{check, checked, fix_all};
+use crate::data::Files;
 use crate::diagnostic::{Confidence, Diagnostic, LineIndex, Severity};
 use crate::format::{format, unquotable_name};
 use crate::model::{Model, lower};
@@ -70,7 +71,21 @@ impl Refusal {
 /// statement gives a key a second value, or when the new file would have an
 /// error that the old file did not have.
 pub fn add(source: &str, fact: &str) -> Result<Added, Refusal> {
-    let errors = errors_of(source);
+    add_in(source, fact, None)
+}
+
+/// [`add`], with the checks of the file reading the facts of `files`, as
+/// [`crate::data::check`] reads them.
+///
+/// # Errors
+///
+/// As [`add`].
+pub fn add_with(source: &str, fact: &str, files: &Files) -> Result<Added, Refusal> {
+    add_in(source, fact, Some(files))
+}
+
+fn add_in(source: &str, fact: &str, files: Option<&Files>) -> Result<Added, Refusal> {
+    let errors = errors_of(source, files);
     if !errors.is_empty() {
         return Err(Refusal::errors(
             "The file has an error, so nothing was added. Fix each error and add again.".to_owned(),
@@ -120,7 +135,7 @@ pub fn add(source: &str, fact: &str) -> Result<Added, Refusal> {
             present.push((first_line(&statement), line));
             continue;
         }
-        let errors = errors_of(&next);
+        let errors = errors_of(&next, files);
         if !errors.is_empty() {
             return Err(Refusal::errors(
                 format!(
@@ -212,8 +227,8 @@ fn story_line(text: &str, name: &str) -> Option<usize> {
     None
 }
 
-fn errors_of(source: &str) -> Vec<Diagnostic> {
-    let all = check(source);
+fn errors_of(source: &str, files: Option<&Files>) -> Vec<Diagnostic> {
+    let all = checked(source, files);
     all.into_iter()
         .filter(|d| d.severity() == Severity::Error)
         .collect()

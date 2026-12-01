@@ -2,8 +2,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use horsegirl_core::add::add;
-use horsegirl_core::check::{check, fix_all};
+use horsegirl_core::add::add_with;
+use horsegirl_core::check::fix_all_with;
 use horsegirl_core::data::{self, Files};
 use horsegirl_core::diagnostic::{Diagnostic, LineIndex, Severity};
 use horsegirl_core::model::lower;
@@ -64,7 +64,7 @@ table that a `load` line names, as verify reads a cited file.
               nothing else. docs/diagnostics.md states the shape.";
 
 const FIX_USAGE: &str = "\
-Usage: horsegirl fix [--json] [FILE]
+Usage: horsegirl fix [--root DIR] [--json] [FILE]
 
 Applies every safe fix that check gives for FILE, and changes no other byte.
 Then checks again and applies each safe fix that appears, until none is left.
@@ -72,7 +72,9 @@ Writes FILE in place, or prints the result when the input is standard input.
 Then prints to standard error each diagnostic that is left. A suggested fix
 is left for you to decide. Exits 1 when an error is left.
 
-  --json  Print each diagnostic that is left as one JSON object on one line.";
+  --root DIR  The root that a `load` table is read from, as for verify.
+  --json      Print each diagnostic that is left as one JSON object on one
+              line.";
 
 const FMT_USAGE: &str = "\
 Usage: horsegirl fmt [--check | --write] [FILE]
@@ -92,7 +94,8 @@ it. The fact is fixed first, so `A -> B -> C` adds `A -> B` and `B -> C`.
 Prints each line added. A statement that FILE makes already is skipped, and
 the command prints the line where it is. Exits 0 for both.
 It exits 1, and leaves FILE as it is, when FILE has an error, when the fact
-has one, or when the fact gives a key a second value.";
+has one, or when the fact gives a key a second value. FILE is checked with
+the tables that its `load` lines name, from the root that verify finds.";
 
 const DRAW_USAGE: &str = "\
 Usage: horsegirl draw [--to svg|mermaid|text] [-o OUT] [--theme THEME] [--json]
@@ -181,7 +184,7 @@ A file with an error gives no picture: describe names each error and exits 1.
               error.";
 
 const QUERY_USAGE: &str = "\
-Usage: horsegirl query QUESTION [FILE]
+Usage: horsegirl query QUESTION [--root DIR] [FILE]
 
 Answers QUESTION about FILE, one line for each path or owner. QUESTION is one
 of these forms. Write a name as a file writes it, in double quotes when it
@@ -195,7 +198,8 @@ holds the word `to` or a `\"`.
 A path follows links, never a `-x` rule, and holds no thing twice. An answer
 lists at most 100 paths. A file with an error gives no answer: query names
 each error and exits 1. A question that is none of the forms, or a name that
-is no thing or story, exits 2.";
+is no thing or story, exits 2. --root DIR is the root that a `load` table is
+read from, as for verify.";
 
 const VERIFY_USAGE: &str = "\
 Usage: horsegirl verify [--root DIR] [--json] [FILE]
@@ -223,7 +227,7 @@ fn main() -> ExitCode {
         Some("check") => run("check", CHECK_USAGE, &["--root"], rest, |options| {
             check_command(&options)
         }),
-        Some("fix") => run("fix", FIX_USAGE, &[], rest, |options| fix(&options)),
+        Some("fix") => run("fix", FIX_USAGE, &["--root"], rest, |options| fix(&options)),
         Some("fmt") => run("fmt", FMT_USAGE, &["--check", "--write"], rest, |options| {
             fmt(&options)
         }),
@@ -529,7 +533,11 @@ fn verify_command(options: &Options) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let mut diagnostics: Vec<Diagnostic> = check(&input.source)
+    let files = match tables("verify", options) {
+        Ok(files) => files,
+        Err(code) => return code,
+    };
+    let mut diagnostics: Vec<Diagnostic> = data::check(&input.source, &files)
         .into_iter()
         .filter(|d| d.severity() == Severity::Error)
         .collect();
@@ -547,10 +555,23 @@ fn verify_command(options: &Options) -> ExitCode {
 /// repository root as verify reads a cited file. The root is found only when
 /// the input has a `load` line. A root that cannot be read exits 2.
 fn tables(command: &str, options: &Options) -> Result<Files, ExitCode> {
+    let input = &options.input;
+    let root = options.value("--root");
+    tables_of(command, &input.source, root, input.path.as_deref())
+}
+
+/// [`tables`] of `source`, the text of the file at `path`, or of standard
+/// input when `path` is `None`, with `root` as `--root` gives it.
+fn tables_of(
+    command: &str,
+    source: &str,
+    given: Option<&str>,
+    path: Option<&Path>,
+) -> Result<Files, ExitCode> {
     let mut root: Option<Result<PathBuf, String>> = None;
-    let files = data::files(&options.input.source, |path| {
-        match root.get_or_insert_with(|| repository_root(options)) {
-            Ok(root) => read_cited(root, path),
+    let files = data::files(source, |table| {
+        match root.get_or_insert_with(|| repository_root_of(given, path)) {
+            Ok(root) => read_cited(root, table),
             Err(message) => Found::Missing(message.clone()),
         }
     });
@@ -564,7 +585,13 @@ fn tables(command: &str, options: &Options) -> Result<Files, ExitCode> {
 /// The root that verify reads cited paths from, as a canonical path, so a
 /// path read under it can be compared with it.
 fn repository_root(options: &Options) -> Result<PathBuf, String> {
-    if let Some(root) = options.value("--root") {
+    repository_root_of(options.value("--root"), options.input.path.as_deref())
+}
+
+/// [`repository_root`] from `--root`, when given, or from the folder of the
+/// file at `path`.
+fn repository_root_of(given: Option<&str>, path: Option<&Path>) -> Result<PathBuf, String> {
+    if let Some(root) = given {
         let real = std::fs::canonicalize(root)
             .map_err(|error| format!("cannot read --root {root}: {error}"))?;
         if !real.is_dir() {
@@ -574,7 +601,7 @@ fn repository_root(options: &Options) -> Result<PathBuf, String> {
         }
         return Ok(real);
     }
-    let start = match &options.input.path {
+    let start = match path {
         Some(path) => path
             .parent()
             .map_or_else(|| PathBuf::from("."), Path::to_path_buf),
@@ -699,7 +726,11 @@ fn settle(path: &Path, hops: &mut usize) -> Option<PathBuf> {
 
 fn fix(options: &Options) -> ExitCode {
     let input = &options.input;
-    let fixed = fix_all(&input.source);
+    let files = match tables("fix", options) {
+        Ok(files) => files,
+        Err(code) => return code,
+    };
+    let fixed = fix_all_with(&input.source, &files);
     if let Some(path) = &input.path {
         if fixed.text != input.source
             && let Err(error) = std::fs::write(path, &fixed.text)
@@ -715,7 +746,7 @@ fn fix(options: &Options) -> ExitCode {
         label: input.label.clone(),
         source: fixed.text,
     };
-    let diagnostics = check(&left.source);
+    let diagnostics = data::check(&left.source, &files);
     eprint!("{}", report(&left, &diagnostics, options.json));
     if !options.json {
         let noun = if fixed.applied == 1 { "fix" } else { "fixes" };
@@ -790,7 +821,11 @@ fn add_command(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let added = match add(&source, fact) {
+    let files = match tables_of("add", &source, None, Some(Path::new(file))) {
+        Ok(files) => files,
+        Err(code) => return code,
+    };
+    let added = match add_with(&source, fact, &files) {
         Ok(added) => added,
         Err(refusal) => {
             let input = Input {
@@ -970,9 +1005,13 @@ fn query_command(mut args: Vec<String>) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    run("query", QUERY_USAGE, &[], args, |options| {
+    run("query", QUERY_USAGE, &["--root"], args, |options| {
         let input = &options.input;
-        let diagnostics = check(&input.source);
+        let files = match tables("query", &options) {
+            Ok(files) => files,
+            Err(code) => return code,
+        };
+        let diagnostics = data::check(&input.source, &files);
         eprint!("{}", report(input, &diagnostics, false));
         let count = errors(&diagnostics);
         if count > 0 {
