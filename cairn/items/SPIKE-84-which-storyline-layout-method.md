@@ -40,7 +40,7 @@ On the 19 real stories of this repository the method gives 59 crossings, against
 
 #### Evidence
 
-The prototype was `spikes/storyline/` (not committed: the item does not ask for one). It reads each story through `model::lower`, lays it out by each method, measures the result, and writes an SVG and a text picture. I looked at the SVG of checkout, sign-in and `corpus/sequence/0016` with webshot.
+The prototype is `spikes/storyline/`. Its README, `spikes/storyline/README.md`, gives the command for each number below and the method name of each row. It reads each story through `model::lower`, lays it out by each method, measures the result, and writes an SVG and a text picture. I looked at the SVG of checkout, sign-in and `corpus/sequence/0016` with webshot.
 
 Inputs:
 
@@ -82,9 +82,9 @@ What the numbers say:
 - The heights decide the wiggles. Least squares moves a whole block of lines a little, so most lines wiggle: 689. Least absolute moves keep most lines straight: 337 against 689 with the greedy orders, 316 against 693 with the beam orders. The cost is height: the lines drift apart, and a 12 x 40 picture is 280 to 480 high, against at most 330 when packed tight (30 for each line after the first).
 - Width 16 is the knee. Real stories gain nothing past 8. At 12 x 40, width 16 is 3 % above width 32 at about half the time.
 
-Time, native release build, `chosen` with width 16 and the heights, median of 31 runs: checkout 160 us, sign-in 51 us, 12 x 40 stories 3.1 to 8.8 ms. The machine had a load of 16 to 28 on 10 cores while other work ran, so these numbers are high and noisy; I could not measure on an idle machine. The cost grows with steps x width x things. The prototype keeps each order in a `BTreeMap` keyed by a fixed array; 0265 holds a criterion of 5 ms.
+Time, native release build, `chosen` with width 16 and the heights, median of 31 runs, over two runs of `--time`: checkout 104 to 160 us, sign-in 30 to 51 us, 12 x 40 stories 3.1 to 8.8 ms. The machine had a load of 16 to 31 on 10 cores while other work ran, so these numbers are high and noisy; I could not measure on an idle machine. The cost grows with steps x width x things. The prototype keeps each order in a `BTreeMap` keyed by a fixed array; 0265 holds a criterion of 5 ms.
 
-Determinism: every method gave the same heights twice in one process. Two separate runs gave the same measures and byte-equal pictures for all 456 files. The method uses only `+`, `-`, comparisons and halving on floats, and no hash map. I did not run it under WebAssembly.
+Determinism: every method gave the same heights twice in one process. Two separate runs gave the same measures and byte-equal pictures for all 494 files. The method uses only `+`, `-`, comparisons and halving on floats, and no hash map. I did not run it under WebAssembly.
 
 #### Checkout, by the chosen method
 
@@ -180,3 +180,7 @@ Criterion 2: filed 0265 (the solver, depends on 84) and 0266 (stability across e
 ## 2026-12-01
 
 Criterion 3: the Answer holds the text pictures of checkout and sign-in (login) that the prototype wrote for beam width 16; they are byte-equal to the width-32 pictures, and the sign-in picture equals the exact one.
+
+## 2026-12-01
+
+Prototype committed under spikes/storyline with a README that maps each number of the Answer to a command and a method name. Rerun with the committed source: the summary tables, crossings by width and 16/19 equal to exact match the Answer; two runs give the same measures and 494 byte-equal pictures; --time gave checkout 104 us, sign-in 30 us, 12x40 medians 3.7 to 8.7 ms at load 25-31.
