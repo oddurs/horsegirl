@@ -4,7 +4,8 @@
 //   concept page;
 // - a source in the address comes back into the editor byte for byte;
 // - 50 keystrokes into corpus/horse/0208.horse each draw a new SVG with a
-//   median under 25 ms and a maximum under 50 ms in the fastest of three rounds,
+//   median under 16 ms (one frame) and a maximum under 50 ms in the fastest of
+//   three rounds,
 //   when HORSEGIRL_TIMING=strict (CI), and under a far bound elsewhere;
 // - axe finds nothing, in light and dark, at a desktop and a phone width, and
 //   Tab reaches the editor, each lens, the theme menu and both panels;
@@ -166,12 +167,13 @@ async function checkTyping(cdp, origin) {
   // times slower under load (BUG-245), so a local run fails only past a far
   // bound that a real regression still crosses.
   const strict = process.env.HORSEGIRL_TIMING === "strict";
-  // CI runners differ: the same code measured medians of 13.2 to 19.2 ms on
-  // them, against 12.7 ms on a desktop. So CI holds 25 ms, above every runner
-  // value seen, and a real slowdown of 20 ms a drawing still fails it at 41 ms.
-  // The goal of one frame (16 ms) on a runner is item 0252.
-  const [medianBudget, maxBudget] = strict ? [25, 50] : [100, 400];
-  const where = strict ? "" : " for a local run; CI holds 25 ms and 50 ms";
+  // CI holds one frame, 16 ms. The core draws most of each keystroke: at
+  // opt-level=z runners measured medians of 13.2 to 19.2 ms, and the core
+  // built at "s" draws in half the time (item 0252), so a runner has room
+  // under 16 ms. The local bound of 100 ms is six times the CI budget: wide
+  // enough for a shared machine and still crossed by a real slowdown.
+  const [medianBudget, maxBudget] = strict ? [16, 50] : [100, 400];
+  const where = strict ? "" : " for a local run; CI holds 16 ms and 50 ms";
   if (!(median < medianBudget)) {
     fail(
       `the median drawing took ${median.toFixed(1)} ms; the budget is ${medianBudget} ms${where}`,

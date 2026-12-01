@@ -6,9 +6,10 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-# 256 KiB. The core measured 141,437 B at opt-level=z on 2026-11-28; the rest
-# is for the new lenses, describe and the importer.
-budget=${WASM_BUDGET:-262144}
+# 300 KiB. The core measured 141,437 B at opt-level=z on 2026-11-28. On
+# 2026-12-01 it measured 238,068 B at "z" and 274,557 B at "s"; "s" draws
+# twice as fast, so the playground keeps to one frame a keystroke (ADR-274).
+budget=${WASM_BUDGET:-307200}
 target=wasm32-unknown-unknown
 out=target/npm
 

@@ -23,10 +23,12 @@ all = { level = "deny", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 
 # The .wasm file of the npm package. Its size after gzip is held to a budget
-# (scripts/wasm-package), so it trades speed for bytes.
+# (scripts/wasm-package). The playground draws on each keystroke, so speed
+# counts too: on 2026-12-01 a drawing of corpus/horse/0208.horse took 14.7 ms
+# of CPU at opt-level=z and 7.7 ms at "s", for 36 KB more after gzip (ADR-274).
 [profile.wasm]
 inherits = "release"
-opt-level = "z"
+opt-level = "s"
 lto = true
 codegen-units = 1
 panic = "abort"
