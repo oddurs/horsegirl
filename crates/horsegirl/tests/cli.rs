@@ -45,7 +45,8 @@ fn scratch(test: &str) -> PathBuf {
 
 /// Three errors, each with a safe fix, and lines that need none.
 const FIXABLE: &str = "# the shop\nWeb app -> Payments\nPayments -> Bank\nOrders -> Paymnts\nC -> API@v2\nshow flwo\n";
-const FIXED: &str = "# the shop\nWeb app -> Payments\nPayments -> Bank\nOrders -> Payments\nC -> \"API@v2\"\nshow flow\n";
+// The E0412 typo fix is only suggested (ADR-253), so `fix` leaves `Paymnts`.
+const FIXED: &str = "# the shop\nWeb app -> Payments\nPayments -> Bank\nOrders -> Paymnts\nC -> \"API@v2\"\nshow flow\n";
 
 #[test]
 fn every_help_fits_on_one_screen() {
@@ -279,7 +280,8 @@ mod check {
         for code in ["E0412", "E0004", "E0300"] {
             assert!(stdout.contains(&format!("error[{code}]")), "{stdout}");
         }
-        assert_eq!(stdout.matches("= safe fix:").count(), 3, "{stdout}");
+        assert_eq!(stdout.matches("= safe fix:").count(), 2, "{stdout}");
+        assert_eq!(stdout.matches("= suggested fix:").count(), 1, "{stdout}");
         assert!(stdout.contains("--> <stdin>:4:11"), "{stdout}");
         assert!(stdout.ends_with("\n<stdin>: 3 errors, 0 warnings, 0 notes\n"));
     }
@@ -347,11 +349,13 @@ mod fix {
     #[test]
     fn applies_every_safe_fix_to_standard_input() {
         let out = run(&[], FIXABLE);
-        assert_eq!(out.status.code(), Some(0));
+        assert_eq!(out.status.code(), Some(1));
         assert_eq!(text(&out.stdout), FIXED);
-        assert_eq!(
-            text(&out.stderr),
-            "<stdin>: 3 safe fixes applied; left: 0 errors, 0 warnings, 0 notes\n"
+        let stderr = text(&out.stderr);
+        assert!(stderr.starts_with("error[E0412]"), "{stderr}");
+        assert!(
+            stderr.ends_with("<stdin>: 2 safe fixes applied; left: 1 error, 0 warnings, 0 notes\n"),
+            "{stderr}"
         );
     }
 
@@ -375,7 +379,7 @@ mod fix {
         let path = scratch("fix_in_place").join("shop.horse");
         std::fs::write(&path, FIXABLE).unwrap();
         let out = run(&[path.to_str().unwrap()], "");
-        assert_eq!(out.status.code(), Some(0));
+        assert_eq!(out.status.code(), Some(1));
         assert_eq!(text(&out.stdout), "");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), FIXED);
     }
@@ -412,8 +416,10 @@ mod fix {
         assert_eq!(stderr.lines().count(), 1, "{stderr}");
         assert!(stderr.starts_with("{\"code\":\"E0006\""), "{stderr}");
         let out = run(&["--json"], FIXABLE);
-        assert_eq!(out.status.code(), Some(0));
-        assert_eq!(text(&out.stderr), "");
+        assert_eq!(out.status.code(), Some(1));
+        let stderr = text(&out.stderr);
+        assert_eq!(stderr.lines().count(), 1, "{stderr}");
+        assert!(stderr.starts_with("{\"code\":\"E0412\""), "{stderr}");
     }
 
     #[test]

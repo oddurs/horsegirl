@@ -31,6 +31,15 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+
+
+- The `E0412` typo fix is suggested, not safe, so `horsegirl fix` and the MCP
+  `fix` tool no longer apply it. Two names one edit apart are often two
+  things: on the Mermaid corpus, 9 of the 15 merges that the safe fix made
+  joined two different things, such as `APP` and `API`. `check` still gives
+  the error and the fix. Apply the fix only when the two names mean one
+  thing. A file with such a typo now exits 1 after `fix`.
+
 ### Fixed
 
 - `A -. yes .-> B`, Mermaid's dotted arrow with a label, gave no diagnostic.

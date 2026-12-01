@@ -264,8 +264,9 @@ fn fixable(span: std::ops::Range<usize>, text: &str, confidence: Confidence) -> 
 
 #[test]
 fn apply_safe_makes_every_safe_fix_and_changes_nothing_else() {
-    // A typo, a Mermaid habit, a lens one edit off and a name that needs
-    // quotes, each with a safe fix, among lines that need none.
+    // A Mermaid habit, a lens one edit off and a name that needs quotes, each
+    // with a safe fix, among lines that need none. The typo `Paymnts` has a
+    // suggested fix (ADR-253), so it stays.
     let source = "# keep this\nWeb app -> Payments\nPayments -> Bank\nOrders -> Paymnts\nA --> B\nC -> API@v2\nshow flwo\n";
     let diagnostics = check(source);
     let safe = diagnostics
@@ -276,15 +277,21 @@ fn apply_safe_makes_every_safe_fix_and_changes_nothing_else() {
                 .is_some_and(|f| f.confidence == Confidence::Safe)
         })
         .count();
-    assert_eq!(safe, 4, "{diagnostics:#?}");
+    assert_eq!(safe, 3, "{diagnostics:#?}");
     let fixed = apply_safe(source, &diagnostics);
-    assert_eq!(fixed.applied, 4);
+    assert_eq!(fixed.applied, 3);
     assert_eq!(
         fixed.text,
-        "# keep this\nWeb app -> Payments\nPayments -> Bank\nOrders -> Payments\nA -> B\nC -> \"API@v2\"\nshow flow\n"
+        "# keep this\nWeb app -> Payments\nPayments -> Bank\nOrders -> Paymnts\nA -> B\nC -> \"API@v2\"\nshow flow\n"
     );
     let left = check(&fixed.text);
-    assert!(left.iter().all(|d| d.fix.is_none()), "{left:#?}");
+    assert!(
+        left.iter().all(|d| d
+            .fix
+            .as_ref()
+            .is_none_or(|f| f.confidence == Confidence::Suggested)),
+        "{left:#?}"
+    );
 }
 
 #[test]

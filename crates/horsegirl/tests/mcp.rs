@@ -396,8 +396,9 @@ fn check_returns_every_diagnostic_with_its_fix_in_one_call() {
     );
     // Every diagnostic arrives in this one answer, with its fix or `null`.
     assert_eq!(all.len(), 7, "{result}");
+    // The E0412 typo fix is suggested (ADR-253), so three fixes are safe.
     let fixes = all.iter().filter(|d| d["fix"]["confidence"] == "safe");
-    assert_eq!(fixes.count(), 4, "{result}");
+    assert_eq!(fixes.count(), 3, "{result}");
     assert_eq!(
         (severity("error"), severity("warning"), severity("note")),
         (4, 2, 1)
@@ -421,7 +422,7 @@ fn fix_returns_what_the_command_line_writes_and_what_is_left() {
     let fixed = text(&out.stdout);
     assert_ne!(fixed, MIXED);
     assert_eq!(result["source"], fixed.as_str());
-    assert_eq!(result["applied"], 4, "{result}");
+    assert_eq!(result["applied"], 3, "{result}");
     let left = cli_diagnostics(&fixed);
     assert_eq!(result["diagnostics"], left);
     let left = left.as_array().unwrap();
