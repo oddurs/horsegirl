@@ -366,6 +366,29 @@ fn broken_rules(source: &str, model: &Model) -> Vec<Diagnostic> {
     found
 }
 
+/// The names of the things that the picture of a rings `show` line around
+/// `focus` draws: each thing of its `where` selection that a path of links
+/// reaches from the focus. Empty when the selection has no such thing.
+fn reached<'a>(model: &'a Model, show: &Show, focus: &str) -> Vec<&'a str> {
+    let shown = crate::lens::shown(model, Some(show));
+    let Some(start) = shown.things.iter().position(|t| t.name == focus) else {
+        return Vec::new();
+    };
+    let hops = crate::lens::hops(&shown, start);
+    let names = shown.things.iter().zip(&hops);
+    let reached: Vec<&str> = names
+        .filter(|(_, hops)| hops.is_some())
+        .map(|(thing, _)| thing.name.as_str())
+        .collect();
+    // The selection is a copy, so its names point into the model instead.
+    model
+        .things
+        .iter()
+        .map(|t| t.name.as_str())
+        .filter(|name| reached.contains(name))
+        .collect()
+}
+
 /// The group and the part of a link that W0110 reports, if the link is one.
 fn inward_ends(model: &Model, from: ThingId, to: ThingId) -> Option<(ThingId, ThingId)> {
     let holds = |group: ThingId, thing: ThingId| {
@@ -385,9 +408,10 @@ fn inward_ends(model: &Model, from: ThingId, to: ThingId) -> Option<(ThingId, Th
 /// end in one box, and the flow lens leaves it out. The sequence and the
 /// lanes lens draw a group as a box like any other thing, so a step of the
 /// story that such a line names is drawn there. The rings lens draws a group
-/// as a box too, and draws such a link when a path from its focus reaches it. A file whose `show` lines all
-/// pick such a lens gets no warning for a step, and still gets one for a link
-/// that the picture does not draw.
+/// as a box too, and draws such a link when a path from its focus reaches
+/// it. A file whose `show` lines all pick such a lens gets no warning for a
+/// link that a picture draws, and still gets one for a link that no picture
+/// draws.
 fn inward(model: &Model) -> Vec<Diagnostic> {
     let boxes_groups = model.shows.is_empty()
         || model.shows.iter().any(|show| {
@@ -402,10 +426,16 @@ fn inward(model: &Model) -> Vec<Diagnostic> {
             let Some((_, name)) = &show.arg else {
                 continue;
             };
-            // A rings picture draws a group as a box, so it leaves out no
-            // link for being inside a group.
+            // A rings picture draws a group as a box, and each link between
+            // two things that a path from its focus reaches.
             if crate::lens::find(&show.lens).is_some_and(|lens| lens.needs.contains(&Need::Focus)) {
-                drawn.fill(true);
+                let reached = reached(model, show, name);
+                for (index, link) in model.links.iter().enumerate() {
+                    let name = |id: ThingId| model.things[id].name.as_str();
+                    if reached.contains(&name(link.from)) && reached.contains(&name(link.to)) {
+                        drawn[index] = true;
+                    }
+                }
                 continue;
             }
             if !crate::suggest::draws_story(&show.lens) {
@@ -950,10 +980,18 @@ fn stories(model: &Model) -> Vec<Diagnostic> {
     found
 }
 
+/// The most edits between a name and a known name that a message calls the
+/// closest. A name further from every known name is no typo.
+pub(crate) const NEAR: usize = 2;
+
+/// The most names that a message lists when no known name is near.
+pub(crate) const LISTED: usize = 8;
+
 /// E0307: a `show` line of a lens that draws around a focus, such as
 /// `rings`, whose focus is no thing of the picture: the line names none, the
 /// name after `from` is no thing of the file, or the `where` clause leaves it
-/// out. The message names the closest thing, and the fix writes it. The fix
+/// out. The message names the closest thing within [`NEAR`] edits, and the
+/// fix writes it, or else lists the things. The fix
 /// is suggested, because only the writer knows which thing is the centre. A
 /// line with no name gets a fix that adds the thing with the most links.
 fn focuses(model: &Model) -> Vec<Diagnostic> {
@@ -988,7 +1026,8 @@ fn focuses(model: &Model) -> Vec<Diagnostic> {
             .iter()
             .enumerate()
             .min_by_key(|&(at, other)| (distance(name, other), at))
-            .map(|(_, other)| *other);
+            .map(|(_, other)| *other)
+            .filter(|other| distance(name, other) <= NEAR);
         let dropped = model.things.iter().any(|t| &t.name == name);
         let cause = match (&show.select, dropped) {
             (Some(select), true) => format!(
@@ -998,13 +1037,34 @@ fn focuses(model: &Model) -> Vec<Diagnostic> {
             ),
             _ => format!("`{written}` is no thing of this file"),
         };
-        let Some(closest) = closest else {
+        if names.is_empty() {
             found.push(Diagnostic {
                 code: "E0307",
                 span,
                 message: format!(
                     "`{written}` is no thing of this file, because this file has no thing. `show {}` draws around one thing. Add a link, as in `Web app -> Payments`, and write a thing after `from`.",
                     lens.name
+                ),
+                fix: None,
+            });
+            continue;
+        }
+        // A name far from every thing is no typo, so the message lists the
+        // things and the writer chooses.
+        let Some(closest) = closest else {
+            let listed: Vec<String> = names
+                .iter()
+                .take(LISTED)
+                .map(|name| format!("`{}`", after_of(name)))
+                .collect();
+            let more = if names.len() > LISTED { ", ..." } else { "" };
+            found.push(Diagnostic {
+                code: "E0307",
+                span,
+                message: format!(
+                    "{cause}, so `show {}` has no centre. The things of the picture are: {}{more}. Write one of them after `from`.",
+                    lens.name,
+                    listed.join(", ")
                 ),
                 fix: None,
             });

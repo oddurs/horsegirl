@@ -98,7 +98,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "E0307",
-        summary: "A `show rings` line has no thing at its centre: the line names none after `from`, the name is no thing of the file, or the `where` clause leaves that thing out. The message names the closest thing of the picture. The fix writes it, or adds `from` and the thing with the most links. It is only suggested, because the writer must choose the centre.",
+        summary: "A `show rings` line has no thing at its centre: the line names none after `from`, the name is no thing of the file, or the `where` clause leaves that thing out. The message names the closest thing of the picture, within two edits, and the fix writes it; a name further from every thing gets the list of things and no fix. A line with no `from` gets a fix that adds `from` and the thing with the most links. Each fix is only suggested, because the writer must choose the centre.",
     },
     Code {
         code: "E0412",

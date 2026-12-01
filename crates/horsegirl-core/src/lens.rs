@@ -700,10 +700,18 @@ pub fn shown(model: &Model, show: Option<&Show>) -> Model {
 
 /// The picture of `model` through `lens`: fold, bind, solve, place, and mark
 /// the fact that picks the colour of each thing. `depth` is the number after
-/// `at depth` on the `show` line. A rings picture needs its focus, so it is
-/// drawn through [`draw_in`].
+/// `at depth` on the `show` line.
+///
+/// [`RINGS`] draws around a focus, which this function does not take, so it
+/// gives an empty picture here. Draw it through [`draw_in`] with the name
+/// after `from`.
 #[must_use]
 pub fn draw(model: &Model, lens: &Lens, depth: Option<usize>, style: Style) -> Scene {
+    debug_assert!(
+        !lens.needs.contains(&Need::Focus),
+        "the `{}` lens needs a focus: draw it through `draw_in`",
+        lens.name
+    );
     draw_in(model, lens, depth, None, Unit::Px(style))
 }
 
@@ -861,7 +869,7 @@ fn rings(model: &Model, focus: Option<&str>, style: Style) -> Scene {
 
 /// The hops from `start` to each thing of `model` along links in either
 /// direction, or `None` for a thing that no path reaches.
-fn hops(model: &Model, start: ThingId) -> Vec<Option<usize>> {
+pub(crate) fn hops(model: &Model, start: ThingId) -> Vec<Option<usize>> {
     let mut neighbours: Vec<Vec<ThingId>> = vec![Vec::new(); model.things.len()];
     for link in &model.links {
         neighbours[link.from].push(link.to);

@@ -7,6 +7,26 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `show rings from T` draws the things around the thing `T`, with the radial
+  solver: `T` at the centre, and each thing on the ring of its hops from
+  `T`, where a link counts in either direction. A thing that no path
+  reaches is not drawn, and each thing takes the colour of its `owner`.
+  `describe` reads the picture back as the focus and the things of each
+  ring: `--json` and the MCP `describe` tool add `rings`, with `focus` and
+  `hops`. The types of the npm package `horsegirl` add `rings` and the
+  missing `story` to `Description`, and `step` to `Handoff`. A line with
+  no `from`, a name that is no thing, or a focus that the `where` clause
+  leaves out gives the new error `E0307`. Its suggested fix names the
+  closest thing within two edits; a name further from every thing gets the
+  list of things. `draw --to text` gives `E0302` for it. `suggest` lists
+  `rings` as drawn, and MCP `suggest` can name the need `focus`. A link
+  between a group and its part gives no `W0110` when a rings picture draws
+  it. The playground has a Rings tab: when the line names no thing, the
+  tab adds the thing with the most links, says so and selects the name. In
+  the library, `lens::RINGS`, `Solver::Radial`, `Need::Focus`,
+  `Channel::Radius`, `Field::Hops`, `Scene::focus` and
+  `describe::RingsRead` are new, and `lens::draw_in` takes the focus.
+
 ### Changed
 
 - The `E0412` typo fix is suggested, not safe, so `horsegirl fix` and the MCP

@@ -260,8 +260,10 @@ the things first, and the rings count the links among them.
 Each link is a straight line between the borders of its two boxes, with its
 label on the line. No two boxes overlap. A label that finds no clean place on
 its line is drawn at the place that covers the least, and `describe` counts
-what it covers as an overlap. A loop, two links between the same two things
-and a line that passes a box are not yet drawn well (item 0257).
+what it covers as an overlap. A link from a thing to itself is not drawn,
+and `describe` does not count it, until item 0257 draws loops. Two links
+between the same two things and a line that passes a box are not yet drawn
+well either (item 0257).
 
 `describe` reads a rings picture back as the focus, the things of each ring
 in sort order, and the handoffs between owners:
@@ -275,6 +277,7 @@ Rings from Payments: 9 things within 3 hops, 9 links.
 
 `show rings` with no `from`, a name after `from` that is no thing, and a
 focus that the `where` clause leaves out each give `E0307`. The message
-names the closest thing, and the suggested fix writes it. `of` and `by` read
+names the closest thing within two edits, and the suggested fix writes it.
+A name further from every thing gets the list of things and no fix. `of` and `by` read
 as `from` does. The lens draws in pixels only, so `draw --to text` gives
 `E0302` for it, and `draw --to mermaid` gives `E0601`.

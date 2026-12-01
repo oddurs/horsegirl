@@ -78,6 +78,29 @@ export interface Handoff {
   to: string;
   from_owner: string;
   to_owner: string;
+  /** The number of the step that hands off. Absent for a flow. */
+  step?: number;
+}
+
+/** The story that a sequence or lanes picture draws. */
+export interface StoryRead {
+  name: string;
+  /** The steps that the picture draws, replies included. */
+  steps: number;
+  /** The steps that answer an open call. */
+  replies: number;
+  /** The names of the head boxes, from left to right. Empty for lanes. */
+  columns: string[];
+  /** The owner of each lane, from top to bottom. Absent for a sequence. */
+  lanes?: string[];
+}
+
+/** The rings around the focus of a rings picture. */
+export interface RingsRead {
+  /** The thing at the centre. */
+  focus: string;
+  /** The names on each ring, from the centre out, each in sort order. */
+  hops: string[][];
 }
 
 /** What `horsegirl describe --json` prints for one picture, without its label. */
@@ -93,6 +116,10 @@ export interface Description {
   /** A good picture has 0. */
   overlaps: number;
   crossings: number;
+  /** Absent for a picture that draws no story. */
+  story?: StoryRead;
+  /** Absent for every lens but rings. */
+  rings?: RingsRead;
 }
 
 export interface Described {

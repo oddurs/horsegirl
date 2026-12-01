@@ -199,8 +199,8 @@ step of it gives `E0304`. A `show sequence` or `show lanes` line with no `of`
 gives `E0303`, with a fix that adds the first story of the file.
 `show lanes of S` gives `W0221` when a thing of the story states no `owner`.
 `show rings from T` draws the things around the thing `T`. A line with no
-`from`, or a `T` that is no thing of the picture, gives `E0307`, with a
-suggested fix that names the closest thing.
+`from`, or a `T` that is no thing of the picture, gives `E0307`. Its
+suggested fix names the closest thing, within two edits.
 
 Each `show` line gives one picture. A file with no `show` line draws as
 flow. [Lenses](lenses.md) states what each lens does.

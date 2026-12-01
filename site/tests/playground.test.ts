@@ -7,6 +7,7 @@ import {
   applyEdits,
   decodeHash,
   encodeSource,
+  lensFix,
   lensOf,
   lineSeverities,
   markDiagnostics,
@@ -254,4 +255,23 @@ test("the gutter shows the worst severity of each line", () => {
     summary([diagnostic("error", [1, 1], [1, 1]), diagnostic("warning", [1, 1], [1, 1])]),
     "1 error · 1 warning · 0 notes",
   );
+});
+
+// The Rings tab adds a centre when the line names none, and never replaces
+// a name that the writer typed.
+test("the rings tab adds the busiest thing and keeps a typed name", async () => {
+  await init();
+  const pick = (source: string) => {
+    const { text, line } = withLens(source, "rings");
+    assert.ok(text !== null);
+    const fix = lensFix(text, check(text), line);
+    return { text: fix ? applyEdits(text, fix.edits) : text, focus: fix?.focus ?? null };
+  };
+  const typed = pick("Foo -> Bar\nshow rings from Fo\n");
+  assert.equal(typed.text, "Foo -> Bar\nshow rings from Fo\n");
+  assert.equal(typed.focus, null);
+  const added = pick("Foo -> Bar\nBar -> Baz\nshow flow\n");
+  assert.equal(added.text, "Foo -> Bar\nBar -> Baz\nshow rings from Bar\n");
+  // `at` is where the name starts, so the page can select it.
+  assert.deepEqual(added.focus, { name: "Bar", at: added.text.lastIndexOf("from Bar") + 5 });
 });

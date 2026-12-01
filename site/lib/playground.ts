@@ -190,6 +190,40 @@ export function withLens(source: string, lens: string): { text: string | null; l
   return { text, line: text.split("\n").length - 1 };
 }
 
+// The fix that the lens tab takes after `withLens` sets the lens on `line`.
+// A story lens with no `of` takes the safe fix of E0303, which names the
+// story. A focus lens with no `from` takes the fix of E0307 that adds
+// `from` and the thing with the most links: it is only suggested, so
+// `focus` names the thing and where it starts in the text, and the page says
+// so and selects it. The tab never takes the fix that replaces a name the
+// writer typed; the diagnostic keeps it for the writer to apply.
+export type LensFix = { edits: readonly Edit[]; focus: { name: string; at: number } | null };
+
+export function lensFix(
+  text: string,
+  diagnostics: readonly Diagnostic[],
+  line: number,
+): LensFix | null {
+  for (const d of diagnostics) {
+    if (d.span.start.line !== line || d.fix === null) continue;
+    if (d.code === "E0303" && d.fix.confidence === "safe")
+      return { edits: d.fix.edits, focus: null };
+    const [edit] = d.fix.edits;
+    const lead = " from ";
+    const adds =
+      d.code === "E0307" &&
+      d.fix.edits.length === 1 &&
+      edit !== undefined &&
+      offsetOf(text, edit.span.start) === offsetOf(text, edit.span.end) &&
+      edit.text.startsWith(lead);
+    if (adds && edit) {
+      const at = offsetOf(text, edit.span.start) + lead.length;
+      return { edits: d.fix.edits, focus: { name: edit.text.slice(lead.length), at } };
+    }
+  }
+  return null;
+}
+
 type Kind = "arg" | "depth" | "where";
 
 function unblank(word: string): string {

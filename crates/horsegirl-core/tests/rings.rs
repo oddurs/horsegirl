@@ -276,7 +276,52 @@ fn a_focus_that_where_leaves_out_says_so() {
         message.contains("`Payments` does not state `owner: Platform`"),
         "{message}"
     );
-    assert!(message.contains("The closest thing is `"), "{message}");
+    // No thing of Platform is within two edits of `Payments`, so the
+    // message lists them and gives no fix.
+    assert!(
+        message.contains("The things of the picture are: `API gateway`, `Postgres`, `Events`."),
+        "{message}"
+    );
+    assert!(found[0].fix.is_none());
+}
+
+#[test]
+fn a_focus_far_from_every_thing_lists_the_things_and_gets_no_fix() {
+    let source = "Orders -> Payments
+show rings from Bank
+";
+    let found = check(source);
+    assert_eq!(codes(&found), ["E0307"]);
+    assert!(
+        found[0]
+            .message
+            .contains("The things of the picture are: `Orders`, `Payments`. Write one of them"),
+        "{}",
+        found[0].message
+    );
+    assert!(found[0].fix.is_none());
+    // Two edits away is still near.
+    let near = check(
+        "Orders -> Payments
+show rings from Paymts
+",
+    );
+    assert!(near[0].message.contains("The closest thing is `Payments`."));
+}
+
+#[test]
+fn a_link_to_a_part_that_no_picture_draws_keeps_its_warning() {
+    // The rings around B reach G and its part A; the story draws C -> D.
+    // The link from H to its part E is in neither picture.
+    let source = "G { A }\nG -> A\nA -> B\nH { E }\nH -> E\nC -> D\nstory s {\n  C -> D\n}\n\
+                  show sequence of s\nshow rings from B\n";
+    let found = check(source);
+    assert_eq!(codes(&found), ["W0110"]);
+    assert!(
+        found[0].message.contains("`H -> E`"),
+        "{}",
+        found[0].message
+    );
 }
 
 #[test]
