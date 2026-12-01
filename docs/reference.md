@@ -294,7 +294,8 @@ $ horsegirl check --json typo.horse
 byte. It checks again and applies each safe fix that appears, until none is
 left. It writes the file in place, or prints the result for standard input.
 Then it prints each diagnostic that is left to standard error. A suggested fix
-is left for you to decide. It exits 1 when an error is left.
+is left for you to decide. It exits 1 when an error is left. `api.horse` is
+the file of the [quickstart](quickstart.md), `Web app -> API@v2`:
 
 ```text
 $ horsegirl fix api.horse
