@@ -3,12 +3,12 @@ id: 250
 uid: 22cab8fb-5649-483f-8d81-837a7aa2579f
 title: A dotted Mermaid label line gets a warning that says what horsegirl reads
 type: bug
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 created: 2026-11-30
 updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p1
 risk: low
 surface: diagnostics
