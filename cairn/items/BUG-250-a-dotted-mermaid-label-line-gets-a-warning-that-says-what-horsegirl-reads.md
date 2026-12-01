@@ -3,10 +3,12 @@ id: 250
 uid: 22cab8fb-5649-483f-8d81-837a7aa2579f
 title: A dotted Mermaid label line gets a warning that says what horsegirl reads
 type: bug
-status: backlog
+status: doing
 milestone: v0.3
+assignee: Oddur Sigurdsson
+claimed: 2026-12-01
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-01
 priority: p1
 risk: low
 surface: diagnostics
@@ -24,6 +26,14 @@ Give the dotted label `-. text .->` the warning that 0142 gives the other Mermai
 
 ## Acceptance criteria
 
-- [ ] `A -. ok .-> B` gives the Mermaid arrow warning, and its suggested fix writes `A -> B: ok`.
-- [ ] `A -. ok .-> B` is in the Mermaid arrow test with the other forms.
-- [ ] A name that only holds `-.`, such as `x -.y -> B`, gives no warning.
+- [x] `A -. ok .-> B` gives the Mermaid arrow warning, and its suggested fix writes `A -> B: ok`.
+- [x] `A -. ok .-> B` is in the Mermaid arrow test with the other forms.
+- [x] A name that only holds `-.`, such as `x -.y -> B`, gives no warning.
+
+## 2026-12-01
+
+Decision: the dotted label reuses W0112 (kind Dotted), not a new code. The warning spans `-. ok .->`, names the thing the line states (`A -. ok .`), and carries a suggested fix (never safe: it moves text out of a name) that removes `-. ok .` and appends `: ok`. Detection is in the parser (dotted_label), not the lexer: the last name before a native `->` holds the word `-.` alone, a word comes before it, at least one word after it, and the word that touches `->` ends in `.`. A closing run of dots (`..->`) and a dot glued to the label (`ok.->`) also count. A line with a colon label (`A -. ok .-> B: no`) gets the warning with no fix, since a second label leaves no place to move the first. Not covered: glued forms such as `A-.ok.->B` and `A -.ok.-> B`, where `-.` sits inside a word; the safe-fix guard of BUG-246 already marks those lines. The quoted form `TT -. "x" .-> RG` (0129.mmd) and the label with a colon (0225.mmd:26) were already errors and are unchanged.
+
+## 2026-12-01
+
+Evidence: before the fix, a_dotted_or_thick_arrow_gets_a_suggested_fix_that_writes_the_arrow and a_dotted_label_says_what_horsegirl_reads failed with 'no W0112 for "A -. ok .-> B\n": []'. After it, both pass; cargo test -p horsegirl-core: 600 passed, 0 failed; cargo test -p horsegirl: 133 passed; scripts/task lint passes. horsegirl check now gives W0112 on 0044.mmd:35 and 0225.mmd:13-14. No golden file changed.
