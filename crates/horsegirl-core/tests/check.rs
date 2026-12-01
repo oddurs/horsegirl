@@ -1287,6 +1287,10 @@ fn a_dotted_or_thick_arrow_gets_a_suggested_fix_that_writes_the_arrow() {
         ("A -.->|yes| B\n", "A -> B: yes\n"),
         ("A ==>|yes| B\n", "A -> B: yes\n"),
         ("A -.-> B;\n", "A -> B\n"),
+        // BUG-250: the lexer reads `.->` as the end of a name and `->`.
+        ("A -. ok .-> B\n", "A -> B: ok\n"),
+        ("A -. not now ..-> B;\n", "A -> B: not now\n"),
+        ("A, C -. ok.-> B\n", "A, C -> B: ok\n"),
     ] {
         let (warning, found) = foreign(source);
         assert_eq!(found, ["W0112"], "{source:?}");
@@ -1294,6 +1298,31 @@ fn a_dotted_or_thick_arrow_gets_a_suggested_fix_that_writes_the_arrow() {
         assert_eq!(fix.confidence, Confidence::Suggested);
         assert_eq!(fix.apply(source), fixed);
         assert_eq!(codes(&check(fixed)), [] as [&str; 0]);
+    }
+}
+
+// BUG-250: `A -. ok .-> B` stated a link from a thing named `A -. ok .`
+// with no diagnostic.
+#[test]
+fn a_dotted_label_says_what_horsegirl_reads() {
+    let (warning, _) = foreign("A -. ok .-> B\n");
+    assert!(
+        warning.message.contains("a thing named `A -. ok .`"),
+        "{}",
+        warning.message
+    );
+    // A second label leaves no place to move the first one to.
+    let (warning, found) = foreign("A -. ok .-> B: no\n");
+    assert_eq!(found, ["W0112"]);
+    assert!(warning.fix.is_none());
+    // A name that only holds `-.` is a name.
+    for source in [
+        "x -.y -> B\n",
+        "x -. y -> B\n",
+        "A -. -> B\n",
+        "-. ok .-> B\n",
+    ] {
+        assert_eq!(codes(&check(source)), [] as [&str; 0], "{source:?}");
     }
 }
 

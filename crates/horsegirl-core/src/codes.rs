@@ -162,7 +162,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "W0112",
-        summary: "A line uses a Mermaid arrow that horsegirl has no form for: `<->` and `<-->` (an arrowhead at both ends), `-.->` (dotted), `==>` (thick), `---` (no arrowhead), `--x` (a cross), `--o` (a circle) and `~~~` (invisible). The line is read as a link from the names before the arrow to the names after it, with no rule. The message says what to write. The suggested fix writes two links for `<->` and `<-->`, and `->` for `-.->` and `==>`. A line with no arrowhead has no form, so it has no fix: the direction of the link is a guess.",
+        summary: "A line uses a Mermaid arrow that horsegirl has no form for: `<->` and `<-->` (an arrowhead at both ends), `-.->` (dotted), `==>` (thick), `---` (no arrowhead), `--x` (a cross), `--o` (a circle) and `~~~` (invisible). The line is read as a link from the names before the arrow to the names after it, with no rule. The message says what to write. Mermaid's dotted arrow with a label, `A -. yes .-> B`, reads as a link from a thing named `A -. yes .`, so it gets the warning too. The suggested fix writes two links for `<->` and `<-->`, `->` for `-.->` and `==>`, and `A -> B: yes` for the dotted label. A line with no arrowhead has no form, so it has no fix: the direction of the link is a guess.",
     },
     Code {
         code: "W0221",
