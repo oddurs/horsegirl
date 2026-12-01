@@ -8,6 +8,7 @@ milestone: v0.3
 depends_on:
 - 59
 - 84
+- 265
 created: 2026-11-25
 updated: 2026-11-25
 priority: p2
@@ -29,21 +30,33 @@ Who works with whom, and when.
 
 ## Facts it needs
 
-A story.
+A story. `show storyline of <story>` names it, as `show sequence` does.
 
 ## Solver
 
-The method from the storyline spike.
+The storyline solver (0265), chosen by SPIKE-84: an order of the lines for each step by beam search over moves of the two things of the step, then heights that keep each line as straight as the gaps allow.
+
+## Proposal
+
+- `lens::STORYLINE`: name `storyline`, question as above, dials `x: step` and `y: closeness`, need `story`, solver `Solver::Storyline`. `Field` gains `Closeness`: the two things of a step are neighbours in its slot.
+- The picture has one track (`Role::Track`, from 0265) for each thing that a step of the story names, from left to right, with the name of the thing at its left end. Each step is a link from the track of `from` to the track of `to` in its slot, with the label `k. label`, as lanes numbers it, above the pair. A thing of the file that no step names has no track.
+- The story lenses share their diagnostics: no story gives E0301, a `show storyline` with no `of` in a file with several stories gives E0303 with its fix, and a `where` that keeps no step gives E0304. `--to text` gives E0302, as it does for a sequence, because the terminal backend draws no track.
+- `describe` reads it back as `Storyline of <story>: <n> steps between <m> things.`, then the order of the tracks from top to bottom at the left, then the number of crossings of two tracks.
 
 ## Example
 
 ```
-show storyline of login
+show storyline of checkout
 ```
+
+SPIKE-84 shows `examples/checkout.horse` and `crates/horsegirl-core/tests/stories/sign-in.horse` drawn by the method.
 
 ## Acceptance criteria
 
-- [ ] The lens draws the example with no overlap.
-- [ ] `describe` reads the picture back as text.
-- [ ] Missing facts produce a diagnostic that names them.
-- [ ] The lens is in the language reference with its dials.
+- [ ] `show storyline of checkout` on `examples/checkout.horse` draws 8 tracks, 7 step links and 7 step labels, with 1 crossing of two tracks and `overlap::overlaps(&scene) == []`. A test in `crates/horsegirl-core/tests/lens.rs` holds this.
+- [ ] `crates/horsegirl-core/tests/stories/sign-in.horse` with `show storyline of sign in` draws 4 tracks and 11 step links, with 1 crossing and no overlap. The step from Auth to itself draws its label over the Auth track and no link. A test holds this.
+- [ ] Each step label starts with its number, such as `1. POST /checkout`, and sits above the upper track of its pair. A test holds this.
+- [ ] `describe` of the checkout picture says `Storyline of checkout: 7 steps between 8 things.`, lists the tracks from top to bottom, and says `1 crossing`. A test in `crates/horsegirl-core/tests/describe.rs` holds the text.
+- [ ] `show storyline` in a file with no story gives E0301, and the message says to write `story <name> { ... }`. `horsegirl draw --to text` of a storyline gives E0302.
+- [ ] `docs/lenses.md`, from `lens::reference_markdown`, lists `storyline` with the dials `x: step` and `y: closeness`, the need `story` and the solver `storyline`.
+- [ ] `CHANGELOG.md` has an entry under Unreleased, and the pull request gives the benchmark score on `bench/runs/story` before and after.
