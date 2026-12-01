@@ -69,7 +69,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 27 done · due 2027-06-15
+`··········` 0% · 0 of 29 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -79,7 +79,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`LENS-81`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-81-rings.md) rings <sup>lens · p1 · lens</sup>
 - [ ] [`LENS-82`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-82-matrix.md) matrix <sup>lens · p1 · lens</sup>
 - [ ] [`LENS-83`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-83-seams.md) seams <sup>lens · p1 · lens</sup>
-- [ ] [`SPIKE-84`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-84-which-storyline-layout-method.md) Which storyline layout method? <sup>spike · p2 · layout</sup>
 - [ ] [`LENS-85`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-85-storyline.md) storyline <sup>lens · p2 · lens</sup>
 - [ ] [`0086`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0086-load-data-files-and-bind-thickness-to-a-number.md) Load data files and bind thickness to a number <sup>feature · p1 · interop</sup>
 - [ ] [`0087`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0087-the-nested-solver.md) The nested solver <sup>feature · p2 · layout</sup>
@@ -95,10 +94,13 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0257`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0257-the-radial-solver-draws-loops-two-way-links-and-links-past-boxes.md) The radial solver draws loops, two-way links and links past boxes <sup>feature · p2 · layout</sup>
 - [ ] [`0261`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0261-the-svg-picture-carries-its-seed-and-draw-reads-it-back.md) The SVG picture carries its seed, and draw reads it back <sup>feature · p2 · render</sup>
 - [ ] [`0262`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0262-the-playground-keeps-the-shape-of-the-picture-while-one-types.md) The playground keeps the shape of the picture while one types <sup>feature · p2 · site</sup>
+- [ ] [`0265`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0265-the-storyline-solver-an-order-for-each-step-by-beam-search.md) The storyline solver: an order for each step by beam search <sup>feature · p2 · layout</sup>
+- [ ] [`0266`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0266-a-storyline-keeps-the-order-of-its-lines-when-a-step-is-added.md) A storyline keeps the order of its lines when a step is added <sup>feature · p2 · layout</sup>
 - [ ] [`0267`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0267-the-layout-reads-a-seed-and-a-picture-seeded-with-itself-does-not-move.md) The layout reads a seed, and a picture seeded with itself does not move <sup>feature · p2 · layout</sup>
 - [ ] [`0268`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0268-a-seed-keyed-by-name-so-it-maps-across-versions-of-a-file.md) A seed keyed by name, so it maps across versions of a file <sup>feature · p2 · lens</sup>
 - [ ] [`0269`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0269-after-an-edit-the-seeded-layout-keeps-the-rest-of-the-picture-in-place.md) After an edit, the seeded layout keeps the rest of the picture in place <sup>feature · p2 · layout</sup>
 - [ ] [`0270`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0270-after-an-edit-choose-the-kept-swept-or-fresh-picture-with-an-area-guard.md) After an edit, choose the kept, swept or fresh picture, with an area guard <sup>feature · p2 · layout</sup>
+- [ ] [`ADR-272`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-272-does-the-language-card-name-the-storyline-lens.md) Does the language card name the storyline lens <sup>decision · p2 · language</sup>
 - [ ] [`0273`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0273-the-kept-layout-beats-a-fresh-one-on-0137-and-0235.md) The kept layout beats a fresh one on 0137 and 0235 <sup>feature · p2 · layout</sup>
 
 ## v1.0 — Gallop

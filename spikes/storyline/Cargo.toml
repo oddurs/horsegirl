@@ -1,0 +1,13 @@
+[package]
+name = "storyline-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+horsegirl-core = { path = "../../crates/horsegirl-core" }
+
+[profile.release]
+debug = false
