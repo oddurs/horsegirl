@@ -10,6 +10,7 @@ use horsegirl_core::picture::{Picture, pictures, texts};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::terminal::{self, Charset};
 use horsegirl_core::theme::{self, Theme};
+use horsegirl_core::verify::{Found, verify};
 use horsegirl_core::{describe, format, mermaid, model, query, suggest as lenses, syntax};
 
 mod mcp;
@@ -36,8 +37,9 @@ Commands:
   describe   Print what each picture of a file shows, and its faults
   query      Answer a question about the paths and the owners of a file
   suggest    Print which lenses the facts of a file support
+  verify     Report each citation that no longer holds
   theme      Check the contrast and the owner colours of a theme
-  mcp        Serve every command but theme as an MCP tool over stdio
+  mcp        Serve each command but convert, verify and theme over MCP
   --version  Print the version
   --help     Print this help";
 
@@ -189,6 +191,23 @@ lists at most 100 paths. A file with an error gives no answer: query names
 each error and exits 1. A question that is none of the forms, or a name that
 is no thing or story, exits 2.";
 
+const VERIFY_USAGE: &str = "\
+Usage: horsegirl verify [--root DIR] [--json] [FILE]
+
+Reads the file that each citation `@ path:line` of FILE names, and reports a
+citation that no longer holds: E0700 when the file is gone, with its old
+path; E0701 when the path leaves the root; E0702 when the line is past the
+end of the file; and E0703 when the line names neither end of its link or
+rule. A suggested fix cites the nearest line that names both ends. Each error
+of check comes first. Exits 0 when no diagnostic is an error, and 1 when one
+is.
+
+  --root DIR  The repository root. A path is read from it, and never from
+              outside it. When absent, the nearest folder above FILE, or
+              above the current folder for standard input, that holds .git,
+              or else the folder of FILE.
+  --json      Print one JSON object on one line for each diagnostic.";
+
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let command = args.next();
@@ -223,6 +242,9 @@ fn main() -> ExitCode {
         Some("query") => query_command(rest),
         Some("suggest") => run("suggest", SUGGEST_USAGE, &[], rest, |options| {
             suggest(&options)
+        }),
+        Some("verify") => run("verify", VERIFY_USAGE, &["--root"], rest, |options| {
+            verify_command(&options)
         }),
         Some("theme") => theme_command(&rest),
         Some("mcp") => mcp::main(&rest),
@@ -484,6 +506,165 @@ fn check_command(options: &Options) -> ExitCode {
         println!("{separator}{}: {}", input.label, summary(&diagnostics));
     }
     exit(&diagnostics)
+}
+
+fn verify_command(options: &Options) -> ExitCode {
+    let input = &options.input;
+    let root = match repository_root(options) {
+        Ok(root) => root,
+        Err(message) => {
+            eprintln!("horsegirl verify: {message}");
+            return ExitCode::from(2);
+        }
+    };
+    let mut diagnostics: Vec<Diagnostic> = check(&input.source)
+        .into_iter()
+        .filter(|d| d.severity() == Severity::Error)
+        .collect();
+    diagnostics.extend(verify(&input.source, |path| read_cited(&root, path)));
+    diagnostics.sort_by(|a, b| (a.span.start, a.code).cmp(&(b.span.start, b.code)));
+    print!("{}", report(input, &diagnostics, options.json));
+    if !options.json {
+        let separator = if diagnostics.is_empty() { "" } else { "\n" };
+        println!("{separator}{}: {}", input.label, summary(&diagnostics));
+    }
+    exit(&diagnostics)
+}
+
+/// The root that verify reads cited paths from, as a canonical path, so a
+/// path read under it can be compared with it.
+fn repository_root(options: &Options) -> Result<PathBuf, String> {
+    if let Some(root) = options.value("--root") {
+        let real = std::fs::canonicalize(root)
+            .map_err(|error| format!("cannot read --root {root}: {error}"))?;
+        if !real.is_dir() {
+            return Err(format!(
+                "--root {root} is not a folder; give the folder of the repository"
+            ));
+        }
+        return Ok(real);
+    }
+    let start = match &options.input.path {
+        Some(path) => path
+            .parent()
+            .map_or_else(|| PathBuf::from("."), Path::to_path_buf),
+        None => PathBuf::from("."),
+    };
+    // `Path::parent` of a bare file name is the empty path.
+    let start = if start.as_os_str().is_empty() {
+        PathBuf::from(".")
+    } else {
+        start
+    };
+    let start = std::fs::canonicalize(&start)
+        .map_err(|error| format!("cannot read {}: {error}", start.display()))?;
+    // A worktree has a `.git` file, and a clone has a `.git` folder.
+    let found = start.ancestors().find(|dir| dir.join(".git").exists());
+    Ok(found.unwrap_or(&start).to_path_buf())
+}
+
+/// The most bytes that verify reads from one cited file. A source file is far
+/// smaller, and a larger one is likely data that no fact cites by line.
+const CITED_LIMIT: u64 = 8 * 1024 * 1024;
+
+/// The file at `path` under `root`. A symbolic link that leads out of the
+/// root is outside it, so verify reads nothing there, whether or not its
+/// target exists. Only a regular file is read, so a FIFO or a device cannot
+/// hold the command.
+fn read_cited(root: &Path, path: &str) -> Found {
+    let full = root.join(path);
+    let real = match full.canonicalize() {
+        Ok(real) => real,
+        Err(error) => {
+            let mut hops = 0;
+            return match settle(&full, &mut hops) {
+                Some(end) if !end.starts_with(root) => Found::Outside,
+                Some(_) => Found::Missing(why(error.kind()).to_owned()),
+                None => Found::Missing(why(std::io::ErrorKind::Other).to_owned()),
+            };
+        }
+    };
+    if !real.starts_with(root) {
+        return Found::Outside;
+    }
+    // Opening a FIFO waits for a writer, so the type is checked before the
+    // open. It is checked again on the open file, which is what is read.
+    match std::fs::metadata(&real) {
+        Ok(meta) if !meta.is_file() => return not_a_file(),
+        Ok(_) => {}
+        Err(error) => return Found::Missing(why(error.kind()).to_owned()),
+    }
+    let file = match std::fs::File::open(&real) {
+        Ok(file) => file,
+        Err(error) => return Found::Missing(why(error.kind()).to_owned()),
+    };
+    match file.metadata() {
+        Ok(meta) if !meta.is_file() => return not_a_file(),
+        Ok(meta) if meta.len() > CITED_LIMIT => return too_large(),
+        Ok(_) => {}
+        Err(error) => return Found::Missing(why(error.kind()).to_owned()),
+    }
+    let mut bytes = Vec::new();
+    match file.take(CITED_LIMIT + 1).read_to_end(&mut bytes) {
+        // The file can grow between the two looks.
+        Ok(_) if bytes.len() as u64 > CITED_LIMIT => too_large(),
+        Ok(_) => Found::Text(String::from_utf8_lossy(&bytes).into_owned()),
+        Err(error) => Found::Missing(why(error.kind()).to_owned()),
+    }
+}
+
+fn not_a_file() -> Found {
+    Found::Missing("it is not a file".to_owned())
+}
+
+fn too_large() -> Found {
+    Found::Missing("it is larger than 8 MiB, the most that verify reads".to_owned())
+}
+
+/// The reason for an error, in the same words on every machine. The text of
+/// an operating system error differs between systems.
+fn why(kind: std::io::ErrorKind) -> &'static str {
+    match kind {
+        std::io::ErrorKind::NotFound => "no file is there",
+        std::io::ErrorKind::PermissionDenied => "permission is denied",
+        _ => "the file cannot be read",
+    }
+}
+
+/// The most symbolic links that `settle` follows, as Linux allows.
+const HOPS: usize = 40;
+
+/// Where `path` leads, with every symbolic link on the way followed, even a
+/// link whose target is gone. Each part is read against the real folder
+/// before it, so a `..` in a link target leaves the folder where the link
+/// leads, as the disk reads it. The parts after the first missing one are
+/// taken as written. `None` when the links go round more than [`HOPS`] times.
+fn settle(path: &Path, hops: &mut usize) -> Option<PathBuf> {
+    let mut at = PathBuf::new();
+    for part in path.components() {
+        match part {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                at.pop();
+            }
+            std::path::Component::Normal(name) => {
+                let next = at.join(name);
+                match std::fs::read_link(&next) {
+                    Ok(target) => {
+                        *hops += 1;
+                        if *hops > HOPS {
+                            return None;
+                        }
+                        // An absolute target replaces `at` in the join.
+                        at = settle(&at.join(target), hops)?;
+                    }
+                    Err(_) => at = next,
+                }
+            }
+            root => at.push(root),
+        }
+    }
+    Some(at)
 }
 
 fn fix(options: &Options) -> ExitCode {
@@ -1089,5 +1270,19 @@ fn theme_command(args: &[String]) -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::why;
+    use std::io::ErrorKind;
+
+    #[test]
+    fn an_io_error_reads_the_same_on_every_machine() {
+        assert_eq!(why(ErrorKind::NotFound), "no file is there");
+        assert_eq!(why(ErrorKind::PermissionDenied), "permission is denied");
+        assert_eq!(why(ErrorKind::InvalidData), "the file cannot be read");
+        assert_eq!(why(ErrorKind::Other), "the file cannot be read");
     }
 }

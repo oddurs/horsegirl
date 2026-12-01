@@ -227,6 +227,10 @@ pub struct Shape {
     /// step, on an activation (the step of its call) and on a lanes box (the
     /// step that reaches it). `None` on every shape of a flow.
     pub step: Option<StepOf>,
+    /// The link is a guess: every statement of it ends in `?`. A backend
+    /// draws it dashed, so it reads apart from a link that the file states
+    /// as true. `false` on every other role.
+    pub guess: bool,
 }
 
 /// The whole picture.
@@ -438,6 +442,7 @@ fn thing(model: &Model, id: usize, role: Role, rect: Rect, step: Option<StepOf>)
         text: String::new(),
         facts: model.things[id].facts.clone(),
         step,
+        guess: false,
     }
 }
 
@@ -450,6 +455,7 @@ fn link(model: &Model, index: usize, points: &[Point], step: Option<StepOf>) -> 
         text: String::new(),
         facts: Vec::new(),
         step,
+        guess: model.links[index].guess,
     }
 }
 
@@ -464,6 +470,7 @@ fn label(model: &Model, id: usize, rect: Rect) -> Shape {
         text: thing.name.clone(),
         facts: thing.facts.clone(),
         step: None,
+        guess: false,
     }
 }
 
@@ -590,6 +597,7 @@ fn lane(band: &Band) -> Shape {
             value: band.owner.clone(),
         }],
         step: None,
+        guess: false,
     }
 }
 
@@ -609,6 +617,7 @@ fn link_label(
         text: text.to_owned(),
         facts: Vec::new(),
         step,
+        guess: false,
     }
 }
 
@@ -752,6 +761,10 @@ fn shape_json(shape: &Shape) -> String {
     if let Some(step) = shape.step {
         fields.push(format!("\"step\": {}", step.number));
         fields.push(format!("\"reply\": {}", step.reply));
+    }
+    // Only a guess has the field, so a picture with none keeps its bytes.
+    if shape.guess {
+        fields.push("\"guess\": true".to_owned());
     }
     format!("    {{\n      {}\n    }}", fields.join(",\n      "))
 }

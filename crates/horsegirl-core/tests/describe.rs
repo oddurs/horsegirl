@@ -24,6 +24,7 @@ fn shape(role: Role, of: &[&str], rect: (f64, f64, f64, f64), points: &[(f64, f6
         text: String::new(),
         facts: Vec::new(),
         step: None,
+        guess: false,
     }
 }
 

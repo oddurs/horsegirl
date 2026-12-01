@@ -5,13 +5,31 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Changed
+### Added
 
-- The `rosette` theme has the colours of the new website palette: the accent
-  is `#C92C6D` in light and `#EA6FA3` in dark, on a cool grey. Each of the
-  twelve values is the one that `.hg-brand` in
-  `site/system/tokens/semantic.css` gives, and a test holds the two together.
-  A picture drawn with `--theme rosette` gets new colours and the same shapes.
+- `horsegirl verify FILE` reads the file that each citation `@ path:line` of
+  a link or a rule names, and reports each citation that no longer holds.
+  `E0700`: the file is gone or moved, and the message names the old path.
+  `E0701`: the path leads outside the repository root (an absolute path, a
+  `..` part or a symbolic link out of it), and verify reads nothing there.
+  `E0702`: the line is past the end of the file, or is line 0. `E0703`: the
+  line names neither end of the link or rule, with case and every character
+  that is not a letter or a digit left out. `E0702` and `E0703` carry a
+  suggested fix that cites the nearest line that names both ends, when one
+  does. A fanned line gives one `E0700`, `E0701` or `E0702` for its
+  citation. Only a regular file of at most 8 MiB is read. The root is
+  `--root DIR`, a folder, or else the nearest folder above FILE that holds
+  `.git`. Each error of `check` comes first, and the command exits 1
+  when it reports an error. The MCP server has no `verify` tool yet. In the
+  library, `verify::verify`, `verify::Found`, `model::Evidence`, and
+  `Link::evidence` and `Rule::evidence` are new.
+- A guess draws dashed in every lens: an SVG link that is a guess has the
+  classes `link guess` and `stroke-dasharray:3 3`, and its scene JSON shape
+  has `"guess": true`. A link with a citation, or with no mark, draws solid.
+  A picture with no guess keeps its bytes. The text backend draws a guess as
+  it draws any link. In the library, `scene::Shape::guess` is new.
+
+### Changed
 
 ### Fixed
 

@@ -534,6 +534,9 @@ pub fn fold(model: &Model, folded: &[ThingId]) -> Model {
                     }
                 }
                 same.guess &= link.guess;
+                for evidence in &link.evidence {
+                    crate::model::cite(&mut same.evidence, Some(evidence));
+                }
             }
             None => links.push(Link {
                 from,

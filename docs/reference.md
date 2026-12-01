@@ -81,7 +81,8 @@ show flow
 
 A `?` is a guess only as the final whole word of a statement. A link that ends
 in `?` in every statement that states it is a guess, and `check` gives the note
-`N0200` so that you confirm it against the system.
+`N0200` so that you confirm it against the system. Every lens draws a guess
+dashed, with the classes `link guess` in SVG, and every other link solid.
 
 Write a space before the `?`. `A -> Cache?` is a firm link to a thing named
 `Cache?`, and `check` gives the warning `W0111` with a suggested fix that adds
@@ -175,7 +176,11 @@ A line that holds `,` `:` `{` or `->` and starts with `show` or `story` is not a
 
 End a line with `@`, a path and a line number to cite evidence. A citation is
 a space, `@`, a path with no space inside, a colon and a line number, as in
-` @ src/repo.ts:17`.
+` @ src/repo.ts:17`. Write the path from the root of the repository. The cited
+line names one end of the link or rule, or both. `verify` reports a citation
+that no longer holds. A link with a citation and no final `?` draws solid. A
+final `?` still makes the link a guess, which draws dashed: a citation says
+where to look, and a guess says that nobody has looked.
 
 ```horsegirl
 Orders -> Postgres: save  @ src/repo.ts:17
@@ -634,6 +639,33 @@ seams: not drawn by this version. Where links cross from one owner to another.
 `--json` prints one JSON object on one line for each lens. `state` is `drawn`,
 `missing` or `not-drawn`, and `missing` lists the facts to add.
 
+### verify
+
+`horsegirl verify [--root DIR] [--json] [FILE]` reads the file that each
+citation of a link or a rule names, and reports each citation that no longer
+holds. It reads a path from the repository root, and never a path outside it:
+an absolute path, a `..` part and a symbolic link that leads out give `E0701`,
+and nothing is read. The root is `--root DIR`, or else the nearest folder above
+the file that holds `.git`, or else the folder of the file. A file that is gone
+gives `E0700` with its old path, and so does a path that is no regular file or
+is larger than 8 MiB. A line past the end of the file, or line 0, gives
+`E0702`.
+A line that names neither end of its link gives `E0703`. A line names a thing
+when it holds the name with case and every character that is not a letter or
+a digit left out, so `webApp` and `web_app` name `Web app`. Each error of `check` comes first. The command
+exits 1 when it reports an error.
+
+```text
+$ horsegirl verify shop.horse
+error[E0700]: `@ src/repo.ts:17` cites `src/repo.ts`, and verify cannot read it: no file is there. Find the file that now holds the fact, and write its path and line after the `@`, or remove the citation.
+ --> shop.horse:1:27
+  |
+1 | Orders -> Postgres: save  @ src/repo.ts:17
+  |                           ^^^^^^^^^^^^^^^^
+
+shop.horse: 1 error, 0 warnings, 0 notes
+```
+
 ### theme
 
 `horsegirl theme check THEME` measures a theme in light and in dark mode. Text
@@ -689,6 +721,10 @@ from it.
 | `E0500` | Remove the link, or remove the rule if it no longer holds. |
 | `E0600` | Give `convert` a Mermaid `flowchart`, `graph` or `sequenceDiagram`. Write any other diagram in horsegirl by hand. |
 | `E0601` | Change the `show` line to `show flow` or `show sequence of <story>`, or remove it. |
+| `E0700` | Find where the code went, and write its path and line after the `@`. Or remove the citation. |
+| `E0701` | Write the path of a file inside the repository, from its root. |
+| `E0702` | Write the number of the line that holds the fact. The suggested fix cites the nearest line that names both ends. |
+| `E0703` | Read the file. Cite the line that holds the fact, or remove the fact if it no longer holds. The suggested fix cites the nearest line that names both ends. |
 | `N0101` | Write the canonical form. The fix does it. |
 | `N0200` | Confirm the guess against the system, then remove the final `?`. |
 | `N0300` | Nothing, or draw less: move a folded group and its links into a file of its own, or write `at depth`. |

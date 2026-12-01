@@ -163,6 +163,7 @@ Model {
             ],
             span: 0..34,
             guess: false,
+            evidence: [],
         },
         Link {
             from: 1,
@@ -170,6 +171,7 @@ Model {
             labels: [],
             span: 0..34,
             guess: false,
+            evidence: [],
         },
         Link {
             from: 2,
@@ -177,6 +179,7 @@ Model {
             labels: [],
             span: 35..58,
             guess: false,
+            evidence: [],
         },
         Link {
             from: 2,
@@ -186,6 +189,7 @@ Model {
             ],
             span: 369..398,
             guess: false,
+            evidence: [],
         },
         Link {
             from: 6,
@@ -195,6 +199,7 @@ Model {
             ],
             span: 401..427,
             guess: false,
+            evidence: [],
         },
         Link {
             from: 6,
@@ -204,6 +209,7 @@ Model {
             ],
             span: 430..454,
             guess: false,
+            evidence: [],
         },
         Link {
             from: 3,
@@ -213,6 +219,7 @@ Model {
             ],
             span: 457..481,
             guess: false,
+            evidence: [],
         },
         Link {
             from: 7,
@@ -222,6 +229,7 @@ Model {
             ],
             span: 484..509,
             guess: false,
+            evidence: [],
         },
         Link {
             from: 8,
@@ -231,6 +239,7 @@ Model {
             ],
             span: 512..542,
             guess: false,
+            evidence: [],
         },
     ],
     rules: [
@@ -242,6 +251,7 @@ Model {
             ),
             span: 59..106,
             guess: false,
+            evidence: [],
         },
         Rule {
             from: 1,
@@ -251,6 +261,7 @@ Model {
             ),
             span: 59..106,
             guess: false,
+            evidence: [],
         },
     ],
     shows: [

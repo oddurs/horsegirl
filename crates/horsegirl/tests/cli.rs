@@ -61,6 +61,7 @@ fn every_help_fits_on_one_screen() {
         &["describe"],
         &["query"],
         &["suggest"],
+        &["verify"],
         &["theme"],
         &["mcp"],
     ] {
@@ -1499,5 +1500,296 @@ fn draw_names_a_text_option_without_to_text_and_a_bad_value() {
         assert_eq!(out.status.code(), Some(2), "{args:?}");
         let stderr = text(&out.stderr);
         assert!(stderr.contains(want), "{args:?}: {stderr}");
+    }
+}
+
+mod verify {
+    use super::{horsegirl, scratch, text};
+    use std::path::Path;
+
+    const SHOP: &str = "Orders -> Postgres: save  @ src/repo.rs:2\n";
+
+    /// A repository in its own folder: a `.git` folder, `src/repo.rs` and the
+    /// file `docs/shop.horse` that holds `horse`.
+    fn repository(test: &str, horse: &str) -> std::path::PathBuf {
+        let root = scratch(test);
+        for dir in [".git", "src", "docs"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        std::fs::write(
+            root.join("src/repo.rs"),
+            "fn save() {\n  postgres.insert(order)\n}\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("docs/shop.horse"), horse).unwrap();
+        root
+    }
+
+    fn verify(root: &Path, args: &[&str]) -> std::process::Output {
+        horsegirl()
+            .arg("verify")
+            .args(args)
+            .arg(root.join("docs/shop.horse"))
+            .output()
+            .unwrap()
+    }
+
+    #[test]
+    fn a_citation_that_holds_exits_0() {
+        let root = repository("verify-holds", SHOP);
+        let out = verify(&root, &[]);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stdout));
+        assert!(text(&out.stdout).ends_with(": 0 errors, 0 warnings, 0 notes\n"));
+    }
+
+    #[test]
+    fn a_moved_file_exits_1_and_names_the_old_path() {
+        let root = repository("verify-moved", SHOP);
+        std::fs::create_dir_all(root.join("src/store")).unwrap();
+        std::fs::rename(root.join("src/repo.rs"), root.join("src/store/repo.rs")).unwrap();
+        let out = verify(&root, &["--json"]);
+        assert_eq!(out.status.code(), Some(1));
+        let stdout = text(&out.stdout);
+        assert_eq!(stdout.lines().count(), 1, "{stdout}");
+        assert!(stdout.starts_with("{\"code\":\"E0700\""), "{stdout}");
+        assert!(stdout.contains("cites `src/repo.rs`"), "{stdout}");
+    }
+
+    #[test]
+    fn root_names_the_folder_that_paths_are_read_from() {
+        let root = repository("verify-root", "Orders -> Postgres  @ repo.rs:2\n");
+        let src = root.join("src");
+        let out = verify(&root, &["--root", src.to_str().unwrap()]);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stdout));
+        let out = verify(&root, &[]);
+        assert_eq!(out.status.code(), Some(1));
+        assert!(text(&out.stdout).contains("error[E0700]"));
+    }
+
+    #[test]
+    fn a_path_outside_the_root_is_not_read() {
+        let root = repository(
+            "verify-outside",
+            "A -> B  @ ../outside.txt:1\nA -> C  @ /etc/hostname:1\n",
+        );
+        let out = verify(&root, &["--json"]);
+        assert_eq!(out.status.code(), Some(1));
+        let stdout = text(&out.stdout);
+        let codes: Vec<&str> = stdout.lines().map(|line| &line[9..14]).collect();
+        assert_eq!(codes, ["E0701", "E0701"], "{stdout}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symbolic_link_out_of_the_root_is_not_read() {
+        let root = repository("verify-symlink", "A -> secret  @ src/link.rs:1\n");
+        let outside = root.with_file_name("verify-symlink-outside.txt");
+        std::fs::write(&outside, "A secret\n").unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("src/link.rs")).unwrap();
+        let out = verify(&root, &["--json"]);
+        assert_eq!(out.status.code(), Some(1));
+        let stdout = text(&out.stdout);
+        assert!(stdout.starts_with("{\"code\":\"E0701\""), "{stdout}");
+    }
+
+    #[test]
+    fn an_error_of_check_comes_first_and_exits_1() {
+        let root = repository(
+            "verify-check",
+            "Orders -> Postgres -> Bank @ src/repo.rs:2\n",
+        );
+        let out = verify(&root, &["--json"]);
+        assert_eq!(out.status.code(), Some(1));
+        assert!(text(&out.stdout).starts_with("{\"code\":\"E0010\""));
+    }
+
+    /// Runs verify in the folder `dir` with `args`, and `input` on standard
+    /// input, and stops it after ten seconds: a run that hangs fails.
+    fn verify_in(dir: &Path, args: &[&str], input: &str) -> std::process::Output {
+        use std::io::Write as _;
+        let mut child = horsegirl()
+            .arg("verify")
+            .args(args)
+            .current_dir(dir)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        let start = std::time::Instant::now();
+        while child.try_wait().unwrap().is_none() {
+            if start.elapsed() > std::time::Duration::from_secs(10) {
+                child.kill().unwrap();
+                panic!("verify did not end in ten seconds");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        child.wait_with_output().unwrap()
+    }
+
+    #[test]
+    fn the_root_is_found_from_a_relative_file_and_from_standard_input() {
+        let root = repository("verify-relative", SHOP);
+        let docs = root.join("docs");
+        for (dir, args) in [
+            (&docs, &["shop.horse"][..]),
+            (&root, &["docs/shop.horse"][..]),
+        ] {
+            let out = verify_in(dir, args, "");
+            assert_eq!(
+                out.status.code(),
+                Some(0),
+                "{args:?}: {}",
+                text(&out.stdout)
+            );
+        }
+        let out = verify_in(&docs, &[], SHOP);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stdout));
+        assert_eq!(
+            text(&out.stdout),
+            "<stdin>: 0 errors, 0 warnings, 0 notes\n"
+        );
+        let out = verify_in(&docs, &[], "Orders -> Postgres  @ src/gone.rs:1\n");
+        assert_eq!(out.status.code(), Some(1));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_fifo_is_not_read_and_does_not_hang() {
+        let root = repository("verify-fifo", "A -> B  @ src/pipe:1\n");
+        let made = std::process::Command::new("mkfifo")
+            .arg(root.join("src/pipe"))
+            .status()
+            .unwrap();
+        assert!(made.success());
+        let out = verify_in(&root, &["--json", "docs/shop.horse"], "");
+        assert_eq!(out.status.code(), Some(1));
+        let stdout = text(&out.stdout);
+        assert!(stdout.starts_with("{\"code\":\"E0700\""), "{stdout}");
+        assert!(stdout.contains("it is not a file"), "{stdout}");
+    }
+
+    #[test]
+    fn a_file_over_8_mib_is_not_read() {
+        let root = repository("verify-large", "A -> B  @ src/big.txt:1\n");
+        // A sparse file: its size counts, and it takes no room on the disk.
+        let big = std::fs::File::create(root.join("src/big.txt")).unwrap();
+        big.set_len(8 * 1024 * 1024 + 1).unwrap();
+        let out = verify(&root, &["--json"]);
+        assert_eq!(out.status.code(), Some(1));
+        let stdout = text(&out.stdout);
+        assert!(stdout.contains("larger than 8 MiB"), "{stdout}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_dangling_link_out_of_the_root_is_outside_and_not_gone() {
+        let root = repository(
+            "verify-dangling",
+            "A -> B  @ src/link.rs:1\nA -> C  @ lib/gone.rs:1\n",
+        );
+        let target = root.with_file_name("verify-dangling-nothing.txt");
+        let _ = std::fs::remove_file(&target);
+        std::os::unix::fs::symlink(&target, root.join("src/link.rs")).unwrap();
+        // A folder link out of the root, with no file under it.
+        std::os::unix::fs::symlink(root.parent().unwrap(), root.join("lib")).unwrap();
+        let out = verify(&root, &["--json"]);
+        let stdout = text(&out.stdout);
+        let codes: Vec<&str> = stdout.lines().map(|line| &line[9..14]).collect();
+        assert_eq!(codes, ["E0701", "E0701"], "{stdout}");
+    }
+
+    /// The codes that verify gives for each line of `horse`, in a repository
+    /// that holds `links`: each a path from the root and its target.
+    #[cfg(unix)]
+    fn codes_with_links(test: &str, horse: &str, links: &[(&str, &str)]) -> Vec<String> {
+        let root = repository(test, horse);
+        for (link, target) in links {
+            let at = root.join(link);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::os::unix::fs::symlink(target, at).unwrap();
+        }
+        let out = verify(&root, &["--json"]);
+        let stdout = text(&out.stdout);
+        stdout.lines().map(|line| line[9..14].to_owned()).collect()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_chain_of_links_that_ends_out_of_the_root_is_outside() {
+        let codes = codes_with_links(
+            "verify-chain",
+            "A -> B  @ l_chain:1\n",
+            &[("l_chain", "l_dang"), ("l_dang", "/nowhere-horsegirl/nope")],
+        );
+        assert_eq!(codes, ["E0701"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_dotdot_in_a_link_target_is_read_from_the_real_folder() {
+        // `d/e/up` is the root, so `d/e/up/l2` leads to the folder above it.
+        let codes = codes_with_links(
+            "verify-up",
+            "A -> B  @ d/e/up/l2:1\n",
+            &[("d/e/up", "../.."), ("l2", "../gone")],
+        );
+        assert_eq!(codes, ["E0701"]);
+        // `a/l` is `x/y/z/l`, and `../../gone` from there is `x/gone`: inside.
+        let codes = codes_with_links(
+            "verify-down",
+            "A -> B  @ a/l:1\n",
+            &[("a", "x/y/z"), ("x/y/z/l", "../../gone")],
+        );
+        assert_eq!(codes, ["E0700"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_through_another_name_of_the_root_to_a_gone_file_is_gone() {
+        // `alias` is a second name of the scratch folder that holds the
+        // root, as `/tmp` is of `/private/tmp` on macOS.
+        let root = repository("verify-alias", "A -> B  @ src/l:1\n");
+        let alias = root.with_file_name("verify-alias-name");
+        let _ = std::fs::remove_file(&alias);
+        std::os::unix::fs::symlink(&root, &alias).unwrap();
+        std::os::unix::fs::symlink(alias.join("src/gone.rs"), root.join("src/l")).unwrap();
+        let out = verify(&root, &["--json"]);
+        let stdout = text(&out.stdout);
+        assert!(stdout.starts_with("{\"code\":\"E0700\""), "{stdout}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_that_go_round_are_not_read() {
+        let codes = codes_with_links(
+            "verify-loop",
+            "A -> B  @ one:1\n",
+            &[("one", "two"), ("two", "one")],
+        );
+        assert_eq!(codes, ["E0700"]);
+    }
+
+    #[test]
+    fn a_root_that_is_a_file_exits_2() {
+        let root = repository("verify-root-file", SHOP);
+        let file = root.join("src/repo.rs");
+        let out = verify(&root, &["--root", file.to_str().unwrap()]);
+        assert_eq!(out.status.code(), Some(2));
+        assert!(text(&out.stderr).contains("is not a folder"));
+    }
+
+    #[test]
+    fn a_root_that_cannot_be_read_exits_2() {
+        let root = repository("verify-no-root", SHOP);
+        let out = verify(&root, &["--root", root.join("nowhere").to_str().unwrap()]);
+        assert_eq!(out.status.code(), Some(2));
+        assert!(text(&out.stderr).contains("cannot read --root"));
     }
 }
