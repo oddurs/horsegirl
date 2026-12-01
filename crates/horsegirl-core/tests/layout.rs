@@ -14,11 +14,11 @@
 
 use std::fmt::Write as _;
 
-use horsegirl_core::layout::{End, Graph, Group, Layout, Node, Options, Pin, Spacing};
+use horsegirl_core::layout::{End, Graph, Group, Layout, Node, Options, Pin, Seed, Spacing, moved};
 use horsegirl_core::lens;
 use horsegirl_core::model::{Link, Model, Thing, lower};
 use horsegirl_core::overlap::{self, Kind, overlaps};
-use horsegirl_core::scene::{Point, Rect, Role, Scene, build};
+use horsegirl_core::scene::{Point, Rect, Role, Scene, Unit, build};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::text::{Style, measure};
 
@@ -28,7 +28,7 @@ const STYLE: Style = Style { size: 14.0 };
 const PX: Spacing = Spacing::PIXELS;
 
 /// The layout of the SVG picture.
-fn layout(graph: &Graph, seed: Option<&Layout>) -> Layout {
+fn layout(graph: &Graph, seed: Option<&Seed>) -> Layout {
     horsegirl_core::layout::layout(graph, &Options::PIXELS, seed)
 }
 
@@ -1712,14 +1712,230 @@ fn the_same_input_gives_the_same_positions_on_every_run() {
     );
 }
 
-// The layout does not read the seed yet. The rule is in place from the first
-// version, so the work that reads the seed starts with a test that holds it.
+/// Lays out the flow of `source` in px and in cells, seeds each picture
+/// with its own seed, and describes each unit where the second picture is
+/// not equal to the first.
+fn moves_when_seeded(source: &str) -> Vec<String> {
+    let model = lower(&parse(source).tree);
+    let units = [
+        ("px", Unit::Px(STYLE), Options::PIXELS),
+        ("cells", Unit::Cell, Options::CELLS),
+    ];
+    let mut found = Vec::new();
+    for (name, unit, options) in units {
+        let graph = lens::bind_in(&model, &lens::FLOW, unit).graph;
+        let picture = horsegirl_core::layout::layout(&graph, &options, None);
+        let seeded = horsegirl_core::layout::layout(&graph, &options, Some(&picture.seed));
+        if seeded != picture {
+            let pairs: Vec<(usize, usize)> = (0..graph.nodes.len()).map(|i| (i, i)).collect();
+            let moved = moved(&picture, &seeded, &pairs, options.direction);
+            found.push(format!("{name}: {moved} moved"));
+        }
+    }
+    found
+}
+
+// SPIKE-75: a seed of the centres of the boxes alone moved 33 of 189 things,
+// and a seed read after the picture is rounded to cells moved 219. The seed
+// carries ranks, bends, ports, group edges and label rooms, all before the
+// rounding, and the place phase starts at the seed.
+#[cfg(not(target_family = "wasm"))]
 #[test]
 fn a_layout_seeded_with_its_own_picture_moves_nothing() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+    let mut files = Vec::new();
+    for directory in ["corpus/horse", "spikes/layered-layout/corpus", "examples"] {
+        let entries = std::fs::read_dir(format!("{root}/{directory}")).unwrap();
+        let paths = entries.map(|entry| entry.unwrap().path());
+        files.extend(paths.filter(|path| path.extension().is_some_and(|e| e == "horse")));
+    }
+    files.sort();
+    assert_eq!(files.len(), 250);
+    let mut moving = Vec::new();
+    for path in files {
+        let source = std::fs::read_to_string(&path).unwrap();
+        for found in moves_when_seeded(&source) {
+            moving.push(format!("{}: {found}", path.display()));
+        }
+    }
+    assert!(moving.is_empty(), "{moving:#?}");
+}
+
+// The eleven diagrams that this file holds, on every target, WebAssembly
+// included.
+#[test]
+fn the_diagrams_of_this_file_seeded_with_themselves_move_nothing() {
+    for (name, source) in DIAGRAMS {
+        assert_eq!(moves_when_seeded(source), Vec::<String>::new(), "{name}");
+    }
+}
+
+#[test]
+fn the_lanes_of_checkout_seeded_with_themselves_move_nothing() {
+    let (graph, _) = checkout_lanes();
+    let picture = layout(&graph, None);
+    assert_eq!(layout(&graph, Some(&picture.seed)), picture);
+}
+
+// A pin wins over the ranks of a seed, and the lanes keep the order of the
+// graph when the seed has them the other way up.
+#[test]
+fn a_lanes_seed_keeps_the_pinned_ranks_and_the_order_of_the_lanes() {
+    let (graph, _) = checkout_lanes();
+    let picture = layout(&graph, None);
+    let mut seed = picture.seed.clone();
+    for node in seed.nodes.iter_mut().flatten() {
+        node.0 = 0;
+    }
+    for edges in seed.groups.iter_mut().flatten() {
+        *edges = (-edges.1, -edges.0);
+    }
+    let seeded = layout(&graph, Some(&seed));
+    assert_eq!(seeded.ranks, graph.pin.as_ref().unwrap().ranks);
+    let tops: Vec<f64> = seeded.groups.iter().map(|g| g.unwrap().y).collect();
+    assert!(tops.is_sorted(), "{tops:?}");
+}
+
+// `A -> C` and `B -> D`: the fresh picture puts `A` above `B` and leaves
+// `E` in rank 0. A seed with `B` above `A` and `E` in rank 2 keeps both, at
+// the cost of a crossing.
+#[test]
+fn a_seed_keeps_ranks_and_an_order_that_the_fresh_layout_would_not_choose() {
+    let node = Node {
+        width: 40.0,
+        height: 36.0,
+        group: None,
+    };
+    let graph = Graph {
+        nodes: vec![node; 5],
+        links: between_nodes(vec![(0, 2), (1, 3)]),
+        ..Graph::default()
+    };
+    let picture = layout(&graph, None);
+    assert!(picture.nodes[0].y < picture.nodes[1].y);
+    assert_eq!(picture.ranks[4], 0);
+    let mut seed = picture.seed.clone();
+    let (a, b) = (seed.nodes[0].unwrap(), seed.nodes[1].unwrap());
+    (seed.nodes[0], seed.nodes[1]) = (Some((a.0, b.1)), Some((b.0, a.1)));
+    seed.nodes[4] = Some((2, a.1));
+    let seeded = layout(&graph, Some(&seed));
+    assert!(seeded.nodes[1].y < seeded.nodes[0].y, "{seeded:?}");
+    assert_eq!(seeded.ranks[4], 2);
+}
+
+/// The layout of `graph` seeded with `seed`, in px and in cells.
+fn both_units(graph: &Graph, seed: &Seed) -> [Layout; 2] {
+    [Options::PIXELS, Options::CELLS]
+        .map(|options| horsegirl_core::layout::layout(graph, &options, Some(seed)))
+}
+
+// Each kind of entry, with a number that is not finite or a rank past the
+// graph, gives the picture of the seed without that entry.
+#[test]
+fn a_seed_entry_that_is_not_finite_or_past_the_graph_counts_as_absent() {
     for (name, source) in DIAGRAMS {
         let flow = flow(source);
         let picture = layout(&flow.graph, None);
-        assert_eq!(layout(&flow.graph, Some(&picture)), picture, "{name}");
+        let own = &picture.seed;
+        let count = flow.graph.nodes.len();
+        let link = own
+            .bends
+            .iter()
+            .position(|b| b.as_ref().is_some_and(|b| !b.is_empty()));
+        let port = own
+            .ports
+            .iter()
+            .position(|p| p[0].is_some() || p[1].is_some());
+        let group = own.groups.iter().position(Option::is_some);
+        let mut cases: Vec<(Seed, Seed)> = Vec::new();
+        let (rank, at) = own.nodes[0].unwrap();
+        for bad in [
+            Some((rank, f64::NAN)),
+            Some((count, at)),
+            Some((rank, f64::INFINITY)),
+        ] {
+            let (mut absent, mut broken) = (own.clone(), own.clone());
+            absent.nodes[0] = None;
+            broken.nodes[0] = bad;
+            cases.push((absent, broken));
+        }
+        if let Some(link) = link {
+            let (mut absent, mut broken) = (own.clone(), own.clone());
+            absent.bends[link].as_mut().unwrap().remove(0);
+            broken.bends[link].as_mut().unwrap()[0].1 = f64::NAN;
+            cases.push((absent, broken.clone()));
+            let (mut absent, mut broken) = (own.clone(), own.clone());
+            absent.bends[link].as_mut().unwrap().remove(0);
+            broken.bends[link].as_mut().unwrap()[0].0 = count;
+            cases.push((absent, broken));
+        }
+        if let Some(link) = port {
+            let end = usize::from(own.ports[link][0].is_none());
+            let (mut absent, mut broken) = (own.clone(), own.clone());
+            absent.ports[link][end] = None;
+            broken.ports[link][end] = Some(f64::NAN);
+            cases.push((absent, broken));
+        }
+        if let Some(group) = group {
+            let (mut absent, mut broken) = (own.clone(), own.clone());
+            absent.groups[group] = None;
+            broken.groups[group].as_mut().unwrap().1 = f64::NEG_INFINITY;
+            cases.push((absent, broken));
+        }
+        let mut absent = own.clone();
+        absent.rooms.clear();
+        let mut broken = own.clone();
+        broken.rooms = vec![f64::NAN; flow.graph.links.len()];
+        cases.push((absent, broken));
+        for (n, (absent, broken)) in cases.iter().enumerate() {
+            let graph = &flow.graph;
+            assert_eq!(
+                both_units(graph, broken),
+                both_units(graph, absent),
+                "{name}, case {n}"
+            );
+        }
+    }
+}
+
+// Seeds that hold no earlier picture of the graph: every number not
+// finite, every rank past the graph, ranks against the links, and an empty
+// seed. Each one gives a picture, and every box stays in its group.
+#[test]
+fn a_seed_from_elsewhere_does_not_panic() {
+    for (name, source) in DIAGRAMS {
+        let flow = flow(source);
+        let own = layout(&flow.graph, None).seed;
+        let count = flow.graph.nodes.len();
+        let mut seeds = vec![Seed::default()];
+        let mut nan = own.clone();
+        for node in nan.nodes.iter_mut().flatten() {
+            node.1 = f64::NAN;
+        }
+        seeds.push(nan);
+        let mut past = own.clone();
+        for node in past.nodes.iter_mut().flatten() {
+            node.0 += count;
+        }
+        seeds.push(past);
+        let mut against = own.clone();
+        for node in against.nodes.iter_mut().flatten() {
+            node.0 = count - 1 - node.0;
+        }
+        seeds.push(against);
+        let mut later = own.clone();
+        for node in later.nodes.iter_mut().flatten() {
+            node.0 += 1;
+        }
+        seeds.push(later);
+        for (n, seed) in seeds.iter().enumerate() {
+            for picture in both_units(&flow.graph, seed) {
+                for (node, rect) in flow.graph.nodes.iter().zip(&picture.nodes) {
+                    let group = node.group.map(|g| picture.groups[g].unwrap());
+                    assert!(group.is_none_or(|g| holds(&g, rect)), "{name}, seed {n}");
+                }
+            }
+        }
     }
 }
 
@@ -1736,7 +1952,17 @@ fn a_loop_turns_the_link_that_closes_it() {
 
 #[test]
 fn an_empty_graph_gives_an_empty_picture() {
-    assert_eq!(layout(&Graph::default(), None), Layout::default());
+    let seed = Seed {
+        complete: true,
+        ..Seed::default()
+    };
+    assert_eq!(
+        layout(&Graph::default(), None),
+        Layout {
+            seed,
+            ..Layout::default()
+        }
+    );
 }
 
 #[test]

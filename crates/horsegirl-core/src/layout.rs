@@ -42,6 +42,7 @@ mod place;
 pub mod radial;
 mod rank;
 mod route;
+mod seed;
 pub mod sequence;
 mod through;
 
@@ -50,6 +51,8 @@ use std::collections::BTreeMap;
 use crate::scene::{HEAD_LENGTH, LABEL_CUT, Point, Rect};
 use crate::text::Size;
 use route::{Bands, Routes};
+use seed::Earlier;
+pub use seed::{Seed, moved};
 
 /// The way the ranks run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -252,6 +255,9 @@ pub struct Layout {
     /// between the same two ranks crosses it where its path has such a
     /// place, but a line that it shares with another link can run under it.
     pub labels: Vec<Option<Point>>,
+    /// The seed of this picture: given back to [`layout`] with the same
+    /// graph and options, it gives this picture again.
+    pub seed: Seed,
 }
 
 /// One entry of a rank.
@@ -344,8 +350,17 @@ impl Net {
 
 /// Places every node and every group of `graph`.
 ///
-/// The seed is an earlier picture of the graph. The layout does not read it
-/// yet, so a layout that is seeded with its own picture moves nothing.
+/// A seed holds an earlier picture, and the layout keeps it. Each node keeps
+/// its earlier rank when the earlier ranks keep every link in order, and the
+/// rank phase does not run. When the seed covers the graph, each rank keeps
+/// its earlier order, and no sweep, exchange or pass search runs. Each item
+/// with an earlier centre wants that centre in the place phase, and when the
+/// seed covers the graph the place phase starts at the earlier picture. A
+/// pin keeps its ranks, and the lanes keep their order. With a seed, the
+/// layout draws one order only, and on cells it reads the label rooms of
+/// the seed instead of laying the graph out again for them.
+///
+/// A picture seeded with its own [`Layout::seed`] equals that picture.
 ///
 /// # Panics
 ///
@@ -357,16 +372,22 @@ impl Net {
 /// to a rank that is not higher than its start and is not a link from a node
 /// to itself.
 #[must_use]
-pub fn layout(graph: &Graph, options: &Options, _seed: Option<&Layout>) -> Layout {
+pub fn layout(graph: &Graph, options: &Options, seed: Option<&Seed>) -> Layout {
+    let whole = options.spacing.whole;
     let mut picture = match options.direction {
-        Direction::Across => lay_out(graph, options, &[]).0,
+        Direction::Across => lay_out(graph, options, &[], seed).0,
         // The phases rank across. Down is the same layout turned over its
         // diagonal: the graph goes in with its two axes swapped, and the
         // picture comes out swapped back.
-        Direction::Down if options.spacing.whole => down_on_cells(graph, options),
+        Direction::Down if whole && seed.is_none() => down_on_cells(graph, options),
         Direction::Down => {
-            let mut turned = lay_out(&transposed(graph), options, &[]).0;
+            let rooms = match seed {
+                Some(seed) if whole => seed.rooms(graph.links.len()),
+                _ => Vec::new(),
+            };
+            let mut turned = lay_out(&transposed(graph), options, &rooms, seed).0;
             transpose(&mut turned);
+            turned.seed.rooms = rooms;
             turned
         }
     };
@@ -399,8 +420,9 @@ fn down_on_cells(graph: &Graph, options: &Options) -> Layout {
     let mut best: Option<(usize, Layout)> = None;
     let mut widest = f64::INFINITY;
     for _ in 0..=ROOM_ROUNDS {
-        let mut picture = lay_out(&turned, options, &more).0;
+        let mut picture = lay_out(&turned, options, &more, None).0;
         transpose(&mut picture);
+        picture.seed.rooms.clone_from(&more);
         to_whole(&mut picture);
         let covering = covering_labels(graph, &picture);
         if best.is_none() {
@@ -531,7 +553,7 @@ fn to_whole(picture: &mut Layout) {
 ///
 /// `more` holds, for each link, room along the rank that each item of the
 /// step of its label keeps besides what [`label_rooms`] gives it.
-fn lay_out(graph: &Graph, options: &Options, more: &[f64]) -> (Layout, usize) {
+fn lay_out(graph: &Graph, options: &Options, more: &[f64], seed: Option<&Seed>) -> (Layout, usize) {
     let chains = chains(&graph.groups);
     let held = held(graph, &chains);
     let sets: Vec<(Vec<usize>, Vec<usize>)> = graph
@@ -554,8 +576,10 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64]) -> (Layout, usize) {
     let (reversed, ranks) = if let Some(pin) = &graph.pin {
         (vec![false; sets.len()], pinned(graph, pin))
     } else {
-        let (reversed, apart) = orient(graph.nodes.len(), &sets);
-        (reversed, rank::rank(graph.nodes.len(), &apart))
+        let count = graph.nodes.len();
+        let (reversed, apart) = orient(count, &sets);
+        let kept = seed.and_then(|seed| seed.ranks(count, &apart));
+        (reversed, kept.unwrap_or_else(|| rank::rank(count, &apart)))
     };
     let forward_ends: Vec<(End, End)> = graph
         .links
@@ -587,8 +611,16 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64]) -> (Layout, usize) {
     if net.down {
         label_rooms(graph, &mut net, more);
     }
-    let (work, swept) = order::order(&mut net, &graph.groups);
+    let earlier = seed.map(|seed| Earlier::new(seed, &net, graph.nodes.len(), &reversed));
+    let (work, swept) = match &earlier {
+        Some(earlier) if earlier.covers => {
+            order::kept(&mut net, &graph.groups, earlier);
+            (0, net.layers.clone())
+        }
+        _ => order::order(&mut net, &graph.groups),
+    };
     let parts = Parts {
+        earlier: earlier.as_ref(),
         chains: &chains,
         forward: &forward,
         turns: &turns,
@@ -602,8 +634,8 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64]) -> (Layout, usize) {
     // exchange can leave more crossings in the drawing. With no group, the
     // order of the sweeps is drawn too, and the picture with fewer crossings
     // stays. With groups, a pass through a group has to be weighed against a
-    // crossing first: item 0166.
-    if graph.groups.is_empty() && swept != net.layers {
+    // crossing first: item 0166. A seed holds one order, so it draws one.
+    if seed.is_none() && graph.groups.is_empty() && swept != net.layers {
         net.layers = swept;
         let other = draw(graph, &net, &parts);
         if crossings(&other.paths) < crossings(&picture.paths) {
@@ -634,6 +666,7 @@ fn pinned(graph: &Graph, pin: &Pin) -> Vec<usize> {
 
 /// What the phases after the order phase read, besides the graph and the net.
 struct Parts<'a> {
+    earlier: Option<&'a Earlier>,
     chains: &'a [Vec<usize>],
     forward: &'a [(usize, usize)],
     turns: &'a [Option<Turn>],
@@ -645,6 +678,7 @@ struct Parts<'a> {
 /// Places, routes and draws the net in the order of its ranks.
 fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
     let &Parts {
+        earlier,
         chains,
         forward,
         turns,
@@ -652,7 +686,7 @@ fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
         reversed,
         ranks,
     } = parts;
-    let (centres, edges) = place::place(net, &graph.groups, &graph.labels, chains);
+    let (centres, edges) = place::place(net, &graph.groups, (&graph.labels, chains), earlier);
     let keep_out = label_bands(graph, net, chains, &edges);
     let mut looped = vec![0; graph.nodes.len()];
     for &ends in &graph.links {
@@ -704,6 +738,7 @@ fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
         bends,
         paths,
         labels,
+        seed: Seed::default(),
     };
     // A link that the layout turned round has its points in the order of the
     // link as the file states it.
@@ -716,7 +751,9 @@ fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
     // the side of every box, and a grid of cells has no column before its
     // first one.
     let sizes: &[Option<Size>] = if net.down { &graph.labels } else { &[] };
-    to_origin(&mut picture, sizes, net.spacing.whole);
+    let shift = to_origin(&mut picture, sizes, net.spacing.whole);
+    let count = graph.nodes.len();
+    picture.seed = seed::capture(net, count, reversed, (&centres, &edges), shift);
     picture
 }
 
@@ -1713,9 +1750,10 @@ fn turn_back(node: &Rect, turn: Turn, gap: f64) -> (Vec<Point>, Point) {
     (points.map(|(x, y)| Point { x, y }).to_vec(), centre)
 }
 
-/// Moves the picture to `0, 0`. `sizes` holds the size of the label of each
-/// link whose label counts toward the corner.
-fn to_origin(picture: &mut Layout, sizes: &[Option<Size>], whole: bool) {
+/// Moves the picture to `0, 0`, and returns how far it moved up. `sizes`
+/// holds the size of the label of each link whose label counts toward the
+/// corner.
+fn to_origin(picture: &mut Layout, sizes: &[Option<Size>], whole: bool) -> f64 {
     // A path is between the ranks of two nodes, so the boxes alone give the
     // left edge of the picture. A bend can be the first item of its rank, and
     // a path can pass it a few pixels higher, so the top edge needs both. A
@@ -1732,7 +1770,7 @@ fn to_origin(picture: &mut Layout, sizes: &[Option<Size>], whole: bool) {
         .chain(label_tops)
         .fold(f64::INFINITY, f64::min);
     if !x.is_finite() || !y.is_finite() {
-        return;
+        return 0.0;
     }
     // On cells, the phases keep a label off the cells that a border and a
     // line round down to. A move by a whole number of cells keeps each
@@ -1752,6 +1790,7 @@ fn to_origin(picture: &mut Layout, sizes: &[Option<Size>], whole: bool) {
         point.x -= x;
         point.y -= y;
     }
+    y
 }
 
 #[cfg(test)]
@@ -1789,7 +1828,7 @@ mod tests {
                 .map(|_| (End::Node(next(100)), End::Node(next(100))))
                 .collect(),
         };
-        let work = lay_out(&graph, &Options::PIXELS, &[]).1;
+        let work = lay_out(&graph, &Options::PIXELS, &[], None).1;
         // The numbers are literals, so a change to `LIMIT` fails this test
         // and the person who makes it must read it. The search checks the
         // limit before each move, so it can end a little past 1 000 000.

@@ -16,7 +16,7 @@
 use std::collections::BTreeMap;
 
 use super::through::{keep_out, transpose};
-use super::{Group, Item, Net, real};
+use super::{Earlier, Group, Item, Net, real};
 
 const ROUNDS: usize = 24;
 
@@ -98,6 +98,26 @@ pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>)
     // the best of plain sweeps.
     untangle(net, &before, &after);
     (keep_out(net, groups, &best_keys), best)
+}
+
+/// Sorts each rank by the earlier centre of each item, with each group at
+/// its earlier top edge, and runs no sweep, exchange or pass search. Lanes
+/// keep the order of the graph. The seed covers the net.
+pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &Earlier) {
+    let keys: Vec<f64> = (0..groups.len())
+        .map(|g| match earlier.groups[g] {
+            _ if net.lanes && groups[g].parent.is_none() => real(g),
+            Some((top, _)) => top,
+            None => 0.0,
+        })
+        .collect();
+    for rank in 0..net.layers.len() {
+        let value: Vec<f64> = net.layers[rank]
+            .iter()
+            .map(|&i| earlier.value(net, i).expect("the seed covers the net"))
+            .collect();
+        arrange(&mut net.layers[rank], &value, &net.items, groups, &keys);
+    }
 }
 
 /// Exchanges two neighbouring entries of a rank where that leaves fewer

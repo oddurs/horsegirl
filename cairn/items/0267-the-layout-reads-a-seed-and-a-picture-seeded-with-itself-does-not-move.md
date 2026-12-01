@@ -3,8 +3,10 @@ id: 267
 uid: c46399b3-1b58-4caf-8e9f-8bc49db49de6
 title: The layout reads a seed, and a picture seeded with itself does not move
 type: feature
-status: backlog
+status: doing
 milestone: v0.3
+assignee: Oddur Sigurdsson
+claimed: 2026-12-01
 created: 2026-12-01
 updated: 2026-12-01
 priority: p2
@@ -69,3 +71,7 @@ SPIKE-75 split 0076 (p0 in v0.3) into this item; 0076 cannot close without it.
 ## Proposed risk: low -> medium (Oddur Sigurdsson, 2026-12-01)
 
 SPIKE-75: it changes the public layout signature and the place phase start.
+
+## 2026-12-01
+
+Decisions (owner delegated them). 1) Rank: the earlier ranks are used only when every node has a valid earlier rank and those ranks keep in order every pair that orient orders. Otherwise rank::rank runs, so a seed from elsewhere cannot give a link with no path. orient still runs with the file-order loop rule: for a seed of the picture itself it gives the same turns as the prototype's seeded-way rule, which belongs to 0269. 2) Order and the seeded start of the place phase run only when the seed covers the net: every node, bend and port has an earlier centre, and every group with a node has earlier edges. Otherwise order::order and pack run as with no seed, and only the per-item wishes read the seed. 0269 replaces these two fallbacks with the neighbour-mean rules. 3) The seed is captured from the centres of the place phase less the to_origin shift, with each rank read from the net. The prototype read box centres, guessed the rank of a bend from the nearest column, and took a port from the end of the drawn path; the production capture takes the centre of the port item, as the spec says. 4) Layout::seed is a field, so Layout equality covers the seed too; complete is true for the seed of a picture of the graph itself, the empty graph included. 5) A bend entry matches the bend of the same rank, not of the same index. 6) A non-finite room counts as 0; a cells seed with fewer rooms than links pads with 0; down in px keeps rooms empty. 7) The 250-file test reads files at run time, and the WebAssembly runner gets no directory, so it is native only; a second test runs the same check on the eleven diagrams that tests/layout.rs includes, on every target.
