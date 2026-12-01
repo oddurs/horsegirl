@@ -94,8 +94,20 @@ test("no source sets a raw colour or reads a primitive colour by name", () => {
   assert.ok(code.length > 10, `found only ${code.length} sources`);
   for (const file of code) {
     const text = readFileSync(join(site, file), "utf8");
-    assert.doesNotMatch(text, /["'`]#[0-9a-f]{3,8}\b/i, `${file} holds a hex colour`);
+    assert.doesNotMatch(text, /(?<![\w&])#[0-9a-f]{3,8}\b(?![-\w])/i, `${file} holds a hex colour`);
     assert.doesNotMatch(text, primitiveColour, `${file} reads a primitive colour`);
+    assert.doesNotMatch(
+      text,
+      /\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i,
+      `${file} holds a colour function`,
+    );
+    // Copy may say "pink"; a colour is the value of a property or an attribute.
+    const values = [
+      ...text.matchAll(
+        /\b(?:fill|stroke|color|background(?:Color)?|borderColor|stopColor)\s*[=:]\s*["'`{]*([^"'`},;]+)/g,
+      ),
+    ].map((m) => m[1] ?? "");
+    for (const value of values) assert.doesNotMatch(value, named, `${file} names a colour`);
   }
 });
 

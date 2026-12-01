@@ -9,10 +9,12 @@ export function Chip({ token }: { token: string }) {
   return <span className={styles.chip} style={{ background: `var(--${token})` }} />;
 }
 
-// A ramp of colour swatches, each with its name and value.
+// A ramp of colour swatches, each with its name and value. Safari drops the
+// list role of a list with no markers, so the list says so.
 export function Ramp({ steps }: { steps: [string, string][] }) {
   return (
-    <ul className={styles.ramp}>
+    // biome-ignore lint/a11y/noRedundantRoles: Safari drops the role of a list with list-style: none.
+    <ul className={styles.ramp} role="list">
       {steps.map(([name, value]) => (
         <li key={name} className={styles.swatch}>
           <Chip token={name} />
