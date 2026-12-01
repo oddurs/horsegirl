@@ -874,14 +874,16 @@ fn decided(prefixes: &[&str]) -> Vec<u32> {
     gate::decisions(texts.iter().map(String::as_str))
 }
 
+/// An open decision. The text is here, not in the backlog, because a
+/// decision of the backlog that is open today is closed one day.
+const OPEN_DECISION: &str = "---\nid: 9001\ntype: decision\nstatus: backlog\n---\n";
+
 #[test]
 fn the_decisions_are_the_items_of_type_decision_that_are_done() {
-    let ids = decided(&["ADR-190-", "ADR-253-", "0091-"]);
-    assert_eq!(
-        ids,
-        [190],
-        "190 is a done decision, 253 is open, 0091 a feature"
-    );
+    let mut texts = items(&["ADR-190-", "0091-"]);
+    texts.push(OPEN_DECISION.to_owned());
+    let ids = gate::decisions(texts.iter().map(String::as_str));
+    assert_eq!(ids, [190], "190 is a done decision, 0091 is not a decision");
 }
 
 const BASE: &str = "# the rows\nm1\tv1\t90\t90\t80\t70\nhabits\tv1\t8\t8\t6\t6\n";
@@ -958,7 +960,13 @@ fn a_lower_row_must_name_a_done_decision_that_the_change_touches() {
     // A done decision that the change does not touch.
     refused("habits\t0300\t7\t8\t6\t6\t190", &["ADR-191-"], "190");
     // A decision that is not done, though the change touches it.
-    refused("habits\t0300\t7\t8\t6\t6\t253", &["ADR-253-"], "253");
+    let open = format!("{BASE}habits\t0300\t7\t8\t6\t6\t9001\n");
+    let problems = gate::history(BASE, &open, &gate::decisions([OPEN_DECISION]));
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].contains("names the decision `9001`, and no item"),
+        "{problems:?}"
+    );
     // An item that is not a decision.
     refused("habits\t0300\t7\t8\t6\t6\t0091", &["0091-"], "0091");
     // Two new rows: the second is held to the first, not to the base.
@@ -1038,28 +1046,28 @@ fn the_command_line_gate_holds_the_scores_the_runs_and_the_history() {
         args.push(file.as_os_str());
         gate_command(&args)
     };
-    // The hand run scores 7, 11, 9 and 8, as its report says.
-    fs::write(&file, "hand\tbefore\t7\t11\t9\t8\n").expect("the file is written");
+    // The hand run scores 7, 10, 8 and 8, as its report says.
+    fs::write(&file, "hand\tbefore\t7\t10\t8\t8\n").expect("the file is written");
     let output = args(&[]);
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("No base was given"), "{stdout}");
     assert!(stdout.ends_with("The gate passes.\n"), "{stdout}");
 
-    fs::write(&file, "hand\tbefore\t7\t12\t9\t8\n").expect("the file is written");
+    fs::write(&file, "hand\tbefore\t7\t11\t8\t8\n").expect("the file is written");
     let output = args(&[]);
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
-        stdout.contains("- hand: Valid after one `fix` is 11, below the threshold of 12\n"),
+        stdout.contains("- hand: Valid after one `fix` is 10, below the threshold of 11\n"),
         "{stdout}"
     );
 
     // A lower row with no decision fails, though the scores pass.
-    fs::write(&base, "hand\tbefore\t7\t12\t9\t8\n").expect("the base is written");
+    fs::write(&base, "hand\tbefore\t7\t11\t8\t8\n").expect("the base is written");
     fs::write(
         &file,
-        "hand\tbefore\t7\t12\t9\t8\nhand\tafter\t7\t11\t9\t8\n",
+        "hand\tbefore\t7\t11\t8\t8\nhand\tafter\t7\t10\t8\t8\n",
     )
     .expect("the file is written");
     let output = args(&[&base]);
@@ -1069,7 +1077,7 @@ fn the_command_line_gate_holds_the_scores_the_runs_and_the_history() {
     assert!(stdout.contains("names no decision"), "{stdout}");
     fs::write(
         &file,
-        "hand\tbefore\t7\t12\t9\t8\nhand\tafter\t7\t11\t9\t8\t190\n",
+        "hand\tbefore\t7\t11\t8\t8\nhand\tafter\t7\t10\t8\t8\t190\n",
     )
     .expect("the file is written");
     let output = args(&[&base]);
@@ -1087,7 +1095,7 @@ fn the_command_line_gate_holds_the_scores_the_runs_and_the_history() {
 
     fs::write(
         &file,
-        "hand\tbefore\t7\t11\t9\t8\ngone\tbefore\t7\t12\t9\t8\n",
+        "hand\tbefore\t7\t10\t8\t8\ngone\tbefore\t7\t11\t8\t8\n",
     )
     .expect("the file is written");
     let output = args(&[]);
