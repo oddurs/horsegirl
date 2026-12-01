@@ -2,8 +2,10 @@
 //! graphs.
 //!
 //! `radial.positions` holds every position that the solver gives for the
-//! reference file drawn around Payments. CI runs this test on each target, so
-//! the file also proves that each target gives the same numbers. To accept a
+//! reference file drawn around Payments, for a graph with a loop, a two-way
+//! link and a link past a box, and for a random graph whose links follow
+//! routes along the corridors. CI runs this test on each target, so the file
+//! also proves that each target gives the same numbers. To accept a
 //! change, run:
 //!
 //! ```sh
@@ -19,7 +21,7 @@ use horsegirl_core::layout::radial::{Graph, Layout, Node, layout};
 use horsegirl_core::lens::{BOX_HEIGHT, NAME_PAD};
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::overlap::overlaps;
-use horsegirl_core::scene::{Placement, Point, Rect, Scene, build};
+use horsegirl_core::scene::{Placement, Point, Rect, Role, Scene, build};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::text::{Size, Style, measure};
 
@@ -148,7 +150,7 @@ fn the_reference_draws_around_payments_with_no_overlap() {
     let labels = scene
         .shapes
         .iter()
-        .filter(|s| s.role == horsegirl_core::scene::Role::Label && s.of.len() == 2)
+        .filter(|s| s.role == Role::Label && s.of.len() == 2)
         .count();
     assert_eq!(labels, 7, "each labelled link draws its label");
     // Empty of every kind, so of `Labels` too.
@@ -160,18 +162,110 @@ fn the_reference_draws_around_payments_with_no_overlap() {
     assert!(picture.crowded.is_empty(), "{:?}", picture.crowded);
 }
 
+/// A hub with four things on the ring around it. `North` links to itself,
+/// `South` and `West` link both ways, and `North -> South` joins two things
+/// of one ring whose straight line passes the box of the hub.
+const AWKWARD: &str = "\
+Hub -> North, East, South, West
+North -> North: retry
+South -> West: ask
+West -> South: answer
+North -> South: hand over
+";
+
+#[test]
+fn a_loop_a_two_way_link_and_a_link_past_a_box_draw_with_no_overlap() {
+    let ringed = ringed(AWKWARD, "Hub");
+    let picture = layout(&ringed.graph);
+    let node = |name: &str| {
+        ringed
+            .things
+            .iter()
+            .position(|&t| ringed.model.things[t].name == name)
+            .expect("the thing is placed")
+    };
+    let (north, south) = (node("North"), node("South"));
+    // The straight line from North to South crosses a box that is not its
+    // own, so the graph tests a link past a box.
+    let (from, to) = (middle(&picture.nodes[north]), middle(&picture.nodes[south]));
+    let past = picture
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|&(i, _)| i != north && i != south)
+        .any(|(_, r)| crosses(from, to, r));
+    assert!(past, "the straight line from North to South passes a box");
+
+    let scene = scene(&ringed, &picture);
+    let drawn = |of: [&str; 2]| {
+        scene
+            .shapes
+            .iter()
+            .filter(|s| s.of == of)
+            .map(|s| s.role)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(drawn(["North", "North"]), [Role::Link, Role::Label]);
+    assert_eq!(drawn(["South", "West"]), [Role::Link, Role::Label]);
+    assert_eq!(drawn(["West", "South"]), [Role::Link, Role::Label]);
+    assert_eq!(drawn(["North", "South"]), [Role::Link, Role::Label]);
+    let found: Vec<String> = overlaps(&scene)
+        .iter()
+        .map(|o| o.describe(&scene))
+        .collect();
+    assert!(found.is_empty(), "{found:#?}");
+    assert!(picture.crowded.is_empty(), "{:?}", picture.crowded);
+}
+
 #[test]
 fn the_positions_of_the_reference_are_the_same_on_every_target() {
-    let ringed = ringed(CHECKOUT, "Payments");
-    let picture = layout(&ringed.graph);
     let mut out = String::new();
+    for (title, source, focus) in [
+        ("the reference", CHECKOUT, "Payments"),
+        (
+            "a loop, a two-way link and a link past a box",
+            AWKWARD,
+            "Hub",
+        ),
+    ] {
+        let ringed = ringed(source, focus);
+        let names: Vec<String> = ringed
+            .things
+            .iter()
+            .map(|&t| ringed.model.things[t].name.clone())
+            .collect();
+        positions(&mut out, title, &layout(&ringed.graph), &names);
+    }
+    // A graph whose links bend round boxes, so that the routes along the
+    // corridors and the loops are the same on every target too.
+    let graph = ringed_graph(&mut Random(ROUTED), 16);
+    let picture = layout(&graph);
+    assert!(picture.paths.iter().any(|path| path.len() > 4), "a route");
+    let names: Vec<String> = (0..graph.nodes.len()).map(|n| n.to_string()).collect();
+    positions(&mut out, "a graph ringed by hops", &picture, &names);
+    if std::env::var_os("HORSEGIRL_BLESS").is_some() {
+        std::fs::write(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/radial.positions"),
+            &out,
+        )
+        .unwrap();
+        return;
+    }
+    assert_eq!(out, POSITIONS, "run with HORSEGIRL_BLESS=1 to accept");
+}
+
+/// The seed of a graph ringed by hops whose links follow routes.
+const ROUTED: u64 = 0x0257_0014;
+
+/// Writes every position of `picture` under `title`.
+fn positions(out: &mut String, title: &str, picture: &Layout, names: &[String]) {
     let p = |p: Point| format!("{:?} {:?}", p.x, p.y);
+    writeln!(out, "# {title}").unwrap();
     writeln!(out, "centre {}", p(picture.centre)).unwrap();
     for (ring, radius) in &picture.radii {
         writeln!(out, "ring {ring} {radius:?}").unwrap();
     }
-    for (&thing, r) in ringed.things.iter().zip(&picture.nodes) {
-        let name = &ringed.model.things[thing].name;
+    for (name, r) in names.iter().zip(&picture.nodes) {
         writeln!(
             out,
             "node {name}: {:?} {:?} {:?} {:?}",
@@ -184,15 +278,6 @@ fn the_positions_of_the_reference_are_the_same_on_every_target() {
         let label = label.map_or("-".to_owned(), p);
         writeln!(out, "link {k}: {} label {label}", points.join(" | ")).unwrap();
     }
-    if std::env::var_os("HORSEGIRL_BLESS").is_some() {
-        std::fs::write(
-            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/radial.positions"),
-            &out,
-        )
-        .unwrap();
-        return;
-    }
-    assert_eq!(out, POSITIONS, "run with HORSEGIRL_BLESS=1 to accept");
 }
 
 #[test]
@@ -280,76 +365,192 @@ fn share(a: &Rect, b: &Rect) -> bool {
     wide > 0.01 && high > 0.01
 }
 
+/// A random graph whose rings are the hops from node 0, as the rings lens
+/// gives them. A node that no path reaches is on a ring of its own outside.
+/// Each link joins two rings next to each other or one ring, so this graph
+/// tests chords of a ring, which `random_graph` gives less often.
+fn ringed_graph(random: &mut Random, count: usize) -> Graph {
+    let links: Vec<(usize, usize)> = (0..count * 3 / 2)
+        .map(|_| (random.below(count), random.below(count)))
+        .collect();
+    let mut hops = vec![None; count];
+    hops[0] = Some(0);
+    let mut queue = VecDeque::from([0]);
+    while let Some(node) = queue.pop_front() {
+        for &(a, b) in &links {
+            let other = match (a == node, b == node) {
+                (true, _) => b,
+                (_, true) => a,
+                _ => continue,
+            };
+            if hops[other].is_none() {
+                hops[other] = hops[node].map(|h: usize| h + 1);
+                queue.push_back(other);
+            }
+        }
+    }
+    let outside = hops.iter().flatten().max().map_or(0, |h| h + 1);
+    let nodes = hops
+        .iter()
+        .map(|hop| Node {
+            width: random.size(60, 180),
+            height: BOX_HEIGHT,
+            ring: hop.unwrap_or(outside),
+        })
+        .collect();
+    let labels = links
+        .iter()
+        .map(|_| {
+            (random.below(2) == 0).then(|| Size {
+                width: random.size(20, 120),
+                height: 18.0,
+            })
+        })
+        .collect();
+    Graph {
+        nodes,
+        links,
+        labels,
+    }
+}
+
 #[test]
 fn random_graphs_keep_every_invariant() {
     let mut random = Random(0x0080_5eed);
     for round in 0..400 {
-        let graph = random_graph(&mut random);
-        let picture = layout(&graph);
-        assert_eq!(
-            picture,
-            layout(&graph),
-            "round {round}: same graph, same picture"
-        );
+        keeps_every_invariant(&random_graph(&mut random), round);
+    }
+}
 
-        // Every box is on the circle of its ring.
-        for (node, rect) in graph.nodes.iter().zip(&picture.nodes) {
-            let (_, radius) = picture
-                .radii
-                .iter()
-                .find(|&&(ring, _)| ring == node.ring)
-                .expect("each ring of a node has a radius");
-            let off = distance(middle(rect), picture.centre) - radius;
-            assert!(
-                off.abs() < 1e-6,
-                "round {round}: a box is {off} off its ring"
-            );
-        }
-        // No two boxes overlap.
-        for (i, a) in picture.nodes.iter().enumerate() {
-            for b in &picture.nodes[i + 1..] {
-                assert!(!share(a, b), "round {round}: two boxes overlap");
-            }
-        }
-        // A ring with a node is further out than every ring inside it.
-        for pair in picture.radii.windows(2) {
-            let ((inside, small), (ring, large)) = (pair[0], pair[1]);
-            assert!(inside < ring, "round {round}: rings out of order");
-            assert!(large > small, "round {round}: ring {ring} is not outside");
-        }
-        for node in &graph.nodes {
-            assert!(picture.radii.iter().any(|&(ring, _)| ring == node.ring));
-        }
-        crowded_is_true(&graph, &picture, round);
-        // The boxes start at the origin.
-        let left = picture
-            .nodes
+#[test]
+fn graphs_ringed_by_hops_keep_every_invariant() {
+    let mut random = Random(0x0257_5eed);
+    for round in 0..120 {
+        let count = [8, 16, 32, 48][round % 4];
+        keeps_every_invariant(&ringed_graph(&mut random, count), round);
+    }
+}
+
+fn keeps_every_invariant(graph: &Graph, round: usize) {
+    let picture = layout(graph);
+    assert_eq!(
+        picture,
+        layout(graph),
+        "round {round}: same graph, same picture"
+    );
+
+    // Every box is on the circle of its ring.
+    for (node, rect) in graph.nodes.iter().zip(&picture.nodes) {
+        let (_, radius) = picture
+            .radii
             .iter()
-            .map(|r| r.x)
-            .fold(f64::INFINITY, f64::min);
-        let top = picture
-            .nodes
-            .iter()
-            .map(|r| r.y)
-            .fold(f64::INFINITY, f64::min);
-        assert!(left.abs() < 1e-9 && top.abs() < 1e-9, "round {round}");
-        // A path runs between the borders of its boxes, and a label is on it.
-        for (k, &(a, b)) in graph.links.iter().enumerate() {
-            let path = &picture.paths[k];
-            if a == b {
-                assert!(path.is_empty() && picture.labels[k].is_none());
-                continue;
-            }
-            assert_eq!(path.len(), 2, "round {round}: a straight line");
-            let labelled = graph.labels.get(k).copied().flatten().is_some();
-            assert_eq!(picture.labels[k].is_some(), labelled, "round {round}");
-            if let Some(c) = picture.labels[k] {
-                let along = distance(path[0], c) + distance(c, path[1]);
-                let off = along - distance(path[0], path[1]);
-                assert!(off.abs() < 1e-6, "round {round}: a label is off its line");
+            .find(|&&(ring, _)| ring == node.ring)
+            .expect("each ring of a node has a radius");
+        let off = distance(middle(rect), picture.centre) - radius;
+        assert!(
+            off.abs() < 1e-6,
+            "round {round}: a box is {off} off its ring"
+        );
+    }
+    // No two boxes overlap.
+    for (i, a) in picture.nodes.iter().enumerate() {
+        for b in &picture.nodes[i + 1..] {
+            assert!(!share(a, b), "round {round}: two boxes overlap");
+        }
+    }
+    // A ring with a node is further out than every ring inside it.
+    for pair in picture.radii.windows(2) {
+        let ((inside, small), (ring, large)) = (pair[0], pair[1]);
+        assert!(inside < ring, "round {round}: rings out of order");
+        assert!(large > small, "round {round}: ring {ring} is not outside");
+    }
+    for node in &graph.nodes {
+        assert!(picture.radii.iter().any(|&(ring, _)| ring == node.ring));
+    }
+    crowded_is_true(graph, &picture, round);
+    // The boxes start at the origin.
+    let left = picture
+        .nodes
+        .iter()
+        .map(|r| r.x)
+        .fold(f64::INFINITY, f64::min);
+    let top = picture
+        .nodes
+        .iter()
+        .map(|r| r.y)
+        .fold(f64::INFINITY, f64::min);
+    assert!(left.abs() < 1e-9 && top.abs() < 1e-9, "round {round}");
+    // Every link, a loop too, has a path from the border of its first box
+    // to the border of its second, and a label is on it.
+    for (k, &(a, b)) in graph.links.iter().enumerate() {
+        let path = &picture.paths[k];
+        assert!(path.len() >= 2, "round {round}: link {k} has no path");
+        let (first, last) = (path[0], path[path.len() - 1]);
+        assert!(on_border(first, &picture.nodes[a]), "round {round}: {k}");
+        assert!(on_border(last, &picture.nodes[b]), "round {round}: {k}");
+        let labelled = graph.labels.get(k).copied().flatten().is_some();
+        assert_eq!(picture.labels[k].is_some(), labelled, "round {round}");
+        if let Some(c) = picture.labels[k] {
+            let off = parts(path)
+                .map(|(p, q)| distance(p, c) + distance(c, q) - distance(p, q))
+                .fold(f64::INFINITY, f64::min);
+            assert!(off < 1e-6, "round {round}: a label is off its path");
+        }
+    }
+    // No line crosses a box, not even a box of its own ends.
+    for (k, path) in picture.paths.iter().enumerate() {
+        for (p, q) in parts(path) {
+            for (n, r) in picture.nodes.iter().enumerate() {
+                assert!(!crosses(p, q, r), "round {round}: link {k} crosses box {n}");
             }
         }
     }
+    // No two links lie on one line where the overlap detector forbids it:
+    // two links between the same two nodes, such as `a -> b` and `b -> a`,
+    // or two links with no end in common. The solver draws three loops of a
+    // node apart and no more, so a node with more is left out.
+    let loops = |n: usize| graph.links.iter().filter(|&&l| l == (n, n)).count();
+    for (i, &(a, b)) in graph.links.iter().enumerate() {
+        for (j, &(c, d)) in graph.links.iter().enumerate().skip(i + 1) {
+            let same = (a, b) == (c, d) || (a, b) == (d, c);
+            let apart = a != c && a != d && b != c && b != d;
+            if (same || apart) && !(a == b && loops(a) > 3) {
+                let on = parts(&picture.paths[i])
+                    .any(|p| parts(&picture.paths[j]).any(|q| lie_on(p, q)));
+                assert!(!on, "round {round}: links {i} and {j} lie on one line");
+            }
+        }
+    }
+}
+
+/// Each straight part of a path.
+fn parts(path: &[Point]) -> impl Iterator<Item = (Point, Point)> + '_ {
+    path.windows(2).map(|pair| (pair[0], pair[1]))
+}
+
+/// `p` is on the border of `r`.
+fn on_border(p: Point, r: &Rect) -> bool {
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    let within = |v: f64, low: f64, high: f64| low - 1e-6 <= v && v <= high + 1e-6;
+    let across = within(p.x, r.x, r.x + r.width);
+    let down = within(p.y, r.y, r.y + r.height);
+    (across && (near(p.y, r.y) || near(p.y, r.y + r.height)))
+        || (down && (near(p.x, r.x) || near(p.x, r.x + r.width)))
+}
+
+/// Two straight lines run along each other, as the overlap detector reads
+/// it: level, at most 0.01 px apart, and sharing more than 0.01 px of
+/// length.
+fn lie_on(p: (Point, Point), q: (Point, Point)) -> bool {
+    let (dx, dy) = (p.1.x - p.0.x, p.1.y - p.0.y);
+    let length = dx.hypot(dy);
+    if length == 0.0 {
+        return false;
+    }
+    let along = |point: Point| ((point.x - p.0.x) * dx + (point.y - p.0.y) * dy) / length;
+    let beside = |point: Point| ((point.x - p.0.x) * dy - (point.y - p.0.y) * dx).abs() / length;
+    let (start, end) = (along(q.0).min(along(q.1)), along(q.0).max(along(q.1)));
+    beside(q.0) <= 0.01 && beside(q.1) <= 0.01 && end.min(length) - start.max(0.0) > 0.01
 }
 
 /// A label that is not in [`Layout::crowded`] covers no box, no other label
@@ -388,9 +589,9 @@ fn crowded_is_true(graph: &Graph, picture: &Layout, round: usize) {
             );
         }
         for (other, path) in picture.paths.iter().enumerate() {
-            if other != k && path.len() == 2 {
+            if other != k {
                 assert!(
-                    !crosses(path[0], path[1], &label),
+                    !parts(path).any(|(p, q)| crosses(p, q, &label)),
                     "round {round}: line {other} crosses label {k}"
                 );
             }

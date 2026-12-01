@@ -279,7 +279,7 @@ pub fn crossings(scene: &Scene) -> usize {
 }
 
 /// Two straight lines cross at one point inside both.
-fn cross(p: (Point, Point), q: (Point, Point)) -> bool {
+pub(crate) fn cross(p: (Point, Point), q: (Point, Point)) -> bool {
     // The sign of the turn from the line to the point: which side it is on.
     let side = |(a, b): (Point, Point), c: Point| {
         let turn = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
@@ -498,7 +498,7 @@ fn parts(points: &[Point]) -> impl Iterator<Item = (Point, Point)> {
 
 /// The part of the line from `a` to `b` that is inside `r`, as two fractions
 /// of the line. A line along the border is not inside.
-fn inside(a: Point, b: Point, r: &Rect) -> Option<(f64, f64)> {
+pub(crate) fn inside(a: Point, b: Point, r: &Rect) -> Option<(f64, f64)> {
     let (mut first, mut last) = (0.0_f64, 1.0_f64);
     let axes = [
         (a.x, b.x - a.x, r.x + SLACK, r.x + r.width - SLACK),
@@ -532,7 +532,7 @@ fn border(points: &[Point], r: &Rect) -> (usize, usize) {
 
 /// Two lines run along each other: they are level with each other and share
 /// a part of their length.
-fn lie_on(p: (Point, Point), q: (Point, Point)) -> bool {
+pub(crate) fn lie_on(p: (Point, Point), q: (Point, Point)) -> bool {
     let (dx, dy) = (p.1.x - p.0.x, p.1.y - p.0.y);
     let length = (dx * dx + dy * dy).sqrt();
     if length == 0.0 {
@@ -545,7 +545,7 @@ fn lie_on(p: (Point, Point), q: (Point, Point)) -> bool {
 }
 
 /// The distance from `p` to the line from `a` to `b`.
-fn distance(p: Point, a: Point, b: Point) -> f64 {
+pub(crate) fn distance(p: Point, a: Point, b: Point) -> f64 {
     let (dx, dy) = (b.x - a.x, b.y - a.y);
     let length = dx * dx + dy * dy;
     let along = if length == 0.0 {
