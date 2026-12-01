@@ -30,6 +30,8 @@ One importer covers one source of truth.
 
 Add importers for the sources the first importer spike ranked second and third.
 
+Closing this item means checking that each child importer (0281, 0283) cites every link it writes, and adding what SPIKE-282 answers for facts from a running system.
+
 ## Acceptance criteria
 
 - [ ] Each importer writes facts that cite their source.

@@ -90,6 +90,7 @@ Out of scope: dependencies on crates outside the workspace (the prototype counte
 
 - [ ] A fixture workspace in `crates/horsegirl/tests/` with at least 5 members imports into a committed file byte for byte. The members hold a normal, a dev, a build, a renamed, a `workspace = true` and a target-specific dependency on other members, one member with no link, and one dependency on a registry crate that gives no link. `check` reports 0 errors and `verify --root` on the fixture reports 0 diagnostics.
 - [ ] After an import with `--into F`, `horsegirl fmt --check F` exits 0.
+- [ ] `docs/reference.md` states the region rules that every importer follows: the marker text, one region per kind per file, how regions of two kinds stand together, and that `fmt` keeps a region as it is.
 - [ ] On this repository, `horsegirl import cargo --into F` writes one thing for each member of the root `Cargo.toml` and one link for each path dependency between members, and `verify` on F reports 0 errors.
 - [ ] A fixture workspace in a subfolder of a fixture repository (a folder with `.git`) imports with `--into F` at the top of that repository, and `verify F`, with no `--root`, reports 0 errors.
 - [ ] Running the import twice with `--into` changes no byte, and `--check` then exits 0. After a dependency on another member is added to a copy of a fixture manifest, `--check` exits 1. `--check` without `--into` exits 2.
