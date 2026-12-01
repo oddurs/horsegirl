@@ -73,3 +73,7 @@ Scope of criterion 1, as built: the recorded gate catches a pull request that re
 ## 2026-12-01
 
 Review fixes: recorded scores are an equality gate (a rise fails until a row keeps it; the live gate with a tolerance still lets a rise pass). bench/gate.tsv is held to its history at BENCH_BASE (CI: HEAD^1 with fetch-depth 2) or the merge base with origin/main: it only gains lines at the end, and a lower row names a decision item id in a seventh field. Every directory in bench/runs needs rows; hand, show-clauses and story now have rows scored at 514aab8, 1673bb2 and v0.2.0 (unchanged at all three). The check does not prove that the decision is about this drop; a reviewer must read it.
+
+## 2026-12-01
+
+Second review fixes: a lower row in bench/gate.tsv must name a decision item that is done and that the change adds or changes (bench_gate passes the items from git diff --name-only --diff-filter=AMR against the base). bench_gate fails when a recorded reply in bench/runs is changed, removed or renamed against the base (report.* files are excluded: they are output, and a bless rewrites hand/report.md). With no merge base it now fails with a message. Choice on the header: it stays under the append-only rule, and the header comment says it can never change; a second rule for a header would be one more thing to get wrong. Limit: the check proves that a done decision is touched in the same change, not that the decision is about this drop; a reviewer still reads it.
