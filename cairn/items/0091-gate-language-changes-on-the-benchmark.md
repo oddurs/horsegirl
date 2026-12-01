@@ -3,14 +3,14 @@ id: 91
 uid: 4fd7596f-8c47-4639-8817-e92f6c71c6ac
 title: Gate language changes on the benchmark
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 depends_on:
 - 41
 created: 2026-11-25
 updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p1
 risk: medium
 surface: none
