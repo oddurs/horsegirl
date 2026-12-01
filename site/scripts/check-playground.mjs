@@ -224,6 +224,7 @@ async function checkKeyboard(cdp, origin) {
     "button Sequence",
     "button Lanes",
     "button Rings",
+    "button Seams",
     "select Plain",
     "textarea horsegirl source",
     "section Diagnostics",
@@ -276,8 +277,8 @@ async function checkSkipLink(cdp, origin) {
 async function checkLens(cdp, origin) {
   await open(cdp, origin);
   await until(cdp, drawn, "the first picture");
-  const lines = { flow: "show flow", rings: "show rings from API gateway" };
-  for (const lens of ["Sequence", "Lanes", "Rings", "Flow"]) {
+  const lines = { flow: "show flow", rings: "show rings from API gateway", seams: "show seams" };
+  for (const lens of ["Sequence", "Lanes", "Rings", "Seams", "Flow"]) {
     await evaluate(
       cdp,
       `[...document.querySelectorAll("button")].find((b) => b.textContent === "${lens}").click(); true`,

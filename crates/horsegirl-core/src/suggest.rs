@@ -27,10 +27,7 @@ pub struct Suggestion {
 
 /// The question and the needs of each lens on the card that this version does
 /// not draw. A drawn lens states its own, in [`lens::Lens`].
-const PLANNED: &[(&str, &str, &[Need])] = &[
-    ("matrix", "Which thing links to which.", &[]),
-    ("seams", "Where links cross from one owner to another.", &[]),
-];
+const PLANNED: &[(&str, &str, &[Need])] = &[("matrix", "Which thing links to which.", &[])];
 
 /// Whether the lens `name` of the card draws a story, so that the name after
 /// its `of` is the name of a story. A lens that this version does not draw
@@ -100,6 +97,9 @@ impl Need {
             Need::Story => "a story. Add one with `story <name> { ... }`",
             Need::Focus => {
                 "a thing at the centre. Add a link, as in `Web app -> Payments`, and write `show rings from Payments`"
+            }
+            Need::Owner => {
+                "an `owner` on two things. Add one in braces, as in `Orders { owner: Commerce }` and `Postgres { owner: Platform }`"
             }
         }
     }

@@ -48,7 +48,7 @@ A lens binds a field to a channel. That is the whole mechanism.
 | lanes | `x: step`, `y: owner` | layered, with ranks and lanes pinned |
 | matrix | `x: to`, `y: from` | grid |
 | rings | `radius: hops from focus` | radial |
-| seams | `thing: owner`, `thickness: crossing links` | radial |
+| seams | `thing: owner`, `size: things owned`, `thickness: crossing links` | radial |
 | weight | `inside: parent`, `area: size` | nested |
 | storyline | `x: step`, `y: closeness` | storyline |
 

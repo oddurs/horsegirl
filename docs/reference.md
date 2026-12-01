@@ -236,8 +236,8 @@ WebAssembly package read no file, so there each `load` line gives `E0800`.
 ### The `show` line
 
 `show` and a lens name pick the lens. This version draws `flow`, `sequence`,
-`lanes` and `rings`. The card names `matrix` and `seams` for later
-versions. `draw` refuses a lens that it cannot draw with `E0302`, and names the
+`lanes`, `rings` and `seams`. The card names `matrix` for a later
+version. `draw` refuses a lens that it cannot draw with `E0302`, and names the
 lenses that it can. `show flow` needs at least one link, and `show sequence`
 and `show lanes` need a story with a step, or `check` gives `E0301`.
 `show sequence of S` draws the story `S`, and a `where` clause that keeps no
@@ -247,6 +247,9 @@ gives `E0303`, with a fix that adds the first story of the file.
 `show rings from T` draws the things around the thing `T`. A line with no
 `from`, or a `T` that is no thing of the picture, gives `E0307`. Its
 suggested fix names the closest thing, within two edits.
+`show seams by K` draws a box for each value of the fact `K`, and `owner`
+when the line has no `by`. A picture with fewer than two things that state
+`K` gives `E0308`.
 
 Each `show` line gives one picture. A file with no `show` line draws as
 flow. [Lenses](lenses.md) states what each lens does.
@@ -705,7 +708,7 @@ sequence: needs a story. Add one with `story <name> { ... }`. Who calls whom, in
 lanes: needs a story. Add one with `story <name> { ... }`. Where the handoffs between owners are.
 matrix: not drawn by this version. Which thing links to which.
 rings: drawn. How far a failure spreads from one thing.
-seams: not drawn by this version. Where links cross from one owner to another.
+seams: needs an `owner` on two things. Add one in braces, as in `Orders { owner: Commerce }` and `Postgres { owner: Platform }`. Where owners depend on each other.
 ```
 
 `--json` prints one JSON object on one line for each lens. `state` is `drawn`,
@@ -790,6 +793,7 @@ from it.
 | `E0306` | Give `draw --to text` a larger `--width`, draw the picture as SVG, or draw a part of it with `at depth` or `where`. |
 | `E0307` | Write the thing at the centre after `from`, as in `show rings from Payments`. The suggested fix writes the closest thing. |
 | `E0308` | Bind `thickness` on a `show flow` line, once, or remove the braces. |
+| `E0309` | Add the fact in braces to at least two things, as in `Orders { owner: Commerce }`, or write a key of the file after `by`. The suggested fix writes the closest key. |
 | `E0412` | Write the name that you meant. When only one name is near, the suggested fix writes it; apply it only when the two names mean one thing. `fix` does not apply it. |
 | `E0420` | Keep the thing in one group, and write a part in the braces after one name. The suggested fix removes the later name; apply it only when the two mentions mean one thing. |
 | `E0500` | Remove the link, or remove the rule if it no longer holds. |

@@ -528,7 +528,7 @@ fn a_tool_that_cannot_run_returns_is_error_with_the_reason() {
     let reason = lens["content"][0]["text"].as_str().unwrap();
     assert!(
         reason.contains("`show matrix`")
-            && reason.contains("It draws: flow, sequence, lanes, rings.")
+            && reason.contains("It draws: flow, sequence, lanes, rings, seams.")
     );
     let missing = &answers[1]["result"];
     assert_eq!(missing["isError"], true, "{missing}");

@@ -59,6 +59,7 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(needs(model));
     diagnostics.extend(stories(model));
     diagnostics.extend(focuses(model));
+    diagnostics.extend(owned(model));
     diagnostics.extend(selects(model));
     diagnostics.extend(empty_stories(model));
     diagnostics.extend(no_lane(model));
@@ -414,6 +415,26 @@ fn reached<'a>(model: &'a Model, show: &Show, focus: &str) -> Vec<&'a str> {
         .collect()
 }
 
+/// Whether the picture of a seams `show` line that groups by `key` draws
+/// each link of `model`: both ends are in its `where` selection, and their
+/// values of `key` differ, so the link joins two boxes.
+fn seamed(model: &Model, show: &Show, key: &str) -> Vec<bool> {
+    let shown = crate::lens::shown(model, Some(show));
+    let owner = crate::lens::owners(&shown, key);
+    let at = |id: ThingId| {
+        let name = &model.things[id].name;
+        shown.things.iter().position(|t| &t.name == name)
+    };
+    model
+        .links
+        .iter()
+        .map(|link| match (at(link.from), at(link.to)) {
+            (Some(from), Some(to)) => owner[from] != owner[to],
+            _ => false,
+        })
+        .collect()
+}
+
 /// The group and the part of a link that W0110 reports, if the link is one.
 fn inward_ends(model: &Model, from: ThingId, to: ThingId) -> Option<(ThingId, ThingId)> {
     let holds = |group: ThingId, thing: ThingId| {
@@ -448,6 +469,16 @@ fn inward(model: &Model) -> Vec<Diagnostic> {
     let mut drawn = vec![false; model.links.len()];
     if !boxes_groups {
         for show in &model.shows {
+            // A seams picture draws a group as a box of its owner, and each
+            // link between the boxes of two owners.
+            let arg = show.arg.as_ref().map(|(_, name)| name.as_str());
+            let lens = crate::lens::find(&show.lens);
+            if let Some(key) = lens.and_then(|lens| lens.grouped_by(arg)) {
+                for (index, crosses) in seamed(model, show, key).into_iter().enumerate() {
+                    drawn[index] |= crosses;
+                }
+                continue;
+            }
             let Some((_, name)) = &show.arg else {
                 continue;
             };
@@ -1009,8 +1040,9 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
             if need == Need::Story && show.arg.is_some() {
                 continue;
             }
-            // `focuses` reads the name after `from` and says what to write.
-            if need == Need::Focus {
+            // `focuses` reads the name after `from`, and `owned` the key
+            // after `by`, and each says what to write.
+            if matches!(need, Need::Focus | Need::Owner) {
                 continue;
             }
             let message = match need {
@@ -1022,7 +1054,7 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
                     "`show {}` draws a story, and this file has none. Add one with `story <name> {{ ... }}`.",
                     lens.name
                 ),
-                Need::Focus => unreachable!("`focuses` reports a missing focus"),
+                Need::Focus | Need::Owner => unreachable!("`focuses` and `owned` report these"),
             };
             found.push(Diagnostic {
                 code: "E0301",
@@ -1242,6 +1274,113 @@ fn after_of(name: &str) -> String {
     } else {
         crate::describe::written(name)
     }
+}
+
+/// E0309: a `show` line of a lens that draws a box for each owner, such as
+/// `seams`, whose picture has fewer than two things that state the key: the
+/// key after `by`, or `owner`. With one owner on one thing there is nothing
+/// to compare. A key that no thing states and that is within [`NEAR`] edits
+/// of a key of the file gets a suggested fix that writes that key. Otherwise
+/// the message names the things that state no value, and the writer adds the
+/// facts, because only the writer knows who owns what.
+fn owned(model: &Model) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for show in &model.shows {
+        let arg = show.arg.as_ref().map(|(_, name)| name.as_str());
+        let Some(lens) = crate::lens::find(&show.lens) else {
+            continue;
+        };
+        let Some(key) = lens.grouped_by(arg) else {
+            continue;
+        };
+        let shown = crate::lens::shown(model, Some(show));
+        // A clause that selects no thing gets E0304 from `selects`.
+        if show.select.is_some() && shown.things.is_empty() {
+            continue;
+        }
+        let stating = crate::lens::stating(&shown, key);
+        if stating >= 2 {
+            continue;
+        }
+        let span = show.arg_span.clone().unwrap_or_else(|| show.span.clone());
+        let keys = shown.keys();
+        let closest = keys
+            .iter()
+            .enumerate()
+            .min_by_key(|&(at, other)| (distance(key, other), at))
+            .map(|(_, other)| *other)
+            .filter(|other| distance(key, other) <= NEAR);
+        if let (0, Some(closest), Some(arg_span)) = (stating, closest, show.arg_span.clone()) {
+            found.push(Diagnostic {
+                code: "E0309",
+                span: arg_span.clone(),
+                message: format!(
+                    "No thing states a fact with the key `{key}`, so `show {}` has no owner to draw. The closest key of this file is `{closest}`. Write it after `by`.",
+                    lens.name
+                ),
+                fix: Some(Fix {
+                    confidence: Confidence::Suggested,
+                    description: format!("Replace `{key}` with `{closest}`."),
+                    edits: vec![Edit {
+                        span: arg_span,
+                        text: closest.to_owned(),
+                    }],
+                }),
+            });
+            continue;
+        }
+        let without: Vec<String> = shown
+            .things
+            .iter()
+            .filter(|thing| !thing.facts.iter().any(|fact| fact.key == key))
+            .take(LISTED)
+            .map(|thing| format!("`{}`", crate::describe::written(&thing.name)))
+            .collect();
+        let more = if shown.things.len() - stating > LISTED {
+            ", ..."
+        } else {
+            ""
+        };
+        // The example copies a value that the file states, so an agent does
+        // not invent a second owner when one is there.
+        let example = shown.values(key).first().map_or_else(
+            || "Team".to_owned(),
+            |value| crate::describe::written(value),
+        );
+        let first = shown
+            .things
+            .iter()
+            .find(|thing| !thing.facts.iter().any(|fact| fact.key == key))
+            .map_or_else(
+                || "Payments".to_owned(),
+                |thing| crate::describe::written(&thing.name),
+            );
+        let states = match stating {
+            0 => "no thing states".to_owned(),
+            _ => "only one thing states".to_owned(),
+        };
+        let listed = if without.is_empty() {
+            String::new()
+        } else {
+            format!(" These things state none: {}{more}.", without.join(", "))
+        };
+        let keys_listed = if stating == 0 && !keys.is_empty() {
+            let quoted: Vec<String> = keys.iter().map(|k| format!("`{k}`")).collect();
+            format!(" The keys of this file are: {}.", quoted.join(", "))
+        } else {
+            String::new()
+        };
+        found.push(Diagnostic {
+            code: "E0309",
+            span,
+            message: format!(
+                "`show {}` draws a box for each `{key}` and the links between them, and {states} `{key}`, so the picture has nothing to compare. It needs `{key}` on at least two things.{listed}{keys_listed} Add the fact in braces, as in `{first} {{ {key}: {example} }}`.",
+                lens.name
+            ),
+            fix: None,
+        });
+    }
+    found
 }
 
 /// E0303 for a `show` line of a story lens with no `of`, when the file has

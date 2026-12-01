@@ -11,6 +11,7 @@ export const lenses = [
   { value: "sequence", label: "Sequence" },
   { value: "lanes", label: "Lanes" },
   { value: "rings", label: "Rings" },
+  { value: "seams", label: "Seams" },
 ] as const;
 
 export const themes = [
@@ -85,6 +86,9 @@ const storyLenses: readonly string[] = ["sequence", "lanes"];
 
 // The lenses that draw around one thing and so take `from <thing>`.
 const focusLenses: readonly string[] = ["rings"];
+
+// The lenses that draw a box for each value of a fact and so take `by <key>`.
+const keyLenses: readonly string[] = ["seams"];
 
 // Every lens the parser of the core knows (`LENSES` in check.rs). A show
 // line that starts `show <lens> of|from|by` is a show line whatever follows.
@@ -170,7 +174,8 @@ function braces(tokens: readonly Token[]): number {
 // other clause of the line stays, because each clause works with each lens.
 // The `of`, `from` or `by` clause stays only when the new lens takes it. A
 // story lens with no story then gets one from the fix of E0303, and a lens
-// with no focus gets one from the fix of E0307. `text` is
+// with no focus gets one from the fix of E0307. A seams lens with no `by`
+// draws a box for each owner, so it needs no fix. `text` is
 // null when the playground cannot change the line and keep what it says.
 export function withLens(source: string, lens: string): { text: string | null; line: number } {
   const lines = source.split("\n");
@@ -303,9 +308,16 @@ function showWithLens(tokens: readonly Token[], lens: string): string | null {
       }
     }
   }
-  // A story lens keeps a story after `of`, and a focus lens a thing after
-  // `from`: a story name is no thing, and a thing is no story.
-  const takes = storyLenses.includes(lens) ? "of" : focusLenses.includes(lens) ? "from" : null;
+  // A story lens keeps a story after `of`, a focus lens a thing after
+  // `from`, and a key lens a key after `by`: a story name is no thing, a
+  // thing is no story, and neither is a key.
+  const takes = storyLenses.includes(lens)
+    ? "of"
+    : focusLenses.includes(lens)
+      ? "from"
+      : keyLenses.includes(lens)
+        ? "by"
+        : null;
   const kept = clauses.filter(({ kind, keyword }) => kind !== "arg" || keyword === takes);
   // With no `of`, `from` or `by` clause left, such a word in a bare name
   // would start one, so the name goes in quotes to keep what it names.

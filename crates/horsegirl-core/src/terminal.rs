@@ -456,6 +456,7 @@ mod tests {
             facts: Vec::new(),
             step: None,
             guess: false,
+            weight: 1,
         }
     }
 
@@ -479,6 +480,7 @@ mod tests {
             thickness: None,
             story: None,
             focus: None,
+            by: None,
             shapes: vec![
                 shape(
                     Role::Link,

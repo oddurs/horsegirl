@@ -3,4 +3,4 @@ sequence: drawn. Who calls whom, in what order.
 lanes: drawn. Where the handoffs between owners are.
 matrix: not drawn by this version. Which thing links to which.
 rings: drawn. How far a failure spreads from one thing.
-seams: not drawn by this version. Where links cross from one owner to another.
+seams: drawn. Where owners depend on each other.

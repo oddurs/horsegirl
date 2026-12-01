@@ -103,6 +103,30 @@ export interface RingsRead {
   hops: string[][];
 }
 
+/** One box of a seams picture: an owner and the things it stands for. */
+export interface SeamsOwner {
+  /** The value of the key, or `no owner` for the things that state none. */
+  name: string;
+  things: number;
+}
+
+/** The links from the things of one owner to the things of another. */
+export interface Seam {
+  from: string;
+  to: string;
+  links: number;
+}
+
+/** The owners and the seams of a seams picture. */
+export interface SeamsRead {
+  /** The key of the fact that each box is a value of, such as `owner`. */
+  by: string;
+  /** Each box, in sort order of its value. */
+  owners: SeamsOwner[];
+  /** Each line from one box to another, the most links first. */
+  seams: Seam[];
+}
+
 /** What `horsegirl describe --json` prints for one picture, without its label. */
 export interface Description {
   things: number;
@@ -120,6 +144,8 @@ export interface Description {
   story?: StoryRead;
   /** Absent for every lens but rings. */
   rings?: RingsRead;
+  /** Absent for every lens but seams. */
+  seams?: SeamsRead;
 }
 
 export interface Described {

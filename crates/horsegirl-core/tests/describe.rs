@@ -25,6 +25,7 @@ fn shape(role: Role, of: &[&str], rect: (f64, f64, f64, f64), points: &[(f64, f6
         facts: Vec::new(),
         step: None,
         guess: false,
+        weight: 1,
     }
 }
 
@@ -37,6 +38,7 @@ fn scene(shapes: Vec<Shape>) -> Scene {
         thickness: None,
         story: None,
         focus: None,
+        by: None,
         shapes,
     }
 }

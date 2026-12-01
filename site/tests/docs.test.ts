@@ -115,7 +115,7 @@ test("a draw block that does not draw fails the build", () => {
 test("docs/lenses.md draws an example for each lens with the real binary", () => {
   const pages = renderPages(loadPages(join(root, "docs")), binaryPath());
   const page = pages.find((p) => p.slug === "lenses");
-  for (const lens of ["flow", "sequence", "lanes", "rings"]) {
+  for (const lens of ["flow", "sequence", "lanes", "rings", "seams"]) {
     const start = page?.html.indexOf(`<h2 id="${lens}">`) ?? -1;
     assert.ok(start >= 0, `no section for ${lens}`);
     const next = page?.html.indexOf("<h2 ", start + 1) ?? -1;
