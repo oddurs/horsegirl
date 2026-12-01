@@ -75,7 +75,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 26 done · due 2027-06-15
+`··········` 0% · 0 of 25 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -104,7 +104,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0270`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0270-after-an-edit-choose-the-kept-swept-or-fresh-picture-with-an-area-guard.md) After an edit, choose the kept, swept or fresh picture, with an area guard <sup>feature · p2 · layout</sup>
 - [ ] [`ADR-272`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-272-does-the-language-card-name-the-storyline-lens.md) Does the language card name the storyline lens <sup>decision · p2 · language</sup>
 - [ ] [`0273`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0273-the-kept-layout-beats-a-fresh-one-on-0137-and-0235.md) The kept layout beats a fresh one on 0137 and 0235 <sup>feature · p2 · layout</sup>
-- [ ] [`SPIKE-89`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-89-which-importer-do-we-build-first.md) Which importer do we build first? <sup>spike · p1 · interop</sup>
 
 ## v1.0 — Gallop
 

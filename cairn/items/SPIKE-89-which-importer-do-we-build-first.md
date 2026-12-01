@@ -3,14 +3,14 @@ id: 89
 uid: beb5e8c9-e238-4a55-a3e3-83385d80e10b
 title: Which importer do we build first?
 type: spike
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 depends_on:
 - 77
 created: 2026-11-25
 updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p1
 risk: medium
 surface: none
