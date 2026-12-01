@@ -3,14 +3,14 @@ id: 80
 uid: 32804470-ba0d-4e03-91ef-27bbd87a0ca3
 title: The radial solver
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 depends_on:
 - 31
 created: 2026-11-25
 updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p1
 risk: medium
 surface: none
