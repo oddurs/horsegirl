@@ -9,7 +9,7 @@ depends_on:
 - 59
 - 216
 created: 2026-11-25
-updated: 2026-11-29
+updated: 2026-12-01
 priority: p1
 risk: low
 surface: language
@@ -47,3 +47,7 @@ show matrix
 - [ ] `describe` reads the picture back as text.
 - [ ] Missing facts produce a diagnostic that names them.
 - [ ] The lens is in the language reference with its dials.
+
+## 2026-12-01
+
+The text backend draws a mark in px geometry today: the grid solver (0216) places in px only, and terminal.rs draws a mark as a filled frame from that px rect. The matrix lens needs a cell-unit mark, sized in Unit::Cells as BOX_HEIGHT_CELLS is for a box, before the terminal draws a matrix.
