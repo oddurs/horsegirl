@@ -61,3 +61,15 @@ Evidence for 1: with the ; rule removed (parser.rs: if false && self.next() == S
 ## 2026-12-01
 
 Evidence for 2: cargo run -p horsegirl-bench -- gate prints, for each run, a table with the columns 514aab8, 1673bb2, v0.2.0 (the last three scores on record), Threshold, Now and Gate. In CI the same report goes to the job summary. Tests: the_gate_report_shows_the_threshold_and_the_last_three_scores, tests/bench-live.sh.
+
+## 2026-12-01
+
+Reversal by the lead (52cd9a2): the nightly bench job now skips with a ::notice and a summary line when no model secret is set, and passes. My earlier note chose a red run; the lead reversed it because a red run every night teaches people to ignore the job, and then the job hides a real drop. scripts/bench-live itself still fails when no command is set, so a person who runs it sees the gap.
+
+## 2026-12-01
+
+Scope of criterion 1, as built: the recorded gate catches a pull request that removes a rule of the reader, or changes check, fix or a task, because the recorded replies then score differently. It does not catch a change to the card (spec.txt) that makes models write worse: the recorded replies were written from an older card and do not change. Only the nightly live run shows that drop, after the merge. Rules covered, each tried by disabling it once and watching the gate fail: --> arrow, ; at line end, space before the colon, graph/flowchart header, pipe label, dash label, and the W0112 foreign arrows (==>, -.->, ---, --x, --o, ~~~, <->, <-->). Not covered: the N0101 note on unneeded quotes, because the quotes are valid without it and no score changes.
+
+## 2026-12-01
+
+Review fixes: recorded scores are an equality gate (a rise fails until a row keeps it; the live gate with a tolerance still lets a rise pass). bench/gate.tsv is held to its history at BENCH_BASE (CI: HEAD^1 with fetch-depth 2) or the merge base with origin/main: it only gains lines at the end, and a lower row names a decision item id in a seventh field. Every directory in bench/runs needs rows; hand, show-clauses and story now have rows scored at 514aab8, 1673bb2 and v0.2.0 (unchanged at all three). The check does not prove that the decision is about this drop; a reviewer must read it.
