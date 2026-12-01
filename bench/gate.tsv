@@ -1,0 +1,26 @@
+# The scores on record of the benchmark gate. `horsegirl-bench gate` scores
+# the recorded replies of each run with the checkout and holds each score to
+# the last row of its run. Add a row when a score rises, or when a decision
+# accepts a drop. Never change a row: the rows are the history.
+#
+# Six fields separated by tabs: the run in bench/runs, where the scores were
+# taken (a release, a commit or a backlog item), and the four totals of the
+# report: valid on the first try, valid after one `fix`, with every expected
+# fact, and the read-back matches the intent.
+#
+# The first rows score the replies with the code of 514aab8, 1673bb2 and
+# v0.2.0. At 1673bb2 the fix that moves a Mermaid label became a suggestion,
+# so `fix` no longer moves it, and two replies of the habits run lost their
+# labels.
+m1	514aab8	91	91	82	71
+m1	1673bb2	91	91	82	71
+m1	v0.2.0	91	91	82	71
+m2	514aab8	95	95	92	79
+m2	1673bb2	95	95	92	79
+m2	v0.2.0	95	95	92	79
+m3	514aab8	100	100	98	85
+m3	1673bb2	100	100	98	85
+m3	v0.2.0	100	100	98	85
+habits	514aab8	8	8	8	8
+habits	1673bb2	8	8	6	6
+habits	v0.2.0	8	8	6	6

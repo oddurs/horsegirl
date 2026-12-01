@@ -1,0 +1,5 @@
+```
+graph TD
+Orders, Payments, Shipping -> Log collector: logs
+Log collector -> Search
+```

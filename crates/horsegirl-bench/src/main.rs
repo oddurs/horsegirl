@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use horsegirl_bench::{
-    Command, Model, Recorded, Recording, Seed, Task, load_seeds, load_tasks, prompt, read_back,
-    report, run,
+    Command, Model, Recorded, Recording, Seed, Task, gate, load_seeds, load_tasks, prompt,
+    read_back, report, run,
 };
 
 const USAGE: &str = "\
@@ -23,18 +23,36 @@ Usage:
       the reply. Record the scored part of each reply in REPLIES as <id>.txt,
       then print the report. The report never holds CMD, so keep the command
       in a variable outside the repository: --command \"$HORSEGIRL_BENCH_M1\".
+  horsegirl-bench gate [--tasks DIR] [--runs RUNS] [--tolerance N] [FILE]
+      Score the recorded replies of each run that FILE names, in
+      RUNS/<run>, and hold each of the four scores to the last score on
+      record for the run, less N tasks. Print the threshold, the last three
+      scores on record and the score now. FILE is bench/gate.tsv, RUNS is
+      bench/runs and N is 0 when they are not given.
 
 DIR is bench/tasks when it is not given, and holds the tasks and the seeds.
 NAME is the name of the report, and the last part of REPLIES when it is not
-given. Exit codes: 0 when the report
-is printed, 1 when a file or the model fails, 2 for a mistake in the command
-line.";
+given. Exit codes: 0 when the report is printed and the gate passes, 1 when
+a file or the model fails or a score falls below its threshold, 2 for a
+mistake in the command line.";
 
 /// What the command line asks for.
 enum Action {
-    Prompt { id: String },
-    Score { replies: PathBuf },
-    Run { command: String, replies: PathBuf },
+    Prompt {
+        id: String,
+    },
+    Score {
+        replies: PathBuf,
+    },
+    Run {
+        command: String,
+        replies: PathBuf,
+    },
+    Gate {
+        file: PathBuf,
+        runs: PathBuf,
+        tolerance: usize,
+    },
 }
 
 /// The command line, read.
@@ -91,18 +109,38 @@ fn main() -> ExitCode {
             };
             print_report(&name, &tasks, &seeds, &mut recording)
         }
+        Action::Gate {
+            file,
+            runs,
+            tolerance,
+        } => match hold(&tasks, &file, &runs, tolerance) {
+            Ok(verdict) => {
+                print!("{}", verdict.report);
+                if verdict.passed {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                }
+            }
+            Err(message) => {
+                eprintln!("horsegirl-bench: {message}");
+                ExitCode::FAILURE
+            }
+        },
     }
 }
 
 fn read(args: &[String]) -> Result<Args, String> {
     let mut args = args.iter();
     let command = args.next().map_or("", String::as_str);
-    if !matches!(command, "prompt" | "score" | "run") {
+    if !matches!(command, "prompt" | "score" | "run" | "gate") {
         return Err(format!("unknown command `{command}`"));
     }
     let mut tasks = PathBuf::from("bench/tasks");
     let mut name = None;
     let mut model = None;
+    let mut runs = PathBuf::from("bench/runs");
+    let mut tolerance = 0;
     let mut operand: Option<String> = None;
     while let Some(arg) = args.next() {
         let mut value = || {
@@ -112,8 +150,15 @@ fn read(args: &[String]) -> Result<Args, String> {
         };
         match arg.as_str() {
             "--tasks" => tasks = PathBuf::from(value()?),
-            "--name" if command != "prompt" => name = Some(value()?),
+            "--name" if matches!(command, "score" | "run") => name = Some(value()?),
             "--command" if command == "run" => model = Some(value()?),
+            "--runs" if command == "gate" => runs = PathBuf::from(value()?),
+            "--tolerance" if command == "gate" => {
+                let text = value()?;
+                tolerance = text.parse().map_err(|_| {
+                    format!("`--tolerance` needs a whole number of tasks, not `{text}`")
+                })?;
+            }
             option if option.starts_with('-') => {
                 return Err(format!("unknown option `{option}`"));
             }
@@ -132,6 +177,11 @@ fn read(args: &[String]) -> Result<Args, String> {
             replies: PathBuf::from(replies),
         },
         ("run", _, None) => return Err("`run` needs --command".to_owned()),
+        ("gate", file, _) => Action::Gate {
+            file: file.map_or_else(|| PathBuf::from("bench/gate.tsv"), PathBuf::from),
+            runs,
+            tolerance,
+        },
         _ => return Err(format!("`{command}` needs the directory of the replies")),
     };
     Ok(Args {
@@ -165,6 +215,39 @@ fn print_report(name: &str, tasks: &[Task], seeds: &[Seed], model: &mut dyn Mode
             ExitCode::FAILURE
         }
     }
+}
+
+/// Scores the recorded replies of each run that `file` names, in `runs`, and
+/// judges them against the rows of `file`.
+fn hold(
+    tasks: &[Task],
+    file: &Path,
+    runs: &Path,
+    tolerance: usize,
+) -> Result<gate::Verdict, String> {
+    let text = std::fs::read_to_string(file)
+        .map_err(|error| format!("cannot read {}: {error}", file.display()))?;
+    let rows = gate::parse(&text).map_err(|message| format!("{}: {message}", file.display()))?;
+    let mut now = Vec::new();
+    for name in gate::runs(&rows) {
+        let dir = runs.join(name);
+        // A missing run would otherwise score as a run with no replies.
+        if !dir.is_dir() {
+            return Err(format!(
+                "{} names the run `{name}`, and {} is not a directory. Give the directory of the runs with --runs, or remove the rows of the run.",
+                file.display(),
+                dir.display()
+            ));
+        }
+        let scores = run(tasks, &mut Recorded { dir }).map_err(|error| error.to_string())?;
+        now.push((name, gate::totals(&scores)));
+    }
+    Ok(gate::judge(
+        &rows,
+        &now,
+        tolerance,
+        &file.display().to_string(),
+    ))
 }
 
 fn name_of(dir: &Path) -> String {

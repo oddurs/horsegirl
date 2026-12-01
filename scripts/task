@@ -49,7 +49,7 @@ lint() {
   cargo clippy --manifest-path "$generator" --all-targets --locked -- -D warnings
   scripts/check-core-deps
   if optional shellcheck; then
-    shellcheck scripts/task scripts/agent scripts/setup scripts/check-pr-title scripts/check-changelog scripts/release-tag scripts/check-core-deps scripts/wasm-package scripts/dependabot-update-type scripts/dependabot-automerge .githooks/* tests/agent.sh tests/release.sh tests/dependabot.sh tests/automerge.sh tests/pins.sh tests/core-deps.sh tests/install.sh tests/action.sh scripts/action-draw install.sh tools/text-metrics/generate.sh
+    shellcheck scripts/task scripts/agent scripts/setup scripts/check-pr-title scripts/check-changelog scripts/release-tag scripts/check-core-deps scripts/wasm-package scripts/dependabot-update-type scripts/dependabot-automerge .githooks/* tests/agent.sh tests/release.sh tests/dependabot.sh tests/automerge.sh tests/pins.sh tests/core-deps.sh tests/install.sh tests/action.sh tests/bench-live.sh scripts/action-draw scripts/bench-live install.sh tools/text-metrics/generate.sh
   fi
   # The backlog is part of the tree: an invalid item or a stale roadmap is a lint error.
   if [ -f cairn.toml ] && optional cairn; then
@@ -81,6 +81,22 @@ test_package() {
   node --test crates/horsegirl-wasm/test/*.test.mjs
 }
 
+# The benchmark gate: the recorded replies of each run, scored with this
+# checkout, held to the scores on record in bench/gate.tsv. It needs no
+# network, so it runs on every pull request, not only on a language change.
+# In CI the report also goes to the summary of the job.
+bench_gate() {
+  report=$(mktemp)
+  status=0
+  cargo run --locked --quiet -p horsegirl-bench -- gate >"$report" || status=$?
+  cat "$report"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    cat "$report" >>"$GITHUB_STEP_SUMMARY"
+  fi
+  rm -f "$report"
+  return "$status"
+}
+
 test_core() {
   cargo test -p horsegirl-core --locked
   test_wasm
@@ -96,6 +112,7 @@ test_all() {
   test_package
   # The release gate: how many corpus files draw with no overlap, held to a baseline.
   cargo run --locked --quiet -p horsegirl --example corpus
+  bench_gate
   site test
   sh tests/agent.sh
   sh tests/release.sh
@@ -104,6 +121,7 @@ test_all() {
   sh tests/pins.sh
   sh tests/core-deps.sh
   sh tests/install.sh
+  sh tests/bench-live.sh
   # The GitHub Action draws with the binary of this checkout.
   cargo build --locked -p horsegirl
   sh tests/action.sh

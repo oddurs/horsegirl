@@ -18,8 +18,8 @@ use horsegirl_bench::checker::{Expectation, expectations, missing};
 use horsegirl_bench::intent::{Line, broken, first_picture};
 use horsegirl_bench::read_back::{caught, passed};
 use horsegirl_bench::{
-    Case, Command, Intent, Model, Recorded, Recording, Seed, Task, extract, load_seeds, load_tasks,
-    prompt, read_back, report, run, score,
+    Case, Command, Intent, Model, Recorded, Recording, Seed, Task, extract, gate, load_seeds,
+    load_tasks, prompt, read_back, report, run, score,
 };
 use horsegirl_core::check::check;
 use horsegirl_core::diagnostic::Severity;
@@ -732,4 +732,161 @@ fn each_model_run_scores_as_its_report_and_catches_nine_of_ten() {
         let caught = cases.iter().filter(|c| c.caught == Some(true)).count();
         assert!(caught >= 9, "{name} catches {caught} of 10");
     }
+}
+
+fn row(run: &str, at: &str, scores: [usize; 4]) -> gate::Row {
+    gate::Row {
+        run: run.to_owned(),
+        at: at.to_owned(),
+        scores,
+    }
+}
+
+#[test]
+fn the_gate_report_shows_the_threshold_and_the_last_three_scores() {
+    let rows = [
+        row("m1", "v1", [1, 1, 1, 1]),
+        row("m1", "v2", [2, 2, 2, 2]),
+        row("m1", "v3", [3, 3, 3, 3]),
+        row("m1", "v4", [4, 4, 4, 4]),
+    ];
+    let verdict = gate::judge(&rows, &[("m1", [4, 4, 4, 4])], 0, "gate.tsv");
+    assert!(verdict.passed, "{}", verdict.report);
+    let report = &verdict.report;
+    assert!(
+        report.contains("| Score | v2 | v3 | v4 | Threshold | Now | Gate |\n"),
+        "{report}"
+    );
+    assert!(!report.contains("v1"), "{report}");
+    assert!(
+        report.contains("| Valid on the first try | 2 | 3 | 4 | 4 | 4 | pass |\n"),
+        "{report}"
+    );
+    assert!(report.ends_with("The gate passes.\n"), "{report}");
+}
+
+#[test]
+fn a_score_below_its_threshold_fails_the_gate() {
+    let rows = [
+        row("m1", "v1", [90, 90, 80, 70]),
+        row("habits", "v1", [8, 8, 6, 6]),
+    ];
+    let verdict = gate::judge(
+        &rows,
+        &[("m1", [90, 90, 80, 70]), ("habits", [7, 8, 6, 6])],
+        0,
+        "gate.tsv",
+    );
+    assert!(!verdict.passed);
+    let report = &verdict.report;
+    assert!(
+        report.contains("| Valid on the first try | 8 | 8 | 7 | fail, 1 below |\n"),
+        "{report}"
+    );
+    assert!(
+        report.contains("- habits: Valid on the first try is 7, below the threshold of 8\n"),
+        "{report}"
+    );
+    assert!(!report.contains("- m1:"), "{report}");
+}
+
+#[test]
+fn a_tolerance_lowers_the_threshold() {
+    let rows = [row("m1", "v1", [90, 90, 80, 70])];
+    let verdict = gate::judge(&rows, &[("m1", [86, 90, 80, 70])], 5, "gate.tsv");
+    assert!(verdict.passed, "{}", verdict.report);
+    assert!(
+        verdict
+            .report
+            .contains("| Valid on the first try | 90 | 85 | 86 | pass |\n")
+    );
+    let verdict = gate::judge(&rows, &[("m1", [84, 90, 80, 70])], 5, "gate.tsv");
+    assert!(!verdict.passed, "{}", verdict.report);
+}
+
+#[test]
+fn a_score_above_the_last_asks_for_a_row() {
+    let rows = [row("m1", "v1", [90, 90, 80, 70])];
+    let verdict = gate::judge(&rows, &[("m1", [92, 90, 80, 70])], 0, "gate.tsv");
+    assert!(verdict.passed);
+    assert!(verdict.report.contains("pass, 2 above the last score"));
+    assert!(
+        verdict
+            .report
+            .contains("Add a row with the scores of \"Now\" to `gate.tsv`")
+    );
+}
+
+#[test]
+fn a_gate_file_reads_its_rows_and_refuses_a_bad_one() {
+    let rows =
+        gate::parse("# runs\n\nm1\tv1\t1\t2\t3\t4\nm2\tv1\t5\t6\t7\t8\nm1\tv2\t1\t2\t3\t5\n")
+            .expect("the rows read");
+    assert_eq!(rows[2], row("m1", "v2", [1, 2, 3, 5]));
+    assert_eq!(gate::runs(&rows), ["m1", "m2"]);
+    let short = gate::parse("m1\tv1\t1\t2\t3\n").expect_err("five fields");
+    assert!(short.starts_with("line 1 is not a row"), "{short}");
+    let one = gate::parse("m1 v1 1 2 3 4\n").expect_err("spaces, not tabs");
+    assert!(one.starts_with("line 1 is not a row"), "{one}");
+    let word = gate::parse("m1\tv1\t1\t2\tmany\t4\n").expect_err("a word");
+    assert!(word.contains("`many` is not a whole number"), "{word}");
+    assert!(gate::parse("# only a comment\n").is_err());
+}
+
+#[test]
+fn each_habit_reply_is_valid_because_the_reader_forgives_a_mermaid_habit() {
+    // The gate catches a forgiving-reader rule that is removed only when a
+    // recorded reply needs the rule. The model runs need few, so each reply
+    // of the habits run needs one.
+    let dir = root().join("bench/runs/habits");
+    let mut replies = 0;
+    for entry in fs::read_dir(&dir).expect("the habits run exists") {
+        let path = entry.expect("an entry").path();
+        let file = extract(&fs::read_to_string(&path).expect("a reply"));
+        let codes: Vec<&str> = check(&file).iter().map(|d| d.code).collect();
+        assert!(codes.contains(&"N0101"), "{}: {codes:?}", path.display());
+        assert!(
+            !codes
+                .iter()
+                .any(|code| Severity::of(code) == Some(Severity::Error)),
+            "{}: {codes:?}",
+            path.display()
+        );
+        replies += 1;
+    }
+    assert_eq!(replies, 8);
+}
+
+fn gate_command(file: &Path) -> std::process::Output {
+    std::process::Command::new(env!("CARGO_BIN_EXE_horsegirl-bench"))
+        .current_dir(root())
+        .arg("gate")
+        .arg(file)
+        .output()
+        .expect("the binary runs")
+}
+
+#[test]
+fn the_command_line_gate_fails_when_a_run_scores_below_its_row() {
+    let dir = scratch("gate");
+    fs::create_dir_all(&dir).expect("the scratch directory is made");
+    // The hand run scores 7, 11, 9 and 8, as its report says.
+    let file = dir.join("gate.tsv");
+    fs::write(&file, "hand\tbefore\t7\t11\t9\t8\n").expect("the file is written");
+    let output = gate_command(&file);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stdout).contains("The gate passes."));
+    fs::write(&file, "hand\tbefore\t7\t12\t9\t8\n").expect("the file is written");
+    let output = gate_command(&file);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("- hand: Valid after one `fix` is 11, below the threshold of 12\n"),
+        "{stdout}"
+    );
+    fs::write(&file, "gone\tbefore\t7\t12\t9\t8\n").expect("the file is written");
+    let output = gate_command(&file);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("is not a directory"));
+    fs::remove_dir_all(dir).expect("the scratch directory is removed");
 }

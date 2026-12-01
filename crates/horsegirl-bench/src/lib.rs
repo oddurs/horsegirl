@@ -12,6 +12,7 @@
 
 pub mod adapter;
 pub mod checker;
+pub mod gate;
 pub mod intent;
 pub mod read_back;
 pub mod report;

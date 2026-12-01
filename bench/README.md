@@ -135,3 +135,56 @@ often, the score of each task, and the score of each seed and its control.
 valid and some are not. They prove the scorer, and its report is a golden
 file that the tests compare. `bench/runs/m1`, `bench/runs/m2` and
 `bench/runs/m3` hold the runs of three models, each with its `report.txt`.
+`bench/runs/habits` holds replies written by hand for [the gate](#the-gate).
+
+## The gate
+
+A change to the language can make models worse at writing it. The gate finds
+that change before it merges. `scripts/task test` runs it, so CI runs it on
+every pull request:
+
+```sh
+cargo run -p horsegirl-bench -- gate
+```
+
+`bench/gate.tsv` holds the scores on record. Each row is one run, where its
+scores were taken (a release, a commit or a backlog item) and its four
+totals. The rows of a run are in order, the oldest first. The gate scores the
+recorded replies of each run in the file with the checkout. A score passes
+when it is at least its threshold: the last score on record for the run. The
+report shows the last three scores on record, the threshold, the score now
+and the verdict, and the job summary in CI shows the same report.
+
+A recorded reply does not change, and the scorer is deterministic, so a
+score moves only when the language, `check`, `fix` or a task changes:
+
+- When a score falls, the gate fails. Restore the rule that read the replies,
+  or record in a backlog item the decision that accepts the drop, and add a
+  row with the new scores.
+- When a score rises, the gate passes and asks for a new row, so that the
+  gain is kept.
+
+Never change a row. The rows are the history.
+
+The models of the recorded runs write few Mermaid habits, so their replies
+need few rules of the forgiving reader. `bench/runs/habits` holds eight
+replies written by hand. Each one uses one habit that the reader accepts and
+notes as `N0101`: `-->`, a `;` at the end of a line, quotes that a name does
+not need, a space before the colon of a label, a `graph` or `flowchart`
+header, a label between pipes and a label between dashes. A change that
+removes one of these rules makes a reply invalid or loses a fact, and the
+gate fails. The labels between pipes and between dashes lose their facts
+today, because the fix that moves the label is only suggested.
+
+### The live run
+
+`scripts/bench-live OUT` runs each model whose command is set in
+`HORSEGIRL_BENCH_M1`, `HORSEGIRL_BENCH_M2` or `HORSEGIRL_BENCH_M3`, and then
+the gate. A run with no command keeps its recorded replies. A live model does
+not give the same reply twice, so the threshold of the live gate is lower by
+`HORSEGIRL_BENCH_TOLERANCE` tasks, 5 when it is not set. The script writes
+the report of each live run and of the gate to `OUT`. It fails when no
+command is set.
+
+The workflow `bench` runs the script each night. Each command is a repository
+secret of the same name, so no command and no key is in the repository.

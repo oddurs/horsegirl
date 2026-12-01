@@ -1,0 +1,50 @@
+name: bench
+
+# The live benchmark. Each night, each model whose command is a repository
+# secret answers every task again, and the gate holds its replies to the
+# scores on record, less a tolerance. The check job of ci.yml holds the
+# recorded replies on every pull request; this job finds a drop that only a
+# live model shows. A schedule runs only from the default branch.
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      # Each secret is a command that reads a prompt on standard input and
+      # writes the reply on standard output. The script fails when none is set.
+      - name: Run each model and hold it to the gate
+        env:
+          HORSEGIRL_BENCH_M1: ${{ secrets.HORSEGIRL_BENCH_M1 }}
+          HORSEGIRL_BENCH_M2: ${{ secrets.HORSEGIRL_BENCH_M2 }}
+          HORSEGIRL_BENCH_M3: ${{ secrets.HORSEGIRL_BENCH_M3 }}
+        run: scripts/bench-live "$RUNNER_TEMP/bench"
+      # The reports and the replies, so that a drop can be read the next day.
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bench
+          path: ${{ runner.temp }}/bench
+          if-no-files-found: ignore
