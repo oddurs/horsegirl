@@ -3,14 +3,14 @@ id: 257
 uid: e8ebbfb1-9b24-4969-8b97-bf9414e90428
 title: The radial solver draws loops, two-way links and links past boxes
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 depends_on:
 - 80
 created: 2026-12-01
 updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p2
 risk: low
 surface: none
