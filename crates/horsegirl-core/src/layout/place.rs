@@ -61,9 +61,7 @@ impl Vars {
 /// A group that holds no node has no constraint, and its two numbers mean
 /// nothing.
 ///
-/// With a seed, an item with an earlier centre wants that centre, and a
-/// marker wants the middle of its group inside the earlier edges of the
-/// group. When the seed covers the net, the rounds start at the earlier
+/// With a seed, an item with an earlier centre wants that centre. When the seed covers the net, the rounds start at the earlier
 /// picture, pushed down only where a constraint needs it, and not from the
 /// packed picture.
 pub(super) fn place(
@@ -79,7 +77,11 @@ pub(super) fn place(
     let mut wishes = wishes(net);
     let mut at = match earlier {
         Some(earlier) => {
-            keep(net, earlier, &mut wishes);
+            for (wish, centre) in wishes.iter_mut().zip(&earlier.items) {
+                if let &Some(centre) = centre {
+                    *wish = Wish::At(centre);
+                }
+            }
             if earlier.covers {
                 pack_from(&limits, start(net, earlier))
             } else {
@@ -114,7 +116,6 @@ pub(super) fn place(
             sequence.reverse();
         }
         for i in sequence {
-            let mean = |of: &[usize]| of.iter().map(|&j| at[j]).sum::<f64>() / real(of.len());
             // A wish is a whole pixel. A middle of two middles would halve the
             // distance for ever, and the last bits of a position would be
             // noise that keeps a straight link from being exactly straight.
@@ -127,9 +128,8 @@ pub(super) fn place(
                     ys.sort_by(f64::total_cmp);
                     f64::midpoint(ys[(ys.len() - 1) / 2], ys[ys.len() / 2]).round()
                 }
-                Wish::Mean(of) => mean(of).round(),
+                Wish::Mean(of) => (of.iter().map(|&j| at[j]).sum::<f64>() / real(of.len())).round(),
                 Wish::At(centre) => *centre,
-                Wish::Within(of, low, high) => mean(of).round().clamp(*low, *high),
             };
             let top = limits.top(i, &at).unwrap_or(f64::NEG_INFINITY);
             let bottom = limits.bottom(i, &at).unwrap_or(f64::INFINITY);
@@ -334,27 +334,6 @@ enum Wish {
     Mean(Vec<usize>),
     /// The centre of the item in the earlier picture.
     At(f64),
-    /// The mean of these items, from the first number to the second: a
-    /// marker of a seeded group stays inside the earlier edges of its group.
-    Within(Vec<usize>, f64, f64),
-}
-
-/// Gives each item with an earlier centre the wish to keep it, and each
-/// marker of a group with earlier edges the wish to stay inside them, below
-/// the room for the name and above the pad.
-fn keep(net: &Net, earlier: &Earlier, wishes: &mut [Wish]) {
-    let title = net.title_along().max(net.spacing.group_pad);
-    for (i, wish) in wishes.iter_mut().enumerate() {
-        if let Some(centre) = earlier.items[i] {
-            *wish = Wish::At(centre);
-        } else if let Wish::Mean(of) = wish
-            && let Some(&g) = net.items[i].chain.last()
-            && let Some((top, bottom)) = earlier.groups[g]
-        {
-            let (low, high) = (top + title, bottom - net.spacing.group_pad);
-            *wish = Wish::Within(std::mem::take(of), low.min(high), low.max(high));
-        }
-    }
 }
 
 /// The start of the rounds from a seed that covers the net: each item at its

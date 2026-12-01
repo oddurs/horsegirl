@@ -6,16 +6,21 @@
 //! rounds to whole cells. A seed of the centres of the boxes alone moved 33
 //! of 189 things in the spike.
 
-use super::{Direction, Kind, Layout, Net, real};
+use super::{Direction, Graph, Kind, Layout, Net, ROOM_ROUNDS, label, real};
 use crate::scene::Rect;
 
 /// What an earlier picture says about each entry of a graph, in the indices
 /// of that graph. "Along" is the axis along a rank: y for
 /// [`Direction::Across`], x for [`Direction::Down`].
 ///
-/// A number that is not finite, or a rank that is not less than the number
-/// of nodes of the graph, makes its entry absent. A list shorter than its
-/// list of the graph leaves the entries past its end absent.
+/// A seed can come from a file that anyone wrote, so the layout checks each
+/// entry. An entry is absent when a number of it is not finite, when its
+/// rank is past the last rank of the graph, or when a centre or an edge is
+/// further from 0 than twice the longest picture that the graph can have:
+/// every item, group and label in one column, with the largest gap between
+/// each. A room is absent when it is negative or more than the layout ever
+/// gives the label. A list shorter than its list of the graph leaves the
+/// entries past its end absent.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Seed {
     /// The rank and the centre along the rank of each node.
@@ -38,41 +43,57 @@ pub struct Seed {
     pub complete: bool,
 }
 
+/// What a seed entry must keep within.
+struct Bounds {
+    /// The number of ranks of the graph.
+    ranks: usize,
+    /// The furthest from 0 that a centre or an edge can be.
+    reach: f64,
+}
+
+impl Bounds {
+    fn holds(&self, at: f64) -> bool {
+        at.is_finite() && at.abs() <= self.reach
+    }
+}
+
 impl Seed {
-    /// The rank and the centre of node `node`, in a graph of `count` nodes.
-    fn node(&self, node: usize, count: usize) -> Option<(usize, f64)> {
+    fn node(&self, node: usize, bounds: &Bounds) -> Option<(usize, f64)> {
         let (rank, at) = self.nodes.get(node).copied().flatten()?;
-        (rank < count && at.is_finite()).then_some((rank, at))
+        (rank < bounds.ranks && bounds.holds(at)).then_some((rank, at))
     }
 
-    /// The centre of the bend of `link` in `rank`, in a graph of `count`
-    /// nodes.
-    fn bend(&self, link: usize, rank: usize, count: usize) -> Option<f64> {
+    /// The centre of the bend of `link` in `rank`.
+    fn bend(&self, link: usize, rank: usize, bounds: &Bounds) -> Option<f64> {
         let bends = self.bends.get(link)?.as_ref()?;
-        bends
+        let found = bends
             .iter()
-            .find(|&&(at_rank, at)| at_rank == rank && at_rank < count && at.is_finite())
-            .map(|&(_, at)| at)
+            .find(|&&(at_rank, at)| at_rank == rank && bounds.holds(at));
+        found.map(|&(_, at)| at)
     }
 
     /// The centre of the port at `end` of `link`: 0 for its start, 1 for its
     /// end.
-    fn port(&self, link: usize, end: usize) -> Option<f64> {
+    fn port(&self, link: usize, end: usize, bounds: &Bounds) -> Option<f64> {
         let at = self.ports.get(link)?[end]?;
-        at.is_finite().then_some(at)
+        bounds.holds(at).then_some(at)
     }
 
-    fn group(&self, group: usize) -> Option<(f64, f64)> {
+    fn group(&self, group: usize, bounds: &Bounds) -> Option<(f64, f64)> {
         let (top, bottom) = self.groups.get(group).copied().flatten()?;
-        (top.is_finite() && bottom.is_finite()).then_some((top, bottom))
+        (bounds.holds(top) && bounds.holds(bottom)).then_some((top, bottom))
     }
 
-    /// The ranks of the nodes when every node has an earlier rank and the
-    /// earlier ranks keep each pair of `apart` in order. Otherwise the rank
-    /// phase must run: a link against the earlier ranks has no path.
+    /// The ranks of the `count` nodes of a graph with no pin, when every node
+    /// has an earlier rank and those ranks keep each pair of `apart` in order.
+    /// Otherwise the rank phase must run: a link against the earlier ranks
+    /// has no path. Such a graph has at most `count` ranks.
     pub(super) fn ranks(&self, count: usize, apart: &[(usize, usize)]) -> Option<Vec<usize>> {
         let ranks: Vec<usize> = (0..count)
-            .map(|node| self.node(node, count).map(|(rank, _)| rank))
+            .map(|node| {
+                let (rank, _) = self.nodes.get(node).copied().flatten()?;
+                (rank < count).then_some(rank)
+            })
             .collect::<Option<_>>()?;
         apart
             .iter()
@@ -80,16 +101,47 @@ impl Seed {
             .then_some(ranks)
     }
 
-    /// The extra room of the label of each of `links` links. An absent room
-    /// is none.
-    pub(super) fn rooms(&self, links: usize) -> Vec<f64> {
-        (0..links)
+    /// The extra room of the label of each link of `graph`. `down_on_cells`
+    /// gives a label at most half its length, rounded up, in each of its
+    /// rounds, so a room outside that counts as none.
+    pub(super) fn rooms(&self, graph: &Graph) -> Vec<f64> {
+        (0..graph.links.len())
             .map(|link| {
                 let room = self.rooms.get(link).copied().unwrap_or(0.0);
-                if room.is_finite() { room } else { 0.0 }
+                let half = label(graph, link).map_or(0.0, |size| (size.width / 2.0).ceil());
+                let most = real(ROOM_ROUNDS) * half;
+                if (0.0..=most).contains(&room) {
+                    room
+                } else {
+                    0.0
+                }
             })
             .collect()
     }
+}
+
+/// Twice the longest picture along the rank that `graph` laid out as `net`
+/// can have: every item, group and label in one column, with the largest
+/// gap of the spacing between each. A constraint of the place phase keeps two
+/// variables at most one such gap and two halves apart.
+fn reach(net: &Net, graph: &Graph) -> f64 {
+    let spacing = &net.spacing;
+    let gap = spacing.node_gap.max(spacing.bend_gap)
+        + spacing.group_title.max(spacing.group_pad)
+        + spacing.group_pad
+        + spacing.line_space
+        + spacing.close;
+    let items: f64 = net.items.iter().map(|item| 2.0 * item.half() + gap).sum();
+    let groups: f64 = (graph.groups.iter())
+        .map(|group| group.width + gap + spacing.group_pad)
+        .sum();
+    let labels: f64 = graph
+        .labels
+        .iter()
+        .flatten()
+        .map(|size| size.width + size.height)
+        .sum();
+    2.0 * (items + groups + labels)
 }
 
 /// The seed in the terms of the net: the earlier centre of each item, and
@@ -105,31 +157,37 @@ pub(super) struct Earlier {
 }
 
 impl Earlier {
-    /// `nodes` is the number of nodes of the graph: the first items of the
-    /// net. `reversed` marks each link that the layout turned round.
-    pub(super) fn new(seed: &Seed, net: &Net, nodes: usize, reversed: &[bool]) -> Self {
+    /// `graph` is laid out as `net`. `reversed` marks each link that the
+    /// layout turned round.
+    pub(super) fn new(seed: &Seed, net: &Net, graph: &Graph, reversed: &[bool]) -> Self {
+        let bounds = Bounds {
+            ranks: net.layers.len(),
+            reach: reach(net, graph),
+        };
         let mut items = vec![None; net.items.len()];
-        for (node, slot) in items.iter_mut().enumerate().take(nodes) {
-            *slot = seed.node(node, nodes).map(|(_, at)| at);
+        for (node, slot) in items.iter_mut().enumerate().take(graph.nodes.len()) {
+            *slot = seed.node(node, &bounds).map(|(_, at)| at);
         }
         for (link, path) in net.paths.iter().enumerate() {
             let (Some(&first), Some(&last)) = (path.first(), path.last()) else {
                 continue;
             };
             for &i in &path[1..path.len() - 1] {
-                items[i] = seed.bend(link, net.items[i].rank, nodes);
+                items[i] = seed.bend(link, net.items[i].rank, &bounds);
             }
             // A path runs from the lower rank, so a link that turned round
             // starts at the end that the graph names second.
             let (start, end) = if reversed[link] { (1, 0) } else { (0, 1) };
             if net.items[first].kind == Kind::Bend {
-                items[first] = seed.port(link, start);
+                items[first] = seed.port(link, start, &bounds);
             }
             if net.items[last].kind == Kind::Bend {
-                items[last] = seed.port(link, end);
+                items[last] = seed.port(link, end, &bounds);
             }
         }
-        let groups: Vec<Option<(f64, f64)>> = (0..net.spans.len()).map(|g| seed.group(g)).collect();
+        let groups: Vec<Option<(f64, f64)>> = (0..net.spans.len())
+            .map(|g| seed.group(g, &bounds))
+            .collect();
         let covers = items
             .iter()
             .zip(&net.items)
@@ -316,6 +374,17 @@ mod tests {
     fn two_things_that_change_sides_move() {
         let after = picture(&[(0, 40.0), (0, 0.0), (1, 0.0), (1, 40.0)]);
         assert_eq!(moved(&before(), &after, &ALL, Direction::Across), 2);
+    }
+
+    // The first thing of rank 0 jumps past the second, and the third stays
+    // after both. The second thing did not move, but the first is now on its
+    // other side.
+    #[test]
+    fn a_thing_that_another_jumps_past_moves() {
+        let before = picture(&[(0, 0.0), (0, 40.0), (0, 80.0)]);
+        let after = picture(&[(0, 60.0), (0, 40.0), (0, 80.0)]);
+        let pairs = [(0, 0), (1, 1), (2, 2)];
+        assert_eq!(moved(&before, &after, &pairs, Direction::Across), 2);
     }
 
     // The along shift is rounded to the nearest half unit, so 0.2 is no

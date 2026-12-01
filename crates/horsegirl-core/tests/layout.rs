@@ -14,7 +14,9 @@
 
 use std::fmt::Write as _;
 
-use horsegirl_core::layout::{End, Graph, Group, Layout, Node, Options, Pin, Seed, Spacing, moved};
+use horsegirl_core::layout::{
+    Direction, End, Graph, Group, Layout, Node, Options, Pin, Seed, Spacing, moved,
+};
 use horsegirl_core::lens;
 use horsegirl_core::model::{Link, Model, Thing, lower};
 use horsegirl_core::overlap::{self, Kind, overlaps};
@@ -1712,36 +1714,117 @@ fn the_same_input_gives_the_same_positions_on_every_run() {
     );
 }
 
+/// The two units of a flow: the SVG picture and the text picture.
+const UNITS: [(&str, Unit, Options); 2] = [
+    ("px", Unit::Px(STYLE), Options::PIXELS),
+    ("cells", Unit::Cell, Options::CELLS),
+];
+
+/// The things of two pictures of one graph whose centre moved more than
+/// half their box in either axis, with no alignment: the raw count of
+/// SPIKE-75.
+fn raw_moved(before: &Layout, after: &Layout) -> usize {
+    let centre = |r: &Rect| (r.x + r.width / 2.0, r.y + r.height / 2.0);
+    let far = |(a, b): (&Rect, &Rect)| {
+        let ((x0, y0), (x1, y1)) = (centre(a), centre(b));
+        (x1 - x0).abs() > a.width / 2.0 || (y1 - y0).abs() > a.height / 2.0
+    };
+    before
+        .nodes
+        .iter()
+        .zip(&after.nodes)
+        .filter(|&pair| far(pair))
+        .count()
+}
+
+/// How a picture of one graph differs from another: the moved count of
+/// `layout::moved`, and the raw count.
+fn difference(before: &Layout, after: &Layout, options: &Options) -> String {
+    let pairs: Vec<(usize, usize)> = (0..before.nodes.len()).map(|i| (i, i)).collect();
+    let moved = moved(before, after, &pairs, options.direction);
+    format!("{moved} moved, {} raw", raw_moved(before, after))
+}
+
 /// Lays out the flow of `source` in px and in cells, seeds each picture
 /// with its own seed, and describes each unit where the second picture is
 /// not equal to the first.
 fn moves_when_seeded(source: &str) -> Vec<String> {
     let model = lower(&parse(source).tree);
-    let units = [
-        ("px", Unit::Px(STYLE), Options::PIXELS),
-        ("cells", Unit::Cell, Options::CELLS),
-    ];
     let mut found = Vec::new();
-    for (name, unit, options) in units {
+    for (name, unit, options) in UNITS {
         let graph = lens::bind_in(&model, &lens::FLOW, unit).graph;
         let picture = horsegirl_core::layout::layout(&graph, &options, None);
         let seeded = horsegirl_core::layout::layout(&graph, &options, Some(&picture.seed));
         if seeded != picture {
-            let pairs: Vec<(usize, usize)> = (0..graph.nodes.len()).map(|i| (i, i)).collect();
-            let moved = moved(&picture, &seeded, &pairs, options.direction);
-            found.push(format!("{name}: {moved} moved"));
+            found.push(format!(
+                "{name}: {}",
+                difference(&picture, &seeded, &options)
+            ));
         }
     }
     found
 }
 
-// SPIKE-75: a seed of the centres of the boxes alone moved 33 of 189 things,
-// and a seed read after the picture is rounded to cells moved 219. The seed
-// carries ranks, bends, ports, group edges and label rooms, all before the
-// rounding, and the place phase starts at the seed.
+/// `seed` with every centre and every edge along the rank turned over 0, so
+/// that each rank holds its order the other way up.
+fn mirrored(seed: &Seed) -> Seed {
+    let mut seed = seed.clone();
+    for node in seed.nodes.iter_mut().flatten() {
+        node.1 = -node.1;
+    }
+    for bend in seed.bends.iter_mut().flatten().flatten() {
+        bend.1 = -bend.1;
+    }
+    for port in seed.ports.iter_mut().flatten().flatten() {
+        *port = -*port;
+    }
+    for edges in seed.groups.iter_mut().flatten() {
+        *edges = (-edges.1, -edges.0);
+    }
+    seed
+}
+
+/// Lays out the flow of `source` in px and in cells from the mirrored seed
+/// of its fresh picture, then seeds that kept picture with its own seed.
+/// Describes each unit where the kept picture does not stand each rank the
+/// other way up, or where the second picture is not equal to the kept one.
+fn moves_when_kept(source: &str) -> Vec<String> {
+    let model = lower(&parse(source).tree);
+    let mut found = Vec::new();
+    for (name, unit, options) in UNITS {
+        let graph = lens::bind_in(&model, &lens::FLOW, unit).graph;
+        let lay = |seed: Option<&Seed>| horsegirl_core::layout::layout(&graph, &options, seed);
+        let fresh = lay(None);
+        let kept = lay(Some(&mirrored(&fresh.seed)));
+        let along = |picture: &Layout, i: usize| {
+            let r = &picture.nodes[i];
+            match options.direction {
+                Direction::Across => r.y,
+                Direction::Down => r.x,
+            }
+        };
+        let count = graph.nodes.len();
+        let pairs = (0..count).flat_map(|i| (0..count).map(move |j| (i, j)));
+        let same_rank = |&(i, j): &(usize, usize)| i != j && fresh.ranks[i] == fresh.ranks[j];
+        let upright = pairs.filter(same_rank).find(|&(i, j)| {
+            let was = along(&fresh, i) < along(&fresh, j);
+            kept.ranks[i] != kept.ranks[j] || was != (along(&kept, j) < along(&kept, i))
+        });
+        if let Some((i, j)) = upright {
+            found.push(format!("{name}: nodes {i} and {j} keep their order"));
+        }
+        let again = lay(Some(&kept.seed));
+        if again != kept {
+            found.push(format!("{name}: {}", difference(&kept, &again, &options)));
+        }
+    }
+    found
+}
+
+/// Every file of `corpus/horse`, `spikes/layered-layout/corpus` and
+/// `examples`, with its path.
 #[cfg(not(target_family = "wasm"))]
-#[test]
-fn a_layout_seeded_with_its_own_picture_moves_nothing() {
+fn corpus_files() -> Vec<(String, String)> {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
     let mut files = Vec::new();
     for directory in ["corpus/horse", "spikes/layered-layout/corpus", "examples"] {
@@ -1751,13 +1834,44 @@ fn a_layout_seeded_with_its_own_picture_moves_nothing() {
     }
     files.sort();
     assert_eq!(files.len(), 250);
-    let mut moving = Vec::new();
-    for path in files {
-        let source = std::fs::read_to_string(&path).unwrap();
-        for found in moves_when_seeded(&source) {
-            moving.push(format!("{}: {found}", path.display()));
-        }
-    }
+    let read = |path: std::path::PathBuf| {
+        let name = path.strip_prefix(root).unwrap().display().to_string();
+        (name, std::fs::read_to_string(&path).unwrap())
+    };
+    files.into_iter().map(read).collect()
+}
+
+/// Each finding of `check` on each corpus file, with the name of the file.
+#[cfg(not(target_family = "wasm"))]
+fn corpus_findings(check: fn(&str) -> Vec<String>) -> Vec<String> {
+    let files = corpus_files();
+    let found = files.iter().flat_map(|(name, source)| {
+        check(source)
+            .into_iter()
+            .map(move |found| format!("{name}: {found}"))
+    });
+    found.collect()
+}
+
+// SPIKE-75: a seed of the centres of the boxes alone moved 33 of 189 things,
+// and a seed read after the picture is rounded to cells moved 219. The seed
+// carries ranks, bends, ports, group edges and label rooms, all before the
+// rounding, and the place phase starts at the seed.
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn a_layout_seeded_with_its_own_picture_moves_nothing() {
+    let moving = corpus_findings(moves_when_seeded);
+    assert!(moving.is_empty(), "{moving:#?}");
+}
+
+// A seed that is not the fresh picture must be read, and the kept picture
+// must be a picture that holds still: its own seed gives it again. A kept
+// picture lies above 0 along the rank, where a fresh one never does, so this
+// also holds the routes to positions that are not the fresh ones.
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn a_picture_kept_from_a_mirrored_seed_holds_still() {
+    let moving = corpus_findings(moves_when_kept);
     assert!(moving.is_empty(), "{moving:#?}");
 }
 
@@ -1767,7 +1881,41 @@ fn a_layout_seeded_with_its_own_picture_moves_nothing() {
 fn the_diagrams_of_this_file_seeded_with_themselves_move_nothing() {
     for (name, source) in DIAGRAMS {
         assert_eq!(moves_when_seeded(source), Vec::<String>::new(), "{name}");
+        assert_eq!(moves_when_kept(source), Vec::<String>::new(), "{name}");
     }
+}
+
+// A pin can have more ranks than nodes. The ranks of a seed are bounded by
+// the ranks of the graph, not by the number of its nodes: nodes 1 and 2 are
+// in rank 5 of a graph of three nodes, and a mirrored seed puts them the
+// other way up inside their lane.
+#[test]
+fn a_pin_with_more_ranks_than_nodes_keeps_the_order_of_its_seed() {
+    let graph = Graph {
+        nodes: vec![
+            Node {
+                width: 40.0,
+                height: 36.0,
+                group: Some(0),
+            };
+            3
+        ],
+        groups: vec![Group {
+            parent: None,
+            width: 30.0,
+        }],
+        links: between_nodes(vec![(0, 1), (0, 2)]),
+        labels: Vec::new(),
+        pin: Some(Pin {
+            ranks: vec![0, 5, 5],
+        }),
+    };
+    let fresh = layout(&graph, None);
+    assert_eq!(layout(&graph, Some(&fresh.seed)), fresh);
+    let kept = layout(&graph, Some(&mirrored(&fresh.seed)));
+    let above = |picture: &Layout| picture.nodes[1].y < picture.nodes[2].y;
+    assert_ne!(above(&kept), above(&fresh), "{kept:?}");
+    assert_eq!(layout(&graph, Some(&kept.seed)), kept);
 }
 
 #[test]
@@ -1829,8 +1977,10 @@ fn both_units(graph: &Graph, seed: &Seed) -> [Layout; 2] {
         .map(|options| horsegirl_core::layout::layout(graph, &options, Some(seed)))
 }
 
-// Each kind of entry, with a number that is not finite or a rank past the
-// graph, gives the picture of the seed without that entry.
+// Each kind of entry, with a number that is not finite, too far from 0 or a
+// rank past the graph, gives the picture of the seed without that entry. A
+// centre of 1e6 gave a picture 1 000 000 units long, and a room of 1e6 one
+// 28 000 000 cells wide.
 #[test]
 fn a_seed_entry_that_is_not_finite_or_past_the_graph_counts_as_absent() {
     for (name, source) in DIAGRAMS {
@@ -1849,11 +1999,8 @@ fn a_seed_entry_that_is_not_finite_or_past_the_graph_counts_as_absent() {
         let group = own.groups.iter().position(Option::is_some);
         let mut cases: Vec<(Seed, Seed)> = Vec::new();
         let (rank, at) = own.nodes[0].unwrap();
-        for bad in [
-            Some((rank, f64::NAN)),
-            Some((count, at)),
-            Some((rank, f64::INFINITY)),
-        ] {
+        let bad = [f64::NAN, f64::INFINITY, 1e9, -1e9].map(|at| Some((rank, at)));
+        for bad in bad.into_iter().chain([Some((count, at))]) {
             let (mut absent, mut broken) = (own.clone(), own.clone());
             absent.nodes[0] = None;
             broken.nodes[0] = bad;
@@ -1882,11 +2029,13 @@ fn a_seed_entry_that_is_not_finite_or_past_the_graph_counts_as_absent() {
             broken.groups[group].as_mut().unwrap().1 = f64::NEG_INFINITY;
             cases.push((absent, broken));
         }
-        let mut absent = own.clone();
-        absent.rooms.clear();
-        let mut broken = own.clone();
-        broken.rooms = vec![f64::NAN; flow.graph.links.len()];
-        cases.push((absent, broken));
+        for room in [f64::NAN, 1e6, -40.0] {
+            let mut absent = own.clone();
+            absent.rooms.clear();
+            let mut broken = own.clone();
+            broken.rooms = vec![room; flow.graph.links.len()];
+            cases.push((absent, broken));
+        }
         for (n, (absent, broken)) in cases.iter().enumerate() {
             let graph = &flow.graph;
             assert_eq!(

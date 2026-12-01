@@ -356,9 +356,9 @@ impl Net {
 /// its earlier order, and no sweep, exchange or pass search runs. Each item
 /// with an earlier centre wants that centre in the place phase, and when the
 /// seed covers the graph the place phase starts at the earlier picture. A
-/// pin keeps its ranks, and the lanes keep their order. With a seed, the
-/// layout draws one order only, and on cells it reads the label rooms of
-/// the seed instead of laying the graph out again for them.
+/// pin keeps its ranks, and the lanes keep their order. On cells, the layout
+/// reads the label rooms of the seed instead of laying the graph out again
+/// for them. [`Seed`] says which entries of a seed count as absent.
 ///
 /// A picture seeded with its own [`Layout::seed`] equals that picture.
 ///
@@ -382,7 +382,7 @@ pub fn layout(graph: &Graph, options: &Options, seed: Option<&Seed>) -> Layout {
         Direction::Down if whole && seed.is_none() => down_on_cells(graph, options),
         Direction::Down => {
             let rooms = match seed {
-                Some(seed) if whole => seed.rooms(graph.links.len()),
+                Some(seed) if whole => seed.rooms(graph),
                 _ => Vec::new(),
             };
             let mut turned = lay_out(&transposed(graph), options, &rooms, seed).0;
@@ -611,7 +611,7 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64], seed: Option<&Seed>) 
     if net.down {
         label_rooms(graph, &mut net, more);
     }
-    let earlier = seed.map(|seed| Earlier::new(seed, &net, graph.nodes.len(), &reversed));
+    let earlier = seed.map(|seed| Earlier::new(seed, &net, graph, &reversed));
     let (work, swept) = match &earlier {
         Some(earlier) if earlier.covers => {
             order::kept(&mut net, &graph.groups, earlier);
@@ -634,8 +634,9 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64], seed: Option<&Seed>) 
     // exchange can leave more crossings in the drawing. With no group, the
     // order of the sweeps is drawn too, and the picture with fewer crossings
     // stays. With groups, a pass through a group has to be weighed against a
-    // crossing first: item 0166. A seed holds one order, so it draws one.
-    if seed.is_none() && graph.groups.is_empty() && swept != net.layers {
+    // crossing first: item 0166. A seed that covers the graph gives no
+    // order of the sweeps, so its kept order is the one drawing.
+    if graph.groups.is_empty() && swept != net.layers {
         net.layers = swept;
         let other = draw(graph, &net, &parts);
         if crossings(&other.paths) < crossings(&picture.paths) {
