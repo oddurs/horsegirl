@@ -42,6 +42,15 @@ use crate::text::{self, Style};
 
 /// The orders that a beam keeps for each slot after the first.
 pub const WIDTH: usize = 16;
+/// The most work that the beams of one story do. The unit is one line that
+/// a move places, so a beam costs at most `s (s + 16 (T - 1)) n`, with
+/// `s = 2(n - 1)`. A story of 12 things and 40 steps needs 682,176 for its
+/// four beams, and a story of 60 things and 200 steps needs 23 million for
+/// one. The playground draws on every keystroke, so a story that the budget
+/// does not hold gets fewer beams, and greedy alone when no beam fits. The
+/// budget is a count and not a time, so the same story gives the same
+/// orders on every machine.
+pub const BUDGET: usize = 10_000_000;
 /// How many later steps greedy reads to choose which end of a pair moves.
 const LOOK: usize = 3;
 /// The room between the two lines of a pair, in units.
@@ -199,6 +208,9 @@ pub fn place(model: &Model, story: usize, style: Style) -> Placement {
 /// the last and the middle order (slot `T / 2`) of the best so far. A start
 /// that was tried is skipped. A candidate replaces the best only with fewer
 /// crossings, so on a tie the earlier one wins, and greedy before all.
+///
+/// Only as many beams run as [`BUDGET`] holds at the worst case of one
+/// beam. A story over the budget for one beam gets the orders of greedy.
 #[must_use]
 pub fn order(lines: usize, pairs: &[(usize, usize)]) -> Orders {
     let mut moves = 0;
@@ -210,6 +222,9 @@ pub fn order(lines: usize, pairs: &[(usize, usize)]) -> Orders {
     }
     let first = greedy(lines, pairs);
     let mut best = (crossings(&first), first);
+    let side = 2 * lines.saturating_sub(1);
+    let work = side * (side + WIDTH * (pairs.len() - 1)) * lines;
+    let mut beams = BUDGET.checked_div(work).unwrap_or(usize::MAX);
     let mut tried: Vec<Order> = Vec::new();
     let mut starts: Vec<Order> = vec![(0..lines).collect(), last(&best.1).clone()];
     for round in 0..2 {
@@ -220,6 +235,10 @@ pub fn order(lines: usize, pairs: &[(usize, usize)]) -> Orders {
             if tried.contains(start) {
                 continue;
             }
+            if beams == 0 {
+                break;
+            }
+            beams -= 1;
             tried.push(start.clone());
             let candidate = beam(start, pairs, &mut moves);
             if candidate.0 < best.0 {

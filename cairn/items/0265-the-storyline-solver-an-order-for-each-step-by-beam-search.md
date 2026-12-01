@@ -3,8 +3,10 @@ id: 265
 uid: eb1a63a6-26a8-4786-a8dc-248c6ad1bede
 title: 'The storyline solver: an order for each step by beam search'
 type: feature
-status: backlog
+status: doing
 milestone: v0.3
+assignee: Oddur Sigurdsson
+claimed: 2026-12-01
 depends_on:
 - 84
 created: 2026-12-01
@@ -42,29 +44,39 @@ Words: a *line* is a thing of the story. The lines are numbered in the order in 
    - The heights: the pair exactly 1 unit (10) apart, any other two neighbours at least 3 units (30) apart, and the least sum of absolute distances to the targets. Solve it as isotonic median regression by pool-adjacent-violators on `target - packed`, where the pair is one item with two values and a block takes the lower median of its values. Pool-adjacent-violators runs from top to bottom: push each item as a block, then merge the last two blocks while the block above has the greater median.
    - Every block median lies in [-3, 3] units, so every line stays within 3 units (30) of its packed height, and the picture is at most the packed height plus 6 units (60). The minimum is per slot, given the slot before, not over the whole story.
    Shift every height so that the least is 0.
-3. **Geometry.** Each slot is a flat run as wide as its label plus 8 (at least 24), and a slope 36 wide lies between two runs. A line changes height only on a slope. The label of a step, `k. label` as lanes writes it, sits 4 above the upper line of the pair, centred on the run. The name of each line sits left of the rest column.
+3. **Geometry.** Each slot is a flat run as wide as its label plus 8 (at least 24), and a slope 36 wide lies between two runs. A line changes height only on a slope. The label of a step, `k. label` as lanes writes it, sits 3 above the upper line of the pair (`LABEL_CUT`), centred on the run. The prototype used 4; the overlap detector holds a step label to its link only within `LABEL_CUT`, so at 4 the label of every step reads as off its link. The name of each line sits left of the rest column.
 
 The scene gains a role for a line, because a lifeline is vertical and the detector reads it so (`overlap::across_lifeline`): `Role::Track`, one shape for each thing of the story, with the points of its line, drawn as a path with no arrow head. The step itself is a `Routed` step whose points go from the line of `from` to the line of `to` at the middle of the run, so the scene keeps one link for each step and direction stays visible. A step from a thing to itself has no points, and its label sits over its line. The new role changes the SVG contract, so the surface is `svg`.
 
 The prototype keys an order by `[u8; 16]` and falls back to greedy above 16 lines. The solver keys an order by a `Vec` of line numbers, so it has no limit on the number of lines. No phase iterates a hash map; a `BTreeMap` keyed by the order is enough.
 
+**Work budget.** The work of a beam grows as `n^2 T`: a review measured 0.4 s in WebAssembly for 60 things and 200 steps, and 2 to 5 s for 100 x 300, and the playground draws on every keystroke. So `BUDGET = 10_000_000` counts lines placed by moves: one beam costs at most `s (s + 16 (T - 1)) n` with `s = 2(n - 1)`. Only as many beams run as the budget holds, and a story over the budget for one beam gets the orders of greedy, the prototype's fallback. The budget is a count, not a time, so the result is the same on every machine. A story of 12 x 40 needs 682,176 for four beams, so the stories of SPIKE-84 are not affected.
+
 Time is information, not a criterion: SPIKE-84 measured medians of 3.1 to 12.1 ms for 12 x 40 on a loaded machine. The work bound below is what a test holds.
 
 ## Acceptance criteria
 
-- [ ] On the 19 real stories of SPIKE-84 (examples/checkout, tests/stories/sign-in and fan, and the 16 diagrams of corpus/sequence through `mermaid::convert`) the orders give at most 59 crossings in all, and each story gives at most the crossings of greedy. A test holds this.
-- [ ] On the 20 synthetic stories of SPIKE-84 (`synthetic(seed, 12, 40, calls)` for the seeds 1 to 10, both kinds, copied from the prototype into the test) the orders give at most 1023 crossings in all. A test holds this.
-- [ ] The checkout story gives 1 crossing and the sign-in story gives 1 crossing. A test holds this.
-- [ ] Each slot has the two lines of its pair exactly 10 apart, and every other two neighbours at least 30 apart. A property test over seeded stories of up to 12 things and 40 steps holds this.
-- [ ] Every line is within 30 of its packed height in each slot, and the picture of each of the 20 synthetic stories is at most 1.5 times its packed height, (things - 1) x 30. A test holds this.
-- [ ] The solver counts the moves it evaluates. For each of the 20 synthetic stories the count is at most `4 x 2(n - 1) x (2(n - 1) + 16 (T - 1))`, which is 56,848 for 12 things and 40 steps. A test holds this. With `side = 2(n - 1)`, the exact worst case is `side + side^2 + 16 (T - 2) side` moves for each beam, for four beams; the bound is that worst case plus `4 x 15 x side`. A story reaches the worst case, 55,528 at 12 x 40, when all four beams run, so the margin is not a tuned one.
-- [ ] A story of 17 things places without a panic, and gives at most the crossings of greedy. A test holds this.
-- [ ] `overlap::overlaps` gives no overlap for checkout and sign-in drawn through the solver, with a rule for `Role::Track` that a label must not touch a track and a track may cross a track.
-- [ ] Two runs give the same positions, natively and under `scripts/task test:core`.
-- [ ] A story with no steps places nothing and does not panic.
-- [ ] `docs/design.md` names six solvers, the storyline solver among them, where it now says "Five solvers serve every lens".
-- [ ] `CHANGELOG.md` has an entry under Unreleased for the new role.
+- [x] On the 19 real stories of SPIKE-84 (examples/checkout, tests/stories/sign-in and fan, and the 16 diagrams of corpus/sequence through `mermaid::convert`) the orders give at most 59 crossings in all, and each story gives at most the crossings of greedy. A test holds this.
+- [x] On the 20 synthetic stories of SPIKE-84 (`synthetic(seed, 12, 40, calls)` for the seeds 1 to 10, both kinds, copied from the prototype into the test) the orders give at most 1023 crossings in all. A test holds this.
+- [x] The checkout story gives 1 crossing and the sign-in story gives 1 crossing. A test holds this.
+- [x] Each slot has the two lines of its pair exactly 10 apart, and every other two neighbours at least 30 apart. A property test over seeded stories of up to 12 things and 40 steps holds this.
+- [x] Every line is within 30 of its packed height in each slot, and the picture of each of the 20 synthetic stories is at most 1.5 times its packed height, (things - 1) x 30. A test holds this.
+- [x] The solver counts the moves it evaluates. For each of the 20 synthetic stories the count is at most `4 x 2(n - 1) x (2(n - 1) + 16 (T - 1))`, which is 56,848 for 12 things and 40 steps. A test holds this. With `side = 2(n - 1)`, the exact worst case is `side + side^2 + 16 (T - 2) side` moves for each beam, for four beams; the bound is that worst case plus `4 x 15 x side`. A story reaches the worst case, 55,528 at 12 x 40, when all four beams run, so the margin is not a tuned one.
+- [x] A story of 17 things places without a panic, and gives at most the crossings of greedy. A test holds this.
+- [x] `overlap::overlaps` gives no overlap for checkout and sign-in drawn through the solver, with a rule for `Role::Track` that a label must not touch a track and a track may cross a track.
+- [x] Two runs give the same positions, natively and under `scripts/task test:core`.
+- [x] A story with no steps places nothing and does not panic.
+- [x] `docs/design.md` names six solvers, the storyline solver among them, where it now says "Five solvers serve every lens".
+- [x] `CHANGELOG.md` has an entry under Unreleased for the new role.
 
 ## Proposed risk: low -> high (Oddur Sigurdsson, 2026-12-01)
 
 A new solver and a new scene role change the SVG contract; 0056, the sequence solver, was high for the same reason.
+
+## 2026-12-01
+
+Built in crates/horsegirl-core/src/layout/storyline.rs, tests in crates/horsegirl-core/tests/storyline.rs (14 tests). Evidence: real 59 crossings in total, each story at most greedy, checkout 1, sign-in 1; synthetic 1023; most moves 55,528 against the bound 56,848; every slot of the 20 synthetic stories within 3 units of packed and at most 1.5 x packed height. A scratch comparison with the prototype (spikes/storyline with an --orders mode added, not committed) matched orders, heights, crossings, greedy crossings and moves on all 279 stories: the 39 of SPIKE-84 and 240 held-out at 5x15, 7x30, 12x40 and 16x60. The test pins a digest of the orders and heights of the 39 stories; it passes natively and in wasm32-wasip1 under scripts/task test:core. Flipping any one of four tie rules (greedy tie, parent tie, best-candidate tie, stable sort) fails the suite. Deviations: no greedy fallback above 16 things, as the item text says (the prototype key limit is gone). A step label sits LABEL_CUT (3) above its track, not 4, so the existing LabelOffLink rule of the detector holds it. A step from a thing to itself keeps its label in the scene with no link; the detector reads it as on the track of its thing. Step labels are measured as the model states them; the lens numbers them first, as lanes does.
+
+## 2026-12-01
+
+Review fixes: added BUDGET = 10,000,000 (lines placed by moves; one beam costs at most s(s + 16(T - 1))n). Above it fewer beams run, and greedy alone when no beam fits, because a review measured 0.4 s in wasm at 60 x 200 and 2 to 5 s at 100 x 300 while the playground draws on every keystroke. The 39 SPIKE-84 stories and 12 x 40 need at most 682,176 and are not affected. Corrected the Geometry text: the label sits LABEL_CUT (3) above the line, because the detector holds a step label to its link only within LABEL_CUT.

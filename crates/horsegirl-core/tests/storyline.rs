@@ -16,7 +16,7 @@
 use std::fmt::Write as _;
 
 use horsegirl_core::layout::storyline::{
-    Lines, Order, crossings, greedy, heights, lines, order, packed, place,
+    BUDGET, Lines, Order, crossings, greedy, heights, lines, order, packed, place,
 };
 use horsegirl_core::mermaid::convert;
 use horsegirl_core::model::{Model, lower};
@@ -476,4 +476,51 @@ fn a_story_with_no_steps_places_nothing() {
     assert_eq!(build(&model, &placement, STYLE).shapes.len(), 0);
     assert_eq!(order(0, &[]).orders, Vec::<Order>::new());
     assert_eq!(heights(&[], &[]).len(), 0);
+}
+
+#[test]
+fn a_story_over_the_budget_gets_the_orders_of_greedy() {
+    // One beam of 100 things and 300 steps is 198 x (198 + 16 x 299) x 100.
+    let story = synthetic(5, 100, 300, false);
+    assert_eq!(story.lines, 100);
+    const { assert!(198 * (198 + 16 * 299) * 100 > BUDGET) };
+    let first = order(story.lines, &story.pairs);
+    assert_eq!(first.moves, 0);
+    assert_eq!(first.orders, greedy(story.lines, &story.pairs));
+    assert_eq!(first, order(story.lines, &story.pairs));
+}
+
+#[test]
+fn a_story_that_the_budget_holds_in_part_runs_fewer_beams() {
+    // One beam of 30 things and 100 steps is 58 x (58 + 16 x 99) x 30,
+    // about 2.9 million, so 3 of the 4 beams fit in the budget.
+    let story = synthetic(5, 30, 100, false);
+    assert_eq!(story.lines, 30);
+    let one = 58 * (58 + 16 * 99);
+    assert_eq!(BUDGET / (one * 30), 3);
+    let found = order(story.lines, &story.pairs);
+    assert!(found.moves > 0);
+    assert!(found.moves <= 3 * one);
+    assert!(crossings(&found.orders) <= crossings(&greedy(story.lines, &story.pairs)));
+}
+
+#[test]
+fn a_self_step_label_off_its_track_is_off_its_link() {
+    let model = numbered(SIGN_IN);
+    let mut placement = place(&model, 0, STYLE);
+    // Step 4, `Auth -> Auth`, has no link: its label is on its track or off.
+    assert_eq!(placement.steps[3].points.len(), 0);
+    let label = placement.steps[3]
+        .label
+        .as_mut()
+        .expect("step 4 has a label");
+    label.y -= 10.0;
+    let scene = build(&model, &placement, STYLE);
+    let found = overlaps(&scene);
+    assert!(
+        found
+            .iter()
+            .any(|o| o.kind == horsegirl_core::overlap::Kind::LabelOffLink),
+        "{found:?}"
+    );
 }
