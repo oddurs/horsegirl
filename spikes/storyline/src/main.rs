@@ -393,6 +393,12 @@ fn beam(st: &Story, width: usize) -> Vec<Order> {
 /// allocates nothing.
 type Key = [u8; 16];
 
+/// The most lines that `Key` holds. `chosen` falls back to greedy above it.
+const KEY_LINES: usize = 16;
+
+/// How many moves the beams have evaluated, for the work bound.
+static MOVES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 fn beam_fast_from(st: &Story, start: &Order, width: usize) -> (usize, Vec<Order>) {
     use std::collections::BTreeMap;
     let n = st.lines.len();
@@ -405,6 +411,7 @@ fn beam_fast_from(st: &Story, start: &Order, width: usize) -> (usize, Vec<Order>
         out.clear();
         if a == b {
             out.push((*o, 0));
+            MOVES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             return;
         }
         let pa = o[..n].iter().position(|&x| x == a).unwrap();
@@ -429,6 +436,7 @@ fn beam_fast_from(st: &Story, start: &Order, width: usize) -> (usize, Vec<Order>
                 out.push((v, ra.abs_diff(at) + rb.abs_diff(at) + usize::from(flip)));
             }
         }
+        MOVES.fetch_add(out.len(), std::sync::atomic::Ordering::Relaxed);
     };
     let start: Vec<u8> = start.iter().map(|&x| x as u8).collect();
     let (a, b, _) = st.steps[0];
@@ -477,6 +485,9 @@ fn beam_fast_from(st: &Story, start: &Order, width: usize) -> (usize, Vec<Order>
 /// greedy wins a tie.
 fn chosen(st: &Story, width: usize) -> Vec<Order> {
     let g = greedy(st);
+    if st.lines.len() > KEY_LINES {
+        return g;
+    }
     let mut best = (crossings(&g), g);
     let mut starts: Vec<Order> = vec![
         (0..st.lines.len()).collect(),
@@ -699,6 +710,38 @@ fn y_forward(st: &Story, orders: &[Order]) -> Vec<Vec<f64>> {
 
 fn y_l1(st: &Story, orders: &[Order]) -> Vec<Vec<f64>> {
     y_forward_with(st, orders, column_l1)
+}
+
+/// The heights of one slot packed from 0: each gap `G_OUT`, the pair `G_IN`.
+fn packed(order: &Order, a: usize, b: usize) -> Vec<f64> {
+    let mut y = vec![0.0; order.len()];
+    let mut acc = 0.0;
+    for j in 0..order.len() {
+        if j > 0 {
+            let pair = a != b
+                && ((order[j - 1] == a && order[j] == b) || (order[j - 1] == b && order[j] == a));
+            acc += if pair { G_IN } else { G_OUT };
+        }
+        y[order[j]] = acc;
+    }
+    y
+}
+
+/// As `y_l1`, but the target of each line is its height in the slot before,
+/// clamped to at most `slack` from its packed height in this slot. Each block
+/// median then lies in [-slack, slack], so every line stays within `slack` of
+/// its packed height, and the picture is at most packed + 2 x slack high.
+fn y_home(st: &Story, orders: &[Order], slack: f64) -> Vec<Vec<f64>> {
+    let mut ys: Vec<Vec<f64>> = vec![packed(&orders[0], 0, 0)];
+    for (k, o) in orders.iter().enumerate() {
+        let (a, b, _) = st.steps[k];
+        let home = packed(o, a, b);
+        let target: Vec<f64> = (0..o.len())
+            .map(|l| ys[k][l].clamp(home[l] - slack, home[l] + slack))
+            .collect();
+        ys.push(column_l1(o, a, b, &target));
+    }
+    ys
 }
 
 fn y_forward_with(
@@ -1215,6 +1258,15 @@ fn methods() -> Vec<(&'static str, Method)> {
         }),
         ("chosen8/L1", |st| Some(y_l1(st, &chosen(st, 8)))),
         ("chosen16/L1", |st| Some(y_l1(st, &chosen(st, 16)))),
+        ("chosen16/home0", |st| {
+            Some(y_home(st, &chosen(st, 16), 0.0))
+        }),
+        ("chosen16/home30", |st| {
+            Some(y_home(st, &chosen(st, 16), 30.0))
+        }),
+        ("chosen16/home60", |st| {
+            Some(y_home(st, &chosen(st, 16), 60.0))
+        }),
         ("chosen32/L1", |st| Some(y_l1(st, &chosen(st, 32)))),
         ("chosen32/L2", |st| Some(y_forward(st, &chosen(st, 32)))),
         ("chosen32/relax", |st| Some(y_relax(st, &chosen(st, 32)))),
@@ -1255,6 +1307,18 @@ fn main() {
         all.push(synthetic(seed, 12, 40, true));
     }
     let only: Option<String> = std::env::args().nth(1);
+    if only.as_deref() == Some("--held") {
+        held();
+        return;
+    }
+    if only.as_deref() == Some("--height") {
+        height();
+        return;
+    }
+    if only.as_deref() == Some("--work") {
+        work(&all[real..]);
+        return;
+    }
     if only.as_deref() == Some("--dump") {
         let want = std::env::args().nth(2).unwrap();
         let st = all.iter().find(|s| s.name == want).unwrap();
@@ -1301,7 +1365,7 @@ fn main() {
                 let mut t: Vec<f64> = (0..31)
                     .map(|_| {
                         let t0 = Instant::now();
-                        std::hint::black_box(y_l1(st, &chosen(st, width)));
+                        std::hint::black_box(y_home(st, &chosen(st, width), 30.0));
                         t0.elapsed().as_secs_f64() * 1e6
                     })
                     .collect();
@@ -1395,4 +1459,133 @@ fn main() {
             );
         }
     }
+}
+
+// ---------- held-out checks ----------
+
+/// Crossings on stories the method was not chosen on: seeds 101 to 130, at
+/// sizes other than 12 x 40 as well.
+fn held() {
+    let widths = [4usize, 8, 16, 32, 64];
+    let names: Vec<String> = widths.iter().map(|w| format!("w{w}")).collect();
+    println!(
+        "size\tkind\tstories\tgreedy\tsift\t{}\texact\tw16 above greedy\tw16 equal exact\tw16 above w8",
+        names.join("\t")
+    );
+    for &(n, t) in &[
+        (5usize, 15usize),
+        (6, 20),
+        (7, 30),
+        (12, 40),
+        (16, 60),
+        (10, 100),
+    ] {
+        for calls in [false, true] {
+            let (mut g, mut sf, mut ex, mut exn) = (0, 0, 0, 0);
+            let mut ws = vec![0usize; widths.len()];
+            let (mut worse, mut eq, mut above8) = (0, 0, 0);
+            for seed in 101..=130u64 {
+                let st = synthetic(seed, n, t, calls);
+                let gc = crossings(&greedy(&st));
+                g += gc;
+                sf += crossings(&sifting(&st, barycentre(&st, greedy(&st))));
+                let mut c = vec![0; widths.len()];
+                for (i, &w) in widths.iter().enumerate() {
+                    c[i] = crossings(&chosen(&st, w));
+                    ws[i] += c[i];
+                }
+                worse += usize::from(c[2] > gc);
+                above8 += usize::from(c[2] > c[1]);
+                if n <= 7
+                    && let Some(o) = exact(&st)
+                {
+                    let e = crossings(&o);
+                    assert!(e <= c[2]);
+                    ex += e;
+                    exn += 1;
+                    eq += usize::from(e == c[2]);
+                }
+            }
+            let ws: Vec<String> = ws.iter().map(ToString::to_string).collect();
+            println!(
+                "{n}x{t}\t{}\t30\t{g}\t{sf}\t{}\t{}\t{worse}\t{}\t{above8}",
+                if calls { "calls" } else { "random" },
+                ws.join("\t"),
+                if exn > 0 { ex.to_string() } else { "-".into() },
+                if exn > 0 {
+                    format!("{eq}/{exn}")
+                } else {
+                    "-".into()
+                },
+            );
+        }
+    }
+}
+
+/// The height of the picture against the packed height, (lines - 1) x
+/// `G_OUT`, for each height phase, on seeds 101 to 130.
+fn height() {
+    type Phase = fn(&Story, &[Order]) -> Vec<Vec<f64>>;
+    let phases: [(&str, Phase); 4] = [
+        ("L1", y_l1),
+        ("home0", |st, o| y_home(st, o, 0.0)),
+        ("home30", |st, o| y_home(st, o, 30.0)),
+        ("home60", |st, o| y_home(st, o, 60.0)),
+    ];
+    println!("size\tkind\tphase\tmax height / packed\twiggles\tdistance");
+    for &(n, t) in &[
+        (12usize, 40usize),
+        (16, 60),
+        (12, 200),
+        (12, 1000),
+        (6, 300),
+    ] {
+        for calls in [false, true] {
+            let stories: Vec<(Story, Vec<Order>)> = (101..=130u64)
+                .map(|seed| {
+                    let st = synthetic(seed, n, t, calls);
+                    let o = chosen(&st, 16);
+                    (st, o)
+                })
+                .collect();
+            for (name, phase) in phases {
+                let (mut ratio, mut w, mut d) = (0.0f64, 0, 0.0);
+                for (st, o) in &stories {
+                    let ys = normalise(phase(st, o));
+                    let m = measure(st, &ys);
+                    ratio = ratio.max(m.height / ((st.lines.len() - 1) as f64 * G_OUT));
+                    w += m.wiggles;
+                    d += m.distance;
+                }
+                println!(
+                    "{n}x{t}\t{}\t{name}\t{ratio:.2}\t{w}\t{d:.1}",
+                    if calls { "calls" } else { "random" }
+                );
+            }
+        }
+    }
+}
+
+/// The moves that `chosen` at width 16 evaluates, against the bound
+/// 4 x 2(n - 1) x (2(n - 1) + 16 (T - 1)): four beams, a first slot of at most
+/// 2(n - 1) orders that is never cut, then at most 16 orders a slot.
+fn work(synthetic_stories: &[Story]) {
+    use std::sync::atomic::Ordering;
+    let mut held: Vec<Story> = (101..=130u64)
+        .flat_map(|s| [synthetic(s, 12, 40, false), synthetic(s, 12, 40, true)])
+        .collect();
+    held.extend(synthetic_stories.iter().cloned());
+    let (mut most, mut bound) = (0, 0);
+    for st in &held {
+        MOVES.store(0, Ordering::Relaxed);
+        let _ = chosen(st, 16);
+        let m = MOVES.load(Ordering::Relaxed);
+        let side = 2 * (st.lines.len() - 1);
+        let b = 4 * side * (side + 16 * (st.steps.len() - 1));
+        assert!(m <= b, "{}: {m} > {b}", st.name);
+        most = most.max(m);
+        bound = bound.max(b);
+    }
+    println!("stories\tmost moves\tbound");
+    println!("{}\t{most}\t{bound}", held.len());
 }

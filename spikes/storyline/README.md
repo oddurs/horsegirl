@@ -17,6 +17,9 @@ cargo run --release > results.tsv                 # every method on every story
 cargo run --release -- checkout                   # one story, or the stories whose name starts so
 cargo run --release -- --widths                   # crossings and time of the chosen method by beam width
 cargo run --release -- --time                     # time of the chosen method at width 16, 31 runs
+cargo run --release -- --held > held.tsv          # crossings on held-out stories, seeds 101 to 130
+cargo run --release -- --height > height.tsv      # picture height against packed height, each height phase
+cargo run --release -- --work                     # moves the beams evaluate, against the bound
 cargo run --release -- --dump checkout            # the heights of each slot for one story
 ```
 
@@ -30,11 +33,14 @@ and `beam500all` on stories of at most 8 things. A full run takes several minute
 | Answer | command | where to read it |
 | --- | --- | --- |
 | the table of methods | `cargo run --release > results.tsv` | the summary at the end of `results.tsv`: the `real` and `synthetic` rows |
-| 16 of 19 equal to the optimum, never worse than greedy | the same | compare the `crossings` column of `chosen16/L1`, `exact/L1` and `greedy/L1` for each real story |
+| equal to the optimum on 3 of the 6 stories with 7 or 8 things, greedy equal on 8 of 19 | the same | compare the `crossings` column of `chosen16/home30`, `exact/L1` and `greedy/L1` for each real story; the `things` column gives the size |
+| the held-out crossings | `cargo run --release -- --held > held.tsv` | one row for each size and kind; `w16 equal exact` counts the stories |
+| the height table and the cost in wiggles | `cargo run --release -- --height > height.tsv` | `max height / packed` and `wiggles` for each phase |
+| the work bound | `cargo run --release -- --work` | the most moves over 80 stories of 12 x 40, and the bound; it panics if a story exceeds the bound |
 | crossings by beam width | `cargo run --release -- --widths` | the table it prints |
 | time | `cargo run --release -- --time` | the median and the maximum of 31 runs for each story |
 | two runs give the same bytes | run the first command twice, moving `pictures` aside between the runs, then `diff -r` the two directories and the measure columns of the two `results.tsv` | |
-| the pictures of checkout and login | the first command | `pictures/checkout-chosen16-L1.txt`, `pictures/login-chosen16-L1.txt` |
+| the pictures of checkout and login | the first command | `pictures/checkout-chosen16-home30.txt`, `pictures/login-chosen16-home30.txt` |
 
 The rows of the table of methods map to these method names:
 
@@ -44,15 +50,20 @@ The rows of the table of methods map to these method names:
 | greedy order, least-squares heights | `greedy/L2` |
 | greedy order, least-absolute heights | `greedy/L1` |
 | greedy, then barycentre sweeps and sifting | `sift/L1` |
-| beam, width 16 (chosen) | `chosen16/L1` |
+| beam, width 16, least-absolute heights | `chosen16/L1` |
+| beam, width 16, held within 30 of packed (chosen) | `chosen16/home30` |
+| beam, width 16, every slot packed | `chosen16/home0` |
 | beam, width 32, least-squares heights relaxed | `chosen32/relax` |
 | beam, width 32 | `chosen32/L1` |
 | beam, width 128 | `chosen128/L1` |
 | beam, width 500, a start from each greedy slot | `beam500all/L1` |
 | exact order | `exact/L1` |
 
-`results.tsv` has two more rows that the Answer does not quote: `beam32x2/L1`, a beam from
-the order of first mention only, and `chosen8/L1`.
+`results.tsv` has rows that the Answer does not quote: `beam32x2/L1`, a beam from the order of
+first mention only, `chosen8/L1`, `chosen16/home60` and `chosen32/L2`.
+
+`chosen` keys each order by `[u8; 16]`, so it falls back to greedy for a story of more than 16
+things.
 
 ## The inputs
 
@@ -64,6 +75,9 @@ the order of first mention only, and `chosen8/L1`.
   (`calls-<seed>`: each step follows a call stack). The random generator is a fixed
   xorshift in `src/main.rs`, so the stories are the same on every machine. A story has 40
   steps and 12 things to choose from; a call-stack story can leave some unused (`calls-3` names 10).
+- Held out: `synthetic(seed, n, t, calls)` for the seeds 101 to 130 and both kinds, at the sizes
+  5 x 15, 6 x 20, 7 x 30, 12 x 40, 16 x 60 and 10 x 100 for `--held`, and 12 x 40, 16 x 60,
+  12 x 200, 12 x 1000 and 6 x 300 for `--height`. No choice of the method used them.
 
 ## The measures
 

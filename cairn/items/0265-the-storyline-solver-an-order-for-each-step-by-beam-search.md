@@ -26,32 +26,43 @@ The storyline lens (LENS-85) draws each thing of a story as a line from left to 
 
 ## Proposal
 
-A solver of its own, in `crates/horsegirl-core/src/layout/storyline.rs`, that places one story. It has three phases. The SPIKE-84 Answer gives the evidence for each choice and the numbers that the criteria quote.
+A solver of its own, in `crates/horsegirl-core/src/layout/storyline.rs`, that places one story. It has three phases. The SPIKE-84 Answer gives the evidence for each choice, and `spikes/storyline/` is the reference: its `chosen` function and `y_home` with a slack of 30 are the method below. Where this text and the prototype disagree, the prototype's numbers are the reference.
 
-Words: a *line* is a thing of the story. A *slot* is one step. The *pair* of a slot is the two things of its step. A step from a thing to itself has no pair.
+Words: a *line* is a thing of the story. The lines are numbered in the order in which the steps first name them, `from` before `to`. A *slot* is one step; there are `T`. The *pair* of a slot is the `from` and `to` of its step. A step from a thing to itself has no pair. An *order* is a list of the lines from top to bottom. Two orders compare as lists, element by element.
 
-1. **Order.** Give each slot an order of the lines, top to bottom, with the pair next to each other. A *move* takes the order of the slot before and puts the pair, as one block, at any place and in either orientation; every other line keeps its place relative to the others. The cost of a move is the number of crossings it makes: `|ra - at| + |rb - at| + (1 if the two swap)`, where `ra` and `rb` count the other lines above `a` and `b` before the move, and `at` counts them above the block after it.
-   - Greedy: from the order of first mention, move the pair together with the cheaper of two moves (`a` next to `b`, or `b` next to `a`); on a tie, the move wins that makes fewer crossings over the next three steps when each of them moves its `b` next to its `a`, and on a second tie `b` moves.
-   - Beam: from a start order, keep the 16 cheapest orders of each slot (ties by the order itself, compared as a list), extend each by every move, and keep for each order the cheapest parent. Start from the order of first mention and from the last order of greedy; then start once more from the last order and the middle order (slot `T / 2`, counted from 0) of the best result so far. A start that was tried is skipped.
-   - Take the cheapest of greedy and the beams. Greedy wins a tie.
-2. **Height.** A rest column before slot 1 holds the order of slot 1 with each gap 30. Then each slot in turn: the pair is exactly 10 apart, any other two neighbours at least 30 apart, and the lines move as little as these gaps allow from the slot before (least sum of absolute moves). Solve it as isotonic median regression by pool-adjacent-violators on `y - offset`, where the pair is one item with two targets and a block takes the lower median of its targets. Shift every height so that the least is 0.
+1. **Order.** Give each slot an order with the pair next to each other.
+   - A *move* takes an order and puts the pair, as one block, at any place among the other lines and in either orientation. Every other line keeps its place relative to the others. With `n` lines there are `2(n - 1)` moves. For a step with no pair, the only move keeps the order. The cost of a move is the crossings it makes: `|ra - at| + |rb - at| + (1 if a and b swap)`, where `ra` and `rb` count the other lines above `a` and `b` before the move, and `at` counts the other lines above the block after it. The crossings of a whole layout are the inversions between each two neighbouring slots.
+   - **Greedy.** Start from the order `0, 1, ..., n - 1`. For each slot: if `a == b` or the pair are neighbours, keep the order. Otherwise there are two candidates: move `a` next to `b` or move `b` next to `a`, each on the side of the other that it comes from, so that it crosses only the lines between them. Both cross the same lines. Score each candidate by the next three steps: for each of them whose `from` and `to` are not neighbours, add the lines between them and move its `to` next to its `from` in the same way. The lower score wins. On a tie, `b` moves.
+   - **Beam from a start order.** Slot 0 is free: the first order costs nothing, because the lines come into the picture in the order of slot 0. So layer 0 holds every move of the start order at cost 0, without duplicates, sorted as lists, and is never cut. For each later slot, extend every order of the layer before, in its order, by every move. For each new order keep the cost and the parent with the lowest cost; on a tie the parent met first stays. Sort the new orders by cost with a stable sort, starting from the orders sorted as lists, so ties of cost keep list order. Keep the first 16. At the end, take the first order with the lowest cost, and follow the parents back.
+   - **Starts.** Greedy is the first candidate. Then run the beam from the order `0, 1, ..., n - 1` and from the last order of greedy. Then run it once more from the last order and from the middle order (slot `T / 2`, counted from 0, integer division) of the best candidate so far. A start that was tried is skipped. A candidate replaces the best only when it has fewer crossings, so on a tie the earlier start, and before all greedy, wins.
+   - Each of these rules changes the result. With slot 0 charged and cut like the other slots, the method gives 68 crossings on the real stories of SPIKE-84, not 59.
+2. **Height.** Work in integers, in units of 10, with `i32`. A rest column before slot 0 holds the order of slot 0 packed: gap 30 between each two neighbours. Then for each slot in turn:
+   - The *packed* height of each line in this slot: from 0, gap 10 inside the pair and 30 between any other two neighbours.
+   - The *target* of each line: its height in the slot before, clamped to at most 30 from its packed height.
+   - The heights: the pair exactly 10 apart, any other two neighbours at least 30 apart, and the least sum of absolute distances to the targets. Solve it as isotonic median regression by pool-adjacent-violators on `target - packed`, where the pair is one item with two values and a block takes the lower median of its values.
+   - Every block median lies in [-30, 30], so every line stays within 30 of its packed height, and the picture is at most the packed height plus 60. The minimum is per slot, given the slot before, not over the whole story.
+   Shift every height so that the least is 0.
 3. **Geometry.** Each slot is a flat run as wide as its label plus 8 (at least 24), and a slope 36 wide lies between two runs. A line changes height only on a slope. The label of a step, `k. label` as lanes writes it, sits 4 above the upper line of the pair, centred on the run. The name of each line sits left of the rest column.
 
 The scene gains a role for a line, because a lifeline is vertical and the detector reads it so (`overlap::across_lifeline`): `Role::Track`, one shape for each thing of the story, with the points of its line, drawn as a path with no arrow head. The step itself is a `Routed` step whose points go from the line of `from` to the line of `to` at the middle of the run, so the scene keeps one link for each step and direction stays visible. A step from a thing to itself has no points, and its label sits over its line. The new role changes the SVG contract, so the surface is `svg`.
 
-Only `+`, `-`, comparisons and halving touch a float, so the bytes are the same natively and in WebAssembly. No phase iterates a hash map.
+The prototype keys an order by `[u8; 16]` and falls back to greedy above 16 lines. The solver keys an order by a `Vec` of line numbers, so it has no limit on the number of lines. No phase iterates a hash map; a `BTreeMap` keyed by the order is enough.
 
-The prototype is not committed. SPIKE-84 describes it, and its numbers are the reference.
+Time is information, not a criterion: SPIKE-84 measured medians of 3.1 to 12.1 ms for 12 x 40 on a loaded machine. The work bound below is what a test holds.
 
 ## Acceptance criteria
 
-- [ ] On the 19 stories of SPIKE-84 (examples/checkout, tests/stories/sign-in and fan, and the 16 diagrams of corpus/sequence through `mermaid::convert`) the orders give 59 crossings in all, and each story gives at most the crossings of greedy. A test holds the total.
+- [ ] On the 19 real stories of SPIKE-84 (examples/checkout, tests/stories/sign-in and fan, and the 16 diagrams of corpus/sequence through `mermaid::convert`) the orders give at most 59 crossings in all, and each story gives at most the crossings of greedy. A test holds this.
+- [ ] On the 20 synthetic stories of SPIKE-84 (`synthetic(seed, 12, 40, calls)` for the seeds 1 to 10, both kinds, copied from the prototype into the test) the orders give at most 1023 crossings in all. A test holds this.
 - [ ] The checkout story gives 1 crossing and the sign-in story gives 1 crossing. A test holds this.
 - [ ] Each slot has the two lines of its pair exactly 10 apart, and every other two neighbours at least 30 apart. A property test over seeded stories of up to 12 things and 40 steps holds this.
+- [ ] Every line is within 30 of its packed height in each slot, and the picture of each of the 20 synthetic stories is at most 1.5 times its packed height, (things - 1) x 30. A test holds this.
+- [ ] The solver counts the moves it evaluates. For each of the 20 synthetic stories the count is at most `4 x 2(n - 1) x (2(n - 1) + 16 (T - 1))`, which is 56,848 for 12 things and 40 steps. A test holds this.
+- [ ] A story of 17 things places without a panic, and gives at most the crossings of greedy. A test holds this.
 - [ ] `overlap::overlaps` gives no overlap for checkout and sign-in drawn through the solver, with a rule for `Role::Track` that a label must not touch a track and a track may cross a track.
-- [ ] A story of 12 things and 40 steps places in less than 5 ms, median of 31 runs, in a release build. The pull request states the number and the machine.
 - [ ] Two runs give the same positions, natively and under `scripts/task test:core`.
 - [ ] A story with no steps places nothing and does not panic.
+- [ ] `docs/design.md` names six solvers, the storyline solver among them, where it now says "Five solvers serve every lens".
 - [ ] `CHANGELOG.md` has an entry under Unreleased for the new role.
 
 ## Proposed risk: low -> high (Oddur Sigurdsson, 2026-12-01)

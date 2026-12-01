@@ -9,6 +9,7 @@ depends_on:
 - 59
 - 84
 - 265
+- 272
 created: 2026-11-25
 updated: 2026-11-25
 priority: p2
@@ -49,14 +50,23 @@ The storyline solver (0265), chosen by SPIKE-84: an order of the lines for each 
 show storyline of checkout
 ```
 
+## Known limits
+
+- The height of the picture is bounded, not least. Each line stays within 30 of its packed height in each slot, so a picture is at most its packed height plus 60. Without that bound the lines drift apart: SPIKE-84 measured 8 times the packed height at 12 things and 1000 steps.
+- The order is not optimal. On stories of 7 things the solver is 8 to 11 % above the fewest crossings, and nothing measures the gap at 12 things.
+
+## Example pictures
+
 SPIKE-84 shows `examples/checkout.horse` and `crates/horsegirl-core/tests/stories/sign-in.horse` drawn by the method.
 
 ## Acceptance criteria
 
 - [ ] `show storyline of checkout` on `examples/checkout.horse` draws 8 tracks, 7 step links and 7 step labels, with 1 crossing of two tracks and `overlap::overlaps(&scene) == []`. A test in `crates/horsegirl-core/tests/lens.rs` holds this.
-- [ ] `crates/horsegirl-core/tests/stories/sign-in.horse` with `show storyline of sign in` draws 4 tracks and 11 step links, with 1 crossing and no overlap. The step from Auth to itself draws its label over the Auth track and no link. A test holds this.
+- [ ] `crates/horsegirl-core/tests/stories/sign-in.horse` with `show storyline of sign in` draws 4 tracks and 11 steps, 10 of them drawn as links, with 1 crossing and no overlap. The step from Auth to itself draws its label over the Auth track and no link. A test holds this.
 - [ ] Each step label starts with its number, such as `1. POST /checkout`, and sits above the upper track of its pair. A test holds this.
 - [ ] `describe` of the checkout picture says `Storyline of checkout: 7 steps between 8 things.`, lists the tracks from top to bottom, and says `1 crossing`. A test in `crates/horsegirl-core/tests/describe.rs` holds the text.
 - [ ] `show storyline` in a file with no story gives E0301, and the message says to write `story <name> { ... }`. `horsegirl draw --to text` of a storyline gives E0302.
+- [ ] `show storyline` with no `of` in a file with two stories gives E0303 with a fix, and `show storyline of checkout where owner is Nobody` gives E0304. A test in `crates/horsegirl-core/tests/lens.rs` holds both.
+- [ ] The language card, `crates/horsegirl-core/src/spec.txt`, names the lens as ADR-272 decides.
 - [ ] `docs/lenses.md`, from `lens::reference_markdown`, lists `storyline` with the dials `x: step` and `y: closeness`, the need `story` and the solver `storyline`.
 - [ ] `CHANGELOG.md` has an entry under Unreleased, and the pull request gives the benchmark score on `bench/runs/story` before and after.
