@@ -3,15 +3,15 @@ id: 81
 uid: d8955fad-f01e-41aa-88e5-77d93d9b8e29
 title: rings
 type: lens
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 depends_on:
 - 59
 - 80
 created: 2026-11-25
 updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p1
 risk: low
 surface: language
