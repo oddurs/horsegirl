@@ -3,8 +3,10 @@ id: 257
 uid: e8ebbfb1-9b24-4969-8b97-bf9414e90428
 title: The radial solver draws loops, two-way links and links past boxes
 type: feature
-status: backlog
+status: doing
 milestone: v0.3
+assignee: Oddur Sigurdsson
+claimed: 2026-12-01
 depends_on:
 - 80
 created: 2026-12-01
@@ -42,9 +44,29 @@ it once outside the box.
 
 ## Acceptance criteria
 
-- [ ] A graph with a loop, a two-way link and a link past a box draws with no overlap.
-- [ ] A test in `tests/radial.rs` draws that graph and finds no overlap.
+- [x] A graph with a loop, a two-way link and a link past a box draws with no overlap.
+- [x] A test in `tests/radial.rs` draws that graph and finds no overlap.
 
 ## Proposed priority: p2 -> p1 (Oddur Sigurdsson, 2026-12-01)
 
 LENS-83 seams is p1 in v0.3 and now depends on 257: two owners that link both ways draw on one line until 257 is done.
+
+## 2026-12-01
+
+Design: each link is a polyline. Loops first: three sides of a rectangle on the outer side of the box along its radius, 10/15/20 px from the radius (shared out on a narrow box), reaching past the box by 12 px plus the label, and never past the corridor of the ring. Each loop reaches 5 px past the one before. A fourth loop of one node is drawn on the third. Then each other link keeps its straight line if it crosses no box and lies on no line the detector forbids. Links between the same two nodes bend once each at a point beside the middle of the line, to opposite sides, APART=12 px or more when a label needs it. Last, each link that is left tries paths that bend once on a corridor (the middle circle of the free band outside a ring), then routes: out along its radius to a corridor, round it, through the middle of the gap between two boxes of each ring it crosses, and in along the radius of the other end, in one of five lanes (0, +-5, +-10 px). The rule of equal angles keeps half the node gap free on each side of a gap middle, and the band is at least the ring gap wide, so a route crosses no box. Of the clean paths (no box, no other line, no bend within 4 px of another line) it takes the one with the fewest crossings, then the first. Uses the detector's own predicates (inside, lie_on, cross, distance), now pub(crate) in overlap.rs. Public API unchanged: Graph, Node, Layout and layout keep their shape. Layout::paths now has more than two points for a bend, a route or a loop, and a loop has a path and a label. A lens that reads paths as polylines needs no change.
+
+## 2026-12-01
+
+Evidence. Before (f412205) on random graphs, 300 each, release build: random rings: line crosses a box 157/300, two links between one pair on one line 144/300, loop with no path 176/300, unrelated links on one line 8/300, a crowded label 158/300. Graphs ringed by BFS hops, 8/16/32/64 nodes: box 175/270/300/300, same pair 258/265/269/275, unrelated on one line 26/32/19/11, crowded 248/273/288/299. After: box 0 everywhere, same pair 0, lost loop 0, unrelated on one line 0; crowded 100 (random), 92/102/154/290 (BFS). Crossings between links change little: 1783->1936, 221->278, 2340->2002, 13766->12463, 59039->57582. A stress run of 6000 more graphs (up to 62 nodes, boxes 30x20 up to 220x70, up to 9 links on one pair, 3 to 6 loops on a node) found 0 lines across a box and 0 unrelated links on one line; every same-pair failure was a node with 4 or more loops. The new tests fail on f412205: random_graphs and graphs_ringed_by_hops ('link 2 has no path'; past that check 'link 4 crosses box 0' and 'links 0 and 1 lie on one line'), and the criterion test (no loop drawn; past that 'North -> South crosses thing Hub', 'South -> West lies on West -> South').
+
+## 2026-12-01
+
+What remains: labels crowd more as a graph grows (290/300 BFS graphs of 64 nodes have a crowded label); Layout::crowded reports each. A route round the outer ring can be long. Only three loops of a node draw apart. Nothing forbids two links on one line: the tests find none, but when every candidate lies on a line the link takes the first that crosses no box. The criterion graph first put the two-way link between North and East; the bend of North -> South then ran beside it and crossed the label 'answer'. The committed graph puts the two-way link between South and West. radial.positions gains two sections (the criterion graph and a BFS graph with a route, a loop and bends) so that routes and loops are compared across targets; the reference section is unchanged but for a title line.
+
+## 2026-12-01
+
+Criteria evidence: tests/radial.rs a_loop_a_two_way_link_and_a_link_past_a_box_draw_with_no_overlap builds the scene of Hub with North, East, South, West around it, North -> North, South -> West, West -> South and North -> South, first asserts that the straight line North -> South crosses a box, then asserts that every link and label is drawn and overlap::overlaps is empty of every kind and crowded is empty. Passed natively and in wasm32-wasip1. Looked at the SVG: the loop stands above North, the two-way links bend apart, North -> South bends once outside East.
+
+## 2026-12-01
+
+Correction to the last note: North stands at the bottom of that picture, so its loop is under North, on the outer side of its box.
