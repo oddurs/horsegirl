@@ -3,12 +3,12 @@ id: 253
 uid: de261bb3-b6cd-4d04-93f9-f0c067ecc72f
 title: Whether the E0412 typo fix is ever safe
 type: decision
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 created: 2026-11-30
 updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p1
 risk: medium
 surface: diagnostics
