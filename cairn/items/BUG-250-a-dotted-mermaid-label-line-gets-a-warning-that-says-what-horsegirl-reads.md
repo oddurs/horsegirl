@@ -37,3 +37,7 @@ Decision: the dotted label reuses W0112 (kind Dotted), not a new code. The warni
 ## 2026-12-01
 
 Evidence: before the fix, a_dotted_or_thick_arrow_gets_a_suggested_fix_that_writes_the_arrow and a_dotted_label_says_what_horsegirl_reads failed with 'no W0112 for "A -. ok .-> B\n": []'. After it, both pass; cargo test -p horsegirl-core: 600 passed, 0 failed; cargo test -p horsegirl: 133 passed; scripts/task lint passes. horsegirl check now gives W0112 on 0044.mmd:35 and 0225.mmd:13-14. No golden file changed.
+
+## 2026-12-01
+
+Review fix: fmt wrote `A -. ok .-> B` as `A -. ok . -> B`, and the warning went away. Decision: widen dotted_label instead of a formatter exception. Why: the name that the line states is the same in both forms, so the reader must warn on both; this also covers a hand-written `. ->` and the glued forms `A -.x.-> B`, and keeps the formatter with one rule for arrows. A formatter exception would leave every hand-spaced form silent. The rule now: in the last name before a native `->`, a word after the first word starts with `-.`, and the last word ends in `.`. Cost: a name such as `x -.y. -> B` now gets a suggested fix, never a safe one. Before: a_formatted_dotted_label_keeps_its_warning failed with 'no W0112 for "A -. ok . -> B\n": []', and the fix test failed on 'A -.x.-> B, C'. After: cargo test -p horsegirl-core 601 passed, 0 failed; lint passes.
