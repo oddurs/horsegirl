@@ -246,8 +246,10 @@ room there. Three things move along their rank (`Orders`, `Postgres` and
 
 On `corpus/horse/0208.horse` (88 things), release build, on a loaded
 machine: fresh 1.2 to 2.6 ms, kept 0.4 to 1.4 ms, sweep 0.7 to 1.5 ms. After
-an edit the choice draws three candidates. With no edit it draws one kept
-picture.
+an edit the choice draws three candidates. With a complete seed, no edit
+included, it draws the kept picture and the unseeded picture for the area
+guard: one kept
+draw and one unseeded draw.
 
 ### Where positions live
 

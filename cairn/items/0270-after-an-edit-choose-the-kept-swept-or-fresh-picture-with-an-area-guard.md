@@ -45,6 +45,7 @@ A candidate whose box area is more than 1.3 times the area of the unseeded pictu
 - [ ] An edit that only removes a link draws all three candidates, and a kept picture more than 1.3 times the unseeded area is not chosen.
 - [ ] Over the long chains of SPIKE-75 (generator `chain` in `spikes/stable-layout/prototype.patch`, `LEN=31`, specs `0003@51 0128@52 0155@53 0183@54 0204@55 0232@56`), no picture's area is more than 1.3 times the unseeded picture's, in px and in cells.
 - [ ] With `keep` set, the output equals the kept picture.
+- [ ] On every edit of the SPIKE-75 sets where the sweep candidate is chosen, that picture, seeded with its own seed, gives an equal `Layout`. The claim that a picture this method drew never trips the area guard rests on this. SPIKE-75 saw the sweep fail self-seeding on one diagram of 11 things.
 
 ## Proposed priority: p2 -> p0 (Oddur Sigurdsson, 2026-12-01)
 
