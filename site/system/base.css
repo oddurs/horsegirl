@@ -1,0 +1,91 @@
+/* The two families, served from this site so that no page asks another origin
+   for a font and two builds of one commit give the same bytes. Variable files
+   from Fontsource, latin subset; the licences are in public/licenses. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./fonts/inter-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("./fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+}
+
+/* Element defaults. Text, Heading and Prose set type on purpose; these only
+   make a bare element sit right inside them. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+:where(h1, h2, h3, h4, p, figure, pre, ul, ol, dl, dd) {
+  margin: 0;
+}
+:where(h1, h2, h3, h4) {
+  text-wrap: balance;
+}
+:where(p) {
+  text-wrap: pretty;
+}
+:where(a) {
+  color: var(--color-accent-text);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+:where(a):hover {
+  color: var(--color-accent-hover);
+}
+:where(code, kbd, pre, samp) {
+  font-family: var(--font-code);
+  font-variant-ligatures: none;
+}
+:where(code) {
+  font-size: var(--text-code-inline);
+}
+:where(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+}
+::selection {
+  background: var(--color-accent-subtle);
+  color: var(--color-text);
+}
+
+/* One focus ring for everything a keyboard reaches, so a new control cannot
+   ship without one. */
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* The spans that lib/highlight.ts writes into highlighted horsegirl source. */
+.hg-keyword {
+  color: var(--color-code-keyword);
+  font-weight: var(--weight-semibold);
+}
+.hg-arrow {
+  color: var(--color-code-arrow);
+}
+.hg-key {
+  color: var(--color-code-key);
+}
+.hg-evidence,
+.hg-punct {
+  color: var(--color-code-quiet);
+}

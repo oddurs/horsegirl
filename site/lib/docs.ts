@@ -122,7 +122,7 @@ export function renderPages(pages: Page[], binary?: string): RenderedPage[] {
         code({ text, lang }) {
           const [language, ...flags] = (lang ?? "").split(/\s+/);
           const picture = flags.includes("draw")
-            ? `<figure class="picture">${drawExample(binary ?? binaryPath(), text, page.file)}</figure>\n`
+            ? `<figure class="picture hg-brand">${drawExample(binary ?? binaryPath(), text, page.file)}</figure>\n`
             : "";
           const body =
             language === "horsegirl" || language === "horse"

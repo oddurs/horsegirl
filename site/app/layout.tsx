@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Shell } from "../components/Shell";
-import "./fonts.css";
-import "./tokens.css";
-import "./highlight.css";
+import "../system/tokens/primitives.css";
+import "../system/tokens/semantic.css";
+import "../system/base.css";
 
 export const metadata: Metadata = {
   title: "horsegirl",

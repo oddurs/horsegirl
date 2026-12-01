@@ -1,0 +1,128 @@
+/* The primitive tokens: every raw value the site may use, named for what it is.
+   Nothing outside system/tokens reads a primitive. semantic.css names what each
+   value is for, and the pages and components read only those names.
+
+   tests/system.test.ts holds the layers apart and checks contrast. */
+:root {
+  /* Pink is the brand. 600 carries text and fills on a light surface, 400 on a
+     dark one; both clear 4.5:1 against the surfaces they sit on. */
+  --pink-50: #fdf2f7;
+  --pink-100: #fbe4ef;
+  --pink-200: #f7c9de;
+  --pink-300: #f19bc1;
+  --pink-400: #ea6fa3;
+  --pink-500: #dc4686;
+  --pink-600: #c92c6d;
+  --pink-700: #a71f58;
+  --pink-800: #861c4a;
+  --pink-900: #6c1a3e;
+  --pink-950: #2e0a1a;
+
+  /* A cool neutral with no tint of its own, so the pink is the only colour
+     on a page that has not been asked for. */
+  --gray-0: #ffffff;
+  --gray-25: #fbfbfc;
+  --gray-50: #f5f5f7;
+  --gray-100: #ececf0;
+  --gray-200: #e0e0e6;
+  --gray-300: #cbccd3;
+  --gray-400: #a0a2ac;
+  --gray-500: #767985;
+  --gray-600: #5a5d68;
+  --gray-700: #43454e;
+  --gray-800: #2c2e35;
+  --gray-850: #212228;
+  --gray-900: #17181c;
+  --gray-950: #0e0f12;
+
+  /* Status and diagram categories. Blue, not green, sits beside pink in a
+     diagram: green and pink are close under deuteranopia. */
+  --green-50: #e6f4ec;
+  --green-400: #5fcb9b;
+  --green-700: #17714b;
+  --green-950: #10271e;
+  --amber-50: #f9efdc;
+  --amber-400: #e8ac5f;
+  --amber-700: #8a5300;
+  --amber-950: #2c2010;
+  --red-50: #fdecea;
+  --red-400: #ff8a80;
+  --red-700: #b42318;
+  --red-950: #33110e;
+  --blue-50: #e7eefb;
+  --blue-400: #7fa8ff;
+  --blue-700: #2553c0;
+  --blue-950: #131d36;
+
+  /* Space: one scale for padding, margin and gap, on a 4 px base. */
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+  --space-9: 6rem;
+
+  /* Type. Inter for every word, JetBrains Mono for code and names in code.
+     The sizes from md up rise by a ratio of 1.2; xs and sm are the two
+     smaller steps a control and a caption need. */
+  --font-sans: "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --size-xs: 0.75rem;
+  --size-sm: 0.875rem;
+  --size-md: 1rem;
+  --size-lg: 1.2rem;
+  --size-xl: 1.44rem;
+  --size-2xl: 1.728rem;
+  --size-3xl: 2.488rem;
+  --size-4xl: 3.583rem;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --leading-tight: 1.1;
+  --leading-snug: 1.3;
+  --leading-normal: 1.6;
+  --tracking-tight: -0.02em;
+  --tracking-tighter: -0.035em;
+
+  /* Shape. */
+  --radius-none: 0;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-full: 999px;
+  --border-thin: 1px;
+  --border-thick: 2px;
+
+  /* Elevation. Only something that floats over the page casts a shadow. */
+  --shadow-sm: 0 1px 2px rgb(14 15 18 / 0.06);
+  --shadow-md: 0 2px 8px rgb(14 15 18 / 0.08), 0 1px 2px rgb(14 15 18 / 0.06);
+  --shadow-lg: 0 12px 32px rgb(14 15 18 / 0.12), 0 2px 6px rgb(14 15 18 / 0.08);
+
+  /* Motion: three durations and three curves. reduced-motion sets each
+     duration to zero in semantic.css. */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+
+  /* Layers. */
+  --layer-base: 0;
+  --layer-sticky: 10;
+  --layer-dropdown: 20;
+  --layer-overlay: 30;
+  --layer-toast: 40;
+
+  /* Measures. A media query cannot read a variable, so the breakpoints are
+     written out in each query as these values and named here only. */
+  --measure-prose: 68ch;
+  --measure-page: 72rem;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+}

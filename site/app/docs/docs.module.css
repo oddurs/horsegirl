@@ -1,0 +1,12 @@
+/* Layout only: type and colour come from the system. The list stays in view
+   while a long page scrolls. */
+.nav {
+  position: sticky;
+  top: var(--space-9);
+  align-self: start;
+}
+@media (max-width: 40rem) {
+  .nav {
+    position: static;
+  }
+}

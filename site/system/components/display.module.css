@@ -1,0 +1,219 @@
+/* Badge */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: flex-start;
+  font-size: var(--size-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-snug);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-full);
+  padding: var(--space-1) var(--space-3);
+}
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--tone, var(--color-text-muted));
+  flex: none;
+}
+.neutral {
+  --tone: var(--color-text-muted);
+  --tone-bg: var(--color-surface-muted);
+}
+.accent {
+  --tone: var(--color-accent);
+  --tone-bg: var(--color-accent-subtle);
+}
+.success {
+  --tone: var(--color-success);
+  --tone-bg: var(--color-success-subtle);
+}
+.warning {
+  --tone: var(--color-warning);
+  --tone-bg: var(--color-warning-subtle);
+}
+.danger {
+  --tone: var(--color-danger);
+  --tone-bg: var(--color-danger-subtle);
+}
+
+/* Callout */
+.callout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--size-sm);
+  color: var(--color-text);
+  background: var(--tone-bg);
+  border-left: 3px solid var(--tone);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+}
+.calloutTitle {
+  font-weight: var(--weight-semibold);
+}
+
+/* Card */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  min-width: 0;
+}
+
+/* CodeBlock */
+.code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.codeLabel {
+  font-family: var(--font-code);
+  font-size: var(--size-xs);
+  color: var(--color-text-muted);
+}
+.pre {
+  background: var(--color-code-bg);
+  color: var(--color-code-text);
+  font-size: var(--size-sm);
+  line-height: var(--leading-normal);
+  padding: var(--space-4) var(--space-5);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+}
+.pre code {
+  font-size: inherit;
+}
+.flush {
+  border: 0;
+  border-radius: 0;
+  height: 100%;
+}
+/* The frame clips its content, so the ring is drawn inside the block. */
+.flush:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Figure */
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.paper {
+  background-color: var(--color-paper);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  min-width: 0;
+  overflow-x: auto;
+}
+.bleed {
+  height: 100%;
+}
+.bleed .paper {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+}
+.dots {
+  background-image: radial-gradient(var(--color-paper-dot) 1px, transparent 1.3px);
+  background-size: var(--space-4) var(--space-4);
+}
+.paper svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+.caption {
+  font-size: var(--size-sm);
+  color: var(--color-text-muted);
+  max-width: var(--measure-prose);
+}
+
+/* Frame */
+.frame {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  min-width: 0;
+}
+.frameBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--border-thin) solid var(--color-border);
+  background: var(--color-surface-muted);
+  font-family: var(--font-code);
+  font-size: var(--size-xs);
+  color: var(--color-text-muted);
+  min-height: 3.25rem;
+}
+
+.frameBody > * + * {
+  border-top: var(--border-thin) solid var(--color-border);
+}
+
+/* Table */
+.tableWrap {
+  overflow-x: auto;
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 36rem;
+  font-size: var(--size-sm);
+}
+.table caption {
+  text-align: left;
+  padding: var(--space-3) var(--space-4) 0;
+  color: var(--color-text-muted);
+}
+.table th,
+.table td {
+  text-align: left;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-thin) solid var(--color-border);
+  vertical-align: top;
+}
+.table th {
+  font-size: var(--size-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+}
+.table td:first-child {
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+.table td code {
+  background: var(--color-surface-muted);
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius-sm);
+}
+.table tr:last-child td {
+  border-bottom: 0;
+}

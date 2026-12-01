@@ -32,3 +32,16 @@ export function parseCommands(main: string): Command[] {
 export function readCommands(): Command[] {
   return parseCommands(readFileSync(join(root, "crates", "horsegirl", "src", "main.rs"), "utf8"));
 }
+
+// The workspace version, which is the version of every part of horsegirl and
+// of the latest release.
+export function parseVersion(cargo: string): string {
+  const section = cargo.split("[workspace.package]")[1];
+  const version = section?.match(/^version = "([^"]+)"$/m)?.[1];
+  if (version === undefined) throw new Error("Cargo.toml: no [workspace.package] version");
+  return version;
+}
+
+export function readVersion(): string {
+  return parseVersion(readFileSync(join(root, "Cargo.toml"), "utf8"));
+}

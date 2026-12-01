@@ -1,0 +1,119 @@
+.prose {
+  max-width: var(--measure-prose);
+  min-width: 0;
+  font-size: var(--text-body);
+  line-height: var(--leading-normal);
+}
+.prose :is(h1, h2, h3, h4) {
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  margin-block: var(--space-7) var(--space-3);
+  scroll-margin-top: var(--space-9);
+}
+.prose h1 {
+  font-size: var(--size-3xl);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tighter);
+}
+.prose h2 {
+  font-size: var(--size-xl);
+  line-height: var(--leading-snug);
+  padding-top: var(--space-5);
+  border-top: var(--border-thin) solid var(--color-border);
+}
+.prose h3 {
+  font-size: var(--size-lg);
+  line-height: var(--leading-snug);
+}
+.prose h4 {
+  font-size: var(--size-md);
+}
+.prose :is(p, ul, ol, pre, blockquote, :global(.table), :global(.picture)) {
+  margin-block: 0 var(--space-4);
+}
+.prose > :first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.prose :is(ul, ol) {
+  padding-left: var(--space-5);
+}
+.prose li + li {
+  margin-top: var(--space-1);
+}
+.prose blockquote {
+  margin-inline: 0;
+  padding-left: var(--space-4);
+  border-left: 3px solid var(--color-accent);
+  color: var(--color-text-muted);
+}
+.prose :not(pre) > code {
+  background: var(--color-surface-muted);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.05em 0.3em;
+}
+.prose pre {
+  background: var(--color-code-bg);
+  color: var(--color-code-text);
+  font-size: var(--size-sm);
+  line-height: var(--leading-normal);
+  padding: var(--space-4) var(--space-5);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+}
+.prose pre code {
+  font-size: inherit;
+}
+.prose :global(.table) {
+  overflow-x: auto;
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.prose table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--size-sm);
+}
+.prose :is(th, td) {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-thin) solid var(--color-border);
+}
+.prose th {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+}
+.prose tr:last-child td {
+  border-bottom: 0;
+}
+/* opacity, not visibility: a hidden element leaves the Tab order, and the
+   anchor must stay reachable from the keyboard. */
+.prose :global(.anchor) {
+  opacity: 0;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  font-weight: var(--weight-regular);
+}
+.prose :is(h1, h2, h3, h4):hover :global(.anchor),
+.prose :global(.anchor):focus-visible {
+  opacity: 1;
+}
+/* A drawn example sits on the diagram paper, as in the gallery. */
+.prose :global(.picture) {
+  padding: var(--space-5);
+  background: var(--color-paper);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+}
+.prose :global(.picture) svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}

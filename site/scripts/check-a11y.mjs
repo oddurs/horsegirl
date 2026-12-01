@@ -50,7 +50,7 @@ const countTabbable = `[...document.querySelectorAll("*")].filter((el) =>
   el.tabIndex >= 0 && !el.disabled && !el.inert && el.getClientRects().length > 0 &&
   el.checkVisibility({ visibilityProperty: true })).length`;
 
-// The global reset in tokens.css takes the margins off headings and paragraphs,
+// The element defaults in system/base.css take the margins off headings and paragraphs,
 // so prose that sets no spacing of its own runs together. In a docs page, two
 // text blocks that follow each other must have a gap, and an h2 must use the
 // full width of its column.

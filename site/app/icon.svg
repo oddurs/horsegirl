@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 40">
+  <title>horsegirl</title>
+  <polygon points="9,22 4.5,38 9.5,35 13.5,38.5 15.5,25" fill="#a71f58"/>
+  <polygon points="23,22 27.5,38 22.5,35 18.5,38.5 16.5,25" fill="#a71f58"/>
+  <circle cx="16" cy="15" r="13" fill="#c92c6d"/>
+  <circle cx="16" cy="15" r="10.25" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="0.9"/>
+  <path d="M16 10V14M10.5 19V14H21.5V19" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="16" cy="8.75" r="2.25" fill="#ffffff"/>
+  <circle cx="10.5" cy="19.5" r="2.25" fill="#ffffff"/>
+  <circle cx="21.5" cy="19.5" r="2.25" fill="#ffffff"/>
+</svg>
