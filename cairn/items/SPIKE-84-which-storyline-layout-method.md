@@ -47,7 +47,7 @@ Inputs:
 - Real: 19 stories. `examples/checkout.horse`, `crates/horsegirl-core/tests/stories/sign-in.horse` (the login story), `fan.horse`, and the 16 diagrams of `corpus/sequence` through `mermaid::convert`. They have 2 to 8 things and 6 to 29 steps.
 - Synthetic: 20 stories at the size the question names, 12 things and 40 steps, from fixed seeds. Ten pick each pair at random. Ten follow a call stack, as a real story does: a call goes from the current thing, and a reply returns to the caller.
 
-Measures, as Tanahashi and Ma ("Design considerations for optimizing storyline visualizations", 2012) define them:
+Measures. Crossings and wiggles are those of Tanahashi and Ma ("Design considerations for optimizing storyline visualizations", 2012):
 
 - crossings: two lines change order between two slots;
 - wiggles: a line changes height between two slots; distance is the sum of those changes, in units of 30;
