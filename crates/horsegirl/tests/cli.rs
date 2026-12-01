@@ -1678,8 +1678,9 @@ mod verify {
     #[test]
     fn a_file_over_8_mib_is_not_read() {
         let root = repository("verify-large", "A -> B  @ src/big.txt:1\n");
-        let big = vec![b'A'; 8 * 1024 * 1024 + 1];
-        std::fs::write(root.join("src/big.txt"), big).unwrap();
+        // A sparse file: its size counts, and it takes no room on the disk.
+        let big = std::fs::File::create(root.join("src/big.txt")).unwrap();
+        big.set_len(8 * 1024 * 1024 + 1).unwrap();
         let out = verify(&root, &["--json"]);
         assert_eq!(out.status.code(), Some(1));
         let stdout = text(&out.stdout);
@@ -1702,6 +1703,77 @@ mod verify {
         let stdout = text(&out.stdout);
         let codes: Vec<&str> = stdout.lines().map(|line| &line[9..14]).collect();
         assert_eq!(codes, ["E0701", "E0701"], "{stdout}");
+    }
+
+    /// The codes that verify gives for each line of `horse`, in a repository
+    /// that holds `links`: each a path from the root and its target.
+    #[cfg(unix)]
+    fn codes_with_links(test: &str, horse: &str, links: &[(&str, &str)]) -> Vec<String> {
+        let root = repository(test, horse);
+        for (link, target) in links {
+            let at = root.join(link);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::os::unix::fs::symlink(target, at).unwrap();
+        }
+        let out = verify(&root, &["--json"]);
+        let stdout = text(&out.stdout);
+        stdout.lines().map(|line| line[9..14].to_owned()).collect()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_chain_of_links_that_ends_out_of_the_root_is_outside() {
+        let codes = codes_with_links(
+            "verify-chain",
+            "A -> B  @ l_chain:1\n",
+            &[("l_chain", "l_dang"), ("l_dang", "/nowhere-horsegirl/nope")],
+        );
+        assert_eq!(codes, ["E0701"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_dotdot_in_a_link_target_is_read_from_the_real_folder() {
+        // `d/e/up` is the root, so `d/e/up/l2` leads to the folder above it.
+        let codes = codes_with_links(
+            "verify-up",
+            "A -> B  @ d/e/up/l2:1\n",
+            &[("d/e/up", "../.."), ("l2", "../gone")],
+        );
+        assert_eq!(codes, ["E0701"]);
+        // `a/l` is `x/y/z/l`, and `../../gone` from there is `x/gone`: inside.
+        let codes = codes_with_links(
+            "verify-down",
+            "A -> B  @ a/l:1\n",
+            &[("a", "x/y/z"), ("x/y/z/l", "../../gone")],
+        );
+        assert_eq!(codes, ["E0700"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_through_another_name_of_the_root_to_a_gone_file_is_gone() {
+        // `alias` is a second name of the scratch folder that holds the
+        // root, as `/tmp` is of `/private/tmp` on macOS.
+        let root = repository("verify-alias", "A -> B  @ src/l:1\n");
+        let alias = root.with_file_name("verify-alias-name");
+        let _ = std::fs::remove_file(&alias);
+        std::os::unix::fs::symlink(&root, &alias).unwrap();
+        std::os::unix::fs::symlink(alias.join("src/gone.rs"), root.join("src/l")).unwrap();
+        let out = verify(&root, &["--json"]);
+        let stdout = text(&out.stdout);
+        assert!(stdout.starts_with("{\"code\":\"E0700\""), "{stdout}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_that_go_round_are_not_read() {
+        let codes = codes_with_links(
+            "verify-loop",
+            "A -> B  @ one:1\n",
+            &[("one", "two"), ("two", "one")],
+        );
+        assert_eq!(codes, ["E0700"]);
     }
 
     #[test]

@@ -82,11 +82,11 @@ WebAssembly, and gives the same bytes in each.
 | `suggest` | The lenses these facts support |
 | `query` | Paths and owners |
 | `draw` | SVG or text |
-| `diff` | One picture of what changed between two versions |
 | `convert` | A Mermaid flowchart or sequence diagram as a horsegirl file |
 | `verify` | Each citation whose file is gone or whose line no longer names the fact |
 
-Each command but `convert`, `verify` and `theme` is also an MCP tool.
+`spec`, `check`, `fix`, `fmt`, `add`, `draw`, `describe`, `suggest` and `query`
+are also MCP tools. `convert`, `verify` and `theme` are not.
 
 ## Decisions
 

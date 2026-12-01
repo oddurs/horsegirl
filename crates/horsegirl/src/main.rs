@@ -576,30 +576,45 @@ fn read_cited(root: &Path, path: &str) -> Found {
     let real = match full.canonicalize() {
         Ok(real) => real,
         Err(error) => {
-            if links_out(root, &full) {
-                return Found::Outside;
-            }
-            return Found::Missing(why(error.kind()).to_owned());
+            let mut hops = 0;
+            return match settle(&full, &mut hops) {
+                Some(end) if !end.starts_with(root) => Found::Outside,
+                Some(_) => Found::Missing(why(error.kind()).to_owned()),
+                None => Found::Missing(why(std::io::ErrorKind::Other).to_owned()),
+            };
         }
     };
     if !real.starts_with(root) {
         return Found::Outside;
     }
+    // Opening a FIFO waits for a writer, so the type is checked before the
+    // open. It is checked again on the open file, which is what is read.
     match std::fs::metadata(&real) {
-        Ok(meta) if !meta.is_file() => return Found::Missing("it is not a file".to_owned()),
+        Ok(meta) if !meta.is_file() => return not_a_file(),
+        Ok(_) => {}
+        Err(error) => return Found::Missing(why(error.kind()).to_owned()),
+    }
+    let file = match std::fs::File::open(&real) {
+        Ok(file) => file,
+        Err(error) => return Found::Missing(why(error.kind()).to_owned()),
+    };
+    match file.metadata() {
+        Ok(meta) if !meta.is_file() => return not_a_file(),
         Ok(meta) if meta.len() > CITED_LIMIT => return too_large(),
         Ok(_) => {}
         Err(error) => return Found::Missing(why(error.kind()).to_owned()),
     }
     let mut bytes = Vec::new();
-    let loaded = std::fs::File::open(&real)
-        .and_then(|file| file.take(CITED_LIMIT + 1).read_to_end(&mut bytes));
-    match loaded {
+    match file.take(CITED_LIMIT + 1).read_to_end(&mut bytes) {
         // The file can grow between the two looks.
         Ok(_) if bytes.len() as u64 > CITED_LIMIT => too_large(),
         Ok(_) => Found::Text(String::from_utf8_lossy(&bytes).into_owned()),
         Err(error) => Found::Missing(why(error.kind()).to_owned()),
     }
+}
+
+fn not_a_file() -> Found {
+    Found::Missing("it is not a file".to_owned())
 }
 
 fn too_large() -> Found {
@@ -616,35 +631,40 @@ fn why(kind: std::io::ErrorKind) -> &'static str {
     }
 }
 
-/// Whether a symbolic link on the way from `root` to `full` points outside
-/// `root`, read as text. A link whose target is gone cannot be resolved,
-/// so its text is the only evidence of where it leads.
-fn links_out(root: &Path, full: &Path) -> bool {
-    full.ancestors()
-        .take_while(|at| *at != root)
-        .any(|at| match std::fs::read_link(at) {
-            Ok(target) => {
-                let parent = at.parent().unwrap_or(root);
-                !lexical(&parent.join(target)).starts_with(root)
-            }
-            Err(_) => false,
-        })
-}
+/// The most symbolic links that `settle` follows, as Linux allows.
+const HOPS: usize = 40;
 
-/// `path` with each `.` part dropped and each `..` part taken with the part
-/// before it, without asking the disk.
-fn lexical(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
+/// Where `path` leads, with every symbolic link on the way followed, even a
+/// link whose target is gone. Each part is read against the real folder
+/// before it, so a `..` in a link target leaves the folder where the link
+/// leads, as the disk reads it. The parts after the first missing one are
+/// taken as written. `None` when the links go round more than [`HOPS`] times.
+fn settle(path: &Path, hops: &mut usize) -> Option<PathBuf> {
+    let mut at = PathBuf::new();
     for part in path.components() {
         match part {
             std::path::Component::CurDir => {}
             std::path::Component::ParentDir => {
-                out.pop();
+                at.pop();
             }
-            other => out.push(other),
+            std::path::Component::Normal(name) => {
+                let next = at.join(name);
+                match std::fs::read_link(&next) {
+                    Ok(target) => {
+                        *hops += 1;
+                        if *hops > HOPS {
+                            return None;
+                        }
+                        // An absolute target replaces `at` in the join.
+                        at = settle(&at.join(target), hops)?;
+                    }
+                    Err(_) => at = next,
+                }
+            }
+            root => at.push(root),
         }
     }
-    out
+    Some(at)
 }
 
 fn fix(options: &Options) -> ExitCode {

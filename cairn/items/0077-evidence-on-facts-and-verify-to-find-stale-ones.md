@@ -59,3 +59,7 @@ Criterion 3 evidence: svg::a_guess_draws_dashed_and_a_cited_link_solid_in_every_
 ## 2026-12-01
 
 Review fixes: only a regular file of at most 8 MiB is read (a FIFO hung verify before; test kills it after 10 s); I/O errors map to fixed words (no file is there / permission is denied / it is not a file / the file cannot be read); a symlink out of the root is E0701 even when its target is gone; --root must be a folder; E0702 quotes the line number as written, so wasm32 and native agree on overflow; a fanned line gives one E0702, with no fix when its links want different lines. Accepted with no change: one-letter name leniency (ADR-258), no full casefold (Straße vs STRASSE), time-of-check to time-of-use between canonicalize and read, inside() refuses a path whose second character is ':' such as a:b/c.rs.
+
+## 2026-12-01
+
+Second review: a missing path is now resolved part by part against the real folder (settle), following each symbolic link, broken or not, up to 40 hops. So a chain that ends outside, a .. in a target, and an alias of the root are judged as the disk reads them. The file type is checked before the open (opening a FIFO blocks) and again on the open handle; a swap to a FIFO between the two still blocks, and a fix needs O_NONBLOCK from libc, a new dependency.
