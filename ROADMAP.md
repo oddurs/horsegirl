@@ -67,7 +67,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 25 done · due 2027-06-15
+`··········` 0% · 0 of 26 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -76,7 +76,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0077`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0077-evidence-on-facts-and-verify-to-find-stale-ones.md) Evidence on facts, and verify to find stale ones <sup>feature · p0 · check</sup>
 - [ ] [`0078`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0078-diff-one-picture-of-what-changed.md) diff: one picture of what changed <sup>feature · p0 · render</sup>
 - [ ] [`0079`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0079-comment-the-picture-diff-on-a-pull-request.md) Comment the picture diff on a pull request <sup>feature · p1 · workflow</sup>
-- [ ] [`0080`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0080-the-radial-solver.md) The radial solver <sup>feature · p1 · layout</sup>
 - [ ] [`LENS-81`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-81-rings.md) rings <sup>lens · p1 · lens</sup>
 - [ ] [`LENS-82`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-82-matrix.md) matrix <sup>lens · p1 · lens</sup>
 - [ ] [`LENS-83`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-83-seams.md) seams <sup>lens · p1 · lens</sup>
@@ -96,6 +95,8 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0252`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0252-a-keystroke-in-the-playground-redraws-within-one-frame-on-a-ci-runner.md) A keystroke in the playground redraws within one frame on a CI runner <sup>feature · p1 · site</sup>
 - [ ] [`ADR-253`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-253-whether-the-e0412-typo-fix-is-ever-safe.md) Whether the E0412 typo fix is ever safe <sup>decision · p1 · check</sup>
 - [ ] [`0255`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0255-the-rosette-theme-takes-the-colours-of-the-new-site-palette.md) The rosette theme takes the colours of the new site palette <sup>feature · p3 · render</sup>
+- [ ] [`0257`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0257-the-radial-solver-draws-loops-two-way-links-and-links-past-boxes.md) The radial solver draws loops, two-way links and links past boxes <sup>feature · p2 · layout</sup>
+- [ ] [`0080`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0080-the-radial-solver.md) The radial solver <sup>feature · p1 · layout</sup>
 
 ## v1.0 — Gallop
 
