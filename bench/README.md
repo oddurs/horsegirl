@@ -135,3 +135,100 @@ often, the score of each task, and the score of each seed and its control.
 valid and some are not. They prove the scorer, and its report is a golden
 file that the tests compare. `bench/runs/m1`, `bench/runs/m2` and
 `bench/runs/m3` hold the runs of three models, each with its `report.txt`.
+`bench/runs/habits` holds replies written by hand for [the gate](#the-gate).
+
+## The gate
+
+A change to the reader, `check`, `fix` or a task can make the recorded
+replies score worse. The gate finds that change before it merges.
+`scripts/task test` runs it, so CI runs it on every pull request:
+
+```sh
+cargo run -p horsegirl-bench -- gate
+```
+
+The gate does not find every change that makes models worse. The recorded
+replies were written from an older card, so a change to the card in
+`crates/horsegirl-core/src/spec.txt` that makes models write worse does not
+change them. Only a live run shows that drop, and the live run happens each
+night, after the change has merged.
+
+`bench/gate.tsv` holds the scores on record. Each row is one run, where its
+scores were taken (a release, a commit or a backlog item), its four totals
+and, on a row that is lower than the row before it, the id of a decision.
+The rows of a run are in order, the oldest first. Every directory in
+`bench/runs` must have rows, or the gate fails. The gate scores the replies
+of each run with the checkout. A recorded score passes when it equals its
+threshold: the last score on record for the run. The report shows the last
+three scores on record, the threshold, the score now and the verdict, and
+the job summary in CI shows the same report.
+
+A recorded reply does not change, and the scorer is deterministic, so a
+score moves only when the reader, `check`, `fix` or a task changes:
+
+- When a score falls, the gate fails. Restore the rule that read the replies,
+  or record the decision that accepts the drop in a backlog item of type
+  `decision`, and close it, in the same change. Then add a row with the new
+  scores and the id of the decision in a seventh field, as in `190`.
+- When a score rises, the gate also fails, and asks for a new row. The row
+  keeps the gain, so a later change cannot lose it unseen.
+
+The gate also holds `bench/gate.tsv` to its history: the file at the base of
+the change. CI sets the base to the commit that the pull request merges into;
+on a computer it is the merge base with `origin/main`. When the base has no
+row, the change adds the file, and its rows are the history as they stand:
+only the scores of the checkout are held to the last rows. Against a base
+with rows:
+
+- The file only gains lines at its end. A change that edits, moves or removes
+  a line fails. This holds for the comment at the top of the file too.
+- A new row that is lower than the last row of its run, in any score, names a
+  backlog item of type `decision` in its seventh field. The change adds or
+  changes that item, and its status is `done`. A row that names no decision,
+  an item of another type, an open decision or a decision that the change
+  does not touch fails.
+- No recorded reply in `bench/runs` is changed, removed, renamed or
+  replaced, for example by a symlink. A rewritten reply would hide a drop, so
+  the replies are history too.
+- No reply is added to a run that exists at the base. The totals are for
+  each run, so a new reply that scores could make up for a reply that lost
+  its score. Put new replies into a new run, with its own rows.
+- A `report.md` or `report.txt` is output, not a reply, and can change.
+
+The models of the recorded runs write few Mermaid habits, so their replies
+need few rules of the forgiving reader. `bench/runs/habits` holds 16 replies
+written by hand. Each one uses one habit that the reader accepts. The gate
+fails when a change removes one of these rules:
+
+| Rule of the reader | Code | Replies |
+| --- | --- | --- |
+| A `-->` arrow | `N0101` | 001, 008 |
+| A `;` at the end of a line | `N0101` | 002 |
+| A space before the colon of a label | `N0101` | 006 |
+| A `graph` or `flowchart` header | `N0101` | 005, 007 |
+| A label between pipes, as in `-->\|yes\|` | `N0101` | 008 |
+| A label between dashes, as in `-- yes -->` | `N0101` | 015 |
+| `==>`, `-.->`, `---`, `--x`, `--o`, `~~~`, `<->` and `<-->` | `W0112` | 003, 009, 010, 011, 012, 017, 021, 022 |
+
+Each removal was tried once: each failed the gate. The labels between pipes
+and between dashes lose their facts today, because the fix that moves the
+label is only suggested. A two-way arrow states one link, so replies 021 and
+022 lose the link back.
+
+The gate does not cover the note on quotes that a name does not need (004).
+The quotes are valid without the rule, so a change that removes the note
+changes no score.
+
+### The live run
+
+`scripts/bench-live OUT` runs each model whose command is set in
+`HORSEGIRL_BENCH_M1`, `HORSEGIRL_BENCH_M2` or `HORSEGIRL_BENCH_M3`, and then
+the gate. A run with no command keeps its recorded replies. A live model does
+not give the same reply twice, so the threshold of the live gate is lower by
+`HORSEGIRL_BENCH_TOLERANCE` tasks, 5 when it is not set, and a score above
+the last row passes. The script writes the report of each live run and of
+the gate to `OUT`. It fails when no command is set.
+
+The workflow `bench` runs the script each night. Each command is a repository
+secret of the same name, so no command and no key is in the repository. When
+no secret is set, the job skips the run and says so in a notice.

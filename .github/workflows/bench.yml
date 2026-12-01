@@ -1,0 +1,67 @@
+name: bench
+
+# The live benchmark. Each night, each model whose command is a repository
+# secret answers every task again, and the gate holds its replies to the
+# scores on record, less a tolerance. The check job of ci.yml holds the
+# recorded replies on every pull request; this job finds a drop that only a
+# live model shows. A schedule runs only from the default branch.
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # A secret cannot be read in a step condition, so the job reads each one
+    # into its environment. With no model set, the job skips the run and says
+    # so: a red run each night would hide a real drop.
+    env:
+      HORSEGIRL_BENCH_M1: ${{ secrets.HORSEGIRL_BENCH_M1 }}
+      HORSEGIRL_BENCH_M2: ${{ secrets.HORSEGIRL_BENCH_M2 }}
+      HORSEGIRL_BENCH_M3: ${{ secrets.HORSEGIRL_BENCH_M3 }}
+    steps:
+      - name: Find a model to run
+        id: model
+        run: |
+          if [ -n "$HORSEGIRL_BENCH_M1$HORSEGIRL_BENCH_M2$HORSEGIRL_BENCH_M3" ]; then
+            echo "set=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "::notice::No model command is set, so the live benchmark did not run. Set HORSEGIRL_BENCH_M1, HORSEGIRL_BENCH_M2 or HORSEGIRL_BENCH_M3 as a repository secret."
+            echo "No model command is set, so the live benchmark did not run." >>"$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.model.outputs.set == 'true'
+      - uses: actions/cache@v6
+        if: steps.model.outputs.set == 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - name: Install the pinned toolchain
+        if: steps.model.outputs.set == 'true'
+        run: rustup show active-toolchain || rustup toolchain install
+      # Each secret is a command that reads a prompt on standard input and
+      # writes the reply on standard output. The script fails when none is set.
+      - name: Run each model and hold it to the gate
+        if: steps.model.outputs.set == 'true'
+        run: scripts/bench-live "$RUNNER_TEMP/bench"
+      # The reports and the replies, so that a drop can be read the next day.
+      - name: Upload the reports
+        if: always() && steps.model.outputs.set == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: bench
+          path: ${{ runner.temp }}/bench
+          if-no-files-found: ignore

@@ -18,8 +18,8 @@ use horsegirl_bench::checker::{Expectation, expectations, missing};
 use horsegirl_bench::intent::{Line, broken, first_picture};
 use horsegirl_bench::read_back::{caught, passed};
 use horsegirl_bench::{
-    Case, Command, Intent, Model, Recorded, Recording, Seed, Task, extract, load_seeds, load_tasks,
-    prompt, read_back, report, run, score,
+    Case, Command, Intent, Model, Recorded, Recording, Seed, Task, extract, gate, load_seeds,
+    load_tasks, prompt, read_back, report, run, score,
 };
 use horsegirl_core::check::check;
 use horsegirl_core::diagnostic::Severity;
@@ -732,4 +732,374 @@ fn each_model_run_scores_as_its_report_and_catches_nine_of_ten() {
         let caught = cases.iter().filter(|c| c.caught == Some(true)).count();
         assert!(caught >= 9, "{name} catches {caught} of 10");
     }
+}
+
+fn row(run: &str, at: &str, scores: [usize; 4]) -> gate::Row {
+    gate::Row {
+        run: run.to_owned(),
+        at: at.to_owned(),
+        scores,
+        decision: None,
+    }
+}
+
+#[test]
+fn the_gate_report_shows_the_threshold_and_the_last_three_scores() {
+    let rows = [
+        row("m1", "v1", [1, 1, 1, 1]),
+        row("m1", "v2", [2, 2, 2, 2]),
+        row("m1", "v3", [3, 3, 3, 3]),
+        row("m1", "v4", [4, 4, 4, 4]),
+    ];
+    let mut verdict = gate::judge(&rows, &[("m1", [4, 4, 4, 4])], 0, "gate.tsv");
+    verdict.add_history(Some(&[]), "gate.tsv");
+    assert!(verdict.passed, "{}", verdict.report);
+    let report = &verdict.report;
+    assert!(
+        report.contains("| Score | v2 | v3 | v4 | Threshold | Now | Gate |\n"),
+        "{report}"
+    );
+    assert!(!report.contains("v1"), "{report}");
+    assert!(
+        report.contains("| Valid on the first try | 2 | 3 | 4 | 4 | 4 | pass |\n"),
+        "{report}"
+    );
+    assert!(report.ends_with("\nThe gate passes.\n"), "{report}");
+}
+
+#[test]
+fn a_score_below_its_threshold_fails_the_gate() {
+    let rows = [
+        row("m1", "v1", [90, 90, 80, 70]),
+        row("habits", "v1", [8, 8, 6, 6]),
+    ];
+    let verdict = gate::judge(
+        &rows,
+        &[("m1", [90, 90, 80, 70]), ("habits", [7, 8, 6, 6])],
+        0,
+        "gate.tsv",
+    );
+    assert!(!verdict.passed);
+    let report = &verdict.report;
+    assert!(
+        report.contains("| Valid on the first try | 8 | 8 | 7 | fail, 1 below |\n"),
+        "{report}"
+    );
+    assert!(
+        report.contains("- habits: Valid on the first try is 7, below the threshold of 8\n"),
+        "{report}"
+    );
+    assert!(!report.contains("- m1:"), "{report}");
+}
+
+#[test]
+fn a_tolerance_lowers_the_threshold_of_a_live_run() {
+    let rows = [row("m1", "v1", [90, 90, 80, 70])];
+    let verdict = gate::judge(&rows, &[("m1", [86, 90, 80, 70])], 5, "gate.tsv");
+    assert!(verdict.passed, "{}", verdict.report);
+    assert!(
+        verdict
+            .report
+            .contains("| Valid on the first try | 90 | 85 | 86 | pass |\n")
+    );
+    let verdict = gate::judge(&rows, &[("m1", [84, 90, 80, 70])], 5, "gate.tsv");
+    assert!(!verdict.passed, "{}", verdict.report);
+    // A live model varies, so a rise passes.
+    let verdict = gate::judge(&rows, &[("m1", [93, 90, 80, 70])], 5, "gate.tsv");
+    assert!(verdict.passed, "{}", verdict.report);
+    assert!(verdict.report.contains("pass, 3 above the last score"));
+}
+
+#[test]
+fn a_recorded_score_above_the_last_fails_and_asks_for_a_row() {
+    // A rise with no row would let a later change lose the gain unseen.
+    let rows = [row("m1", "v1", [90, 90, 80, 70])];
+    let verdict = gate::judge(&rows, &[("m1", [92, 90, 80, 70])], 0, "gate.tsv");
+    assert!(!verdict.passed, "{}", verdict.report);
+    let report = &verdict.report;
+    assert!(
+        report.contains("| Valid on the first try | 90 | 90 | 92 | fail, 2 above |\n"),
+        "{report}"
+    );
+    assert!(
+        report.contains("- m1: Valid on the first try is 92, above the last score of 90\n"),
+        "{report}"
+    );
+    assert!(report.contains("Add a row with the scores of \"Now\" to the end of `gate.tsv`"));
+}
+
+#[test]
+fn a_gate_file_reads_its_rows_and_refuses_a_bad_one() {
+    let rows = gate::parse(
+        "# runs\n\nm1\tv1\t1\t2\t3\t4\nm2\tv1\t5\t6\t7\t8\nm1\tv2\t1\t2\t3\t5\nm2\tv2\t4\t6\t7\t8\t253\n",
+    )
+    .expect("the rows read");
+    assert_eq!(rows[2], row("m1", "v2", [1, 2, 3, 5]));
+    assert_eq!(rows[3].decision.as_deref(), Some("253"));
+    assert_eq!(gate::runs(&rows), ["m1", "m2"]);
+    let short = gate::parse("m1\tv1\t1\t2\t3\n").expect_err("five fields");
+    assert!(short.starts_with("line 1 is not a row"), "{short}");
+    let one = gate::parse("m1 v1 1 2 3 4\n").expect_err("spaces, not tabs");
+    assert!(one.starts_with("line 1 is not a row"), "{one}");
+    let word = gate::parse("m1\tv1\t1\t2\tmany\t4\n").expect_err("a word");
+    assert!(word.contains("`many` is not a whole number"), "{word}");
+    let empty = gate::parse("m1\tv1\t1\t2\t3\t4\t\n").expect_err("an empty decision");
+    assert!(empty.starts_with("line 1 is not a row"), "{empty}");
+    assert!(gate::parse("# only a comment\n").is_err());
+}
+
+/// The text of each backlog item whose file name starts with one of
+/// `prefixes`: the items that a change adds or changes.
+fn items(prefixes: &[&str]) -> Vec<String> {
+    let mut texts = Vec::new();
+    for entry in fs::read_dir(root().join("cairn/items")).expect("the backlog exists") {
+        let path = entry.expect("an entry").path();
+        let name = path
+            .file_name()
+            .expect("a name")
+            .to_string_lossy()
+            .into_owned();
+        if prefixes.iter().any(|prefix| name.starts_with(prefix)) {
+            texts.push(fs::read_to_string(&path).expect("an item"));
+        }
+    }
+    assert_eq!(texts.len(), prefixes.len(), "{prefixes:?}");
+    texts
+}
+
+/// The decisions that a change that adds or changes the items `prefixes`
+/// can name.
+fn decided(prefixes: &[&str]) -> Vec<u32> {
+    let texts = items(prefixes);
+    gate::decisions(texts.iter().map(String::as_str))
+}
+
+/// An open decision. The text is here, not in the backlog, because a
+/// decision of the backlog that is open today is closed one day.
+const OPEN_DECISION: &str = "---\nid: 9001\ntype: decision\nstatus: backlog\n---\n";
+
+#[test]
+fn the_decisions_are_the_items_of_type_decision_that_are_done() {
+    let mut texts = items(&["ADR-190-", "0091-"]);
+    texts.push(OPEN_DECISION.to_owned());
+    let ids = gate::decisions(texts.iter().map(String::as_str));
+    assert_eq!(ids, [190], "190 is a done decision, 0091 is not a decision");
+}
+
+const BASE: &str = "# the rows\nm1\tv1\t90\t90\t80\t70\nhabits\tv1\t8\t8\t6\t6\n";
+
+#[test]
+fn the_history_accepts_rows_added_at_the_end() {
+    let ids = decided(&["ADR-190-"]);
+    let higher = format!("{BASE}m1\t0091\t91\t90\t80\t70\n");
+    assert_eq!(gate::history(BASE, &higher, &ids), Vec::<String>::new());
+    // A done decision that the change adds or changes accepts a drop.
+    let decided_row = format!("{BASE}habits\t0300\t7\t8\t6\t6\t190\n");
+    assert_eq!(
+        gate::history(BASE, &decided_row, &ids),
+        Vec::<String>::new()
+    );
+    // A run that is new in the change has no row to fall below.
+    let new_run = format!("{BASE}story\tv1\t1\t1\t1\t1\n");
+    assert_eq!(gate::history(BASE, &new_run, &ids), Vec::<String>::new());
+    // The file is new in the change.
+    assert_eq!(gate::history("", BASE, &ids), Vec::<String>::new());
+}
+
+#[test]
+fn the_change_that_adds_the_file_brings_its_history_with_its_drops() {
+    // The first rows record a drop of the past, which no decision of the
+    // change names. A base with only a comment holds no row either.
+    let drop = format!("{BASE}habits\tv2\t7\t8\t6\t6\n");
+    assert_eq!(gate::history("", &drop, &[]), Vec::<String>::new());
+    assert_eq!(
+        gate::history("# the rows\n", &drop, &[]),
+        Vec::<String>::new()
+    );
+    // Once the base has rows, the same drop needs a decision.
+    assert_eq!(gate::history(BASE, &drop, &[]).len(), 1);
+}
+
+#[test]
+fn the_history_refuses_a_changed_moved_or_removed_line() {
+    let ids = decided(&["ADR-190-"]);
+    let changed = BASE.replace("90\t90\t80\t70", "80\t80\t70\t60");
+    let moved = "# the rows\nhabits\tv1\t8\t8\t6\t6\nm1\tv1\t90\t90\t80\t70\n";
+    let removed = "# the rows\nm1\tv1\t90\t90\t80\t70\n";
+    for new in [changed.as_str(), moved, removed] {
+        let problems = gate::history(BASE, new, &ids);
+        assert_eq!(problems.len(), 1, "{new}");
+        assert!(
+            problems[0].contains("is changed, moved or removed"),
+            "{problems:?}"
+        );
+    }
+}
+
+#[test]
+fn a_lower_row_must_name_a_done_decision_that_the_change_touches() {
+    let refused = |row: &str, changed: &[&str], id: &str| {
+        let problems = gate::history(BASE, &format!("{BASE}{row}\n"), &decided(changed));
+        assert_eq!(problems.len(), 1, "{row}: {problems:?}");
+        assert!(
+            problems[0].contains(&format!(
+                "names the decision `{id}`, and no item that this change adds or changes"
+            )),
+            "{problems:?}"
+        );
+    };
+    let silent = format!("{BASE}habits\t0300\t7\t8\t6\t6\n");
+    let problems = gate::history(BASE, &silent, &decided(&["ADR-190-"]));
+    assert_eq!(problems.len(), 1);
+    assert!(
+        problems[0].starts_with(
+            "line 4 gives habits a score lower than its last row and names no decision"
+        ),
+        "{problems:?}"
+    );
+    // A done decision that the change does not touch.
+    refused("habits\t0300\t7\t8\t6\t6\t190", &["ADR-191-"], "190");
+    // A decision that is not done, though the change touches it.
+    let open = format!("{BASE}habits\t0300\t7\t8\t6\t6\t9001\n");
+    let problems = gate::history(BASE, &open, &gate::decisions([OPEN_DECISION]));
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].contains("names the decision `9001`, and no item"),
+        "{problems:?}"
+    );
+    // An item that is not a decision.
+    refused("habits\t0300\t7\t8\t6\t6\t0091", &["0091-"], "0091");
+    // Two new rows: the second is held to the first, not to the base.
+    let twice = format!("{BASE}m1\ta\t91\t90\t80\t70\nm1\tb\t90\t90\t80\t70\n");
+    assert_eq!(gate::history(BASE, &twice, &decided(&[])).len(), 1);
+}
+
+#[test]
+fn each_habit_reply_is_valid_because_the_reader_forgives_a_mermaid_habit() {
+    // The gate catches a forgiving-reader rule that is removed only when a
+    // recorded reply needs the rule. The model runs need few, so each reply
+    // of the habits run needs one: N0101 for a habit with a canonical form,
+    // W0112 for an arrow with none.
+    let dir = root().join("bench/runs/habits");
+    let mut replies = 0;
+    for entry in fs::read_dir(&dir).expect("the habits run exists") {
+        let path = entry.expect("an entry").path();
+        let file = extract(&fs::read_to_string(&path).expect("a reply"));
+        let codes: Vec<&str> = check(&file).iter().map(|d| d.code).collect();
+        assert!(
+            codes.contains(&"N0101") || codes.contains(&"W0112"),
+            "{}: {codes:?}",
+            path.display()
+        );
+        assert!(
+            !codes
+                .iter()
+                .any(|code| Severity::of(code) == Some(Severity::Error)),
+            "{}: {codes:?}",
+            path.display()
+        );
+        replies += 1;
+    }
+    assert_eq!(replies, 16);
+}
+
+fn gate_command(args: &[&std::ffi::OsStr]) -> std::process::Output {
+    std::process::Command::new(env!("CARGO_BIN_EXE_horsegirl-bench"))
+        .current_dir(root())
+        .arg("gate")
+        .args(args)
+        .output()
+        .expect("the binary runs")
+}
+
+#[test]
+fn the_command_line_gate_holds_the_scores_the_runs_and_the_history() {
+    let dir = scratch("gate");
+    let runs = dir.join("runs");
+    fs::create_dir_all(runs.join("hand")).expect("the scratch directory is made");
+    for entry in fs::read_dir(root().join("bench/runs/hand")).expect("the hand run") {
+        let path = entry.expect("an entry").path();
+        fs::copy(
+            &path,
+            runs.join("hand").join(path.file_name().expect("a name")),
+        )
+        .expect("a reply is copied");
+    }
+    let file = dir.join("gate.tsv");
+    let base = dir.join("base.tsv");
+    // The change touches one done decision, 190.
+    let changed = dir.join("changed.txt");
+    let decision = fs::read_dir(root().join("cairn/items"))
+        .expect("the backlog exists")
+        .map(|entry| entry.expect("an entry").path())
+        .find(|path| path.to_string_lossy().contains("/ADR-190-"))
+        .expect("ADR-190 exists");
+    fs::write(&changed, format!("{}\n", decision.display())).expect("the list is written");
+    let args = |extra: &[&Path]| {
+        let mut args: Vec<&std::ffi::OsStr> = vec!["--runs".as_ref(), runs.as_os_str()];
+        for path in extra {
+            args.push("--base".as_ref());
+            args.push(path.as_os_str());
+            args.push("--changed".as_ref());
+            args.push(changed.as_os_str());
+        }
+        args.push(file.as_os_str());
+        gate_command(&args)
+    };
+    // The hand run scores 7, 10, 8 and 8, as its report says.
+    fs::write(&file, "hand\tbefore\t7\t10\t8\t8\n").expect("the file is written");
+    let output = args(&[]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("No base was given"), "{stdout}");
+    assert!(stdout.ends_with("The gate passes.\n"), "{stdout}");
+
+    fs::write(&file, "hand\tbefore\t7\t11\t8\t8\n").expect("the file is written");
+    let output = args(&[]);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("- hand: Valid after one `fix` is 10, below the threshold of 11\n"),
+        "{stdout}"
+    );
+
+    // A lower row with no decision fails, though the scores pass.
+    fs::write(&base, "hand\tbefore\t7\t11\t8\t8\n").expect("the base is written");
+    fs::write(
+        &file,
+        "hand\tbefore\t7\t11\t8\t8\nhand\tafter\t7\t10\t8\t8\n",
+    )
+    .expect("the file is written");
+    let output = args(&[&base]);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("The scores pass."), "{stdout}");
+    assert!(stdout.contains("names no decision"), "{stdout}");
+    fs::write(
+        &file,
+        "hand\tbefore\t7\t11\t8\t8\nhand\tafter\t7\t10\t8\t8\t190\n",
+    )
+    .expect("the file is written");
+    let output = args(&[&base]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+
+    // A run with no row would go ungated.
+    fs::create_dir_all(runs.join("extra")).expect("a run is made");
+    let output = args(&[]);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("holds the run `extra`"),
+        "{output:?}"
+    );
+    fs::remove_dir_all(runs.join("extra")).expect("the run is removed");
+
+    fs::write(
+        &file,
+        "hand\tbefore\t7\t10\t8\t8\ngone\tbefore\t7\t11\t8\t8\n",
+    )
+    .expect("the file is written");
+    let output = args(&[]);
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("is not a directory"));
+    fs::remove_dir_all(dir).expect("the scratch directory is removed");
 }

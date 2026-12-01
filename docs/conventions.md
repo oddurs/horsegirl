@@ -32,4 +32,5 @@
 
 - The language card in `crates/horsegirl-core/src/spec.txt` is the specification an agent reads.
   A change to it is a change to the language and needs a `decision` item.
-- A new piece of syntax must not lower the benchmark score.
+- A new piece of syntax must not lower the benchmark score. The benchmark
+  gate holds every pull request to the scores in `bench/gate.tsv`.

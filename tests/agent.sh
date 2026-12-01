@@ -5,7 +5,7 @@ set -eu
 src=$(cd "$(dirname "$0")/.." && pwd)
 
 # A hook sets GIT_DIR and friends; they must not leak into the scratch repos.
-for var in $(env | sed -n 's/^\(GIT_[A-Z_]*\)=.*/\1/p'); do
+for var in $(env | sed -n 's/^\(GIT_[A-Z0-9_]*\)=.*/\1/p'); do
   unset "$var"
 done
 

@@ -1,0 +1,5 @@
+```
+Member -> Front desk: borrow
+Front desk -- update --> Catalogue
+Front desk -- print slip --> Printer
+```

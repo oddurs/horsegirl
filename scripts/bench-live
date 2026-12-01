@@ -1,0 +1,49 @@
+#!/bin/sh
+# The live benchmark. Each model whose command is set in HORSEGIRL_BENCH_M1,
+# HORSEGIRL_BENCH_M2 or HORSEGIRL_BENCH_M3 answers every task again. Then the
+# gate holds the new replies to the scores on record in bench/gate.tsv. A live
+# model does not give the same reply twice, so the threshold is lowered by
+# HORSEGIRL_BENCH_TOLERANCE tasks, 5 when it is not set. A run with no command
+# keeps its recorded replies. Writes each report to the directory OUT.
+#
+# The output names a model only by its label: the command can hold a key.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+out=${1:?usage: scripts/bench-live OUT}
+tolerance=${HORSEGIRL_BENCH_TOLERANCE:-5}
+
+say() { printf 'bench-live: %s\n' "$*"; }
+die() {
+  printf 'bench-live: %s\n' "$*" >&2
+  exit 1
+}
+
+bench() { cargo run --manifest-path "$root/Cargo.toml" --locked --quiet -p horsegirl-bench -- "$@"; }
+
+mkdir -p "$out"
+runs="$out/runs"
+rm -rf "$runs"
+cp -R "$root/bench/runs" "$runs"
+
+live=0
+for label in m1 m2 m3; do
+  name=HORSEGIRL_BENCH_$(printf '%s' "$label" | tr '[:lower:]' '[:upper:]')
+  eval "command=\${$name:-}"
+  if [ -z "$command" ]; then
+    say "$name is not set, so $label keeps its recorded replies"
+    continue
+  fi
+  say "$label answers every task"
+  rm -rf "${runs:?}/$label"
+  (cd "$root" && bench run --name "$label" --command "$command" "$runs/$label") >"$out/$label.md"
+  live=$((live + 1))
+done
+[ "$live" -gt 0 ] || die "no model command is set, so nothing ran live. Set HORSEGIRL_BENCH_M1, HORSEGIRL_BENCH_M2 or HORSEGIRL_BENCH_M3 to a command that reads a prompt on standard input and writes the reply on standard output. In CI, each is a repository secret."
+
+status=0
+(cd "$root" && bench gate --runs "$runs" --tolerance "$tolerance") >"$out/gate.md" || status=$?
+cat "$out/gate.md"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  cat "$out/gate.md" >>"$GITHUB_STEP_SUMMARY"
+fi
+exit "$status"

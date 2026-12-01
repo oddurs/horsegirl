@@ -20,7 +20,11 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
+      # The commit and its first parent, the base: the benchmark gate holds
+      # bench/gate.tsv to its history there.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - uses: actions/cache@v6
         with:
           path: |
@@ -71,6 +75,7 @@ jobs:
           echo "CHROME=$chrome" >> "$GITHUB_ENV"
       - run: scripts/task check
         env:
+          BENCH_BASE: HEAD^1
           # The runner does nothing else while it measures, so the playground
           # holds its typing budget here and only a far bound elsewhere.
           HORSEGIRL_TIMING: strict

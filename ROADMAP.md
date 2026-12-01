@@ -69,7 +69,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 28 done · due 2027-06-15
+`··········` 0% · 0 of 27 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -84,7 +84,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`LENS-88`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-88-weight.md) weight <sup>lens · p2 · lens</sup>
 - [ ] [`SPIKE-89`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-89-which-importer-do-we-build-first.md) Which importer do we build first? <sup>spike · p1 · interop</sup>
 - [ ] [`0090`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0090-the-first-importer-facts-from-a-source-of-truth.md) The first importer: facts from a source of truth <sup>feature · p1 · interop</sup>
-- [ ] [`0091`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0091-gate-language-changes-on-the-benchmark.md) Gate language changes on the benchmark <sup>feature · p1 · bench</sup>
 - [ ] [`0092`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0092-guide-keep-diagrams-true-in-a-repository.md) Guide: keep diagrams true in a repository <sup>docs · p2 · site</sup>
 - [ ] [`0216`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0216-the-grid-solver-a-cell-for-each-pair-of-things.md) The grid solver: a cell for each pair of things <sup>feature · p2 · layout</sup>
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
