@@ -70,3 +70,11 @@ Criteria evidence: tests/radial.rs a_loop_a_two_way_link_and_a_link_past_a_box_d
 ## 2026-12-01
 
 Correction to the last note: North stands at the bottom of that picture, so its loop is under North, on the outer side of its box.
+
+## 2026-12-01
+
+Correction to the evidence note: the stress run did not test 'up to 9 links on one pair' cleanly. The review found a group of 9 or more links between two nodes, and 7 on a graph whose links skip many rings, lying on one line. The module doc now states the limit: at most six links between two nodes draw apart in the tests, and a group of seven or more can lie on one line. It also states that no line crosses a box only while every box is at least 20 px wide and high, twice the widest lane, which every box of a lens is.
+
+## 2026-12-01
+
+Review fixes. The test helper crosses now shrinks the box by 0.01 px, as overlap::inside does. A loop can no longer get a negative width on a box under 2 px. paths documents the last tier, which can cross a box. New tests: a unit test routes inside and outside round a hub and holds each route on its corridor (it fails when Inside reads corridors[ring]). links_both_ways_bend_apart_by_the_room_their_labels_need holds the bends on opposite sides and 12 px or the label room apart. The criterion test now holds each bend of North -> South at least 4 px from every other line (it fails without the touch rule). Speed: the solver prunes by bounds per part, and a link whose bends all fail tries only the routes and the straight line before the fallbacks. Output is the same bytes on 6 large graphs, and the goldens did not change. Best of three, release, before -> after: hops 200 0.02 -> 0.01 s, hops 500 0.21 -> 0.09 s, random rings 441 0.19 -> 0.11 s, 841 1.15 -> 0.52 s; with twice the links 441 0.81 -> 0.42 s, 841 5.66 -> 2.27 s. The growth stays faster than square; filed as 0276.
