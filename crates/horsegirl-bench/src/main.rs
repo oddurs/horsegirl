@@ -23,12 +23,18 @@ Usage:
       the reply. Record the scored part of each reply in REPLIES as <id>.txt,
       then print the report. The report never holds CMD, so keep the command
       in a variable outside the repository: --command \"$HORSEGIRL_BENCH_M1\".
-  horsegirl-bench gate [--tasks DIR] [--runs RUNS] [--tolerance N] [FILE]
-      Score the recorded replies of each run that FILE names, in
-      RUNS/<run>, and hold each of the four scores to the last score on
-      record for the run, less N tasks. Print the threshold, the last three
-      scores on record and the score now. FILE is bench/gate.tsv, RUNS is
-      bench/runs and N is 0 when they are not given.
+  horsegirl-bench gate [--tasks DIR] [--runs RUNS] [--tolerance N]
+                       [--base BASE] [--items ITEMS] [FILE]
+      Score the replies of each run in RUNS, and hold each of the four
+      scores to the last score on record in FILE for the run. With N of 0,
+      a score must equal it. With N above 0, the runs are live, and a score
+      must be at least the last score less N tasks. Each directory in RUNS
+      must have a row. With BASE, the same file at the base of the change,
+      FILE must only gain lines at its end, and a new row that is lower than
+      the last row of its run must name a decision item in ITEMS. Print the
+      threshold, the last three scores on record and the score now. FILE is
+      bench/gate.tsv, RUNS is bench/runs, N is 0 and ITEMS is cairn/items
+      when they are not given.
 
 DIR is bench/tasks when it is not given, and holds the tasks and the seeds.
 NAME is the name of the report, and the last part of REPLIES when it is not
@@ -52,6 +58,8 @@ enum Action {
         file: PathBuf,
         runs: PathBuf,
         tolerance: usize,
+        base: Option<PathBuf>,
+        items: PathBuf,
     },
 }
 
@@ -113,7 +121,9 @@ fn main() -> ExitCode {
             file,
             runs,
             tolerance,
-        } => match hold(&tasks, &file, &runs, tolerance) {
+            base,
+            items,
+        } => match hold(&tasks, &file, &runs, tolerance, base.as_deref(), &items) {
             Ok(verdict) => {
                 print!("{}", verdict.report);
                 if verdict.passed {
@@ -141,6 +151,8 @@ fn read(args: &[String]) -> Result<Args, String> {
     let mut model = None;
     let mut runs = PathBuf::from("bench/runs");
     let mut tolerance = 0;
+    let mut base = None;
+    let mut items = PathBuf::from("cairn/items");
     let mut operand: Option<String> = None;
     while let Some(arg) = args.next() {
         let mut value = || {
@@ -153,6 +165,8 @@ fn read(args: &[String]) -> Result<Args, String> {
             "--name" if matches!(command, "score" | "run") => name = Some(value()?),
             "--command" if command == "run" => model = Some(value()?),
             "--runs" if command == "gate" => runs = PathBuf::from(value()?),
+            "--base" if command == "gate" => base = Some(PathBuf::from(value()?)),
+            "--items" if command == "gate" => items = PathBuf::from(value()?),
             "--tolerance" if command == "gate" => {
                 let text = value()?;
                 tolerance = text.parse().map_err(|_| {
@@ -181,6 +195,8 @@ fn read(args: &[String]) -> Result<Args, String> {
             file: file.map_or_else(|| PathBuf::from("bench/gate.tsv"), PathBuf::from),
             runs,
             tolerance,
+            base,
+            items,
         },
         _ => return Err(format!("`{command}` needs the directory of the replies")),
     };
@@ -217,37 +233,74 @@ fn print_report(name: &str, tasks: &[Task], seeds: &[Seed], model: &mut dyn Mode
     }
 }
 
-/// Scores the recorded replies of each run that `file` names, in `runs`, and
-/// judges them against the rows of `file`.
+/// The text of each file in `dir`.
+fn texts(dir: &Path) -> std::io::Result<Vec<String>> {
+    let mut texts = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        texts.push(std::fs::read_to_string(entry?.path())?);
+    }
+    Ok(texts)
+}
+
+/// Scores the replies of each run in `runs`, judges them against the rows
+/// of `file`, and, with `base`, holds `file` to its history.
 fn hold(
     tasks: &[Task],
     file: &Path,
     runs: &Path,
     tolerance: usize,
+    base: Option<&Path>,
+    items: &Path,
 ) -> Result<gate::Verdict, String> {
-    let text = std::fs::read_to_string(file)
-        .map_err(|error| format!("cannot read {}: {error}", file.display()))?;
-    let rows = gate::parse(&text).map_err(|message| format!("{}: {message}", file.display()))?;
+    let shown = file.display().to_string();
+    let text =
+        std::fs::read_to_string(file).map_err(|error| format!("cannot read {shown}: {error}"))?;
+    let rows = gate::parse(&text).map_err(|message| format!("{shown}: {message}"))?;
+    let on_record = gate::runs(&rows);
+    // A run with no row would go ungated, so it is an error.
+    let mut dirs = Vec::new();
+    for entry in std::fs::read_dir(runs)
+        .map_err(|error| format!("cannot read {}: {error}", runs.display()))?
+    {
+        let path = entry.map_err(|error| error.to_string())?.path();
+        if path.is_dir() {
+            dirs.push(name_of(&path));
+        }
+    }
+    dirs.sort();
+    if let Some(dir) = dirs.iter().find(|dir| !on_record.contains(&dir.as_str())) {
+        return Err(format!(
+            "{} holds the run `{dir}`, and {shown} has no row for it, so the gate would not hold it. Score it with `horsegirl-bench score` and add its row.",
+            runs.display()
+        ));
+    }
     let mut now = Vec::new();
-    for name in gate::runs(&rows) {
+    for name in on_record {
         let dir = runs.join(name);
         // A missing run would otherwise score as a run with no replies.
         if !dir.is_dir() {
             return Err(format!(
-                "{} names the run `{name}`, and {} is not a directory. Give the directory of the runs with --runs, or remove the rows of the run.",
-                file.display(),
+                "{shown} names the run `{name}`, and {} is not a directory. Give the directory of the runs with --runs.",
                 dir.display()
             ));
         }
         let scores = run(tasks, &mut Recorded { dir }).map_err(|error| error.to_string())?;
         now.push((name, gate::totals(&scores)));
     }
-    Ok(gate::judge(
-        &rows,
-        &now,
-        tolerance,
-        &file.display().to_string(),
-    ))
+    let mut verdict = gate::judge(&rows, &now, tolerance, &shown);
+    let problems = match base {
+        None => None,
+        Some(base) => {
+            let old = std::fs::read_to_string(base)
+                .map_err(|error| format!("cannot read {}: {error}", base.display()))?;
+            let items = texts(items)
+                .map_err(|error| format!("cannot read {}: {error}", items.display()))?;
+            let decisions = gate::decisions(items.iter().map(String::as_str));
+            Some(gate::history(&old, &text, &decisions))
+        }
+    };
+    verdict.add_history(problems.as_deref(), &shown);
+    Ok(verdict)
 }
 
 fn name_of(dir: &Path) -> String {

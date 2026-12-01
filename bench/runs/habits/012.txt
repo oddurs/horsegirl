@@ -1,0 +1,5 @@
+```
+Thermometer, Barometer, Anemometer -> Logger
+Logger --o SD card: write
+Logger -> Website: summary
+```

@@ -49,7 +49,7 @@ lint() {
   cargo clippy --manifest-path "$generator" --all-targets --locked -- -D warnings
   scripts/check-core-deps
   if optional shellcheck; then
-    shellcheck scripts/task scripts/agent scripts/setup scripts/check-pr-title scripts/check-changelog scripts/release-tag scripts/check-core-deps scripts/wasm-package scripts/dependabot-update-type scripts/dependabot-automerge .githooks/* tests/agent.sh tests/release.sh tests/dependabot.sh tests/automerge.sh tests/pins.sh tests/core-deps.sh tests/install.sh tests/action.sh tests/bench-live.sh scripts/action-draw scripts/bench-live install.sh tools/text-metrics/generate.sh
+    shellcheck scripts/task scripts/agent scripts/setup scripts/check-pr-title scripts/check-changelog scripts/release-tag scripts/check-core-deps scripts/wasm-package scripts/dependabot-update-type scripts/dependabot-automerge .githooks/* tests/agent.sh tests/release.sh tests/dependabot.sh tests/automerge.sh tests/pins.sh tests/core-deps.sh tests/install.sh tests/action.sh tests/bench-live.sh tests/bench-gate.sh scripts/action-draw scripts/bench-live install.sh tools/text-metrics/generate.sh
   fi
   # The backlog is part of the tree: an invalid item or a stale roadmap is a lint error.
   if [ -f cairn.toml ] && optional cairn; then
@@ -81,19 +81,45 @@ test_package() {
   node --test crates/horsegirl-wasm/test/*.test.mjs
 }
 
-# The benchmark gate: the recorded replies of each run, scored with this
-# checkout, held to the scores on record in bench/gate.tsv. It needs no
-# network, so it runs on every pull request, not only on a language change.
-# In CI the report also goes to the summary of the job.
+# The benchmark gate: the replies of each run, scored with this checkout,
+# held to the scores on record in bench/gate.tsv. It needs no network, so it
+# runs on every pull request, not only on a language change. The file is also
+# held to its history at the base of the change: BENCH_BASE, which CI sets,
+# or the merge base with origin/main. In CI the report also goes to the
+# summary of the job.
 bench_gate() {
+  base=${BENCH_BASE:-}
+  if [ -z "$base" ] && git rev-parse --verify --quiet origin/main >/dev/null; then
+    base=$(git merge-base HEAD origin/main)
+  fi
+  old=$(mktemp)
   report=$(mktemp)
+  set --
+  if [ -n "$base" ]; then
+    git rev-parse --verify --quiet "$base^{commit}" >/dev/null || {
+      echo "task: the base '$base' is not a commit" >&2
+      rm -f "$old" "$report"
+      return 1
+    }
+    # A base with no bench/gate.tsv gives an empty file: every row is new.
+    if git cat-file -e "$base:bench/gate.tsv" 2>/dev/null; then
+      git show "$base:bench/gate.tsv" >"$old"
+    fi
+    set -- --base "$old"
+  elif [ -n "${CI:-}" ]; then
+    echo "task: set BENCH_BASE to the commit that the change merges into" >&2
+    rm -f "$old" "$report"
+    return 1
+  else
+    echo "task: no origin/main, so the history of bench/gate.tsv is not compared (CI compares it)" >&2
+  fi
   status=0
-  cargo run --locked --quiet -p horsegirl-bench -- gate >"$report" || status=$?
+  cargo run --locked --quiet -p horsegirl-bench -- gate "$@" >"$report" || status=$?
   cat "$report"
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     cat "$report" >>"$GITHUB_STEP_SUMMARY"
   fi
-  rm -f "$report"
+  rm -f "$old" "$report"
   return "$status"
 }
 
@@ -122,6 +148,7 @@ test_all() {
   sh tests/core-deps.sh
   sh tests/install.sh
   sh tests/bench-live.sh
+  sh tests/bench-gate.sh
   # The GitHub Action draws with the binary of this checkout.
   cargo build --locked -p horsegirl
   sh tests/action.sh

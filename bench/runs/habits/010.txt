@@ -1,0 +1,7 @@
+```
+Developer -> GitHub: push
+GitHub -> CI: start
+CI --- Tests: run
+CI -> Registry: push image
+Deployer -> Registry: pull
+```

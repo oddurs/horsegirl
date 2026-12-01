@@ -1,0 +1,4 @@
+```
+Editor -> Print spooler: job
+Print spooler <-> Printer: job
+```

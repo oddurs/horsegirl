@@ -1,0 +1,6 @@
+```
+Author ==> Git repo
+Build job -> Git repo
+Build job -> CDN
+Reader -> CDN
+```

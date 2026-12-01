@@ -20,6 +20,7 @@ concurrency:
 jobs:
   live:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     # A secret cannot be read in a step condition, so the job reads each one
     # into its environment. With no model set, the job skips the run and says
     # so: a red run each night would hide a real drop.

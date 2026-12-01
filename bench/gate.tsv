@@ -1,12 +1,16 @@
 # The scores on record of the benchmark gate. `horsegirl-bench gate` scores
-# the recorded replies of each run with the checkout and holds each score to
-# the last row of its run. Add a row when a score rises, or when a decision
-# accepts a drop. Never change a row: the rows are the history.
+# the replies of each run in bench/runs with the checkout, and each score must
+# equal the last row of its run. Every run in bench/runs has rows.
 #
 # Six fields separated by tabs: the run in bench/runs, where the scores were
 # taken (a release, a commit or a backlog item), and the four totals of the
 # report: valid on the first try, valid after one `fix`, with every expected
-# fact, and the read-back matches the intent.
+# fact, and the read-back matches the intent. A row that is lower than the
+# last row of its run has a seventh field: the id of the `decision` item
+# that accepts the drop, as in `253`.
+#
+# Only add rows at the end. A change that edits, moves or removes a line
+# fails the gate: the rows are the history.
 #
 # The first rows score the replies with the code of 514aab8, 1673bb2 and
 # v0.2.0. At 1673bb2 the fix that moves a Mermaid label became a suggestion,
@@ -21,6 +25,15 @@ m2	v0.2.0	95	95	92	79
 m3	514aab8	100	100	98	85
 m3	1673bb2	100	100	98	85
 m3	v0.2.0	100	100	98	85
-habits	514aab8	8	8	8	8
-habits	1673bb2	8	8	6	6
-habits	v0.2.0	8	8	6	6
+habits	514aab8	16	16	14	14
+habits	1673bb2	16	16	12	12
+habits	v0.2.0	16	16	12	12
+hand	514aab8	7	11	9	8
+hand	1673bb2	7	11	9	8
+hand	v0.2.0	7	11	9	8
+show-clauses	514aab8	97	97	96	83
+show-clauses	1673bb2	97	97	96	83
+show-clauses	v0.2.0	97	97	96	83
+story	514aab8	99	99	94	82
+story	1673bb2	99	99	94	82
+story	v0.2.0	99	99	94	82

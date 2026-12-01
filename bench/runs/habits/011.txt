@@ -1,0 +1,7 @@
+```
+Client -> Chat server: connect
+Chat server --x Messages: store
+Chat server -> Presence: fan out
+Presence -> Client: deliver
+show flow
+```
