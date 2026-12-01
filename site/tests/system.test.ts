@@ -199,7 +199,7 @@ test("the families are Inter and JetBrains Mono, served from the site with their
   assert.doesNotMatch(all, /Bricolage|Instrument Sans/, "an old family is still named");
 });
 
-test("the favicon draws the same mark as the header", () => {
+test("the favicon draws the same mark as the footer", () => {
   const icon = readFileSync(join(site, "app", "icon.svg"), "utf8");
   assert.match(icon, new RegExp(`viewBox="${mark.viewBox}"`));
   for (const points of mark.tails) assert.ok(icon.includes(`points="${points}"`), points);
@@ -208,7 +208,7 @@ test("the favicon draws the same mark as the header", () => {
     assert.ok(icon.includes(`cx="${c.cx}" cy="${c.cy}" r="${c.r}"`), JSON.stringify(c));
   }
   // A favicon cannot read the page's variables, so it holds the light values
-  // of the tokens the header uses.
+  // of the tokens the footer uses.
   const hex = (name: string) => resolve(`var(--${name})`, light, prim);
   const fills = [...icon.matchAll(/(?:fill|stroke)="(#[0-9a-f]{6})"/gi)].map((m) => m[1]);
   assert.deepEqual(
