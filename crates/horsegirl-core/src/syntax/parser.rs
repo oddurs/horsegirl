@@ -301,6 +301,9 @@ struct ForeignArrow {
     /// For `<->`: the names before the arrow, the names after it, and the end
     /// of the line's text. None when the line cannot be split in two safely.
     two_way: Option<(Range<usize>, Range<usize>, usize)>,
+    /// For the dotted label `A -. yes .-> B`: the name that the line states,
+    /// `A -. yes .`. The arrow then runs from `-.` to the end of `->`.
+    named: Option<Range<usize>>,
 }
 
 struct Parser<'s> {
@@ -808,6 +811,7 @@ impl<'s> Parser<'s> {
                     self.foreign =
                         Some(self.foreign_at(kind, names, (first, names_end), pipe_names));
                 }
+                self.dotted_arrow(&entries, at, names_end, colon);
                 Ok(if arrow == TokenKind::Arrow {
                     NodeKind::Link
                 } else {
@@ -864,6 +868,7 @@ impl<'s> Parser<'s> {
                 text: "->".to_owned(),
             }),
             two_way: split.then(|| (left, self.span_at(right).start..names_end, line_end)),
+            named: None,
         }
     }
 
@@ -914,6 +919,90 @@ impl<'s> Parser<'s> {
         Some((kept..last, canonical_label(label)?))
     }
 
+    /// `A -. yes .-> B` reads as a link from a thing named `A -. yes .`, so the
+    /// line gets the warning of `-.->`. See BUG-250. `entries` are the names
+    /// before the arrow `at`, and `names_end` is the end of the names after it.
+    /// The fix moves the label after the target, unless a colon gives the line
+    /// a second label.
+    fn dotted_arrow(&mut self, entries: &[Entry], at: usize, names_end: usize, colon: bool) {
+        let Some(name) = entries.last().map(|entry| entry.start) else {
+            return;
+        };
+        let Some((remove, label)) = self.dotted_label(name, at) else {
+            return;
+        };
+        if !colon {
+            self.habits.push(Edit {
+                span: names_end..names_end,
+                text: format!(": {label}"),
+            });
+        }
+        self.foreign = Some(ForeignArrow {
+            kind: Foreign::Dotted,
+            arrow: remove.start..self.tokens[at].span().end,
+            named: Some(self.span_at(name).start..self.source[..remove.end].trim_end().len()),
+            edit: (!colon).then_some(Edit {
+                span: remove,
+                text: String::new(),
+            }),
+            two_way: None,
+        });
+    }
+
+    /// For the names `A -. yes .` before the arrow `->`: the span to remove,
+    /// from `-.` to the arrow, and the label text as the canonical form writes
+    /// it. Mermaid writes a dotted link with a label as `A -. yes .-> B`, and
+    /// the lexer reads the `.` that touches `->` as the end of a word. The
+    /// marks can touch the label, as in `A -.yes.-> B`, and `fmt` writes a
+    /// space before the arrow, as in `A -. yes . -> B`: each form states the
+    /// same name. `start` is the first token of the last name. A name in
+    /// quotes gives none.
+    fn dotted_label(&self, start: usize, arrow: usize) -> Option<(Range<usize>, String)> {
+        if !self.closes_dotted(start, arrow) {
+            return None;
+        }
+        let words: Vec<usize> = (start..arrow)
+            .filter(|&index| self.kind_at(index) != Some(TokenKind::Space))
+            .collect();
+        if words
+            .iter()
+            .any(|&index| self.kind_at(index) != Some(TokenKind::Word))
+        {
+            return None;
+        }
+        let last = *words.last()?;
+        let mark = words
+            .iter()
+            .position(|&index| self.tokens[index].text.starts_with("-."))?;
+        // A mark inside the first word, as in `A-.yes.->B`, has no label to
+        // cut out: the line gets the guard of a safe fix, and no warning.
+        if mark == 0 {
+            return None;
+        }
+        let open = self.span_at(words[mark]).start;
+        let label = self.source[open + "-.".len()..self.span_at(last).end]
+            .trim_start_matches(' ')
+            .trim_end_matches(['.', ' ']);
+        Some((open..self.span_at(arrow).start, canonical_label(label)?))
+    }
+
+    /// Whether the native arrow `->` at `arrow` closes a dotted label that
+    /// opens after `start`: the word before the arrow ends in `.`, and a word
+    /// holds `-.`, as in `A -. yes .-> B`, `A -. yes . -> B` and `A-.yes.->B`.
+    /// The warning and the guard of a safe fix both ask it, so they agree on
+    /// which lines hold the label. See BUG-250.
+    fn closes_dotted(&self, start: usize, arrow: usize) -> bool {
+        let last = self.last_token(arrow);
+        self.tokens[arrow].text == "->"
+            && last >= start
+            && self.kind_at(last) == Some(TokenKind::Word)
+            && self.tokens[last].text.ends_with('.')
+            && (start..=last).any(|index| {
+                self.kind_at(index) == Some(TokenKind::Word)
+                    && self.tokens[index].text.contains("-.")
+            })
+    }
+
     /// Whether the tokens from `start` to `end` hold a Mermaid label: a word in
     /// pipes after a Mermaid arrow, as in `A -->|yes| B`, or a bare `--`
     /// before one, as in `A -- yes --> B`. A block after the line is no part of it.
@@ -926,16 +1015,10 @@ impl<'s> Parser<'s> {
                 return false;
             }
             // A native `->` holds no Mermaid label, except at the end of the
-            // dotted label `A -. text .-> B`, which the lexer reads as a word
-            // ending in `.` and the arrow `->`. `-.->`, `-->` and `==>` are
+            // dotted label `A -. text .-> B`. `-.->`, `-->` and `==>` are
             // arrows of their own.
             if self.tokens[arrow].text == "->" {
-                let closes = self.source[..self.span_at(arrow).start].ends_with('.');
-                return closes
-                    && (start..arrow).any(|index| {
-                        let word = self.tokens[index].text;
-                        self.kind_at(index) == Some(TokenKind::Word) && word.contains("-.")
-                    });
+                return self.closes_dotted(start, arrow);
             }
             let after = self.skip(arrow + 1);
             let piped = after < end && self.tokens[after].text.starts_with('|');
@@ -2428,13 +2511,28 @@ impl<'s> Parser<'s> {
                 } else {
                     "thick"
                 };
-                let message = format!(
-                    "`{text}` is Mermaid's {what} arrow. horsegirl draws no {what} link, so the line states a plain link. Write `->`."
-                );
-                let mut all = edits.to_vec();
-                all.extend(arrow.edit);
-                all.sort_by_key(|edit| edit.span.start);
-                (message, Some(("Write `->`.", all)))
+                let message = match &arrow.named {
+                    Some(named) => format!(
+                        "`{text}` is Mermaid's dotted arrow with a label. horsegirl reads the text before `->` as a name, so the line states a plain link from a thing named `{}`. horsegirl draws no dotted link and writes a label after the target, as in `A -> B: label`. Write the line again in that form.",
+                        quote(&self.source[named.clone()])
+                    ),
+                    None => format!(
+                        "`{text}` is Mermaid's {what} arrow. horsegirl draws no {what} link, so the line states a plain link. Write `->`."
+                    ),
+                };
+                // The dotted label of a line with a second label cannot move.
+                let description = if arrow.named.is_some() {
+                    "Write `->`, and move the label after the target."
+                } else {
+                    "Write `->`."
+                };
+                let fix = arrow.edit.map(|edit| {
+                    let mut all = edits.to_vec();
+                    all.push(edit);
+                    all.sort_by_key(|edit| edit.span.start);
+                    (description, all)
+                });
+                (message, fix)
             }
             Foreign::Open => (
                 format!(

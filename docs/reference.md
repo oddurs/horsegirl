@@ -700,7 +700,7 @@ from it.
 | `W0109` | Write the second link on its own line, or write the label in double quotes. The suggested fix writes the two lines. |
 | `W0110` | Link a thing outside the group to the group, or link two things inside it. The picture leaves the link out. |
 | `W0111` | Write a space before the `?` to mark a guess, or write the name in double quotes to keep the `?` in it. The suggested fix adds the space. `fix` does not apply it. |
-| `W0112` | Write `->` for a link. For `<->` write one link for each direction; the suggested fix does it. For `-.->` and `==>` the suggested fix writes `->`. A line with no arrowhead (`---`, `--o`, `~~~`) and a `--x` line have no fix: write `->` if the direction is true, or remove the line. Do not write `-x` for a cross. |
+| `W0112` | Write `->` for a link. For `<->` write one link for each direction; the suggested fix does it. For `-.->` and `==>` the suggested fix writes `->`. For the dotted label `A -. yes .-> B`, horsegirl reads a thing named `A -. yes .`; the suggested fix writes `A -> B: yes`, and a line that also has a label after a colon has no fix. A line with no arrowhead (`---`, `--o`, `~~~`) and a `--x` line have no fix: write `->` if the direction is true, or remove the line. Do not write `-x` for a cross. |
 | `W0221` | Add an `owner` in braces to each thing that the warning names, as in `Payments { owner: Commerce }`. |
 | `W0600` | Write the facts of the quoted Mermaid line in horsegirl by hand. |
 | `W0601` | Read the link that `convert` wrote. Turn it around when its direction is wrong. For `~~~`, write `->` when the two names are linked. |

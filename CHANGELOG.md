@@ -5,6 +5,19 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `A -. yes .-> B`, Mermaid's dotted arrow with a label, gave no diagnostic.
+  The lexer reads `.->` as the end of a name and the arrow `->`, so the line
+  states a link from a thing named `A -. yes .`. The line now gets `W0112`,
+  which names that thing, and a suggested fix that writes `A -> B: yes`. A
+  line with a second label, as in `A -. yes .-> B: no`, gets the warning
+  with no fix. The marks can touch the label, as in `A -.yes.-> B`, and the
+  line keeps the warning after `fmt` writes it as `A -. yes . -> B`. An
+  error on a line in any of these forms has no safe fix, so `fix` never
+  keeps the label in a name. A name
+  that only holds `-.`, as in `x -.y -> B`, gets no warning.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

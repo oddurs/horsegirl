@@ -1177,6 +1177,10 @@ fn an_error_on_a_line_with_a_mermaid_label_has_no_safe_fix() {
         ("A--a b-->B{x}\n", "E0004"),
         ("A-.yes.->B{x}\n", "E0004"),
         ("G4-.flail or fail: regenerate.->P4{x}\n", "E0004"),
+        // BUG-250: the forms that `fmt` writes and the glued marks.
+        ("A -. ok . -> B{x}\n", "E0004"),
+        ("A -.ok. -> B{x}\n", "E0004"),
+        ("A -. ok . -> B -> C\n", "E0010"),
     ] {
         let diagnostics = check(source);
         let error = diagnostics.iter().find(|d| d.code == code);
@@ -1287,6 +1291,13 @@ fn a_dotted_or_thick_arrow_gets_a_suggested_fix_that_writes_the_arrow() {
         ("A -.->|yes| B\n", "A -> B: yes\n"),
         ("A ==>|yes| B\n", "A -> B: yes\n"),
         ("A -.-> B;\n", "A -> B\n"),
+        // BUG-250: the lexer reads `.->` as the end of a name and `->`.
+        ("A -. ok .-> B\n", "A -> B: ok\n"),
+        ("A -. not now ..-> B;\n", "A -> B: not now\n"),
+        ("A, C -. ok.-> B\n", "A, C -> B: ok\n"),
+        ("A -.x.-> B, C\n", "A -> B, C: x\n"),
+        // The form that `fmt` writes for a dotted label.
+        ("A -. ok . -> B\n", "A -> B: ok\n"),
     ] {
         let (warning, found) = foreign(source);
         assert_eq!(found, ["W0112"], "{source:?}");
@@ -1294,6 +1305,44 @@ fn a_dotted_or_thick_arrow_gets_a_suggested_fix_that_writes_the_arrow() {
         assert_eq!(fix.confidence, Confidence::Suggested);
         assert_eq!(fix.apply(source), fixed);
         assert_eq!(codes(&check(fixed)), [] as [&str; 0]);
+    }
+}
+
+// BUG-250: `A -. ok .-> B` stated a link from a thing named `A -. ok .`
+// with no diagnostic.
+#[test]
+fn a_dotted_label_says_what_horsegirl_reads() {
+    for source in ["A -. ok .-> B\n", "A -. ok . -> B\n"] {
+        let (warning, _) = foreign(source);
+        assert!(
+            warning.message.contains("a thing named `A -. ok .`"),
+            "{source:?}: {}",
+            warning.message
+        );
+    }
+    // A second label leaves no place to move the first one to.
+    let (warning, found) = foreign("A -. ok .-> B: no\n");
+    assert_eq!(found, ["W0112"]);
+    assert!(warning.fix.is_none());
+    // A name that only holds `-.` is a name.
+    for source in [
+        "x -.y -> B\n",
+        "x -. y -> B\n",
+        "A -. -> B\n",
+        "-. ok .-> B\n",
+    ] {
+        assert_eq!(codes(&check(source)), [] as [&str; 0], "{source:?}");
+    }
+}
+
+// The formatter writes `A -. ok .-> B` as `A -. ok . -> B`. The line still
+// states a thing named `A -. ok .`, so it keeps its warning.
+#[test]
+fn a_formatted_dotted_label_keeps_its_warning() {
+    for source in ["A -. ok .-> B\n", "A -.ok.-> B\n", "A -. a b ..-> B, C\n"] {
+        let formatted = horsegirl_core::format::format(source).expect("the line formats");
+        let (_, found) = foreign(&formatted);
+        assert_eq!(found, ["W0112"], "{source:?} became {formatted:?}");
     }
 }
 
