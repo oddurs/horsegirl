@@ -40,3 +40,7 @@ Decision (ADR-274): build the package at opt-level=s and raise its budget to 300
 ## 2026-12-01
 
 Before and after, same machine, same harness (site/scripts/check-playground.mjs with HORSEGIRL_TIMING=strict), builds alternated: before (z), after (s), three times, load average 13.4 to 29.6. Fastest-round medians: before 21.6, 21.6, 23.8 ms; after 13.1, 13.8, 15.6 ms. Every after run held the 16 ms median; two after runs crossed the 50 ms maximum (58.6, 52.4 ms) under a load of 21 and 30, which is why the strict budget applies only on CI. Per-phase run at load 12 (marks added for the profile only, not committed): measure median 14.7 to 15.6 ms before, 6.9 to 10.4 ms after; draw() 12.9 to 13.5 ms before, 5.2 to 8.0 ms after. A default local run after the change at load 32.7 passed: fastest-round median 12.7 ms, max 26.4 ms.
+
+## 2026-12-01
+
+The page now keeps three step measures beside playground:draw: playground:input (input event to the call of the core), playground:core (draw() in WebAssembly with its JSON answer) and playground:commit (React commit and SVG swap). check-playground prints the median of each step of the round held to the budget, in local and strict modes, with no budget. Four clearMeasures and measure pairs cost 23 us a keystroke in headless Chrome (10,000 runs). Local default run at load 25.6: fastest-round median 20.2 ms; steps: input 0.5 ms, draw() 14.1 ms, commit and swap 3.8 ms. The CI log of the pull request gives the same lines for criterion 1.

@@ -5,8 +5,8 @@
 // - a source in the address comes back into the editor byte for byte;
 // - 50 keystrokes into corpus/horse/0208.horse each draw a new SVG with a
 //   median under 16 ms (one frame) and a maximum under 50 ms in the fastest of
-//   three rounds,
-//   when HORSEGIRL_TIMING=strict (CI), and under a far bound elsewhere;
+//   three rounds when HORSEGIRL_TIMING=strict (CI), and under a far bound
+//   elsewhere; the log gives the median of each step of that round;
 // - axe finds nothing, in light and dark, at a desktop and a phone width, and
 //   Tab reaches the editor, each lens, the theme menu and both panels;
 // - Escape and then Tab leave the editor;
@@ -118,8 +118,12 @@ async function checkTyping(cdp, origin) {
   await evaluate(
     cdp,
     `window.__draws = [];
+     window.__steps = { "playground:input": [], "playground:core": [], "playground:commit": [] };
      new PerformanceObserver((list) => {
-       for (const e of list.getEntries()) if (e.name === "playground:draw") window.__draws.push(e.duration);
+       for (const e of list.getEntries()) {
+         if (e.name === "playground:draw") window.__draws.push(e.duration);
+         else window.__steps[e.name]?.push(e.duration);
+       }
      }).observe({ type: "measure" });
      ${field}.focus();
      ${field}.setSelectionRange(${field}.value.length - 1, ${field}.value.length - 1);
@@ -146,6 +150,10 @@ async function checkTyping(cdp, origin) {
       );
     }
     const draws = (await evaluate(cdp, "window.__draws")).slice(before);
+    const steps = Object.entries(await evaluate(cdp, "window.__steps")).map(([name, all]) => [
+      name,
+      all.slice(before, before + 50),
+    ]);
     if (draws.length !== 50)
       fail(`${draws.length} drawings for 50 keystrokes in round ${round + 1}`);
     const sorted = draws.toSorted((a, b) => a - b);
@@ -154,13 +162,26 @@ async function checkTyping(cdp, origin) {
     console.log(
       `check-playground: round ${round + 1}, 50 keystrokes into 0208.horse: median ${median.toFixed(1)} ms, max ${max.toFixed(1)} ms from input to the new SVG`,
     );
-    rounds.push({ round: round + 1, median, max });
+    rounds.push({ round: round + 1, median, max, steps });
   }
   const best = rounds.reduce((a, b) => (b.median < a.median ? b : a));
   const { median, max } = best;
   console.log(
     `check-playground: round ${best.round} has the lowest median and is held to the budget`,
   );
+  // The steps of that round, so that the log of every run, CI included, is a
+  // profile of one keystroke. They hold no budget.
+  const what = {
+    "playground:input": "input event to draw()",
+    "playground:core": "draw()",
+    "playground:commit": "React commit and SVG swap",
+  };
+  for (const [name, durations] of best.steps) {
+    if (durations.length !== 50) fail(`${durations.length} ${name} measures for 50 keystrokes`);
+    const sorted = durations.toSorted((a, b) => a - b);
+    const middle = sorted[Math.floor(sorted.length / 2)] ?? Number.NaN;
+    console.log(`check-playground: step ${what[name]} median ${middle.toFixed(1)} ms`);
+  }
   const svg = await evaluate(cdp, `document.querySelector('[aria-label="Picture"] svg').outerHTML`);
   // The budget is a gate only on the CI runner, which does nothing else while
   // it measures. On a shared machine the same commit measures two or three
