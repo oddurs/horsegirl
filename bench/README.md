@@ -175,7 +175,10 @@ score moves only when the reader, `check`, `fix` or a task changes:
 
 The gate also holds `bench/gate.tsv` to its history: the file at the base of
 the change. CI sets the base to the commit that the pull request merges into;
-on a computer it is the merge base with `origin/main`. Against the base:
+on a computer it is the merge base with `origin/main`. When the base has no
+row, the change adds the file, and its rows are the history as they stand:
+only the scores of the checkout are held to the last rows. Against a base
+with rows:
 
 - The file only gains lines at its end. A change that edits, moves or removes
   a line fails. This holds for the comment at the top of the file too.

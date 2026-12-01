@@ -150,8 +150,9 @@ pub fn decisions<'t>(items: impl IntoIterator<Item = &'t str>) -> Vec<u32> {
 /// last row of its run, in any score, names a decision: its seventh field is
 /// one of `decisions`, the ids of the `decision` items that are done and that
 /// the change adds or changes. A drop is accepted by a decision made in the
-/// same change, not by an old or an open one. Gives each problem, and none
-/// when the change is sound.
+/// same change, not by an old or an open one. When `base` holds no row, the
+/// change adds the file, and its rows are the history as they stand. Gives
+/// each problem, and none when the change is sound.
 #[must_use]
 pub fn history(base: &str, new: &str, decisions: &[u32]) -> Vec<String> {
     let old: Vec<&str> = base.lines().collect();
@@ -167,6 +168,12 @@ pub fn history(base: &str, new: &str, decisions: &[u32]) -> Vec<String> {
         (Err(error), _) => return vec![format!("the file at the base: {error}")],
         (_, Err(error)) => return vec![error],
     };
+    // The change that first adds the file brings its history with it, and an
+    // old drop has no decision to name. The scores of the checkout are still
+    // held to the last rows.
+    if old_rows.is_empty() {
+        return Vec::new();
+    }
     let mut last: Vec<(String, [usize; 4])> = Vec::new();
     let mut problems = Vec::new();
     for (number, row) in old_rows.into_iter().chain(
@@ -226,7 +233,7 @@ impl Verdict {
             Some([]) => {
                 let _ = writeln!(
                     self.report,
-                    "`{file}` only gains rows at its end, and each lower row names a decision."
+                    "The history of `{file}` holds against the base: no line is changed, moved or removed, and each new lower row names a decision. A base with no row accepts the rows as they stand."
                 );
             }
             Some(problems) => {

@@ -905,6 +905,20 @@ fn the_history_accepts_rows_added_at_the_end() {
 }
 
 #[test]
+fn the_change_that_adds_the_file_brings_its_history_with_its_drops() {
+    // The first rows record a drop of the past, which no decision of the
+    // change names. A base with only a comment holds no row either.
+    let drop = format!("{BASE}habits\tv2\t7\t8\t6\t6\n");
+    assert_eq!(gate::history("", &drop, &[]), Vec::<String>::new());
+    assert_eq!(
+        gate::history("# the rows\n", &drop, &[]),
+        Vec::<String>::new()
+    );
+    // Once the base has rows, the same drop needs a decision.
+    assert_eq!(gate::history(BASE, &drop, &[]).len(), 1);
+}
+
+#[test]
 fn the_history_refuses_a_changed_moved_or_removed_line() {
     let ids = decided(&["ADR-190-"]);
     let changed = BASE.replace("90\t90\t80\t70", "80\t80\t70\t60");
