@@ -3,12 +3,12 @@ id: 267
 uid: c46399b3-1b58-4caf-8e9f-8bc49db49de6
 title: The layout reads a seed, and a picture seeded with itself does not move
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 created: 2026-12-01
 updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p2
 risk: low
 surface: none
