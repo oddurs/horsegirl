@@ -223,7 +223,9 @@ it is one double quote, and a byte order mark at the start is left out.
 A bare name that starts with `load` and a path, as in `load a.csv, b.csv`,
 `load x.csv extra` or `G { load x.csv }`, is a thing and gives `W0802`. A
 name such as `"load x.csv"` keeps its quotes in `fmt`, in the fixes and in
-`convert`, so it never becomes a `load` line.
+`convert`, so it never becomes a `load` line. `fmt` writes a thing whose
+name starts with `show`, `story`, or `load` and a path in double quotes, so
+moving its braces can never make it a line of that kind.
 
 Every command line command that checks a file reads its tables: `check`,
 `fix`, `add`, `draw`, `describe`, `query` and `verify`, so they give the same

@@ -529,6 +529,8 @@ fn fmt_keeps_the_meaning_of_braces_after_the_lens() {
         "A -> B\nshow flow{owner: team}\n",
         "A -> B\nshow flow { owner: team }\n",
         "A -> B\nshow flow { A, B }\n",
+        "A -> B\nshow flow at depth 1{owner: team}\n",
+        "A -> B\nshow flow where tier is gold{thickness: calls}\n",
     ] {
         let formatted = format(source).unwrap();
         assert_eq!(
@@ -593,4 +595,90 @@ fn one_row_takes_a_singular_verb() {
         "{}",
         found[1].message
     );
+}
+
+/// What a file means, without its spans: each thing with its parent and
+/// facts, each link, each `show` line and each `load` line.
+fn meaning(source: &str) -> String {
+    let model = lower(&parse(source).tree);
+    let things: Vec<_> = model
+        .things
+        .iter()
+        .map(|t| (t.name.clone(), t.parent, t.facts.clone()))
+        .collect();
+    let links: Vec<_> = model.links.iter().map(|l| (l.from, l.to)).collect();
+    let shows: Vec<_> = model
+        .shows
+        .iter()
+        .map(|s| (s.lens.clone(), s.arg.clone(), s.depth, s.dials.len()))
+        .collect();
+    let loads: Vec<_> = model.loads.iter().map(|l| l.path.clone()).collect();
+    format!(
+        "{things:?} {links:?} {shows:?} {loads:?} {}",
+        model.stories.len()
+    )
+}
+
+#[test]
+fn fmt_and_fix_never_turn_a_show_like_thing_into_a_line() {
+    let names = [
+        "show flow",
+        "show flow at depth 1",
+        "show flow where tier is gold",
+        "show rings from A",
+        "show sequence of S",
+        "show",
+        "story S",
+        "load x.csv",
+        "load data/x.csv",
+    ];
+    let forms = [
+        "{n}\nA -> B\n",
+        "{n} -> B\n",
+        "{n} {{ owner: X }}\nA -> B\n",
+        "{n}{{owner: X}}\nA -> B\n",
+        "{n}{{thickness: calls}}\nA -> B\n",
+        "G {{ {n} }}\nA -> B\n",
+    ];
+    let mut tried = 0;
+    for name in names {
+        for quoted in [name.to_owned(), format!("\"{name}\"")] {
+            for form in forms {
+                let source = form
+                    .replace("{n}", &quoted)
+                    .replace("{{", "{")
+                    .replace("}}", "}");
+                // A line with an error states nothing yet, and its fix may
+                // make it a `show` line, as `show rings from A -> B` asks.
+                let errors = check(&source)
+                    .iter()
+                    .filter(|d| d.code.starts_with('E'))
+                    .count();
+                if errors > 0 {
+                    continue;
+                }
+                let fixed = horsegirl_core::check::fix_all(&source).text;
+                assert_eq!(
+                    meaning(&fixed),
+                    meaning(&source),
+                    "fix: {source:?} -> {fixed:?}"
+                );
+                let Ok(formatted) = format(&source) else {
+                    continue;
+                };
+                tried += 1;
+                assert_eq!(
+                    meaning(&formatted),
+                    meaning(&source),
+                    "fmt: {source:?} -> {formatted:?}"
+                );
+                assert_eq!(
+                    format(&formatted).unwrap(),
+                    formatted,
+                    "fmt is stable: {source:?}"
+                );
+            }
+        }
+    }
+    assert!(tried > 50, "{tried}");
 }

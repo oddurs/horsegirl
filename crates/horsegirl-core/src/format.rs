@@ -397,7 +397,21 @@ fn name(node: &Node<'_>) -> String {
     if bare_name.starts_with('#') || (node.kind == NodeKind::Value && bare_name.ends_with(" ?")) {
         return format!("\"{bare_name}\"");
     }
+    // A thing whose name starts with `show`, `story` or `load` and a path can
+    // read as that kind of line once `fmt` moves its braces or its spaces, as
+    // `show flow at depth 1{owner: team}` would. `bare` says such a name
+    // needs quotes, and quotes keep it a thing wherever its braces go.
+    if node.kind == NodeKind::Name && starts_a_line(&bare_name) && !bare_name.contains('"') {
+        return format!("\"{bare_name}\"");
+    }
     bare_name
+}
+
+/// Whether a bare name starts with a word that starts a line of its own:
+/// `show`, `story`, or `load` and a path.
+fn starts_a_line(text: &str) -> bool {
+    let first = text.split(' ').next().unwrap_or_default();
+    ["show", "story"].contains(&first) || load_text(text)
 }
 
 /// Whether `text` is a Mermaid header: `graph` or `flowchart`, then an

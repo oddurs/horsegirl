@@ -51,7 +51,8 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   each table), `W0801` (a thickness field that is no number), `W0802` (a
   bare name that starts with `load` and a path), `W0803` (a table that is not
   UTF-8) and `W0804` (rows that name one thing twice). A name such as
-  `"load x.csv"` keeps its quotes in `fmt`, the fixes and `convert`. The
+  `"load x.csv"` keeps its quotes in `fmt`, the fixes and `convert`, and
+  `fmt` writes any thing whose name starts with `show` or `story` in quotes. The
   MCP server and the WebAssembly package read no file, so each `load` line
   there is `E0800`. A text picture and a Mermaid block draw every link one
   width. The scene JSON has `"thickness"` when a picture binds it, and a link
