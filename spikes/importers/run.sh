@@ -9,9 +9,10 @@ here=$(realpath "$(dirname "$0")")
 repo=$(realpath "$here/../..")
 mkdir -p out
 
-echo "== 1. The samples, converted by hand: check, then verify"
+echo "== 1. The samples, converted by hand: fmt --check, check, then verify"
 for source in otel terraform catalog; do
-  printf '%s\tcheck: %s\tverify: %s\n' "$source" \
+  if "$hg" fmt --check "$here/samples/$source.horse"; then f=same; else f=differs; fi
+  printf '%s\tfmt=%s\tcheck: %s\tverify: %s\n' "$source" "$f" \
     "$("$hg" check "$here/samples/$source.horse" 2>&1 | tail -n 1 | sed 's/.*: //')" \
     "$("$hg" verify --root "$here/samples" "$here/samples/$source.horse" 2>&1 | tail -n 1 | sed 's/.*: //')"
 done

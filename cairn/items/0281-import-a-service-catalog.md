@@ -39,3 +39,7 @@ Add `horsegirl import catalog FILE...` with the region, the order, the `--into` 
 - [ ] `spikes/importers/samples/catalog/catalog-info.yaml` imports into a file that `check` and `verify` pass with 0 errors, with 8 links, 8 owner facts and 1 group.
 - [ ] Running the importer twice changes nothing, and `--check` exits 1 after an entry is added to `dependsOn`.
 - [ ] A document with an anchor, a merge key or a flow that spans lines gives a warning that names its line, and the importer reads the other documents.
+
+## Proposed milestone: later -> v1.0 (Oddur Sigurdsson, 2026-12-01)
+
+SPIKE-89: horsegirl is for systems, owners and stories, and the catalog is the first system importer (17 of 22 facts on the sample). v0.3 already holds 0090 and has no public catalog input measured; v1.0 gives time to measure one public catalog first and to land 0280, on which it depends.

@@ -10,8 +10,8 @@ the Answer section of the item.
   dependency in its `Cargo.toml`. Each prints a horsegirl file whose links cite
   the line that names the far end, and a JSON line of counts on standard
   error. It needs Python 3.11 or later and no package.
-- `measure.sh` runs one importer twice, compares the bytes, then runs `check`
-  and `verify` on the result.
+- `measure.sh` runs one importer twice, compares the bytes, then runs
+  `fmt --check`, `check` and `verify` on the result.
 - `run.sh` runs every experiment that needs no private input.
 - `samples/` holds one sample of each source that the item names, written for
   the reference system of `examples/checkout.horse`, and the same facts
@@ -45,8 +45,12 @@ python3 -I spikes/importers/imp.py yaml FILE > mine.json   # compare with: yq -o
 | the three samples: links, owners, groups, stories and verify | `run.sh`, part 1, and the files in `samples/` |
 | the workspace of this repository: 4 crates, 3 links | `run.sh`, part 2 |
 | drift: one stale citation found, none after a new import | `run.sh`, part 3 |
-| the compose files and the other workspaces | `measure.sh` on each input; five of the compose files and five of the workspaces are private repositories, so only the counts are in the Answer |
+| the compose files and the other Cargo projects | `measure.sh` on each input; five of the compose files and four of the Cargo projects are private repositories, so only their counts are in the Answer |
 | the YAML reader against yq | `imp.py yaml` and `yq -o json`, compared value by value as text |
+
+The public Cargo inputs are this repository and `nether-c`
+(github.com/oddurs/nether-c): `measure.sh HORSEGIRL nether-c DIR cargo DIR`
+on a clone at commit `9b365ac` gives 8 crates and 17 links, with `check` and `verify` at 0 errors.
 
 The two public compose files are `tests/docker-compose.yml` of the `sqlx`
 crates 0.8.6 and 0.9.0, which Cargo keeps under

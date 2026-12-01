@@ -36,3 +36,4 @@ Add `horsegirl import pnpm` with the region, the order, the `--into` and the `--
 
 - [ ] A fixture workspace of 4 packages, with a `workspace:*` dependency, a dev dependency and a scoped name such as `@acme/ui`, imports into a file that `check` and `verify` pass with 0 errors.
 - [ ] Running the importer twice changes nothing.
+- [ ] Every link cites a line, and the import of the fixture has 0 uncited links.

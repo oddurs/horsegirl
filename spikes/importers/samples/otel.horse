@@ -1,24 +1,24 @@
 # Converted by hand from otel/dependencies.json (a service graph) and
 # otel/trace.jsonl (one trace). The call counts have no place in a link;
 # they belong in a table that a load line reads.
-web-app -> api-gateway  @ otel/dependencies.json:2
-mobile-app -> api-gateway  @ otel/dependencies.json:3
-api-gateway -> orders  @ otel/dependencies.json:4
-api-gateway -> payments  @ otel/dependencies.json:5
-orders -> payments  @ otel/dependencies.json:6
-orders -> postgres  @ otel/dependencies.json:7
-payments -> notify  @ otel/dependencies.json:8
-notify -> events  @ otel/dependencies.json:9
-events -> email-provider  @ otel/dependencies.json:10
+web-app -> api-gateway @ otel/dependencies.json:2
+mobile-app -> api-gateway @ otel/dependencies.json:3
+api-gateway -> orders @ otel/dependencies.json:4
+api-gateway -> payments @ otel/dependencies.json:5
+orders -> payments @ otel/dependencies.json:6
+orders -> postgres @ otel/dependencies.json:7
+payments -> notify @ otel/dependencies.json:8
+notify -> events @ otel/dependencies.json:9
+events -> email-provider @ otel/dependencies.json:10
 
 story checkout {
-  web-app -> api-gateway: POST /checkout  @ otel/trace.jsonl:2
-  api-gateway -> orders: create  @ otel/trace.jsonl:3
-  orders -> payments: charge  @ otel/trace.jsonl:4
-  orders -> postgres: INSERT orders  @ otel/trace.jsonl:5
-  payments -> notify: paid  @ otel/trace.jsonl:6
-  notify -> events: publish  @ otel/trace.jsonl:7
-  events -> email-provider: send  @ otel/trace.jsonl:8
+  web-app -> api-gateway: POST /checkout @ otel/trace.jsonl:2
+  api-gateway -> orders: create @ otel/trace.jsonl:3
+  orders -> payments: charge @ otel/trace.jsonl:4
+  orders -> postgres: INSERT orders @ otel/trace.jsonl:5
+  payments -> notify: paid @ otel/trace.jsonl:6
+  notify -> events: publish @ otel/trace.jsonl:7
+  events -> email-provider: send @ otel/trace.jsonl:8
 }
 
 show sequence of checkout

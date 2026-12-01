@@ -249,12 +249,12 @@ def compose(root, path):
         image = v.get("image")
         build = v.get("build")
         if image and isinstance(image.value, str):
-            out.append(f"{q(name)} {{ image: {q(image.value)} }}  @ {rel}:{image.line}")
+            out.append(f"{q(name)} {{ image: {q(image.value)} }} @ {rel}:{image.line}")
             counts["facts"] += 1
         elif build is not None:
             ctx = build.value if isinstance(build.value, str) else plain(build).get("context", ".") if isinstance(build.value, dict) else "."
             line = build.line if isinstance(build.value, str) else getattr(build, "key_line", build.line)
-            out.append(f"{q(name)} {{ build: {q(ctx)} }}  @ {rel}:{line}")
+            out.append(f"{q(name)} {{ build: {q(ctx)} }} @ {rel}:{line}")
             counts["facts"] += 1
         else:
             out.append(q(name))
@@ -266,7 +266,7 @@ def compose(root, path):
             text += " ?"
             counts["guesses"] += 1
         counts["links"] += 1
-        out.append(f"{text}  @ {rel}:{line}")
+        out.append(f"{text} @ {rel}:{line}")
     return "\n".join(out) + "\n", counts
 
 
@@ -298,10 +298,11 @@ def cargo(root):
                 h = re.match(r"^\s*\[(.+)\]\s*$", text)
                 if h:
                     current = h.group(1).strip()
-                    if current.endswith(f"{section}.{key}") and line is None:
+                    # [dependencies.key], or [target.'cfg(...)'.dependencies.key]
+                    if (current == f"{section}.{key}" or current.endswith(f".{section}.{key}")) and line is None:
                         line = n
                     continue
-                if current and current.endswith(section) and re.match(r'^\s*"?' + re.escape(key) + r'"?\s*(=|\.)', text):
+                if current and (current == section or current.endswith("." + section)) and re.match(r'^\s*"?' + re.escape(key) + r'"?\s*(=|\.)', text):
                     line = line or n
             label = "" if kind is None else kind
             if (name, dep["name"], label) in seen:
@@ -312,9 +313,9 @@ def cargo(root):
                 counts["uncited"] += 1
                 out.append(text)
             else:
-                out.append(f"{text}  @ {rel}:{line}")
+                out.append(f"{text} @ {rel}:{line}")
             counts["links"] += 1
-    linked = {l.split(" -> ")[0] for l in out[1:]} | {l.split(" -> ")[1].split(":")[0].split("  @")[0] for l in out[1:]}
+    linked = {l.split(" -> ")[0] for l in out[1:]} | {l.split(" -> ")[1].split(":")[0].split(" @")[0] for l in out[1:]}
     for name in sorted(members):
         if q(name) not in linked:
             out.append(q(name))

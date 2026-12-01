@@ -31,3 +31,7 @@ Let `verify` hold a citation on a line of facts as it holds one on a link: the c
 - [ ] `verify` reports `E0703` for `Orders { owner: Commerce }  @ f.yaml:2` when line 2 of `f.yaml` does not name `Orders`, and reports nothing when it does.
 - [ ] Every test of `crates/horsegirl-core/tests/verify.rs` that passes today still passes.
 - [ ] `docs/diagnostics.md` and the decision state the rule for a line of facts.
+
+## Proposed milestone: later -> v0.3 (Oddur Sigurdsson, 2026-12-01)
+
+The v0.3 outcome says facts cite their evidence. An owner fact is a fact, and today verify skips its citation (ADR-258), so a stale owner passes in silence. The work is small (effort s) and touches only verify.

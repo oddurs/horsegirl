@@ -5,8 +5,6 @@ title: What does a fact from a running system cite?
 type: spike
 status: backlog
 milestone: later
-depends_on:
-- 90
 created: 2026-12-01
 updated: 2026-12-01
 priority: p3
@@ -17,6 +15,7 @@ area: interop
 related:
 - 86
 - 89
+- 90
 - 258
 ---
 

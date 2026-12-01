@@ -51,3 +51,7 @@ Find which overlap kinds `overlap::overlaps` reports for this file, then give ea
 
 - [ ] A test draws the file above as a flow and finds 0 overlaps.
 - [ ] Every flow test that passes today still passes.
+
+## 2026-12-01
+
+The crate names in the file are the real crates of the public repository nether-c (github.com/oddurs/nether-c, commit 9b365ac), with the prefix nether- removed. With the two dev links left out, overlaps fall from 2 to 0 but crossings rise from 3 to 17: removing two links should not add 14 crossings, so this may be a second layout fault, in the order of the layers.
