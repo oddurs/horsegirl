@@ -3,12 +3,12 @@ id: 254
 uid: fc061315-2eac-4c3b-9d40-fa4fb0db7a88
 title: The website runs on one design system with a pink brand
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-11-30
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p1
 risk: low
 surface: none
