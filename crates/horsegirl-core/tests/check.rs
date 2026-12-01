@@ -7,7 +7,7 @@
 use std::fmt::Write as _;
 
 use horsegirl_core::check::{LENSES, check, fix_all, of_model};
-use horsegirl_core::diagnostic::{Confidence, Diagnostic, apply_safe};
+use horsegirl_core::diagnostic::{Confidence, Diagnostic};
 use horsegirl_core::model::lower;
 use horsegirl_core::syntax::parse;
 
@@ -37,7 +37,7 @@ fn the_reference_file_gives_no_diagnostic_from_the_checks() {
 }
 
 #[test]
-fn a_name_one_edit_from_a_known_name_is_a_typo_with_a_safe_fix() {
+fn a_name_one_edit_from_a_known_name_is_a_typo_with_a_suggested_fix() {
     let source = "Web app -> Payments\nPayments -> Bank\nOrders -> Paymnts\n";
     let diagnostics = check(source);
     assert_eq!(codes(&diagnostics), ["E0412"]);
@@ -45,9 +45,10 @@ fn a_name_one_edit_from_a_known_name_is_a_typo_with_a_safe_fix() {
     assert_eq!(spanned, "Paymnts");
     assert!(typo.message.contains("`Payments`"), "{}", typo.message);
     let fix = typo.fix.as_ref().expect("a typo carries a fix");
-    assert_eq!(fix.confidence, Confidence::Safe);
+    assert_eq!(fix.confidence, Confidence::Suggested);
     assert_eq!(fix.edits.len(), 1);
     assert_eq!(fix.edits[0].text, "Payments");
+    assert_eq!(fix_all(source).text, source);
     assert_eq!(
         fix.apply(source),
         "Web app -> Payments\nPayments -> Bank\nOrders -> Payments\n"
@@ -204,6 +205,28 @@ fn the_sibling_pairs_of_the_corpus_are_not_typos() {
         "Request A -> Event loop\nEvent loop -> Request B\nRequest B -> Request C\nRequest C -> Request D\nRequest D -> Request E\nRequest B -> Event loop\n",
     ] {
         assert_eq!(codes(&check(source)), [""; 0], "{source}");
+    }
+}
+
+// ADR-253: each pair is two things that E0412 reads as a typo. A safe fix
+// merged each into one thing. The first five pairs are from corpus/flowcharts
+// 0025, 0095, 0133, 0174 and 0201; the rest are from the review of #179.
+#[test]
+fn fix_merges_no_two_things_that_are_one_edit_apart() {
+    for (rare, known) in [
+        ("AI", "API"),
+        ("APP", "API"),
+        ("H_R", "H_W"),
+        ("EXS", "ES"),
+        ("sec", "svc"),
+        ("Phase III", "Phase II"),
+        ("PhaseII", "PhaseI"),
+        ("ServiceB", "ServiceA"),
+        ("步骤二", "步骤一"),
+    ] {
+        let source = format!("UI -> {known}\n{known} -> Core\nUI -> {rare}\n");
+        assert_eq!(codes(&check(&source)), ["E0412"], "{rare} beside {known}");
+        assert_eq!(fix_all(&source).text, source, "{rare} beside {known}");
     }
 }
 
@@ -484,25 +507,6 @@ fn facts_by_name(source: &str) -> std::collections::BTreeSet<String> {
     facts
 }
 
-/// The text after the passes of `fix_all` with every safe fix but the E0412
-/// typo fix. The typo fix merges two things on purpose, so it keeps no model.
-#[cfg(not(target_family = "wasm"))]
-fn fix_all_but_typos(source: &str) -> String {
-    let mut text = source.to_owned();
-    for _ in 0..16 {
-        let diagnostics: Vec<_> = check(&text)
-            .into_iter()
-            .filter(|d| d.code != "E0412")
-            .collect();
-        let pass = apply_safe(&text, &diagnostics);
-        if pass.applied == 0 {
-            break;
-        }
-        text = pass.text;
-    }
-    text
-}
-
 /// A line with an error states nothing, and its fix states the line. So the
 /// fix of a file with an error keeps every fact of the model and adds the
 /// facts of the fixed lines. A thing named after a Mermaid label is no fact
@@ -510,7 +514,7 @@ fn fix_all_but_typos(source: &str) -> String {
 #[cfg(not(target_family = "wasm"))]
 fn kept_model_after_fix(name: &str, source: &str) {
     let before = facts_by_name(source);
-    let after = facts_by_name(&fix_all_but_typos(source));
+    let after = facts_by_name(&fix_all(source).text);
     let lost: Vec<_> = before.difference(&after).collect();
     assert!(
         lost.is_empty(),
@@ -531,16 +535,12 @@ fn kept_model_after_fix(name: &str, source: &str) {
     );
 }
 
-// BUG-196: a safe fix must never change what a line means. A typo fix is
-// left out on purpose: it merges two things, so it always loses the facts of
-// the name it removes, and this test cannot tell a right merge from a wrong
-// one. BUG-249 stopped the merge of names that differ only in a digit, such as
-// `BB0_state` and `BB2_state` in 0012. With the typo fix included, the test
-// still fails on 10 flowcharts: some merges are right, such as a name with a
-// trailing `@` into the same name without it in 0044, and some are wrong, such as `APP` into `API` in 0095
-// and `EXS` into `ES` in 0174. The
-// N0101 fix for a Mermaid label in pipes or after `--` moves text out of a
-// name, so it is only suggested and `fix` leaves the line as it is.
+// BUG-196: a safe fix must never change what a line means. ADR-253 made the
+// E0412 typo fix suggested, so this test holds every fix that `fix` applies:
+// with the typo fix safe, a fix lost facts in 7 flowcharts, such as `APP`
+// merged into `API` in 0095 and `EXS` into `ES` in 0174. The N0101 fix for a Mermaid
+// label in pipes or after `--` moves text out of a name, so it is only
+// suggested and `fix` leaves the line as it is.
 #[cfg(not(target_family = "wasm"))]
 #[test]
 fn the_safe_fixes_leave_the_model_of_every_corpus_file_and_fixture_as_it_was() {

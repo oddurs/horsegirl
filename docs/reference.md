@@ -275,7 +275,7 @@ error[E0412]: `API gatway` is written once and is one edit from `API gateway`. A
   |
 4 | API gatway -> Postgres
   | ^^^^^^^^^^
-  = safe fix: Replace `API gatway` with `API gateway`.
+  = suggested fix: Replace `API gatway` with `API gateway`.
 
 typo.horse: 1 error, 0 warnings, 0 notes
 ```
@@ -285,7 +285,7 @@ diagnostic, and nothing else. [Diagnostics](diagnostics.md) states the shape.
 
 ```text
 $ horsegirl check --json typo.horse
-{"code":"E0412","fix":{"confidence":"safe","description":"Replace `API gatway` with `API gateway`.","edits":[{"span":{"end":{"column":11,"line":4},"start":{"column":1,"line":4}},"text":"API gateway"}]},"message":"`API gatway` is written once and is one edit from `API gateway`. A thing exists from its first mention, so this makes a new thing. Write `API gateway` if you mean that thing; if not, choose a name that differs by more than one character.","severity":"error","span":{"end":{"column":11,"line":4},"start":{"column":1,"line":4}}}
+{"code":"E0412","fix":{"confidence":"suggested","description":"Replace `API gatway` with `API gateway`.","edits":[{"span":{"end":{"column":11,"line":4},"start":{"column":1,"line":4}},"text":"API gateway"}]},"message":"`API gatway` is written once and is one edit from `API gateway`. A thing exists from its first mention, so this makes a new thing. Write `API gateway` if you mean that thing; if not, choose a name that differs by more than one character.","severity":"error","span":{"end":{"column":11,"line":4},"start":{"column":1,"line":4}}}
 ```
 
 ### fix
@@ -294,12 +294,18 @@ $ horsegirl check --json typo.horse
 byte. It checks again and applies each safe fix that appears, until none is
 left. It writes the file in place, or prints the result for standard input.
 Then it prints each diagnostic that is left to standard error. A suggested fix
-is left for you to decide. It exits 1 when an error is left.
+is left for you to decide. It exits 1 when an error is left. `api.horse` is
+the file of the [quickstart](quickstart.md), `Web app -> API@v2`:
 
 ```text
-$ horsegirl fix typo.horse
-typo.horse: 1 safe fix applied; left: 0 errors, 0 warnings, 0 notes
+$ horsegirl fix api.horse
+api.horse: 1 safe fix applied; left: 0 errors, 0 warnings, 0 notes
+$ cat api.horse
+Web app -> "API@v2"
 ```
+
+The typo fix of `E0412` is suggested, so `fix` leaves `typo.horse` as it is
+and exits 1.
 
 ### fmt
 
@@ -716,7 +722,7 @@ from it.
 | `E0304` | Write a field and a value that a thing in the file states. The message lists them. |
 | `E0305` | Write `at depth 1` or more. The suggested fix writes 1. |
 | `E0306` | Give `draw --to text` a larger `--width`, draw the picture as SVG, or draw a part of it with `at depth` or `where`. |
-| `E0412` | Write the name that you meant. The fix does it when only one name is near. |
+| `E0412` | Write the name that you meant. When only one name is near, the suggested fix writes it; apply it only when the two names mean one thing. `fix` does not apply it. |
 | `E0420` | Keep the thing in one group, and write a part in the braces after one name. The suggested fix removes the later name; apply it only when the two mentions mean one thing. |
 | `E0500` | Remove the link, or remove the rule if it no longer holds. |
 | `E0600` | Give `convert` a Mermaid `flowchart`, `graph` or `sequenceDiagram`. Write any other diagram in horsegirl by hand. |

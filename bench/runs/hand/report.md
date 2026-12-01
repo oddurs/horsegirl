@@ -5,8 +5,8 @@
 | Score | Tasks |
 | --- | ---: |
 | Valid on the first try | 7 of 100 |
-| Valid after one `fix` | 11 of 100 |
-| Valid after one `fix`, with every expected fact | 9 of 100 |
+| Valid after one `fix` | 10 of 100 |
+| Valid after one `fix`, with every expected fact | 8 of 100 |
 | Read-back matches the intent | 8 of 86 |
 
 ## The diagnostics that replies hit most often
@@ -21,7 +21,7 @@ Counted on the first try. "Left" counts the replies that still have the code aft
 | `E0008` | 1 | 1 | 1 | A `show` line is not `show`, a lens and its clauses: `of`, `from` or `by` and a name, `at depth` and a whole number, and `where`, a field, `is` and a value. The clauses come in any order. A word that starts no clause, a clause written twice and a clause with a part missing are each this error. |
 | `E0009` | 1 | 1 | 1 | A fact stands outside braces, or a line mixes names and facts. |
 | `E0300` | 1 | 1 | 0 | A `show` line names a lens that does not exist. The message lists the lenses, and a lens one edit from a known lens gets a safe fix. A line with such a lens and `of`, `from` or `by` is a `show` line, so the lens is named first even when the argument is also wrong. |
-| `E0412` | 1 | 1 | 0 | A name is written once and is one edit from a name written more often, so it is likely a typo that makes a new thing. The safe fix writes the other name. When more than one such name is one edit away, the message names each and there is no fix. Two names are not a typo when they differ only in a final word that is a number, one letter or a version such as `v2` (`Service A` and `Service B`, `Billing v1` and `Billing v2`), when the one edit changes, adds, removes or swaps digits anywhere in the name, in any script (`Block0` and `Block2`, `BB0_state` and `BB2_state`, `Block12` and `Block21`), or when both are shorter than three characters. |
+| `E0412` | 1 | 1 | 1 | A name is written once and is one edit from a name written more often, so it is likely a typo that makes a new thing. The suggested fix writes the other name. It is never safe, because two names one edit apart, such as `APP` and `API`, are often two things, and only the writer knows. When more than one such name is one edit away, the message names each and there is no fix. Two names are not a typo when they differ only in a final word that is a number, one letter or a version such as `v2` (`Service A` and `Service B`, `Billing v1` and `Billing v2`), when the one edit changes, adds, removes or swaps digits anywhere in the name, in any script (`Block0` and `Block2`, `BB0_state` and `BB2_state`, `Block12` and `Block21`), or when both are shorter than three characters. |
 | `W0111` | 1 | 1 | 1 | A bare name ends the line and ends in `?` with no space, as in `A -> Archive?`. Only a `?` on its own marks a guess, so the line states a firm link to a thing named `Archive?`. The fix adds the space and makes the link a guess. It is only suggested, because it changes the meaning of the line, so `fix` leaves the line as it is. A name that must end in `?` is written in double quotes, as in `"Archive?"`. When the file writes the same name with its `?` where the `?` cannot be a guess, as in `Archive? -> Store` or `"Archive?"`, the name is a name and there is no warning. |
 
 ## Each task
@@ -59,7 +59,7 @@ Counted on the first try. "Left" counts the replies that still have the code aft
 | 027 | A hospital admission | no reply | no reply | | | | |
 | 028 | A web crawler | no reply | no reply | | | | |
 | 029 | Monitoring | no reply | no reply | | | | |
-| 030 | Services in a group | invalid | valid | 8/8 | E0412 |  | `links: 2` |
+| 030 | Services in a group | invalid | invalid | 7/8 | E0412 | `Orders -> Payments` | no picture |
 | 031 | A private network | no reply | no reply | | | | |
 | 032 | Two regions | no reply | no reply | | | | |
 | 033 | Frontend and backend | no reply | no reply | | | | |

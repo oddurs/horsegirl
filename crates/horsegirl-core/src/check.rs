@@ -88,8 +88,12 @@ fn sort(diagnostics: &mut [Diagnostic]) {
 /// often. The name written more often is taken as the one the file means.
 /// Two names written once each give nothing, because neither is more likely.
 /// When more than one name written more often is one edit away, the check
-/// cannot choose, so the error names each of them and carries no fix: a tool
-/// applies a safe fix with no question.
+/// cannot choose, so the error names each of them and carries no fix.
+///
+/// The fix is suggested and never safe (ADR-253). One edit apart is as often
+/// two things as one: on the corpus, 9 of the 15 merges that a safe fix made
+/// joined two different things, such as `APP` and `API`. Only the writer
+/// knows, and `fix` applies a safe fix with no question.
 fn typos(source: &str, model: &Model) -> Vec<(ThingId, Diagnostic)> {
     let mut found = Vec::new();
     for (id, thing) in model.things.iter().enumerate() {
@@ -119,7 +123,7 @@ fn typos(source: &str, model: &Model) -> Vec<(ThingId, Diagnostic)> {
                         thing.name, known.name, known.name
                     ),
                     fix: Some(Fix {
-                        confidence: Confidence::Safe,
+                        confidence: Confidence::Suggested,
                         description: format!("Replace `{}` with `{}`.", thing.name, known.name),
                         edits: vec![Edit {
                             span: mention.clone(),
