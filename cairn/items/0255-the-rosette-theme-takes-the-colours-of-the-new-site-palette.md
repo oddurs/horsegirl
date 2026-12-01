@@ -60,3 +60,7 @@ No golden file is drawn with rosette: the golden tests draw in plain, and a sear
 ## 2026-12-01
 
 Criterion 1: cargo test -p horsegirl-core --test theme passed 13 tests, natively and in wasm32-wasip1; rosette_has_the_colours_that_the_site_brand_gives_each_token reads primitives.css and semantic.css and failed when the dark accent was changed by one digit. Criterion 2: horsegirl theme check rosette printed 'rosette: 36 measures, 0 failed'. Criterion 3: no golden picture is drawn with rosette, so the blessing is empty; the golden test passed unchanged, and CHANGELOG.md names the change under Unreleased, Changed.
+
+## 2026-12-01
+
+Review follow-up: a_picture_drawn_with_rosette_carries_each_value_it_paints holds 11 of the 12 pairs in the style of checkout.horse. No shape in svg.rs paints accent-ink, so the test asserts that it is absent; theme::check still measures it. The site token test now asserts that it read dark rules in :root and in .hg-brand, and it failed when the dark match was broken.
