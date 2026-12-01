@@ -73,7 +73,7 @@ pub fn draw(scene: &Scene, options: Options) -> Result<String, TooWide> {
     for shape in &scene.shapes {
         match shape.role {
             Role::Group | Role::Lane => grid.frame(Area::of(shape.rect), group(charset), false),
-            Role::Thing | Role::Activation => {
+            Role::Thing | Role::Activation | Role::Mark => {
                 grid.frame(Area::of(shape.rect), thing(charset), true);
             }
             Role::Link => grid.line(&shape.points, &things, Some(charset)),

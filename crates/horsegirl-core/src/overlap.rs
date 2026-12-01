@@ -9,7 +9,8 @@
 //! neighbours must cross the lanes between them. A lifeline is held to the
 //! boxes of things as a link is. An activation bar sits on its lifeline, so
 //! no link is held to it. A label of a step is held to every lifeline and
-//! every bar.
+//! every bar. The mark of a link in a grid is held to every rule of the box
+//! of a thing.
 
 use std::collections::BTreeMap;
 
@@ -25,10 +26,10 @@ const SLACK: f64 = 0.01;
 pub enum Kind {
     /// Two boxes overlap, and neither is a group that holds the other. A lane
     /// is a box too: it holds the things in it, and two lanes overlap when
-    /// they share room.
+    /// they share room. The mark of a link in a grid is a box too.
     Boxes,
-    /// A link crosses the box of a thing, or a lifeline crosses the box of
-    /// another thing.
+    /// A link crosses the box of a thing or a mark, or a lifeline crosses
+    /// the box of another thing.
     LinkOnThing,
     /// A link crosses a group that holds neither of its ends.
     LinkThroughGroup,
@@ -41,7 +42,7 @@ pub enum Kind {
     /// same two things cannot: `a -> b` and `b -> a` on one line read as one
     /// link.
     Links,
-    /// A label overlaps the box of a thing that it does not name.
+    /// A label overlaps the box of a thing or a mark that it does not name.
     LabelOnThing,
     /// A label lies across the border of a group. A label inside a group is
     /// no collision, and the name of a group is not held to its own border.
@@ -113,8 +114,9 @@ pub fn overlaps(scene: &Scene) -> Vec<Overlap> {
     let boxes: Vec<(usize, &Shape)> = of_role(Role::Group)
         .chain(of_role(Role::Thing))
         .chain(of_role(Role::Lane))
+        .chain(of_role(Role::Mark))
         .collect();
-    let things: Vec<(usize, &Shape)> = of_role(Role::Thing).collect();
+    let things: Vec<(usize, &Shape)> = of_role(Role::Thing).chain(of_role(Role::Mark)).collect();
     let links: Vec<(usize, &Shape)> = of_role(Role::Link).collect();
     let strokes: Vec<(usize, &Shape)> = scene
         .shapes

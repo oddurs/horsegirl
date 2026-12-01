@@ -39,7 +39,7 @@ fn draw(scene: &Scene) -> String {
         let class = class.join(" ");
         let r = shape.rect;
         lines.push(match shape.role {
-            Role::Group | Role::Thing | Role::Lane | Role::Activation => format!(
+            Role::Group | Role::Thing | Role::Lane | Role::Activation | Role::Mark => format!(
                 "<rect class=\"{class}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/>\n",
                 r.x, r.y, r.width, r.height
             ),

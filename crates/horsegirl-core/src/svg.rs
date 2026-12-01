@@ -100,6 +100,9 @@ fn style(theme: &Theme, scene: &Scene) -> String {
         )
         .expect("a String takes any write");
     }
+    if has(Role::Mark) {
+        writeln!(css, ".horsegirl .mark{{fill:{}}}", v("ink")).expect("a String takes any write");
+    }
     if scene.shapes.iter().any(is_reply) {
         css.push_str(".horsegirl .link.reply{stroke-dasharray:6 4}\n");
     }
@@ -225,9 +228,9 @@ fn element(
     let r = shape.rect;
     match shape.role {
         Role::Group | Role::Thing => format!("<rect {attrs} {} rx=\"4\"/>\n", place(r)),
-        // A lane and a bar have square corners: a lane meets the next lane,
-        // and a bar is narrower than a round corner.
-        Role::Lane | Role::Activation => format!("<rect {attrs} {}/>\n", place(r)),
+        // A lane, a bar and a mark have square corners: a lane meets the next
+        // lane, and a bar and a mark are too small for a round corner.
+        Role::Lane | Role::Activation | Role::Mark => format!("<rect {attrs} {}/>\n", place(r)),
         Role::Lifeline => {
             let path: Vec<String> = shape
                 .points
