@@ -3,14 +3,14 @@ id: 84
 uid: d93e7755-d8c2-41cf-be54-063a8ed24b79
 title: Which storyline layout method?
 type: spike
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 depends_on:
 - 55
 created: 2026-11-25
 updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p2
 risk: medium
 surface: none
