@@ -1,5 +1,6 @@
 //! The layered layout: rank, order, place and route. The sequence solver of
-//! a story is [`sequence`], a module of its own.
+//! a story is [`sequence`], and the radial solver of rings around a centre is
+//! [`radial`], each a module of its own.
 //!
 //! A flow reads from left to right. The rank phase gives each node a column,
 //! so that a link goes from a lower rank to a higher one. The order phase
@@ -36,6 +37,7 @@
 
 mod order;
 mod place;
+pub mod radial;
 mod rank;
 mod route;
 pub mod sequence;

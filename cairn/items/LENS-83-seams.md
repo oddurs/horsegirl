@@ -8,8 +8,9 @@ milestone: v0.3
 depends_on:
 - 59
 - 80
+- 257
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-12-01
 priority: p1
 risk: low
 surface: language

@@ -457,7 +457,7 @@ fn grow(r: &Rect, by: f64) -> Rect {
 
 /// The line from `a` to `b` meets `r`: a line that only touches its border
 /// meets it too, unlike [`inside`].
-fn meets(a: Point, b: Point, r: &Rect) -> bool {
+pub(crate) fn meets(a: Point, b: Point, r: &Rect) -> bool {
     let (mut first, mut last) = (0.0_f64, 1.0_f64);
     let axes = [
         (a.x, b.x - a.x, r.x, r.x + r.width),
@@ -478,7 +478,7 @@ fn meets(a: Point, b: Point, r: &Rect) -> bool {
 }
 
 /// Two boxes share room on both axes.
-fn share(a: &Rect, b: &Rect) -> bool {
+pub(crate) fn share(a: &Rect, b: &Rect) -> bool {
     let wide = f64::min(a.x + a.width, b.x + b.width) - f64::max(a.x, b.x);
     let high = f64::min(a.y + a.height, b.y + b.height) - f64::max(a.y, b.y);
     wide > SLACK && high > SLACK
