@@ -537,8 +537,8 @@ fn kept_model_after_fix(name: &str, source: &str) {
 
 // BUG-196: a safe fix must never change what a line means. ADR-253 made the
 // E0412 typo fix suggested, so this test holds every fix that `fix` applies:
-// with the typo fix safe, it failed on 10 flowcharts, such as `APP` merged
-// into `API` in 0095 and `EXS` into `ES` in 0174. The N0101 fix for a Mermaid
+// with the typo fix safe, a fix lost facts in 7 flowcharts, such as `APP`
+// merged into `API` in 0095 and `EXS` into `ES` in 0174. The N0101 fix for a Mermaid
 // label in pipes or after `--` moves text out of a name, so it is only
 // suggested and `fix` leaves the line as it is.
 #[cfg(not(target_family = "wasm"))]
