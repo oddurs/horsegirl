@@ -5,7 +5,9 @@
 //! `docs/concept/index.html`, but for rosette, which has the colours of the
 //! site's design system. The SVG backend writes each token as the CSS
 //! variable `--hg-<name>` with the light and dark value as its fallback, and
-//! `docs/theme.md` lists them. A test holds the three in step.
+//! `docs/theme.md` lists them. Tests hold the values, the SVG style and the
+//! reference in step, and hold rosette to the tokens of the site in
+//! `site/system/tokens`.
 //!
 //! A theme changes colours and the font only. The core measures every label
 //! in [`FONT`], so a theme moves no shape.

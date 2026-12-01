@@ -3,9 +3,9 @@
 
 mod support;
 
-use horsegirl_core::svg::draw;
+use horsegirl_core::svg::{draw, draw_with};
 use horsegirl_core::theme::{
-    FONT, NAMES, SLOT_DISTANCE, TEXT_CONTRAST, TOKENS, Theme, Token, check, contrast,
+    FONT, MARGIN, NAMES, SLOT_DISTANCE, TEXT_CONTRAST, TOKENS, Theme, Token, check, contrast,
 };
 use support::scene;
 
@@ -269,6 +269,17 @@ fn brand(name: &str, dark: bool) -> String {
 
 #[test]
 fn rosette_has_the_colours_that_the_site_brand_gives_each_token() {
+    // Each dark rule must be read, or every dark value would fall back to
+    // its light one and the dark half of this test would prove nothing.
+    let semantic = properties(SEMANTIC);
+    for (rule, name) in [(":root", "color-accent"), (".hg-brand", "hg-c1")] {
+        assert!(
+            semantic
+                .iter()
+                .any(|(dark, r, n, _)| *dark && r == rule && n == name),
+            "semantic.css has no dark --{name} in {rule}"
+        );
+    }
     let rosette = Theme::named("rosette").unwrap();
     for t in TOKENS {
         let (light, dark) = rosette.value(t.name).unwrap();
@@ -303,6 +314,28 @@ fn each_link_head_and_box_edge_has_3_to_1_on_the_page_and_in_a_group() {
                     );
                 }
             }
+        }
+    }
+}
+
+// Only the CLI test pins one rosette value, so this holds every value that a
+// picture drawn with rosette carries. No shape paints accent-ink yet, so the
+// style leaves it out; when one does, this test asks for it.
+#[test]
+fn a_picture_drawn_with_rosette_carries_each_value_it_paints() {
+    let rosette = Theme::named("rosette").unwrap();
+    let svg = draw_with(&scene(CHECKOUT), "checkout", &rosette, MARGIN);
+    let style = &svg[svg.find("<style>").unwrap()..svg.find("</style>").unwrap()];
+    for t in TOKENS {
+        let (light, dark) = rosette.value(t.name).unwrap();
+        let pair = format!("var(--hg-{},light-dark({light},{dark}))", t.name);
+        if t.name == "accent-ink" {
+            assert!(
+                !style.contains("--hg-accent-ink"),
+                "the style paints accent-ink"
+            );
+        } else {
+            assert!(style.contains(&pair), "the style lacks {pair}");
         }
     }
 }
