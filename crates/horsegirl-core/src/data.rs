@@ -289,6 +289,12 @@ fn add(model: &mut Model, load: &Load, rows: &[(usize, Vec<String>)]) -> Vec<Dia
             Err(why) => lost.push(why),
         }
     }
+    warnings(load, &lost, &again)
+}
+
+/// The W0800 of the rows in `lost`, each the reason it joined nothing, and
+/// the W0804 of the lines in `again`, as [`add`] gives them.
+fn warnings(load: &Load, lost: &[String], again: &[usize]) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     if !lost.is_empty() {
         diagnostics.push(Diagnostic {
@@ -300,7 +306,7 @@ fn add(model: &mut Model, load: &Load, rows: &[(usize, Vec<String>)]) -> Vec<Dia
                 load.path,
                 rows_of(lost.len()).1,
                 rows_of(lost.len()).2,
-                first(&lost)
+                first(lost)
             ),
             fix: None,
         });
