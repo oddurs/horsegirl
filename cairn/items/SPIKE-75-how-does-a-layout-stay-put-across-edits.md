@@ -3,14 +3,14 @@ id: 75
 uid: d92f1b3c-2eb3-480a-a94c-28c957158808
 title: How does a layout stay put across edits?
 type: spike
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 depends_on:
 - 32
 created: 2026-11-25
 updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p0
 risk: high
 surface: none
