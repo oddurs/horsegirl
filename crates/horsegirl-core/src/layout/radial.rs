@@ -39,13 +39,26 @@
 //! the fewest boxes, earlier labels and other lines. A label whose place
 //! still covers one is in [`Layout::crowded`], so a lens can tell.
 //!
-//! The solver promises that no two boxes overlap and that no line crosses a
-//! box. The tests hold both on random graphs. They also find no two links
-//! between the same two nodes, and no two links with no end in common, on
-//! one line, but nothing in the solver forbids it: when every path of a link
-//! lies on another line, the link takes the first path that crosses no box.
+//! The solver promises that no two boxes overlap. It also promises that no
+//! line crosses a box while every box is at least 20 px wide and 20 px high,
+//! twice the widest lane. A box of a lens is always larger: it is the name
+//! and [`NAME_PAD`](crate::lens::NAME_PAD) on each side wide, and
+//! [`BOX_HEIGHT`](crate::lens::BOX_HEIGHT) high. The tests hold both
+//! promises on random graphs. A smaller box can leave a link with no path
+//! that crosses no box, and the link then crosses one.
+//!
+//! The tests also find no two links with no end in common on one line, and
+//! no two links between the same two nodes on one line when there are at
+//! most six of them. Nothing in the solver forbids it: when every path of a
+//! link lies on another line, the link takes the first path that crosses no
+//! box. A group of seven or more links between two nodes can lie on one
+//! line, and so can a fourth loop of one node.
+//!
 //! A label can be crowded, and more so as the graph grows: a link that bends
-//! round a box runs near other links. Lines can cross each other.
+//! round a box runs near other links. Lines can cross each other. The time
+//! grows faster than the square of the number of links on a dense graph
+//! whose links skip rings, because each path that the solver tries is held
+//! against every line drawn so far.
 //!
 //! The solver uses sums, products, quotients and square roots only. The sine
 //! and the cosine are series of sums and products, because the platform
@@ -459,7 +472,7 @@ struct Plan<'a> {
 }
 
 /// A side of a ring.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Side {
     Outside,
     Inside,
@@ -478,7 +491,9 @@ impl Plan<'_> {
     /// paths, the link takes the one that crosses the fewest links drawn so
     /// far, and of those the first. When no path is clean, it takes the
     /// first that lies on no forbidden line, and then the first that crosses
-    /// no box.
+    /// no box. When every path crosses a box, which only a box smaller than
+    /// twice the widest lane allows, it takes the first path and crosses a
+    /// box.
     fn paths(&self, graph: &Graph) -> Vec<Vec<Point>> {
         let mut paths: Vec<Option<Vec<Point>>> = vec![None; graph.links.len()];
         // The count of the loops of each node so far, and how far the last
@@ -493,8 +508,21 @@ impl Plan<'_> {
                 loops[a] = (nth + 1, reach);
             }
         }
+        // A box outside the bounds of a path or of one of its parts cannot
+        // be crossed by it, so most pairs are skipped before the exact test.
         let crosses_none = |path: &Vec<Point>| {
-            parts(path).all(|(p, q)| self.nodes.iter().all(|r| inside(p, q, r).is_none()))
+            let around = bounds(path);
+            let near: Vec<&Rect> = self
+                .nodes
+                .iter()
+                .filter(|r| close(&around, r, 0.0))
+                .collect();
+            parts(path).all(|(p, q)| {
+                let part = bounds(&[p, q]);
+                near.iter()
+                    .filter(|r| close(&part, r, 0.0))
+                    .all(|r| inside(p, q, r).is_none())
+            })
         };
         // The path of link `k` lies on no line of another link that is
         // drawn, or with `any` false, on no line that the detector forbids:
@@ -522,9 +550,12 @@ impl Plan<'_> {
                     // either, where the two would seem to join.
                     let bends = &path[1..path.len() - 1];
                     let touches = || {
-                        bends
-                            .iter()
-                            .any(|&p| parts(other).any(|(c, d)| distance(p, c, d) < NEAR))
+                        bends.iter().any(|&p| {
+                            let at = bounds(&[p]);
+                            parts(other).any(|(c, d)| {
+                                close(&at, &bounds(&[c, d]), NEAR) && distance(p, c, d) < NEAR
+                            })
+                        })
                     };
                     !(lies_on(path, other) || any && touches())
                 })
@@ -549,6 +580,7 @@ impl Plan<'_> {
                 drawn
                     .filter(|other| close(&around, &bounds(other), 1.0))
                     .flat_map(|other| parts(other))
+                    .filter(|&(c, d)| close(&around, &bounds(&[c, d]), 1.0))
                     .map(|q| parts(path).filter(|&p| cross(p, q)).count())
                     .sum::<usize>()
             };
@@ -563,18 +595,20 @@ impl Plan<'_> {
             let bends = self.bends(graph.links[k]);
             let mut chosen = cleanest(&bends);
             if chosen.is_none() {
-                let mut candidates = bends;
-                candidates.extend(self.routes(graph, k));
-                candidates.extend(self.straight(graph, k));
-                chosen = cleanest(&candidates)
-                    .or_else(|| {
-                        candidates
-                            .iter()
-                            .find(|path| crosses_none(path) && free(k, path, &paths, false))
-                            .cloned()
-                    })
-                    .or_else(|| candidates.iter().find(|path| crosses_none(path)).cloned())
-                    .or_else(|| candidates.first().cloned());
+                // No bend is clean, so the cleanest path is a route or the
+                // straight line, if any is.
+                let mut rest = self.routes(graph, k);
+                rest.extend(self.straight(graph, k));
+                chosen = cleanest(&rest).or_else(|| {
+                    let mut candidates = bends;
+                    candidates.extend(rest);
+                    candidates
+                        .iter()
+                        .find(|path| crosses_none(path) && free(k, path, &paths, false))
+                        .or_else(|| candidates.iter().find(|path| crosses_none(path)))
+                        .or(candidates.first())
+                        .cloned()
+                });
             }
             paths[k] = chosen;
         }
@@ -860,7 +894,8 @@ impl Plan<'_> {
         // stay apart.
         let nth = nth.min(LOOPS - 1);
         let wide = (LOOP_WIDE + LOOP_STEP * real(nth))
-            .min((across(r, aside) - 1.0) * real(nth + 1) / real(LOOPS));
+            .min((across(r, aside) - 1.0) * real(nth + 1) / real(LOOPS))
+            .max(0.0);
         let label = label.map_or(0.0, |size| {
             across(
                 &Rect {
@@ -965,9 +1000,18 @@ fn leave(r: &Rect, from: Point, direction: Point) -> Point {
     }
 }
 
-/// The least box that holds a path.
+/// The least box that holds a path. A path with no point has an empty box
+/// at the origin.
 fn bounds(path: &[Point]) -> Rect {
-    let (mut low, mut high) = (path[0], path[0]);
+    let Some(&first) = path.first() else {
+        return Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 0.0,
+            height: 0.0,
+        };
+    };
+    let (mut low, mut high) = (first, first);
     for p in path {
         low = Point {
             x: low.x.min(p.x),
@@ -1003,7 +1047,11 @@ fn parts(path: &[Point]) -> impl Iterator<Item = (Point, Point)> + '_ {
 
 /// A part of one path lies on a part of the other.
 fn lies_on(one: &[Point], other: &[Point]) -> bool {
-    parts(one).any(|p| parts(other).any(|q| lie_on(p, q)))
+    // Two parts whose bounds are apart cannot lie on each other.
+    parts(one).any(|p| {
+        let around = bounds(&[p.0, p.1]);
+        parts(other).any(|q| close(&around, &bounds(&[q.0, q.1]), 1.0) && lie_on(p, q))
+    })
 }
 
 fn length(path: &[Point]) -> f64 {
@@ -1036,6 +1084,7 @@ fn labels(graph: &Graph, nodes: &[Rect], paths: &[Vec<Point>]) -> (Vec<Option<Po
     let mut placed: Vec<Rect> = Vec::new();
     let mut crowded = Vec::new();
     let mut centres = Vec::with_capacity(paths.len());
+    let reach: Vec<Rect> = paths.iter().map(|path| bounds(path)).collect();
     for (link, points) in paths.iter().enumerate() {
         let size = graph.labels.get(link).copied().flatten();
         let (Some(size), true) = (size, points.len() >= 2) else {
@@ -1055,9 +1104,12 @@ fn labels(graph: &Graph, nodes: &[Rect], paths: &[Vec<Point>]) -> (Vec<Option<Po
             let labels = placed.iter().filter(|r| share(&around, r)).count();
             let lines = paths
                 .iter()
+                .zip(&reach)
                 .enumerate()
-                .filter(|&(other, line)| {
-                    other != link && parts(line).any(|(p, q)| meets(p, q, &around))
+                .filter(|&(other, (line, within))| {
+                    other != link
+                        && close(&around, within, 0.0)
+                        && parts(line).any(|(p, q)| meets(p, q, &around))
                 })
                 .count();
             boxes + labels + lines
@@ -1080,6 +1132,62 @@ fn labels(graph: &Graph, nodes: &[Rect], paths: &[Vec<Point>]) -> (Vec<Option<Po
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_route_runs_on_the_corridor_of_its_side() {
+        // A hub and four nodes on a ring of radius 200 around it, at the
+        // top, the right, the bottom and the left.
+        let angle = vec![0.0, 0.0, 0.25, 0.5, 0.75];
+        let nodes: Vec<Rect> = angle
+            .iter()
+            .enumerate()
+            .map(|(i, &t)| {
+                let radius = if i == 0 { 0.0 } else { 200.0 };
+                let (cos, sin) = turn(t);
+                Rect {
+                    x: radius * sin - 40.0,
+                    y: -radius * cos - 18.0,
+                    width: 80.0,
+                    height: 36.0,
+                }
+            })
+            .collect();
+        let (radii, rings, level) = (
+            vec![0.0, 200.0],
+            vec![vec![0], vec![1, 2, 3, 4]],
+            vec![0, 1, 1, 1, 1],
+        );
+        let plan = Plan {
+            centre: Point { x: 0.0, y: 0.0 },
+            radii: &radii,
+            corridors: vec![80.0, 300.0],
+            rings: &rings,
+            level: &level,
+            angle: &angle,
+            nodes: &nodes,
+        };
+        for (side, corridor) in [(Side::Inside, 80.0), (Side::Outside, 300.0)] {
+            let lane = 5.0;
+            let path = plan
+                .route(1, 3, side, lane)
+                .expect("the lane meets both boxes");
+            // From the top node to the bottom node, half way round the
+            // corridor, so every point but the two ends is on it.
+            let middle = &path[1..path.len() - 1];
+            assert!(middle.len() > 2, "{path:?}");
+            for p in middle {
+                let off = diagonal(p.x, p.y) - (corridor + lane);
+                // A corner is moved the lane to the side, and a chord comes
+                // at most 4 px inside the circle.
+                assert!(off.abs() < 4.1, "{p:?} is {off} px off the corridor");
+            }
+            for (p, q) in parts(&path) {
+                for r in &nodes {
+                    assert!(inside(p, q, r).is_none(), "{side:?} route crosses a box");
+                }
+            }
+        }
+    }
 
     #[test]
     fn turn_matches_the_platform_sine_and_cosine() {

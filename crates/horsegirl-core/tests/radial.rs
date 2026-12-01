@@ -215,6 +215,88 @@ fn a_loop_a_two_way_link_and_a_link_past_a_box_draw_with_no_overlap() {
         .collect();
     assert!(found.is_empty(), "{found:#?}");
     assert!(picture.crowded.is_empty(), "{:?}", picture.crowded);
+
+    // North -> South bends, and no bend touches another line, where the two
+    // would seem to join.
+    let k = ringed
+        .graph
+        .links
+        .iter()
+        .position(|&l| l == (north, south))
+        .expect("North -> South is a link");
+    let path = &picture.paths[k];
+    assert!(path.len() > 2, "North -> South bends");
+    for &bend in &path[1..path.len() - 1] {
+        for (j, other) in picture.paths.iter().enumerate() {
+            for (p, q) in parts(other).filter(|_| j != k) {
+                let near = to_line(bend, p, q);
+                assert!(near >= 4.0, "a bend is {near} px from link {j}");
+            }
+        }
+    }
+}
+
+/// The distance from `p` to the line from `a` to `b`.
+fn to_line(p: Point, a: Point, b: Point) -> f64 {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let long = dx * dx + dy * dy;
+    let t = if long == 0.0 {
+        0.0
+    } else {
+        (((p.x - a.x) * dx + (p.y - a.y) * dy) / long).clamp(0.0, 1.0)
+    };
+    distance(
+        p,
+        Point {
+            x: a.x + t * dx,
+            y: a.y + t * dy,
+        },
+    )
+}
+
+#[test]
+fn links_both_ways_bend_apart_by_the_room_their_labels_need() {
+    let node = |width| Node {
+        width,
+        height: BOX_HEIGHT,
+        ring: 1,
+    };
+    let label = Size {
+        width: 60.0,
+        height: 18.0,
+    };
+    for labels in [Vec::new(), vec![Some(label), Some(label)]] {
+        let picture = layout(&Graph {
+            nodes: vec![node(80.0), node(120.0)],
+            links: vec![(0, 1), (1, 0)],
+            labels: labels.clone(),
+        });
+        let (there, back) = (&picture.paths[0], &picture.paths[1]);
+        assert_eq!((there.len(), back.len()), (3, 3), "each bends once");
+        let (from, to) = (middle(&picture.nodes[0]), middle(&picture.nodes[1]));
+        let long = distance(from, to);
+        let normal = Point {
+            x: -(to.y - from.y) / long,
+            y: (to.x - from.x) / long,
+        };
+        let side = |p: Point| (p.x - from.x) * normal.x + (p.y - from.y) * normal.y;
+        let (one, other) = (side(there[1]), side(back[1]));
+        assert!(one * other < 0.0, "the two bend to opposite sides");
+        // The bends stand either side of the middle, equally far.
+        assert!((one + other).abs() < 1e-9, "{one} {other}");
+        // 12 px apart, or the label across the line and 4 px on each side.
+        let room = if labels.is_empty() {
+            12.0
+        } else {
+            let across = normal.x.abs() * label.width / 2.0 + normal.y.abs() * label.height / 2.0;
+            2.0 * (across + 4.0)
+        };
+        assert!(
+            ((one - other).abs() - room).abs() < 1e-9,
+            "the bends are {} apart, not {room}",
+            (one - other).abs()
+        );
+    }
 }
 
 #[test]
@@ -599,12 +681,15 @@ fn crowded_is_true(graph: &Graph, picture: &Layout, round: usize) {
     }
 }
 
-/// The line from `a` to `b` passes through the inside of `r`.
+/// The line from `a` to `b` passes through the inside of `r`, as the overlap
+/// detector reads it: the inside is `r` less 0.01 px on each side, so a line
+/// that only grazes a border is no collision.
 fn crosses(a: Point, b: Point, r: &Rect) -> bool {
+    const SLACK: f64 = 0.01;
     let (mut first, mut last) = (0.0_f64, 1.0_f64);
     let axes = [
-        (a.x, b.x - a.x, r.x, r.x + r.width),
-        (a.y, b.y - a.y, r.y, r.y + r.height),
+        (a.x, b.x - a.x, r.x + SLACK, r.x + r.width - SLACK),
+        (a.y, b.y - a.y, r.y + SLACK, r.y + r.height - SLACK),
     ];
     for (start, length, low, high) in axes {
         if length == 0.0 {
@@ -617,7 +702,7 @@ fn crosses(a: Point, b: Point, r: &Rect) -> bool {
             last = last.min(one.max(other));
         }
     }
-    last - first > 1e-9
+    first < last
 }
 
 #[test]
