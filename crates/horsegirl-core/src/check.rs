@@ -7,6 +7,7 @@
 //! file does not state. They also report a story that is not at the top level,
 //! two stories with one name and a line in a story that is not a link.
 
+use crate::data::{self, Files};
 use crate::diagnostic::{Confidence, Diagnostic, Edit, Fix, Fixed, LineIndex, apply_safe};
 use crate::lens::{Channel, Field, Need};
 use crate::model::{Model, Show, Thing, ThingId, Why, lower};
@@ -19,9 +20,24 @@ pub const LENSES: &[&str] = &["flow", "sequence", "lanes", "matrix", "rings", "s
 /// start of the span and then by code.
 #[must_use]
 pub fn check(source: &str) -> Vec<Diagnostic> {
+    checked(source, None)
+}
+
+/// The diagnostics of [`check`]. With `files`, the checks read the model
+/// with the facts of the tables that it loads, and the diagnostics of the
+/// tables come too. Without, a `load` line adds nothing and reports nothing.
+pub(crate) fn checked(source: &str, files: Option<&Files>) -> Vec<Diagnostic> {
     let parse = parse(source);
     let mut diagnostics = parse.diagnostics;
-    diagnostics.extend(of_model(source, &lower(&parse.tree)));
+    let model = lower(&parse.tree);
+    match files {
+        Some(files) => {
+            let (joined, found) = data::join(&model, files);
+            diagnostics.extend(found);
+            diagnostics.extend(of_model(source, &joined));
+        }
+        None => diagnostics.extend(of_model(source, &model)),
+    }
     diagnostics.extend(paths(&parse.tree));
     diagnostics.extend(label_links(source, &parse.tree));
     diagnostics.extend(story_lines(&parse.tree));
@@ -42,6 +58,7 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(guesses(model));
     diagnostics.extend(story_names(source, model));
     diagnostics.extend(lenses(model));
+    diagnostics.extend(dials(model));
     diagnostics.extend(needs(model));
     diagnostics.extend(stories(model));
     diagnostics.extend(focuses(model));
@@ -891,6 +908,52 @@ fn lenses(model: &Model) -> Vec<Diagnostic> {
             }
         })
         .collect()
+}
+
+/// The one channel that the braces of a `show` line bind in this version.
+pub const THICKNESS: &str = "thickness";
+
+/// E0308: a binding in the braces of a `show` line that this version cannot
+/// draw: a channel other than `thickness`, `thickness` on a lens other than
+/// `flow`, or a channel bound twice. A line with an unknown lens has E0300,
+/// and its braces are not judged.
+fn dials(model: &Model) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for show in &model.shows {
+        if !LENSES.contains(&show.lens.as_str()) {
+            continue;
+        }
+        for (index, dial) in show.dials.iter().enumerate() {
+            let earlier = show.dials[..index]
+                .iter()
+                .find(|other| other.channel == dial.channel);
+            let message = if let Some(earlier) = earlier {
+                format!(
+                    "This `show` line binds `{}` twice, to `{}` and to `{}`. Keep one of them.",
+                    dial.channel, earlier.field, dial.field
+                )
+            } else if dial.channel != THICKNESS {
+                format!(
+                    "`{}` is no channel that a `show` line binds. This version binds `{THICKNESS}` only, as in `show flow {{ {THICKNESS}: calls }}`. Remove `{}: {}`.",
+                    dial.channel, dial.channel, dial.field
+                )
+            } else if show.lens != "flow" {
+                format!(
+                    "`show {}` cannot bind `{THICKNESS}`: only `show flow` draws each link as wide as a number. Remove the braces, or bind `{THICKNESS}` on a `show flow` line.",
+                    show.lens
+                )
+            } else {
+                continue;
+            };
+            found.push(Diagnostic {
+                code: "E0308",
+                span: dial.channel_span.clone(),
+                message,
+                fix: None,
+            });
+        }
+    }
+    found
 }
 
 /// E0301: a `show` line whose lens needs facts that the file does not state.

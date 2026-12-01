@@ -119,6 +119,7 @@ fn statement(node: &Node<'_>, depth: usize) -> String {
         NodeKind::Facts => facts(node),
         NodeKind::Show => show(node),
         NodeKind::Story => story(node, depth),
+        NodeKind::Load => load(node),
         // An error never reaches here, and any other shape keeps its text.
         _ => return node.to_string(),
     };
@@ -203,11 +204,20 @@ fn story(node: &Node<'_>, depth: usize) -> String {
     text
 }
 
+/// `load` and its path, as written.
+fn load(node: &Node<'_>) -> String {
+    let path = node.children.iter().find_map(|child| match child {
+        Element::Node(path) if path.kind == NodeKind::Path => Some(path.to_string()),
+        _ => None,
+    });
+    format!("load {}", path.unwrap_or_default())
+}
+
 /// A `show` line with its clauses in the order of the grammar: the argument,
-/// `at depth` and `where`.
+/// `at depth`, `where` and the braces.
 fn show(node: &Node<'_>) -> String {
     let mut text = String::from("show");
-    let (mut arg, mut depth, mut select) = (None, None, None);
+    let (mut arg, mut depth, mut select, mut dials) = (None, None, None, None);
     let mut keyword = "of";
     for child in &node.children {
         match child {
@@ -239,10 +249,13 @@ fn show(node: &Node<'_>) -> String {
                     select = Some(format!(" where {key} is {value}"));
                 }
             }
+            Element::Node(inner) if inner.kind == NodeKind::Dials => {
+                dials = Some(format!(" {{ {} }}", facts(inner)));
+            }
             _ => {}
         }
     }
-    for clause in [arg, depth, select].into_iter().flatten() {
+    for clause in [arg, depth, select, dials].into_iter().flatten() {
         text.push_str(&clause);
     }
     text

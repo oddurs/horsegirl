@@ -476,6 +476,7 @@ mod tests {
             height: 8.0,
             font_size: 1.0,
             colour: None,
+            thickness: None,
             story: None,
             focus: None,
             shapes: vec![

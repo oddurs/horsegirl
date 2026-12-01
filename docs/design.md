@@ -34,6 +34,8 @@ the reference file that the tests and the documents use.
 
 A fact can cite its evidence: `Orders -> Postgres: save  @ src/repo.ts:17`.
 A guess draws dashed in every lens, and every other link draws solid.
+A file can load facts from a CSV table: `load data/calls.csv`. A `show` line
+binds a channel to a fact in braces: `show flow { thickness: calls }`.
 
 ## Lenses
 

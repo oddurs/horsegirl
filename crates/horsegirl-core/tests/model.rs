@@ -97,6 +97,7 @@ fn the_reference_file_keeps_order_groups_and_facts() {
             arg_span: None,
             depth: None,
             select: None,
+            dials: Vec::new(),
             span: 551..555,
         }]
     );
@@ -397,6 +398,7 @@ fn a_show_line_keeps_its_argument() {
                 arg_span: Some(17..25),
                 depth: None,
                 select: None,
+                dials: Vec::new(),
                 span: 5..13,
             },
             Show {
@@ -405,6 +407,7 @@ fn a_show_line_keeps_its_argument() {
                 arg_span: Some(42..51),
                 depth: None,
                 select: None,
+                dials: Vec::new(),
                 span: 31..36,
             },
         ]

@@ -12,11 +12,13 @@
 //! the read-back that states a scene as text, the SVG backend that draws
 //! it, the text backend that draws a scene in cells for a terminal, the pictures of a file, one for each `show` line, the questions
 //! about paths and owners that a file answers, the reader that converts a
-//! Mermaid flowchart, and verify, which finds a citation that no longer holds.
+//! Mermaid flowchart, verify, which finds a citation that no longer holds, and
+//! the tables that `load` joins to a file as facts.
 
 pub mod add;
 pub mod check;
 pub mod codes;
+pub mod data;
 pub mod describe;
 pub mod diagnostic;
 pub mod format;

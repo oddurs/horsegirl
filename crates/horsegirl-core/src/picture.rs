@@ -1,9 +1,12 @@
 //! The pictures of a file: one SVG, or one text, for each `show` line.
 //!
 //! The command line, the MCP server and the WebAssembly package all draw SVG
-//! through [`pictures`], so the three give the same bytes. The command line
-//! draws text through [`texts`].
+//! through [`pictures_with`], so the three give the same bytes. The command
+//! line draws text through [`texts_with`]. Each takes the tables that the
+//! file loads, as [`data::files`] reads them.
 
+use crate::check::THICKNESS;
+use crate::data::{self, Files};
 use crate::diagnostic::Diagnostic;
 use crate::lens::{self, Lens, Solver};
 use crate::model::{Model, Show, lower};
@@ -34,11 +37,29 @@ pub struct Picture {
 /// E0302: a `show` line names a lens that this version does not draw. Its
 /// message says what to write instead.
 pub fn pictures(source: &str, title: &str, theme: &Theme) -> Result<Vec<Picture>, Diagnostic> {
-    let model = lower(&parse(source).tree);
+    pictures_with(source, title, theme, &Files::new())
+}
+
+/// [`pictures`], with the facts of the tables in `files` joined to the
+/// model, and each link of a `show flow { thickness: field }` picture as
+/// wide as its number.
+///
+/// # Errors
+///
+/// As [`pictures`].
+pub fn pictures_with(
+    source: &str,
+    title: &str,
+    theme: &Theme,
+    files: &Files,
+) -> Result<Vec<Picture>, Diagnostic> {
+    let model = data::join(&lower(&parse(source).tree), files).0;
     let pictures = shows(&model)?.into_iter().map(|(label, show, lens)| {
         let depth = show.and_then(|show| show.depth);
         let unit = Unit::Px(STYLE);
-        let scene = lens::draw_in(&lens::shown(&model, show), lens, depth, focus(show), unit);
+        let mut scene =
+            lens::draw_in(&lens::shown(&model, show), lens, depth, focus(show), unit);
+        scene.thickness = thickness(show, lens);
         let svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
         Picture { label, scene, svg }
     });
@@ -57,7 +78,21 @@ pub fn texts(
     source: &str,
     options: terminal::Options,
 ) -> Result<Vec<(String, String)>, Diagnostic> {
-    let model = lower(&parse(source).tree);
+    texts_with(source, options, &Files::new())
+}
+
+/// [`texts`], with the facts of the tables in `files` joined to the model.
+/// A text picture draws every link one cell wide, so it shows no thickness.
+///
+/// # Errors
+///
+/// As [`texts`].
+pub fn texts_with(
+    source: &str,
+    options: terminal::Options,
+    files: &Files,
+) -> Result<Vec<(String, String)>, Diagnostic> {
+    let model = data::join(&lower(&parse(source).tree), files).0;
     let mut texts = Vec::new();
     for (label, show, lens) in shows(&model)? {
         if !lens.draws_cells() {
@@ -125,6 +160,15 @@ pub fn texts(
 fn focus(show: Option<&Show>) -> Option<&str> {
     show.and_then(|show| show.arg.as_ref())
         .map(|(_, name)| name.as_str())
+}
+
+/// The field that the `show` line binds to `thickness`, when its lens draws
+/// it. The checks report a binding that the lens cannot draw.
+fn thickness(show: Option<&Show>, lens: &Lens) -> Option<String> {
+    let dials = show.map_or(&[][..], |show| show.dials.as_slice());
+    let dial = dials.iter().find(|dial| dial.channel == THICKNESS);
+    dial.filter(|_| lens.name == "flow")
+        .map(|dial| dial.field.clone())
 }
 
 /// One picture of a file: its label, its `show` line and its lens.

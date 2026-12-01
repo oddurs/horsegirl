@@ -574,6 +574,7 @@ pub fn fold(model: &Model, folded: &[ThingId]) -> Model {
                 for evidence in &link.evidence {
                     crate::model::cite(&mut same.evidence, Some(evidence));
                 }
+                add_facts(&mut same.facts, &link.facts);
             }
             None => links.push(Link {
                 from,
@@ -599,6 +600,7 @@ pub fn fold(model: &Model, folded: &[ThingId]) -> Model {
         links,
         rules,
         shows: model.shows.clone(),
+        loads: model.loads.clone(),
         // A fold renumbers the links, so a story's steps would point at the
         // wrong ones. A picture does not read a story.
         stories: if folded.is_empty() {
@@ -609,6 +611,33 @@ pub fn fold(model: &Model, folded: &[ThingId]) -> Model {
         // The checks read misplaced names, and a picture does not.
         misplaced: Vec::new(),
     }
+}
+
+/// Adds `facts` to the facts of a link that a fold merges them into. Two
+/// numbers of one key add up, so a folded link of a thickness is as wide as
+/// the links it stands for. Of two values that are not both numbers, the
+/// first stays.
+fn add_facts(into: &mut Vec<Fact>, facts: &[Fact]) {
+    for fact in facts {
+        match into.iter_mut().find(|kept| kept.key == fact.key) {
+            Some(kept) => {
+                if let (Some(a), Some(b)) = (number(&kept.value), number(&fact.value)) {
+                    kept.value = crate::scene::number(a + b);
+                }
+            }
+            None => into.push(fact.clone()),
+        }
+    }
+}
+
+/// The value of a fact as a number, when it is one: finite and not below 0.
+#[must_use]
+pub fn number(value: &str) -> Option<f64> {
+    value
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|n| n.is_finite() && *n >= 0.0)
 }
 
 /// `model` with only the things that state `fact`, as `where field is value`
@@ -677,6 +706,7 @@ pub fn select(model: &Model, fact: &Fact) -> Model {
         links,
         rules,
         shows: model.shows.clone(),
+        loads: model.loads.clone(),
         stories,
         // The checks read misplaced names, and a picture does not.
         misplaced: Vec::new(),

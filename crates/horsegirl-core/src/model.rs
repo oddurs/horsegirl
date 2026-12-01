@@ -29,6 +29,8 @@ pub struct Model {
     pub rules: Vec<Rule>,
     /// Every `show` line, in order.
     pub shows: Vec<Show>,
+    /// Every `load` line, in order.
+    pub loads: Vec<Load>,
     /// Every story at the top level, in source order. A story inside braces
     /// is no story, and its links are plain links.
     pub stories: Vec<Story>,
@@ -69,6 +71,18 @@ pub struct Link {
     pub guess: bool,
     /// The citation of each statement that has one, in order, each once.
     pub evidence: Vec<Evidence>,
+    /// The facts that a loaded table gives the link, in order, each key once.
+    /// A file states no fact of a link itself.
+    pub facts: Vec<Fact>,
+}
+
+/// `load path`: a table whose rows add facts to things or links.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Load {
+    /// The path as the file writes it, without double quotes around it.
+    pub path: String,
+    /// The bytes of the path.
+    pub span: Range<usize>,
 }
 
 /// `@ path:line` at the end of a line: where to look to confirm the line.
@@ -167,8 +181,22 @@ pub struct Show {
     pub depth: Option<usize>,
     /// The field and the value after `where`.
     pub select: Option<Select>,
+    /// Each `channel: field` in the braces, in order.
+    pub dials: Vec<Binding>,
     /// The bytes of the lens name, so a check can point at an unknown lens.
     pub span: Range<usize>,
+}
+
+/// `channel: field` in the braces of a `show` line: the channel of the
+/// picture that shows the fact with the key `field`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Binding {
+    pub channel: String,
+    pub field: String,
+    /// The bytes of the channel.
+    pub channel_span: Range<usize>,
+    /// The bytes of the field.
+    pub field_span: Range<usize>,
 }
 
 /// `where field is value` on a `show` line: the picture draws the things
@@ -314,6 +342,14 @@ impl Lowering {
                 }
                 NodeKind::Story => self.story(node, scope),
                 NodeKind::Show => self.show(node),
+                NodeKind::Load => {
+                    if let Some(path) = child(node, NodeKind::Path) {
+                        self.model.loads.push(Load {
+                            path: text(path),
+                            span: span(path),
+                        });
+                    }
+                }
                 _ => {}
             }
         }
@@ -430,6 +466,7 @@ impl Lowering {
                 span,
                 guess,
                 evidence: Vec::new(),
+                facts: Vec::new(),
             });
             links.len() - 1
         });
@@ -520,12 +557,27 @@ impl Lowering {
                 value: span(value),
             })
         });
+        let dials = child(node, NodeKind::Dials).map_or_else(Vec::new, |braces| {
+            nodes(&braces.children)
+                .filter(|n| n.kind == NodeKind::Fact)
+                .filter_map(|fact| {
+                    let (key, value) = (child(fact, NodeKind::Key)?, child(fact, NodeKind::Value)?);
+                    Some(Binding {
+                        channel: text(key),
+                        field: text(value),
+                        channel_span: span(key),
+                        field_span: span(value),
+                    })
+                })
+                .collect()
+        });
         self.model.shows.push(Show {
             lens: text(lens),
             arg,
             arg_span,
             depth,
             select,
+            dials,
             span: span(lens),
         });
     }

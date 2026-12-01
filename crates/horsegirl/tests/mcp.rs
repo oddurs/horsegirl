@@ -911,3 +911,19 @@ fn query_that_cannot_be_asked_is_an_error_with_the_reason() {
     let name = answers[1]["result"]["content"][0]["text"].as_str().unwrap();
     assert!(name.contains("named Z. Did you mean A?"), "{name}");
 }
+
+#[test]
+fn a_load_line_is_e0800_because_the_server_reads_no_file() {
+    let source = "load data/calls.csv\nA -> B\nshow flow { thickness: calls }\n";
+    let answers = session(&[
+        call("check", &json!({ "source": source })),
+        call("draw", &json!({ "source": source })),
+    ]);
+    let checked = structured(&answers[0]);
+    assert_eq!(checked["errors"], 1, "{checked}");
+    assert_eq!(checked["diagnostics"][0]["code"], "E0800");
+    let message = checked["diagnostics"][0]["message"].as_str().unwrap();
+    assert!(message.contains("reads no files"), "{message}");
+    let drawn = structured(&answers[1]);
+    assert_eq!(drawn["svg"], Value::Null, "{drawn}");
+}

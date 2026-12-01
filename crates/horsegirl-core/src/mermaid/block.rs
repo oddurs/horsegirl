@@ -89,6 +89,7 @@ pub fn blocks(source: &str) -> Result<Blocks, Diagnostic> {
         arg_span: None,
         depth: None,
         select: None,
+        dials: Vec::new(),
         span: 0..0,
     };
     let shows = if model.shows.is_empty() {

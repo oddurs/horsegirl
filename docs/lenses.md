@@ -72,6 +72,11 @@ The flow lens orders things by their links. A file with `show flow` and no link
 gives the error `E0301`, because there is nothing to order. A `-x` rule is not
 a link.
 
+`show flow { thickness: calls }` draws each link as wide as its number for the
+field `calls`, in proportion to the largest, which is 6 px wide. The numbers
+come from a table that `load` names. [Data](reference.md#data) states how a
+row meets a link.
+
 ### Folded groups
 
 A picture draws at most 60 boxes, the budget `lens::BUDGET`. A thing is

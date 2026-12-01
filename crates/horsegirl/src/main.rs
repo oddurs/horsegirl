@@ -4,9 +4,10 @@ use std::process::ExitCode;
 
 use horsegirl_core::add::add;
 use horsegirl_core::check::{check, fix_all};
+use horsegirl_core::data::{self, Files};
 use horsegirl_core::diagnostic::{Diagnostic, LineIndex, Severity};
 use horsegirl_core::model::lower;
-use horsegirl_core::picture::{Picture, pictures, texts};
+use horsegirl_core::picture::{Picture, pictures_with, texts_with};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::terminal::{self, Charset};
 use horsegirl_core::theme::{self, Theme};
@@ -50,14 +51,17 @@ Prints the language card: the whole language on one page. Read it before you
 write a file.";
 
 const CHECK_USAGE: &str = "\
-Usage: horsegirl check [--json] [FILE]
+Usage: horsegirl check [--root DIR] [--json] [FILE]
 
 Prints every diagnostic of FILE: its code, its place, what to do next and,
 where one exists, the exact fix. Exits 0 when no diagnostic is an error, and
-1 when one is. Warnings and notes do not change the exit code.
+1 when one is. Warnings and notes do not change the exit code. Reads each
+table that a `load` line names, as verify reads a cited file.
 
-  --json  Print one JSON object on one line for each diagnostic, and nothing
-          else. docs/diagnostics.md states the shape.";
+  --root DIR  The repository root that a `load` path is read from. When
+              absent, as verify finds it.
+  --json      Print one JSON object on one line for each diagnostic, and
+              nothing else. docs/diagnostics.md states the shape.";
 
 const FIX_USAGE: &str = "\
 Usage: horsegirl fix [--json] [FILE]
@@ -91,8 +95,8 @@ It exits 1, and leaves FILE as it is, when FILE has an error, when the fact
 has one, or when the fact gives a key a second value.";
 
 const DRAW_USAGE: &str = "\
-Usage: horsegirl draw [--to svg|mermaid|text] [-o OUT] [--theme THEME]
-         [--width N] [--chars ascii|boxes] [--from mermaid] [--json] [FILE]
+Usage: horsegirl draw [--to svg|mermaid|text] [-o OUT] [--theme THEME] [--json]
+         [--width N] [--chars ascii|boxes] [--from mermaid] [--root DIR] [FILE]
 
 Draws FILE through the lens of each `show` line, or through flow when it has
 none. A FILE that ends in .mmd, or any FILE with --from mermaid, is Mermaid:
@@ -113,6 +117,7 @@ an error gives no picture: draw names each error and exits 1.
   --width N      Text: the most columns, 100 when absent. Wider gives E0306.
   --chars SET    Text: ascii (the default), or boxes for box-drawing glyphs.
   --from mermaid Read FILE as Mermaid.
+  --root DIR     The root that a `load` table is read from, as for verify.
   --json         Print each diagnostic as one JSON object on one line.";
 
 const SUGGEST_USAGE: &str = "\
@@ -161,7 +166,7 @@ maps a token to its light and dark colour, such as {\"ink\": [\"#1F2328\",
 keeps its plain value. docs/theme.md lists the tokens.";
 
 const DESCRIBE_USAGE: &str = "\
-Usage: horsegirl describe [--json] [FILE]
+Usage: horsegirl describe [--root DIR] [--json] [FILE]
 
 Prints what the picture of FILE shows, as draw would draw it: the count of
 things, groups and links, the deepest path, the busiest thing, each handoff
@@ -170,8 +175,10 @@ A good picture has 0 overlaps. A file with several `show` lines gives one
 block for each, headed by its lens. The SVG holds the same text in its desc.
 A file with an error gives no picture: describe names each error and exits 1.
 
-  --json  Print each picture as one JSON object on one line, in the order of
-          the `show` lines, and each diagnostic as JSON on standard error.";
+  --root DIR  The root that a `load` table is read from, as for verify.
+  --json      Print each picture as one JSON object on one line, in the order
+              of the `show` lines, and each diagnostic as JSON on standard
+              error.";
 
 const QUERY_USAGE: &str = "\
 Usage: horsegirl query QUESTION [FILE]
@@ -213,7 +220,7 @@ fn main() -> ExitCode {
     let rest: Vec<String> = args.collect();
     match command.as_deref() {
         Some("spec") => spec(&rest),
-        Some("check") => run("check", CHECK_USAGE, &[], rest, |options| {
+        Some("check") => run("check", CHECK_USAGE, &["--root"], rest, |options| {
             check_command(&options)
         }),
         Some("fix") => run("fix", FIX_USAGE, &[], rest, |options| fix(&options)),
@@ -224,7 +231,9 @@ fn main() -> ExitCode {
         Some("draw") => run(
             "draw",
             DRAW_USAGE,
-            &["--to", "-o", "--theme", "--from", "--width", "--chars"],
+            &[
+                "--to", "-o", "--theme", "--from", "--width", "--chars", "--root",
+            ],
             rest,
             draw,
         ),
@@ -235,7 +244,7 @@ fn main() -> ExitCode {
             rest,
             |options| convert(&options),
         ),
-        Some("describe") => run("describe", DESCRIBE_USAGE, &[], rest, |options| {
+        Some("describe") => run("describe", DESCRIBE_USAGE, &["--root"], rest, |options| {
             describe(&options)
         }),
         Some("query") => query_command(rest),
@@ -498,7 +507,11 @@ fn exit(diagnostics: &[Diagnostic]) -> ExitCode {
 
 fn check_command(options: &Options) -> ExitCode {
     let input = &options.input;
-    let diagnostics = check(&input.source);
+    let files = match tables("check", options) {
+        Ok(files) => files,
+        Err(code) => return code,
+    };
+    let diagnostics = data::check(&input.source, &files);
     print!("{}", report(input, &diagnostics, options.json));
     if !options.json {
         let separator = if diagnostics.is_empty() { "" } else { "\n" };
@@ -528,6 +541,24 @@ fn verify_command(options: &Options) -> ExitCode {
         println!("{separator}{}: {}", input.label, summary(&diagnostics));
     }
     exit(&diagnostics)
+}
+
+/// Each table that a `load` line of the input names, read from the
+/// repository root as verify reads a cited file. The root is found only when
+/// the input has a `load` line. A root that cannot be read exits 2.
+fn tables(command: &str, options: &Options) -> Result<Files, ExitCode> {
+    let mut root: Option<Result<PathBuf, String>> = None;
+    let files = data::files(&options.input.source, |path| {
+        match root.get_or_insert_with(|| repository_root(options)) {
+            Ok(root) => read_cited(root, path),
+            Err(message) => Found::Missing(message.clone()),
+        }
+    });
+    if let Some(Err(message)) = root {
+        eprintln!("horsegirl {command}: {message}");
+        return Err(ExitCode::from(2));
+    }
+    Ok(files)
 }
 
 /// The root that verify reads cited paths from, as a canonical path, so a
@@ -617,7 +648,7 @@ fn not_a_file() -> Found {
 }
 
 fn too_large() -> Found {
-    Found::Missing("it is larger than 8 MiB, the most that verify reads".to_owned())
+    Found::Missing("it is larger than 8 MiB, the most that horsegirl reads".to_owned())
 }
 
 /// The reason for an error, in the same words on every machine. The text of
@@ -810,8 +841,9 @@ fn drawn(command: &str, options: &Options) -> Result<(String, Vec<Picture>), Exi
             return Err(ExitCode::from(2));
         }
     };
-    let title = checked(command, options)?;
-    match pictures(&input.source, &title, &theme) {
+    let files = tables(command, options)?;
+    let title = checked(command, options, &files)?;
+    match pictures_with(&input.source, &title, &theme, &files) {
         Ok(pictures) => Ok((title, pictures)),
         Err(diagnostic) => {
             eprint!("{}", report(input, &[diagnostic], options.json));
@@ -823,9 +855,9 @@ fn drawn(command: &str, options: &Options) -> Result<(String, Vec<Picture>), Exi
 /// The file stem of the input of `command`, once `check` finds no error in
 /// it, or the exit code when it finds one. Each diagnostic goes to standard
 /// error.
-fn checked(command: &str, options: &Options) -> Result<String, ExitCode> {
+fn checked(command: &str, options: &Options, files: &Files) -> Result<String, ExitCode> {
     let input = &options.input;
-    let diagnostics = check(&input.source);
+    let diagnostics = data::check(&input.source, files);
     eprint!("{}", report(input, &diagnostics, options.json));
     let count = errors(&diagnostics);
     // With --json the error stream holds JSON lines and nothing else.
@@ -850,7 +882,7 @@ fn checked(command: &str, options: &Options) -> Result<String, ExitCode> {
 /// warnings of what they leave out on standard error.
 fn mermaid_blocks(options: &Options) -> Result<(String, Vec<(String, String)>), ExitCode> {
     let input = &options.input;
-    let title = checked("draw", options)?;
+    let title = checked("draw", options, &tables("draw", options)?)?;
     match mermaid::blocks(&input.source) {
         Ok(written) => {
             eprint!("{}", report(input, &written.diagnostics, options.json));
@@ -873,7 +905,8 @@ fn mermaid_blocks(options: &Options) -> Result<(String, Vec<(String, String)>), 
 /// The text pictures of the input, labelled as pictures are.
 fn text_pictures(options: &Options) -> Result<(String, Vec<(String, String)>), ExitCode> {
     let input = &options.input;
-    let title = checked("draw", options)?;
+    let files = tables("draw", options)?;
+    let title = checked("draw", options, &files)?;
     let charset = match options.value("--chars") {
         Some("boxes") => Charset::Boxes,
         _ => Charset::Ascii,
@@ -882,7 +915,7 @@ fn text_pictures(options: &Options) -> Result<(String, Vec<(String, String)>), E
         .value("--width")
         .and_then(|n| n.parse().ok())
         .unwrap_or(terminal::WIDTH);
-    match texts(&input.source, terminal::Options { charset, width }) {
+    match texts_with(&input.source, terminal::Options { charset, width }, &files) {
         Ok(texts) => Ok((title, texts)),
         Err(diagnostic) => {
             eprint!("{}", report(input, &[diagnostic], options.json));

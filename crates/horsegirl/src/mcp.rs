@@ -9,6 +9,7 @@
 use std::process::ExitCode;
 
 use horsegirl_core::check::check;
+use horsegirl_core::data::{self, Files};
 use horsegirl_core::diagnostic::{self, LineIndex};
 use horsegirl_core::lens;
 use horsegirl_core::picture::Picture;
@@ -652,7 +653,7 @@ impl Horsegirl {
         description = "Check the text of a horsegirl file. Returns every diagnostic with its code, span, message and fix, and the count of each severity."
     )]
     fn check(&self, Parameters(Source { source }): Parameters<Source>) -> Json<CheckResult> {
-        Json(CheckResult::of(&source, &check(&source)))
+        Json(CheckResult::of(&source, &checked(&source)))
     }
 
     #[tool(
@@ -872,13 +873,20 @@ impl Horsegirl {
     }
 }
 
+/// The diagnostics of `source` for `check`, `draw` and `describe`. The server
+/// reads no file, so each `load` line is `E0800`: a tool takes the text of
+/// one file and nothing else.
+fn checked(source: &str) -> Vec<diagnostic::Diagnostic> {
+    data::check(source, &Files::new())
+}
+
 /// The diagnostics of `source`, and its pictures when it has no error.
 ///
 /// # Errors
 ///
 /// The reason, when a clean file names a lens that this version does not draw.
 fn drawn(source: &str) -> Result<(CheckResult, Vec<Picture>), String> {
-    let checked = CheckResult::of(source, &check(source));
+    let checked = CheckResult::of(source, &self::checked(source));
     if checked.errors > 0 {
         return Ok((checked, Vec::new()));
     }
@@ -905,7 +913,7 @@ fn drawn_text(
     source: &str,
     options: terminal::Options,
 ) -> Result<(CheckResult, Vec<Drawn>), String> {
-    let mut found = check(source);
+    let mut found = checked(source);
     if found
         .iter()
         .any(|d| d.severity() == diagnostic::Severity::Error)

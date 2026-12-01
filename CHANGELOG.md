@@ -36,6 +36,45 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the library, `lens::RINGS`, `Solver::Radial`, `Need::Focus`,
   `Channel::Radius`, `Field::Hops`, `Scene::focus` and
   `describe::RingsRead` are new, and `lens::draw_in` takes the focus.
+- `load <path>` adds the columns of a CSV table as facts (ADR-277). A row
+  names a thing in its first cell, or a link when the first two headers are
+  `from` and `to`. A fact that the file states wins. `show flow { thickness:
+  calls }` draws each link as wide as its number for `calls`: the largest is
+  6 px, the others in proportion, none thinner than 1 px, and a folded link
+  carries the sum. The card gains two lines for them. `check`, `draw` and
+  `describe` read each table from the repository root as `verify` does, and
+  take `--root DIR`. New codes: `E0308` (a channel that this version cannot
+  bind), `E0800` (a table that cannot be read), `E0801` (a path outside the
+  root), `E0802` (a file that is not a CSV table), `W0800` (a row that names
+  no thing or no link) and `W0801` (a thickness field that is no number). The
+  MCP server and the WebAssembly package read no file, so each `load` line
+  there is `E0800`. A text picture and a Mermaid block draw every link one
+  width. The scene JSON has `"thickness"` when a picture binds it, and a link
+  shape lists the facts of its table. In the library, `data`,
+  `picture::pictures_with`, `picture::texts_with`, `scene::Scene::thickness`,
+  `model::Load`, `model::Binding`, `Show::dials`, `Model::loads` and
+  `Link::facts` are new.
+- `horsegirl verify FILE` reads the file that each citation `@ path:line` of
+  a link or a rule names, and reports each citation that no longer holds.
+  `E0700`: the file is gone or moved, and the message names the old path.
+  `E0701`: the path leads outside the repository root (an absolute path, a
+  `..` part or a symbolic link out of it), and verify reads nothing there.
+  `E0702`: the line is past the end of the file, or is line 0. `E0703`: the
+  line names neither end of the link or rule, with case and every character
+  that is not a letter or a digit left out. `E0702` and `E0703` carry a
+  suggested fix that cites the nearest line that names both ends, when one
+  does. A fanned line gives one `E0700`, `E0701` or `E0702` for its
+  citation. Only a regular file of at most 8 MiB is read. The root is
+  `--root DIR`, a folder, or else the nearest folder above FILE that holds
+  `.git`. Each error of `check` comes first, and the command exits 1
+  when it reports an error. The MCP server has no `verify` tool yet. In the
+  library, `verify::verify`, `verify::Found`, `model::Evidence`, and
+  `Link::evidence` and `Rule::evidence` are new.
+- A guess draws dashed in every lens: an SVG link that is a guess has the
+  classes `link guess` and `stroke-dasharray:3 3`, and its scene JSON shape
+  has `"guess": true`. A link with a citation, or with no mark, draws solid.
+  A picture with no guess keeps its bytes. The text backend draws a guess as
+  it draws any link. In the library, `scene::Shape::guess` is new.
 
 - The grid solver places a model as a matrix: a row and a column for each
   thing in model order, the name of each thing at the head of its row and of
