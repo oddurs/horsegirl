@@ -10,6 +10,7 @@ export const lenses = [
   { value: "flow", label: "Flow" },
   { value: "sequence", label: "Sequence" },
   { value: "lanes", label: "Lanes" },
+  { value: "rings", label: "Rings" },
 ] as const;
 
 export const themes = [
@@ -81,6 +82,9 @@ export function applyEdits(text: string, edits: readonly Edit[]): string {
 
 // The lenses that draw one story and so take `of <story>`.
 const storyLenses: readonly string[] = ["sequence", "lanes"];
+
+// The lenses that draw around one thing and so take `from <thing>`.
+const focusLenses: readonly string[] = ["rings"];
 
 // Every lens the parser of the core knows (`LENSES` in check.rs). A show
 // line that starts `show <lens> of|from|by` is a show line whatever follows.
@@ -165,7 +169,8 @@ function braces(tokens: readonly Token[]): number {
 // line `show <lens>` added at the end, and the number of that line. Every
 // other clause of the line stays, because each clause works with each lens.
 // The `of`, `from` or `by` clause stays only when the new lens takes it. A
-// story lens with no story then gets one from the fix of E0303. `text` is
+// story lens with no story then gets one from the fix of E0303, and a lens
+// with no focus gets one from the fix of E0307. `text` is
 // null when the playground cannot change the line and keep what it says.
 export function withLens(source: string, lens: string): { text: string | null; line: number } {
   const lines = source.split("\n");
@@ -183,6 +188,40 @@ export function withLens(source: string, lens: string): { text: string | null; l
   const body = source.replace(/\s+$/, "");
   const text = `${body}${body === "" ? "" : "\n\n"}show ${lens}\n`;
   return { text, line: text.split("\n").length - 1 };
+}
+
+// The fix that the lens tab takes after `withLens` sets the lens on `line`.
+// A story lens with no `of` takes the safe fix of E0303, which names the
+// story. A focus lens with no `from` takes the fix of E0307 that adds
+// `from` and the thing with the most links: it is only suggested, so
+// `focus` names the thing and where it starts in the text, and the page says
+// so and selects it. The tab never takes the fix that replaces a name the
+// writer typed; the diagnostic keeps it for the writer to apply.
+export type LensFix = { edits: readonly Edit[]; focus: { name: string; at: number } | null };
+
+export function lensFix(
+  text: string,
+  diagnostics: readonly Diagnostic[],
+  line: number,
+): LensFix | null {
+  for (const d of diagnostics) {
+    if (d.span.start.line !== line || d.fix === null) continue;
+    if (d.code === "E0303" && d.fix.confidence === "safe")
+      return { edits: d.fix.edits, focus: null };
+    const [edit] = d.fix.edits;
+    const lead = " from ";
+    const adds =
+      d.code === "E0307" &&
+      d.fix.edits.length === 1 &&
+      edit !== undefined &&
+      offsetOf(text, edit.span.start) === offsetOf(text, edit.span.end) &&
+      edit.text.startsWith(lead);
+    if (adds && edit) {
+      const at = offsetOf(text, edit.span.start) + lead.length;
+      return { edits: d.fix.edits, focus: { name: edit.text.slice(lead.length), at } };
+    }
+  }
+  return null;
 }
 
 type Kind = "arg" | "depth" | "where";
@@ -264,8 +303,10 @@ function showWithLens(tokens: readonly Token[], lens: string): string | null {
       }
     }
   }
-  const story = storyLenses.includes(lens);
-  const kept = clauses.filter(({ kind, keyword }) => kind !== "arg" || (story && keyword === "of"));
+  // A story lens keeps a story after `of`, and a focus lens a thing after
+  // `from`: a story name is no thing, and a thing is no story.
+  const takes = storyLenses.includes(lens) ? "of" : focusLenses.includes(lens) ? "from" : null;
+  const kept = clauses.filter(({ kind, keyword }) => kind !== "arg" || keyword === takes);
   // With no `of`, `from` or `by` clause left, such a word in a bare name
   // would start one, so the name goes in quotes to keep what it names.
   const argLeft = kept.some((clause) => clause.kind === "arg");

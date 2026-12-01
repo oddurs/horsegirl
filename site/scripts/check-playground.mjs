@@ -200,6 +200,7 @@ async function checkKeyboard(cdp, origin) {
     "button Flow",
     "button Sequence",
     "button Lanes",
+    "button Rings",
     "select Plain",
     "textarea horsegirl source",
     "section Diagnostics",
@@ -247,17 +248,19 @@ async function checkSkipLink(cdp, origin) {
   else console.log("check-playground: the skip link set the hash to #main and kept the source");
 }
 
-// A story lens takes the story that the fix of E0303 names, and draws.
+// A story lens takes the story that the fix of E0303 names, rings takes the
+// thing that the fix of E0307 names, and each draws.
 async function checkLens(cdp, origin) {
   await open(cdp, origin);
   await until(cdp, drawn, "the first picture");
-  for (const lens of ["Sequence", "Lanes", "Flow"]) {
+  const lines = { flow: "show flow", rings: "show rings from API gateway" };
+  for (const lens of ["Sequence", "Lanes", "Rings", "Flow"]) {
     await evaluate(
       cdp,
       `[...document.querySelectorAll("button")].find((b) => b.textContent === "${lens}").click(); true`,
     );
     const name = lens.toLowerCase();
-    const line = name === "flow" ? "show flow" : `show ${name} of checkout`;
+    const line = lines[name] ?? `show ${name} of checkout`;
     await until(
       cdp,
       `${field}.value.includes(${JSON.stringify(`\n${line}\n`)}) &&

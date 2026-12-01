@@ -540,7 +540,7 @@ mod draw {
         assert!(
             stderr.contains("error[E0302]")
                 && stderr.contains("`show matrix`")
-                && stderr.contains("It draws: flow, sequence, lanes.")
+                && stderr.contains("It draws: flow, sequence, lanes, rings.")
                 && stderr.contains(" --> <stdin>:2:6"),
             "{stderr}"
         );

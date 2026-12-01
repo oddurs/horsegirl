@@ -661,12 +661,13 @@ fn every_lens_is_on_the_language_card() {
             "{lens} is not on the card"
         );
     }
-    // A lens that draws a story names it with `of`.
+    // A lens that draws a story names it with `of`, and rings names its
+    // focus with `from`.
     for lens in LENSES {
-        let of = if ["sequence", "lanes"].contains(lens) {
-            " of s"
-        } else {
-            ""
+        let of = match *lens {
+            "sequence" | "lanes" => " of s",
+            "rings" => " from A",
+            _ => "",
         };
         let source = format!("A, B {{ owner: X }}\nstory s {{\n  A -> B\n}}\nshow {lens}{of}\n");
         assert_eq!(codes(&check(&source)), [""; 0], "{lens}");

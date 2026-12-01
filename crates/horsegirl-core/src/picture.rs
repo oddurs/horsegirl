@@ -37,7 +37,8 @@ pub fn pictures(source: &str, title: &str, theme: &Theme) -> Result<Vec<Picture>
     let model = lower(&parse(source).tree);
     let pictures = shows(&model)?.into_iter().map(|(label, show, lens)| {
         let depth = show.and_then(|show| show.depth);
-        let scene = lens::draw(&lens::shown(&model, show), lens, depth, STYLE);
+        let unit = Unit::Px(STYLE);
+        let scene = lens::draw_in(&lens::shown(&model, show), lens, depth, focus(show), unit);
         let svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
         Picture { label, scene, svg }
     });
@@ -50,7 +51,7 @@ pub fn pictures(source: &str, title: &str, theme: &Theme) -> Result<Vec<Picture>
 /// # Errors
 ///
 /// E0302, as [`pictures`], and for a lens that draws in px only, such as
-/// `sequence` and `lanes`. E0306: a picture is wider than `options.width`.
+/// `sequence`, `lanes` and `rings`. E0306: a picture is wider than `options.width`.
 /// Its message names the width and the limit, and no picture is given.
 pub fn texts(
     source: &str,
@@ -80,7 +81,13 @@ pub fn texts(
             });
         }
         let depth = show.and_then(|show| show.depth);
-        let scene = lens::draw_in(&lens::shown(&model, show), lens, depth, Unit::Cell);
+        let scene = lens::draw_in(
+            &lens::shown(&model, show),
+            lens,
+            depth,
+            focus(show),
+            Unit::Cell,
+        );
         match terminal::draw(&scene, options) {
             Ok(text) => texts.push((label, text)),
             Err(wide) => {
@@ -111,6 +118,13 @@ pub fn texts(
         }
     }
     Ok(texts)
+}
+
+/// The name after `of`, `from` or `by` on a `show` line: the focus of a
+/// rings picture.
+fn focus(show: Option<&Show>) -> Option<&str> {
+    show.and_then(|show| show.arg.as_ref())
+        .map(|(_, name)| name.as_str())
 }
 
 /// One picture of a file: its label, its `show` line and its lens.

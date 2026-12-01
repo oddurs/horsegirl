@@ -8,7 +8,7 @@
 
 use std::fmt;
 
-use crate::layout::{self, End, Graph, Group, Layout, Node};
+use crate::layout::{self, End, Graph, Group, Layout, Node, radial};
 use crate::model::{Fact, Link, Model, Rule, Show, Step, Story, Thing, ThingId};
 use crate::scene::{self, Band, Occurrence, Placement, Routed, Scene, Unit};
 use crate::text::Style;
@@ -24,6 +24,8 @@ pub enum Channel {
     Inside,
     /// The palette slot of a thing.
     Colour,
+    /// The distance of a thing from the centre of the picture.
+    Radius,
 }
 
 /// What a channel shows.
@@ -39,6 +41,9 @@ pub enum Field {
     Thing,
     /// The place of a step in its story.
     Step,
+    /// How many links lie between a thing and the focus that `from` names,
+    /// in either direction.
+    Hops,
 }
 
 /// One binding of a field to a channel.
@@ -56,6 +61,9 @@ pub enum Solver {
     /// A column for each thing of a story and a row for each step, as
     /// `layout::sequence` places them.
     Sequence,
+    /// A ring around a centre for each value of the field on the radius, as
+    /// `layout::radial` places them.
+    Radial,
 }
 
 /// A fact that a lens cannot draw without.
@@ -65,6 +73,8 @@ pub enum Need {
     Links,
     /// At least one story.
     Story,
+    /// A thing that `from` names, at the centre of the picture.
+    Focus,
 }
 
 /// A lens: the question it answers, its dials, the facts it needs and its
@@ -156,8 +166,27 @@ pub const LANES: Lens = Lens {
     budget: BUDGET,
 };
 
+/// The rings lens: how far a failure spreads from one thing.
+pub const RINGS: Lens = Lens {
+    name: "rings",
+    question: "How far a failure spreads from one thing.",
+    dials: &[
+        Dial {
+            channel: Channel::Radius,
+            field: Field::Hops,
+        },
+        Dial {
+            channel: Channel::Colour,
+            field: Field::Fact("owner"),
+        },
+    ],
+    needs: &[Need::Focus],
+    solver: Solver::Radial,
+    budget: BUDGET,
+};
+
 /// Every lens that this version draws.
-pub const DRAWN: &[Lens] = &[FLOW, SEQUENCE, LANES];
+pub const DRAWN: &[Lens] = &[FLOW, SEQUENCE, LANES, RINGS];
 
 /// The lens that `show <name>` picks, when this version draws it.
 #[must_use]
@@ -192,7 +221,8 @@ impl Lens {
         // It can show the steps of a story too, when the lens pins each box
         // to the rank of its step and each lane to a value of the fact on y.
         // The sequence solver puts the things of a story along x and its
-        // steps down y, and draws no group and no colour.
+        // steps down y, and draws no group and no colour. The radial solver
+        // puts each thing on a ring by its hops from the focus.
         let pins = self.pins_steps();
         let shown = |dial: &&Dial| match self.solver {
             Solver::Layered => match (dial.channel, dial.field) {
@@ -205,6 +235,10 @@ impl Lens {
             Solver::Sequence => matches!(
                 (dial.channel, dial.field),
                 (Channel::X, Field::Thing) | (Channel::Y, Field::Step)
+            ),
+            Solver::Radial => matches!(
+                (dial.channel, dial.field),
+                (Channel::Radius, Field::Hops) | (Channel::Colour, Field::Fact(_))
             ),
         };
         self.dials.iter().find(|dial| !shown(dial)).copied()
@@ -219,8 +253,8 @@ impl Lens {
     }
 
     /// Whether the solver of this lens places in character cells, so the text
-    /// backend can draw it. The sequence solver and the lanes place in px
-    /// only.
+    /// backend can draw it. The sequence solver, the lanes and the radial
+    /// solver place in px only.
     #[must_use]
     pub fn draws_cells(&self) -> bool {
         self.solver == Solver::Layered && !self.pins_steps()
@@ -234,12 +268,15 @@ impl Lens {
     }
 }
 
-/// The members of `needs` that `model` does not meet, in order.
+/// The members of `needs` that `model` does not meet, in order. A model
+/// meets [`Need::Focus`] when it has a thing to name after `from`; the check
+/// reads the name itself, with `E0307`.
 #[must_use]
 pub fn missing_of(needs: &[Need], model: &Model) -> Vec<Need> {
     let met = |need: &Need| match need {
         Need::Links => !model.links.is_empty(),
         Need::Story => !model.stories.is_empty(),
+        Need::Focus => !model.things.is_empty(),
     };
     needs.iter().filter(|need| !met(need)).copied().collect()
 }
@@ -664,9 +701,18 @@ pub fn shown(model: &Model, show: Option<&Show>) -> Model {
 /// The picture of `model` through `lens`: fold, bind, solve, place, and mark
 /// the fact that picks the colour of each thing. `depth` is the number after
 /// `at depth` on the `show` line.
+///
+/// [`RINGS`] draws around a focus, which this function does not take, so it
+/// gives an empty picture here. Draw it through [`draw_in`] with the name
+/// after `from`.
 #[must_use]
 pub fn draw(model: &Model, lens: &Lens, depth: Option<usize>, style: Style) -> Scene {
-    draw_in(model, lens, depth, Unit::Px(style))
+    debug_assert!(
+        !lens.needs.contains(&Need::Focus),
+        "the `{}` lens needs a focus: draw it through `draw_in`",
+        lens.name
+    );
+    draw_in(model, lens, depth, None, Unit::Px(style))
 }
 
 /// The picture of [`draw`] in `unit`. In px it reads across, for the SVG
@@ -676,14 +722,21 @@ pub fn draw(model: &Model, lens: &Lens, depth: Option<usize>, style: Style) -> S
 ///
 /// A lens of a story, such as sequence or lanes, draws the first story of
 /// `model`, which [`shown`] leaves as the story that `of` names. A model
-/// with no story draws nothing.
+/// with no story draws nothing. The rings lens draws around `focus`, the name
+/// after `from`, and draws nothing when no thing has that name.
 ///
 /// # Panics
 ///
-/// When `lens` draws a story and `unit` is cells. Those pictures place in
-/// px only, and [`Lens::draws_cells`] says so.
+/// When `lens` draws a story or rings and `unit` is cells. Those pictures
+/// place in px only, and [`Lens::draws_cells`] says so.
 #[must_use]
-pub fn draw_in(model: &Model, lens: &Lens, depth: Option<usize>, unit: Unit) -> Scene {
+pub fn draw_in(
+    model: &Model,
+    lens: &Lens,
+    depth: Option<usize>,
+    focus: Option<&str>,
+    unit: Unit,
+) -> Scene {
     let px = |unit: Unit| match unit {
         Unit::Px(style) => style,
         Unit::Cell => panic!("the `{}` lens places in px only", lens.name),
@@ -700,6 +753,7 @@ pub fn draw_in(model: &Model, lens: &Lens, depth: Option<usize>, unit: Unit) -> 
         }
         (Solver::Layered, _) => layered(model, lens, depth, unit),
         (Solver::Sequence, _) => sequence(model, px(unit)),
+        (Solver::Radial, _) => rings(model, focus, px(unit)),
     };
     scene.colour = match colour {
         Some(Field::Fact(key)) => Some(key.to_owned()),
@@ -735,6 +789,104 @@ fn sequence(model: &Model, style: Style) -> Scene {
         layout::sequence::place(&flat, 0, style)
     };
     scene::build(&flat, &placement, style)
+}
+
+/// The picture of the radial solver: the focus at the centre, and each thing
+/// that a path of links reaches on the ring of its hops from the focus
+/// (ADR-271). A link counts in either direction, because a failure reaches a
+/// caller and a callee. A thing that no path reaches is not drawn. The lens
+/// binds no `inside`, so a group is a box like any other thing.
+///
+/// The solver lists each link whose label it could not place clean in
+/// `crowded`. The picture draws such a label where the solver put it: a
+/// dropped label would lose a fact, and the read-back counts the collision.
+fn rings(model: &Model, focus: Option<&str>, style: Style) -> Scene {
+    let mut flat = model.clone();
+    for thing in &mut flat.things {
+        thing.parent = None;
+    }
+    let start = focus.and_then(|name| flat.things.iter().position(|t| t.name == name));
+    let Some(start) = start else {
+        return scene::build(&flat, &Placement::default(), style);
+    };
+    let hops = hops(&flat, start);
+    let things: Vec<ThingId> = (0..flat.things.len())
+        .filter(|&t| hops[t].is_some())
+        .collect();
+    let mut node = vec![None; flat.things.len()];
+    for (index, &thing) in things.iter().enumerate() {
+        node[thing] = Some(index);
+    }
+    // A path reaches both ends of a link or neither, so a link is drawn
+    // when its start is reached.
+    let drawn: Vec<usize> = (0..flat.links.len())
+        .filter(|&id| node[flat.links[id].from].is_some())
+        .collect();
+    let unit = Unit::Px(style);
+    let graph = radial::Graph {
+        nodes: things
+            .iter()
+            .map(|&thing| radial::Node {
+                width: unit.measure(&flat.things[thing].name).width + 2.0 * NAME_PAD,
+                height: BOX_HEIGHT,
+                ring: hops[thing].expect("a drawn thing is reached"),
+            })
+            .collect(),
+        links: drawn
+            .iter()
+            .map(|&id| {
+                let link = &flat.links[id];
+                let end = |thing: ThingId| node[thing].expect("both ends are reached");
+                (end(link.from), end(link.to))
+            })
+            .collect(),
+        labels: drawn
+            .iter()
+            .map(|&id| {
+                let labels = &flat.links[id].labels;
+                (!labels.is_empty()).then(|| unit.measure(&labels.join(", ")))
+            })
+            .collect(),
+    };
+    let picture = radial::layout(&graph);
+    let mut placement = Placement {
+        things: vec![None; flat.things.len()],
+        links: vec![Vec::new(); flat.links.len()],
+        labels: vec![None; flat.links.len()],
+        ..Placement::default()
+    };
+    for (&thing, rect) in things.iter().zip(&picture.nodes) {
+        placement.things[thing] = Some(*rect);
+    }
+    for (k, &id) in drawn.iter().enumerate() {
+        placement.links[id].clone_from(&picture.paths[k]);
+        placement.labels[id] = picture.labels[k];
+    }
+    let mut scene = scene::build(&flat, &placement, style);
+    scene.focus = Some(flat.things[start].name.clone());
+    scene
+}
+
+/// The hops from `start` to each thing of `model` along links in either
+/// direction, or `None` for a thing that no path reaches.
+pub(crate) fn hops(model: &Model, start: ThingId) -> Vec<Option<usize>> {
+    let mut neighbours: Vec<Vec<ThingId>> = vec![Vec::new(); model.things.len()];
+    for link in &model.links {
+        neighbours[link.from].push(link.to);
+        neighbours[link.to].push(link.from);
+    }
+    let mut hops = vec![None; model.things.len()];
+    hops[start] = Some(0);
+    let mut queue = std::collections::VecDeque::from([(start, 0)]);
+    while let Some((thing, n)) = queue.pop_front() {
+        for &next in &neighbours[thing] {
+            if hops[next].is_none() {
+                hops[next] = Some(n + 1);
+                queue.push_back((next, n + 1));
+            }
+        }
+    }
+    hops
 }
 
 /// The lane of a thing that states no `key`, such as `no owner`.
@@ -887,6 +1039,7 @@ impl fmt::Display for Channel {
             Self::Y => "y",
             Self::Inside => "inside",
             Self::Colour => "colour",
+            Self::Radius => "radius",
         })
     }
 }
@@ -899,6 +1052,7 @@ impl fmt::Display for Field {
             Self::Fact(key) => key,
             Self::Thing => "thing",
             Self::Step => "step",
+            Self::Hops => "hops from focus",
         })
     }
 }
@@ -914,6 +1068,7 @@ impl fmt::Display for Solver {
         f.write_str(match self {
             Self::Layered => "layered",
             Self::Sequence => "sequence",
+            Self::Radial => "radial",
         })
     }
 }
@@ -923,6 +1078,7 @@ impl fmt::Display for Need {
         f.write_str(match self {
             Self::Links => "links",
             Self::Story => "story",
+            Self::Focus => "focus",
         })
     }
 }

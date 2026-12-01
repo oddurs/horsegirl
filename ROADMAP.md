@@ -69,14 +69,13 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 29 done · due 2027-06-15
+`··········` 0% · 0 of 28 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
 - [ ] [`0076`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0076-layout-that-keeps-its-shape-across-edits.md) Layout that keeps its shape across edits <sup>feature · p0 · layout</sup>
 - [ ] [`0078`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0078-diff-one-picture-of-what-changed.md) diff: one picture of what changed <sup>feature · p0 · render</sup>
 - [ ] [`0079`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0079-comment-the-picture-diff-on-a-pull-request.md) Comment the picture diff on a pull request <sup>feature · p1 · workflow</sup>
-- [ ] [`LENS-81`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-81-rings.md) rings <sup>lens · p1 · lens</sup>
 - [ ] [`LENS-82`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-82-matrix.md) matrix <sup>lens · p1 · lens</sup>
 - [ ] [`LENS-83`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-83-seams.md) seams <sup>lens · p1 · lens</sup>
 - [ ] [`LENS-85`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-85-storyline.md) storyline <sup>lens · p2 · lens</sup>

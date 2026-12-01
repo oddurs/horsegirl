@@ -223,7 +223,8 @@ picture. The other fields of a picture are the fields of the line that
 holds them to the same values. A picture of a story also has `story`: its
 `name`, its `steps`, its `replies` and its `columns`, the names of the things
 from left to right. Its `text` reads the story in place of the paths and the
-handoffs of a flow. A good picture has 0 `overlaps`. A file with an
+handoffs of a flow. A rings picture has `rings`: its `focus`, and `hops`,
+the names on each ring from the centre out. A good picture has 0 `overlaps`. A file with an
 error gives no picture: `pictures` is empty, and the diagnostics say what to
 fix.
 
@@ -243,8 +244,8 @@ fix.
 the card. Each entry is the line that `horsegirl suggest --json` prints.
 `state` is `drawn` when `show <lens>` draws a picture, `missing` when the lens
 needs a fact that the file does not state, and `not-drawn` when this version
-does not draw the lens. `missing` names each fact the lens needs: `links` or
-`story`. `suggest` reads the facts that parse, so it answers for a file with an
+does not draw the lens. `missing` names each fact the lens needs: `links`,
+`story` or `focus`. `suggest` reads the facts that parse, so it answers for a file with an
 error too.
 
 ### `query`

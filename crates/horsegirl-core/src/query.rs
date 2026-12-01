@@ -174,7 +174,7 @@ fn unknown<'a>(noun: &str, name: &str, known: impl Iterator<Item = &'a str>) -> 
     let near = known
         .iter()
         .min_by_key(|known| crate::check::distance(name, known))
-        .filter(|known| crate::check::distance(name, known) <= 2);
+        .filter(|known| crate::check::distance(name, known) <= crate::check::NEAR);
     if let Some(near) = near {
         return format!(
             "No {noun} is named {}. Did you mean {}?",
@@ -185,8 +185,13 @@ fn unknown<'a>(noun: &str, name: &str, known: impl Iterator<Item = &'a str>) -> 
     if known.is_empty() {
         return format!("No {noun} is named {}. The file has none.", written(name));
     }
-    let first: Vec<String> = known.iter().take(8).map(|name| written(name)).collect();
-    let more = if known.len() > 8 { ", ..." } else { "" };
+    let listed = crate::check::LISTED;
+    let first: Vec<String> = known
+        .iter()
+        .take(listed)
+        .map(|name| written(name))
+        .collect();
+    let more = if known.len() > listed { ", ..." } else { "" };
     format!(
         "No {noun} is named {}. The file has: {}{more}.",
         written(name),

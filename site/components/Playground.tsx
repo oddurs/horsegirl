@@ -18,6 +18,7 @@ import {
   decodeHash,
   encodeSource,
   lenses,
+  lensFix,
   lensOf,
   lineSeverities,
   markDiagnostics,
@@ -217,18 +218,33 @@ export function Playground({ initial }: { initial: string }) {
       return;
     }
     try {
-      // A story lens needs `of <story>`, and the check names the story in a safe fix.
-      const fix = check(text).find((d) => d.code === "E0303" && d.span.start.line === line)?.fix;
-      const next = fix?.confidence === "safe" ? applyEdits(text, fix.edits) : text;
+      const fix = lensFix(text, check(text), line);
+      const next = fix ? applyEdits(text, fix.edits) : text;
       // The tab splits the line as the core does, and the core checks that
-      // it did: a change that adds an error, other than the missing story of
-      // a story lens, changed what the line says, so the source stays.
+      // it did: a change that adds an error, other than the missing story or
+      // focus of the line, changed what the line says, so the source stays.
+      const own = (d: Diagnostic) =>
+        (d.code === "E0303" || d.code === "E0307") && d.span.start.line === line;
       const errors = (t: string) =>
-        check(t).filter(
-          (d) => d.severity === "error" && !(d.code === "E0303" && d.span.start.line === line),
-        ).length;
-      if (errors(next) > errors(source)) setNotice(refuse);
-      else edit(next);
+        check(t).filter((d) => d.severity === "error" && !own(d)).length;
+      if (errors(next) > errors(source)) {
+        setNotice(refuse);
+        return;
+      }
+      edit(next);
+      const focus = fix?.focus;
+      if (focus) {
+        // The writer chooses the centre, so the name is selected to type over.
+        setNotice(
+          `The lens tab put ${focus.name} at the centre, the thing with the most links. Type another name over it on line ${line} to choose the centre.`,
+        );
+        requestAnimationFrame(() => {
+          const field = editor.current;
+          if (!field) return;
+          field.focus();
+          field.setSelectionRange(focus.at, focus.at + focus.name.length);
+        });
+      }
     } catch (error) {
       setNotice(message(error));
     }

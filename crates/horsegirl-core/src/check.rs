@@ -44,6 +44,7 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(lenses(model));
     diagnostics.extend(needs(model));
     diagnostics.extend(stories(model));
+    diagnostics.extend(focuses(model));
     diagnostics.extend(selects(model));
     diagnostics.extend(empty_stories(model));
     diagnostics.extend(no_lane(model));
@@ -365,6 +366,29 @@ fn broken_rules(source: &str, model: &Model) -> Vec<Diagnostic> {
     found
 }
 
+/// The names of the things that the picture of a rings `show` line around
+/// `focus` draws: each thing of its `where` selection that a path of links
+/// reaches from the focus. Empty when the selection has no such thing.
+fn reached<'a>(model: &'a Model, show: &Show, focus: &str) -> Vec<&'a str> {
+    let shown = crate::lens::shown(model, Some(show));
+    let Some(start) = shown.things.iter().position(|t| t.name == focus) else {
+        return Vec::new();
+    };
+    let hops = crate::lens::hops(&shown, start);
+    let names = shown.things.iter().zip(&hops);
+    let reached: Vec<&str> = names
+        .filter(|(_, hops)| hops.is_some())
+        .map(|(thing, _)| thing.name.as_str())
+        .collect();
+    // The selection is a copy, so its names point into the model instead.
+    model
+        .things
+        .iter()
+        .map(|t| t.name.as_str())
+        .filter(|name| reached.contains(name))
+        .collect()
+}
+
 /// The group and the part of a link that W0110 reports, if the link is one.
 fn inward_ends(model: &Model, from: ThingId, to: ThingId) -> Option<(ThingId, ThingId)> {
     let holds = |group: ThingId, thing: ThingId| {
@@ -383,9 +407,11 @@ fn inward_ends(model: &Model, from: ThingId, to: ThingId) -> Option<(ThingId, Th
 /// draws a group as a box around its parts, so such a link would start and
 /// end in one box, and the flow lens leaves it out. The sequence and the
 /// lanes lens draw a group as a box like any other thing, so a step of the
-/// story that such a line names is drawn there. A file whose `show` lines all
-/// pick such a lens gets no warning for a step, and still gets one for a link
-/// that the picture does not draw.
+/// story that such a line names is drawn there. The rings lens draws a group
+/// as a box too, and draws such a link when a path from its focus reaches
+/// it. A file whose `show` lines all pick such a lens gets no warning for a
+/// link that a picture draws, and still gets one for a link that no picture
+/// draws.
 fn inward(model: &Model) -> Vec<Diagnostic> {
     let boxes_groups = model.shows.is_empty()
         || model.shows.iter().any(|show| {
@@ -400,6 +426,18 @@ fn inward(model: &Model) -> Vec<Diagnostic> {
             let Some((_, name)) = &show.arg else {
                 continue;
             };
+            // A rings picture draws a group as a box, and each link between
+            // two things that a path from its focus reaches.
+            if crate::lens::find(&show.lens).is_some_and(|lens| lens.needs.contains(&Need::Focus)) {
+                let reached = reached(model, show, name);
+                for (index, link) in model.links.iter().enumerate() {
+                    let name = |id: ThingId| model.things[id].name.as_str();
+                    if reached.contains(&name(link.from)) && reached.contains(&name(link.to)) {
+                        drawn[index] = true;
+                    }
+                }
+                continue;
+            }
             if !crate::suggest::draws_story(&show.lens) {
                 continue;
             }
@@ -870,6 +908,10 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
             if need == Need::Story && show.arg.is_some() {
                 continue;
             }
+            // `focuses` reads the name after `from` and says what to write.
+            if need == Need::Focus {
+                continue;
+            }
             let message = match need {
                 Need::Links => format!(
                     "`show {}` orders things by their links, and this file has no link, so there is nothing to order. Add a link with `->`, as in `Web app -> API gateway`.",
@@ -879,6 +921,7 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
                     "`show {}` draws a story, and this file has none. Add one with `story <name> {{ ... }}`.",
                     lens.name
                 ),
+                Need::Focus => unreachable!("`focuses` reports a missing focus"),
             };
             found.push(Diagnostic {
                 code: "E0301",
@@ -935,6 +978,159 @@ fn stories(model: &Model) -> Vec<Diagnostic> {
         });
     }
     found
+}
+
+/// The most edits between a name and a known name that a message calls the
+/// closest. A name further from every known name is no typo.
+pub(crate) const NEAR: usize = 2;
+
+/// The most names that a message lists when no known name is near.
+pub(crate) const LISTED: usize = 8;
+
+/// E0307: a `show` line of a lens that draws around a focus, such as
+/// `rings`, whose focus is no thing of the picture: the line names none, the
+/// name after `from` is no thing of the file, or the `where` clause leaves it
+/// out. The message names the closest thing within [`NEAR`] edits, and the
+/// fix writes it, or else lists the things. The fix
+/// is suggested, because only the writer knows which thing is the centre. A
+/// line with no name gets a fix that adds the thing with the most links.
+fn focuses(model: &Model) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for show in &model.shows {
+        let Some(lens) = crate::lens::find(&show.lens) else {
+            continue;
+        };
+        if !lens.needs.contains(&Need::Focus) {
+            continue;
+        }
+        let shown = crate::lens::shown(model, Some(show));
+        // A clause that selects no thing gets E0304 from `selects`.
+        if show.select.is_some() && shown.things.is_empty() {
+            continue;
+        }
+        let names: Vec<&str> = shown.things.iter().map(|t| t.name.as_str()).collect();
+        let Some((name, span)) = show
+            .arg
+            .as_ref()
+            .map(|(_, name)| name)
+            .zip(show.arg_span.clone())
+        else {
+            found.push(no_focus(&shown, show));
+            continue;
+        };
+        if names.contains(&name.as_str()) {
+            continue;
+        }
+        let written = crate::describe::written(name);
+        let closest = names
+            .iter()
+            .enumerate()
+            .min_by_key(|&(at, other)| (distance(name, other), at))
+            .map(|(_, other)| *other)
+            .filter(|other| distance(name, other) <= NEAR);
+        let dropped = model.things.iter().any(|t| &t.name == name);
+        let cause = match (&show.select, dropped) {
+            (Some(select), true) => format!(
+                "`{written}` does not state `{}: {}`, and `where` leaves it out of the picture",
+                select.fact.key,
+                crate::describe::written(&select.fact.value)
+            ),
+            _ => format!("`{written}` is no thing of this file"),
+        };
+        if names.is_empty() {
+            found.push(Diagnostic {
+                code: "E0307",
+                span,
+                message: format!(
+                    "`{written}` is no thing of this file, because this file has no thing. `show {}` draws around one thing. Add a link, as in `Web app -> Payments`, and write a thing after `from`.",
+                    lens.name
+                ),
+                fix: None,
+            });
+            continue;
+        }
+        // A name far from every thing is no typo, so the message lists the
+        // things and the writer chooses.
+        let Some(closest) = closest else {
+            let listed: Vec<String> = names
+                .iter()
+                .take(LISTED)
+                .map(|name| format!("`{}`", after_of(name)))
+                .collect();
+            let more = if names.len() > LISTED { ", ..." } else { "" };
+            found.push(Diagnostic {
+                code: "E0307",
+                span,
+                message: format!(
+                    "{cause}, so `show {}` has no centre. The things of the picture are: {}{more}. Write one of them after `from`.",
+                    lens.name,
+                    listed.join(", ")
+                ),
+                fix: None,
+            });
+            continue;
+        };
+        let instead = after_of(closest);
+        found.push(Diagnostic {
+            code: "E0307",
+            span: span.clone(),
+            message: format!(
+                "{cause}, so `show {}` has no centre. The closest thing is `{instead}`. Write a thing of the picture after `from`.",
+                lens.name
+            ),
+            fix: Some(Fix {
+                confidence: Confidence::Suggested,
+                description: format!("Replace `{written}` with `{instead}`."),
+                edits: vec![Edit {
+                    span,
+                    text: instead,
+                }],
+            }),
+        });
+    }
+    found
+}
+
+/// E0307 for a `show` line of a lens that draws around a focus, with no
+/// `from`. The fix adds `from` and the thing of `shown` with the most links,
+/// the first in the file of equal things.
+fn no_focus(shown: &Model, show: &Show) -> Diagnostic {
+    let mut links = vec![0_usize; shown.things.len()];
+    for link in &shown.links {
+        links[link.from] += 1;
+        if link.to != link.from {
+            links[link.to] += 1;
+        }
+    }
+    let busiest = (0..shown.things.len()).min_by_key(|&t| (std::cmp::Reverse(links[t]), t));
+    let Some(busiest) = busiest else {
+        return Diagnostic {
+            code: "E0307",
+            span: show.span.clone(),
+            message: format!(
+                "`show {}` draws around one thing, and this file has no thing. Add a link, as in `Web app -> Payments`, and write `show {} from Payments`.",
+                show.lens, show.lens
+            ),
+            fix: None,
+        };
+    };
+    let written = after_of(&shown.things[busiest].name);
+    Diagnostic {
+        code: "E0307",
+        span: show.span.clone(),
+        message: format!(
+            "`show {}` draws around one thing, and this line names none. Write the thing at the centre after `from`, as in `show {} from {written}`.",
+            show.lens, show.lens
+        ),
+        fix: Some(Fix {
+            confidence: Confidence::Suggested,
+            description: format!("Add `from {written}` after `{}`.", show.lens),
+            edits: vec![Edit {
+                span: show.span.end..show.span.end,
+                text: format!(" from {written}"),
+            }],
+        }),
+    }
 }
 
 /// A name after `of` ends before a word that starts a clause, such as

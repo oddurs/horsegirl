@@ -29,7 +29,6 @@ pub struct Suggestion {
 /// not draw. A drawn lens states its own, in [`lens::Lens`].
 const PLANNED: &[(&str, &str, &[Need])] = &[
     ("matrix", "Which thing links to which.", &[]),
-    ("rings", "What lies within n links of a thing.", &[]),
     ("seams", "Where links cross from one owner to another.", &[]),
 ];
 
@@ -99,6 +98,9 @@ impl Need {
         match self {
             Need::Links => "a link. Add one with `->`, as in `Web app -> API gateway`",
             Need::Story => "a story. Add one with `story <name> { ... }`",
+            Need::Focus => {
+                "a thing at the centre. Add a link, as in `Web app -> Payments`, and write `show rings from Payments`"
+            }
         }
     }
 }

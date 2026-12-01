@@ -35,6 +35,7 @@ fn scene(shapes: Vec<Shape>) -> Scene {
         font_size: 14.0,
         colour: None,
         story: None,
+        focus: None,
         shapes,
     }
 }

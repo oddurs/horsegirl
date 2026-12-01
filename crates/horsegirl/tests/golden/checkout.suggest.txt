@@ -2,5 +2,5 @@ flow: drawn. What depends on what.
 sequence: drawn. Who calls whom, in what order.
 lanes: drawn. Where the handoffs between owners are.
 matrix: not drawn by this version. Which thing links to which.
-rings: not drawn by this version. What lies within n links of a thing.
+rings: drawn. How far a failure spreads from one thing.
 seams: not drawn by this version. Where links cross from one owner to another.
