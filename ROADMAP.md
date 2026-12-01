@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 48 done
+`··········` 0% · 0 of 50 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -64,16 +64,17 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`BUG-241`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-241-many-steps-that-leave-one-lanes-box-stay-apart-as-lines.md) Many steps that leave one lanes box stay apart as lines <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-242`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-242-a-step-label-of-a-lanes-corridor-reads-as-part-of-another-step.md) A step label of a lanes corridor reads as part of another step <sup>bug · p2 · layout</sup>
 - [ ] [`0244`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0244-the-read-back-prompt-makes-the-handoffs-line-read-as-one-fact.md) The read-back prompt makes the handoffs line read as one fact <sup>chore · p2 · bench</sup>
+- [ ] [`0259`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0259-verify-as-an-mcp-tool.md) verify as an MCP tool <sup>feature · p2 · mcp</sup>
+- [ ] [`0260`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0260-the-text-backend-draws-a-guess-dashed.md) The text backend draws a guess dashed <sup>feature · p2 · render</sup>
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 23 done · due 2027-06-15
+`··········` 0% · 0 of 22 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
 - [ ] [`SPIKE-75`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-75-how-does-a-layout-stay-put-across-edits.md) How does a layout stay put across edits? <sup>spike · p0 · layout</sup>
 - [ ] [`0076`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0076-layout-that-keeps-its-shape-across-edits.md) Layout that keeps its shape across edits <sup>feature · p0 · layout</sup>
-- [ ] [`0077`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0077-evidence-on-facts-and-verify-to-find-stale-ones.md) Evidence on facts, and verify to find stale ones <sup>feature · p0 · check</sup>
 - [ ] [`0078`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0078-diff-one-picture-of-what-changed.md) diff: one picture of what changed <sup>feature · p0 · render</sup>
 - [ ] [`0079`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0079-comment-the-picture-diff-on-a-pull-request.md) Comment the picture diff on a pull request <sup>feature · p1 · workflow</sup>
 - [ ] [`LENS-81`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-81-rings.md) rings <sup>lens · p1 · lens</sup>
