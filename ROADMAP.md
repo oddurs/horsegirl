@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 50 done
+`··········` 0% · 0 of 51 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -66,10 +66,11 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`0244`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0244-the-read-back-prompt-makes-the-handoffs-line-read-as-one-fact.md) The read-back prompt makes the handoffs line read as one fact <sup>chore · p2 · bench</sup>
 - [ ] [`0259`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0259-verify-as-an-mcp-tool.md) verify as an MCP tool <sup>feature · p2 · mcp</sup>
 - [ ] [`0260`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0260-the-text-backend-draws-a-guess-dashed.md) The text backend draws a guess dashed <sup>feature · p2 · render</sup>
+- [ ] [`0276`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0276-the-radial-solver-routes-a-dense-graph-in-less-than-square-time.md) The radial solver routes a dense graph in less than square time <sup>feature · p2 · layout</sup>
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 27 done · due 2027-06-15
+`··········` 0% · 0 of 26 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -89,7 +90,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
 - [ ] [`BUG-248`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-248-down-on-cells-a-label-has-a-part-of-its-own-line-that-no-other-link-shares.md) Down on cells, a label has a part of its own line that no other link shares <sup>bug · p2 · layout</sup>
 - [ ] [`0252`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0252-a-keystroke-in-the-playground-redraws-within-one-frame-on-a-ci-runner.md) A keystroke in the playground redraws within one frame on a CI runner <sup>feature · p1 · site</sup>
-- [ ] [`0257`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0257-the-radial-solver-draws-loops-two-way-links-and-links-past-boxes.md) The radial solver draws loops, two-way links and links past boxes <sup>feature · p2 · layout</sup>
 - [ ] [`0261`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0261-the-svg-picture-carries-its-seed-and-draw-reads-it-back.md) The SVG picture carries its seed, and draw reads it back <sup>feature · p2 · render</sup>
 - [ ] [`0262`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0262-the-playground-keeps-the-shape-of-the-picture-while-one-types.md) The playground keeps the shape of the picture while one types <sup>feature · p2 · site</sup>
 - [ ] [`0265`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0265-the-storyline-solver-an-order-for-each-step-by-beam-search.md) The storyline solver: an order for each step by beam search <sup>feature · p2 · layout</sup>
