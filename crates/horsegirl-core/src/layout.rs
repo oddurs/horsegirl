@@ -1,7 +1,7 @@
 //! The layered layout: rank, order, place and route. The sequence solver of
-//! a story is [`sequence`], the radial solver of rings around a centre is
-//! [`radial`], and the grid solver of a matrix is [`grid`]: each is a module
-//! of its own.
+//! a story is [`sequence`], the storyline solver of a story is [`storyline`],
+//! the radial solver of rings around a centre is [`radial`], and the grid
+//! solver of a matrix is [`grid`]: each is a module of its own.
 //!
 //! A flow reads from left to right. The rank phase gives each node a column,
 //! so that a link goes from a lower rank to a higher one. The order phase
@@ -44,6 +44,7 @@ mod rank;
 mod route;
 mod seed;
 pub mod sequence;
+pub mod storyline;
 mod through;
 
 use std::collections::BTreeMap;

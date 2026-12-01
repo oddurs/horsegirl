@@ -16,10 +16,10 @@
 //!
 //! A flow places each thing and each link of the model once. A story picture
 //! places each step of a story instead, because a link can repeat in a story,
-//! and adds lifelines and activation bars (a sequence) or lanes and a box for
-//! each step that reaches a thing (lanes). A grid places no box and no line:
-//! it places the name of each thing at the head of its row and its column,
-//! and a mark for each link.
+//! and adds lifelines and activation bars (a sequence), lanes and a box for
+//! each step that reaches a thing (lanes), or a track for each thing
+//! (storyline). A grid places no box and no line: it places the name of each
+//! thing at the head of its row and its column, and a mark for each link.
 
 use std::fmt::Write as _;
 
@@ -52,6 +52,9 @@ pub enum Role {
     /// The square in the cell of a grid that a link fills: in the row of its
     /// start and the column of its end.
     Mark,
+    /// The line of a thing across a storyline, from left to right: a path
+    /// through its points, with no arrow head. Tracks can cross each other.
+    Track,
 }
 
 impl Role {
@@ -67,6 +70,7 @@ impl Role {
             Role::Activation => "activation",
             Role::Lane => "lane",
             Role::Mark => "mark",
+            Role::Track => "track",
         }
     }
 }
@@ -221,8 +225,8 @@ pub struct Shape {
     /// The box that holds the shape. For a link, the box around its points.
     /// For a label, the box that its text fills: the text is centred in it.
     pub rect: Rect,
-    /// The points of a link or a lifeline, from the start to the end, with
-    /// each bend between. Empty for every other role.
+    /// The points of a link, a lifeline or a track, from the start to the
+    /// end, with each bend between. Empty for every other role.
     pub points: Vec<Point>,
     /// The text of a label. Empty for every other role.
     pub text: String,
@@ -258,7 +262,7 @@ pub struct Scene {
     pub focus: Option<String>,
     /// Every shape in the order to draw it: a later shape covers an earlier
     /// one. Lanes come first, then groups, outer before inner, then
-    /// lifelines, activations, links, marks, things, and then labels.
+    /// lifelines, activations, tracks, links, marks, things, and then labels.
     pub shapes: Vec<Shape>,
 }
 
@@ -269,7 +273,8 @@ pub struct Scene {
 /// two points, is not drawn. A flow sets only the first three. A story
 /// picture leaves `links` and `labels` empty and sets `story` and `steps`; a
 /// lanes picture leaves `things` empty too and sets `occurrences`. A grid
-/// sets only `headers` and `marks`.
+/// sets only `headers` and `marks`, and a storyline leaves `things` empty and
+/// sets `tracks`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Placement {
     /// The box of each thing, groups included.
@@ -296,6 +301,9 @@ pub struct Placement {
     pub headers: Vec<(ThingId, Point)>,
     /// The mark of each link in a grid, at the index of the link in the model.
     pub marks: Vec<Rect>,
+    /// The track of each thing of a storyline, from top to bottom at its
+    /// start.
+    pub tracks: Vec<Track>,
 }
 
 /// The path of one step of a story.
@@ -317,6 +325,16 @@ pub struct Activation {
     pub call: usize,
     pub reply: usize,
     pub rect: Rect,
+}
+
+/// The line of one thing across a storyline.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Track {
+    pub thing: ThingId,
+    /// The points of the line, from left to right.
+    pub points: Vec<Point>,
+    /// The centre of the name of the thing, left of the start of the line.
+    pub name: Point,
 }
 
 /// The band of the lane of one owner.
@@ -386,7 +404,12 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
             shapes.push(link(model, index, points, None));
         }
     }
-    for &(index, routed, _, step) in &steps {
+    shapes.extend(placed(model, &placement.tracks).map(|track| {
+        let mut shape = thing(model, track.thing, Role::Track, around(&track.points), None);
+        shape.points.clone_from(&track.points);
+        shape
+    }));
+    for &(index, routed, _, step) in steps.iter().filter(|s| s.1.points.len() >= 2) {
         shapes.push(link(model, index, &routed.points, Some(step)));
     }
     let marks = placement.marks.iter().take(model.links.len());
@@ -428,6 +451,10 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
     {
         shapes.push(label(model, id, centred(&model.things[id].name, at, unit)));
     }
+    shapes.extend(placed(model, &placement.tracks).map(|track| {
+        let name = &model.things[track.thing].name;
+        label(model, track.thing, centred(name, track.name, unit))
+    }));
     for (index, link) in model.links.iter().enumerate() {
         let drawn = placement.links.get(index).is_some_and(|p| p.len() >= 2);
         let at = placement.labels.get(index).copied().flatten();
@@ -455,6 +482,12 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
         focus: None,
         shapes,
     })
+}
+
+/// Each track of a thing that the model holds.
+fn placed<'a>(model: &Model, tracks: &'a [Track]) -> impl Iterator<Item = &'a Track> {
+    let count = model.things.len();
+    tracks.iter().filter(move |track| track.thing < count)
 }
 
 fn depth(model: &Model, id: usize) -> usize {
@@ -597,7 +630,8 @@ fn leaves(model: &Model, placement: &Placement) -> Vec<(ThingId, Rect, Option<St
 
 /// Each drawn step of the story: its link, its path, the label of its line
 /// in the story and its mark. A step that the story does not hold is not
-/// drawn, as a link that the model does not hold is not.
+/// drawn, as a link that the model does not hold is not. A step from a
+/// thing to itself with no path, as on a storyline, still has its label.
 fn steps<'a>(
     model: &'a Model,
     placement: &'a Placement,
@@ -607,7 +641,10 @@ fn steps<'a>(
         .map_or(&[][..], |story| story.steps.as_slice())
         .iter()
         .zip(&placement.steps)
-        .filter(|(_, routed)| routed.points.len() >= 2)
+        .filter(|(step, routed)| {
+            let to_itself = model.links.get(step.link).is_some_and(|l| l.from == l.to);
+            routed.points.len() >= 2 || (to_itself && routed.label.is_some())
+        })
         .map(|(step, routed)| {
             let mark = StepOf {
                 number: step.number,
@@ -789,7 +826,7 @@ fn shape_json(shape: &Shape) -> String {
             number(r.height)
         ),
     ];
-    if matches!(shape.role, Role::Link | Role::Lifeline) {
+    if matches!(shape.role, Role::Link | Role::Lifeline | Role::Track) {
         let points = shape
             .points
             .iter()

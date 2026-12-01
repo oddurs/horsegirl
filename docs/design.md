@@ -48,11 +48,11 @@ A lens binds a field to a channel. That is the whole mechanism.
 | rings | `radius: hops from focus` | radial |
 | seams | `thing: owner`, `thickness: crossing links` | radial |
 | weight | `inside: parent`, `area: size` | nested |
-| storyline | `x: step`, `y: closeness` | its own |
+| storyline | `x: step`, `y: closeness` | storyline |
 
-Five solvers serve every lens: layered, sequence, grid, nested, radial. Lanes
-is the layered solver with the rank of each box and the order of the lanes
-fixed by the lens (SPIKE-186).
+Six solvers serve every lens: layered, sequence, grid, nested, radial,
+storyline. Lanes is the layered solver with the rank of each box and the
+order of the lanes fixed by the lens (SPIKE-186).
 
 ## The pipeline
 
