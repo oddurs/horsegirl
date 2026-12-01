@@ -69,11 +69,10 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 21 done · due 2027-06-15
+`··········` 0% · 0 of 27 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
-- [ ] [`SPIKE-75`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-75-how-does-a-layout-stay-put-across-edits.md) How does a layout stay put across edits? <sup>spike · p0 · layout</sup>
 - [ ] [`0076`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0076-layout-that-keeps-its-shape-across-edits.md) Layout that keeps its shape across edits <sup>feature · p0 · layout</sup>
 - [ ] [`0078`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0078-diff-one-picture-of-what-changed.md) diff: one picture of what changed <sup>feature · p0 · render</sup>
 - [ ] [`0079`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0079-comment-the-picture-diff-on-a-pull-request.md) Comment the picture diff on a pull request <sup>feature · p1 · workflow</sup>
@@ -94,6 +93,13 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`BUG-248`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-248-down-on-cells-a-label-has-a-part-of-its-own-line-that-no-other-link-shares.md) Down on cells, a label has a part of its own line that no other link shares <sup>bug · p2 · layout</sup>
 - [ ] [`0252`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0252-a-keystroke-in-the-playground-redraws-within-one-frame-on-a-ci-runner.md) A keystroke in the playground redraws within one frame on a CI runner <sup>feature · p1 · site</sup>
 - [ ] [`0257`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0257-the-radial-solver-draws-loops-two-way-links-and-links-past-boxes.md) The radial solver draws loops, two-way links and links past boxes <sup>feature · p2 · layout</sup>
+- [ ] [`0261`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0261-the-svg-picture-carries-its-seed-and-draw-reads-it-back.md) The SVG picture carries its seed, and draw reads it back <sup>feature · p2 · render</sup>
+- [ ] [`0262`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0262-the-playground-keeps-the-shape-of-the-picture-while-one-types.md) The playground keeps the shape of the picture while one types <sup>feature · p2 · site</sup>
+- [ ] [`0267`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0267-the-layout-reads-a-seed-and-a-picture-seeded-with-itself-does-not-move.md) The layout reads a seed, and a picture seeded with itself does not move <sup>feature · p2 · layout</sup>
+- [ ] [`0268`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0268-a-seed-keyed-by-name-so-it-maps-across-versions-of-a-file.md) A seed keyed by name, so it maps across versions of a file <sup>feature · p2 · lens</sup>
+- [ ] [`0269`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0269-after-an-edit-the-seeded-layout-keeps-the-rest-of-the-picture-in-place.md) After an edit, the seeded layout keeps the rest of the picture in place <sup>feature · p2 · layout</sup>
+- [ ] [`0270`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0270-after-an-edit-choose-the-kept-swept-or-fresh-picture-with-an-area-guard.md) After an edit, choose the kept, swept or fresh picture, with an area guard <sup>feature · p2 · layout</sup>
+- [ ] [`0273`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0273-the-kept-layout-beats-a-fresh-one-on-0137-and-0235.md) The kept layout beats a fresh one on 0137 and 0235 <sup>feature · p2 · layout</sup>
 
 ## v1.0 — Gallop
 

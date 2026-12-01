@@ -1,0 +1,22 @@
+Source -> Parse
+Parse -> Tree, Parse diagnostics
+Tree -> Model
+Tree -> Formatter
+Model -> Checks, Lens
+Checks -> Check diagnostics
+Checks -> Lints
+Parse diagnostics, Check diagnostics -> Fixes
+Fixes -> Source
+Lens -> Layout
+Earlier positions -> Layout
+Layout -> Scene
+Scene -> SVG backend, Text backend, Describe
+Core {
+  Parse, Tree, Model, Checks, Lints, Lens, Layout, Scene
+}
+Backends {
+  SVG backend, Text backend, Describe
+}
+Describe -> Text backend
+Tests -> Layout, Scene
+Scene -> Lens
