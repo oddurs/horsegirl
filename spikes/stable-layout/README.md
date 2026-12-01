@@ -33,12 +33,14 @@ mean of its neighbours.
 | tuning long chains, 6 of 30 edits | `LEN=31 $stay tune 0019@41 0045@42 0063@43 0088@44 0124@45 0169@46` |
 | test set B, 12 chains of 5 edits | `WS=0.5,2 AREAS=1.3,inf CROSSES=inf $stay tune 0012@21 0024@22 0044@23 0054@24 0071@25 0097@26 0115@27 0130@28 0150@29 0181@30 0193@31 0213@32` |
 | test long chains, 6 of 30 edits | `WS=0.5,2 AREAS=1.3,inf CROSSES=inf LEN=31 $stay tune 0003@51 0128@52 0155@53 0183@54 0204@55 0232@56` |
-| the git "one step" seed, and the kept order alone, on the recorded edits | `$stay edits` |
+| the git "one step" seed under the union rule | add `ONESTEP=1` to a `tune` command |
+| the kept order alone, with the first answer's counts | `$stay edits` |
 | the 20 recorded edits | `WS=0.5,2 AREAS=1.3,inf CROSSES=inf $stay tune crates/horsegirl-core/tests/edits/{checkout,compiler,drizzle,platform}` |
 | single additions, tuning files | `$stay adds 0065@7 0066@10 0095@6 0099@5 0120@12 0122@4 0135@8 0157@3 0168@11 0174@9 0225@1 0236@2` |
 | single additions, test files | `$stay adds 0012@21 0024@22 0044@23 0054@24 0071@25 0097@26 0115@27 0130@28 0150@29 0181@30 0193@31 0213@32 0142@33` |
 | the diff picture (0078) | `$stay union crates/horsegirl-core/tests/edits/{checkout,compiler,drizzle,platform}` and `$stay union` with the set B specs |
 | the wider label | `$stay label crates/horsegirl-core/tests/edits/checkout 2` |
+| single additions with another guard | `ADDS_W=2 ADDS_AREA=inf $stay adds 0142@33` |
 | size of a seed | `$stay seedsize examples/checkout.horse corpus/horse/0208.horse` |
 
 `NNNN@S` names `corpus/horse/NNNN.horse` and the seed `S` of the random
@@ -60,5 +62,10 @@ to `1`. They turn a part of the method off:
 | `FLOORED=1` | `still` reads the seed from the picture after it is rounded to cells |
 | `NOROOMS=1` | `still` leaves the label rooms out of the cells seed |
 | `STAY_END=1` | a new item goes to the nearer end of its rank |
+| `COVER=1` | the choice draws only the kept picture whenever every entry of the new graph has a seed, even when an entry is gone (the rule the second review probed; not the rule of 0270) |
+
+`SHOW_KEPT=1` makes `tune` print how often the choice drew only the kept
+picture. By the rule of 0270, that happens only when the graph has exactly
+the entries of the earlier graph.
 
 The run is deterministic: two runs print the same tables.

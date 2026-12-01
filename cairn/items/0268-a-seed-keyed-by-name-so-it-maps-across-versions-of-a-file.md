@@ -30,7 +30,7 @@ related:
 - a group, by its name;
 - a link, by the names of its two ends and its place among the links with those two names. The first `A -> B` is 1, the second is 2.
 
-`lens::draw_in` takes an `Option<&NamedSeed>` and returns the new `NamedSeed` with the scene. Mapping a `NamedSeed` onto a graph gives a `layout::Seed`. An entry with no earlier entry of the same name and the same kind gets `None`. So a thing that a fold turns from a group into a box gets no node seed, and the things inside a folded group get none when it opens again. A renamed thing is a new thing. A `NamedSeed` also records its lens and its unit, px or cells. A seed of another lens or unit is not used.
+`lens::draw_in` takes an `Option<&NamedSeed>` and returns the new `NamedSeed` with the scene. Mapping a `NamedSeed` onto a graph gives a `layout::Seed`. An entry with no earlier entry of the same name and the same kind gets `None`. So a thing that a fold turns from a group into a box gets no node seed, and the things inside a folded group get none when it opens again. A renamed thing is a new thing. A `NamedSeed` also records its lens and its unit, px or cells. A seed of another lens or unit is not used. Mapping sets `Seed::complete` (0267) when no name of the graph is new and no name of the seed is gone.
 
 ## Acceptance criteria
 

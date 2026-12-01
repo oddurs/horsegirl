@@ -58,8 +58,13 @@ The layered solver keeps an earlier picture in four steps:
    always a candidate, so the area guard is also the reset rule: when no kept
    picture fits, the picture starts again.
 
-With no edit, only the kept picture is drawn, and it is exactly the earlier
-picture.
+Only when the new graph has exactly the entries of the earlier graph (no new
+thing, group or link, and none gone) is the kept picture drawn alone. It is
+then exactly the earlier picture. Every other edit, a removed link included,
+runs the guarded choice. A second review probed a looser rule: kept picture
+alone whenever every entry of the new graph has a seed. Under that rule a
+removed link skips the area guard, and the worst area rose to 1.38 times
+fresh on B in cells and 1.44 on LT in px.
 
 The earlier positions live in the picture. `draw` writes the seed into the SVG
 in a `<metadata>` element. The seed does not come from git, and there is no
@@ -70,8 +75,8 @@ What this buys, on test data:
 | measure | px | cells |
 | --- | --- | --- |
 | things that move more than half a box, raw, against fresh | about half | about two thirds |
-| crossings added, against fresh | fewer | fewer on long chains; 5 more on 60 short edits |
-| area against fresh | mean 0.97 to 1.02, worst 1.30 | mean 0.97 to 1.03, worst 1.29 |
+| crossings added, against fresh | fewer on chains; more on single additions (+460 against +395) | fewer on long chains and single additions; 5 more on 60 short edits |
+| area against fresh | mean 0.97 to 1.01, worst 1.30 | mean 0.97 to 1.03, worst 1.29 |
 
 The first answer said "about a fifth of fresh". That number was aligned
 on the most common shift and measured on the tuning edits. Unaligned, on
@@ -167,7 +172,7 @@ Totals over each set. "Moved" is the union rule. "Raw" is "raw > half box".
 | B | **chosen** | 134 | 201 | +15 | 0.97, 1.30 | 143 | 307 | +16 | 0.97, 1.27 |
 | B | weight 2, no guard (first answer) | 101 | 174 | +40 | 1.04, 1.57 | 94 | 247 | +39 | 1.02, 1.64 |
 | LX | fresh | 1437 | 1566 | +201 | 1.00 | 1517 | 2066 | +218 | 1.00 |
-| LX | **chosen** | 571 | 769 | +180 | 1.02, 1.29 | 612 | 1280 | +179 | 1.03, 1.29 |
+| LX | **chosen** | 571 | 769 | +180 | 1.01, 1.29 | 612 | 1280 | +179 | 1.03, 1.29 |
 | LX | weight 2, no guard (first answer) | 389 | 621 | +219 | 1.27, 2.11 | 338 | 1211 | +202 | 1.25, 2.17 |
 | recorded 20 | fresh | 187 | 247 | +42 | 1.00 | 210 | 281 | +27 | 1.00 |
 | recorded 20 | **chosen** | 99 | 141 | +36 | 1.01, 1.09 | 93 | 226 | +16 | 1.06, 1.26 |
@@ -187,9 +192,16 @@ each file (generator `adds` in `spikes/stable-layout`). Pooled:
 | test, 13 files with `0142` | 1300 | 77.0 % | 1.60 | +460 (+395) | 70.7 % | 2.14 | +171 (+255) |
 
 The worst area ratio is 1.28. On `0142` alone (46 things), only 40 of 100
-additions move fewer than three. There the fresh picture often has fewer
-crossings, and at weight 0.5 one crossing outweighs two moved things. The
-first answer's "91 of 100" was weight 2 with no guard.
+additions move fewer than three. The weight is not the main cause. The mean
+moved on `0142` is 19.2 for fresh, 8.0 for the chosen rule, and 7.0 for weight
+2 with no guard. Weight 2 gives 49 of 100 under the union rule. One new box in
+a large rank pushes the rest of that rank by one slot. The first answer's "91
+of 100" came from another count: the larger of rank-or-order and along
+instead of their union, generator seed 75, and the start that put a new box at
+the top.
+
+Files with at least 25 things, mean moved against fresh: px 0.24 to 0.49,
+cells 0.16 to 0.64; pooled, 0.41 in px and 0.48 in cells.
 
 ### The two starts and the start of a new box
 
@@ -241,14 +253,14 @@ Four options, weighed:
 | | git history | sidecar file | SVG `<metadata>` | no seed, a steadier fresh layout |
 | --- | --- | --- | --- | --- |
 | holds the picture a reader saw | only with a replay from the first commit | yes | yes | no |
-| measured | seeding from the parent's fresh picture moved more than no seed: 89 against 77 rank or order changes, 295 against 257 moved, on the recorded edits in px | as the chains above | as the chains above | not built |
+| measured | seeding from the parent's fresh picture moved more than no seed. Union rule, px: 232 against 187 moved on the recorded edits, 316 against 257 on B, 1678 against 1437 on LX | as the chains above | as the chains above | not built |
 | determinism | depends on clone depth and history shape | the source and the sidecar are the input | the source and the earlier SVG are the input | the source alone |
 | merge conflicts | none | on the sidecar | on the SVG, which already conflicts when it is committed | none |
 | hand editing | none | numbers a person can edit | the same | none |
 | text pictures | possible | possible | none: a terminal picture has no metadata, so `draw --text` is unseeded | yes |
 | `describe` and MCP | must replay too | find the file by the source's name | need an explicit `--seed <svg>` | no work |
 | tools that strip metadata (SVGO, editors) | not affected | not affected | lose the seed; `draw` then says so in a note | not affected |
-| the action, PR comments, `diff` | not needed | not needed | not needed: both versions are at hand | not needed |
+| the action, PR comments, `diff` | not needed | not needed | not needed for `diff`: both versions are at hand. The action draws unseeded, so its picture differs from a committed seeded one | not needed |
 | size | none | about the seed's size | 523 B for `checkout` (6.4 KB SVG); 12 KB for `0208` (40 KB SVG) | none |
 
 The metadata still wins. The other way to hold a reader's picture is a
@@ -284,7 +296,7 @@ rank change. The cause of each of the 21 was not checked.
 - 0269: after an edit, the kept picture keeps the rest in place.
 - 0270: the choice between kept, swept and fresh, with the area guard.
 - 0268: a seed keyed by name.
-- 0076: the end-to-end proof on the held-out sets.
+- 0076: the end-to-end proof. Its thresholds come from sets B and LX with a margin, and it runs on new generator seeds, because B and LX are now spent. It adds a bound for files with 25 or more things.
 - 0078: `diff` draws the union, seeded with the first version.
 - 0261: the SVG carries its seed.
 - 0262: the playground keeps the seed between keystrokes.
@@ -324,3 +336,7 @@ Decisions: positions live in the picture (an SVG metadata element), not in git a
 ## 2026-12-01
 
 Revised on 2026-12-01 after an adversarial review. Changes: a new box starts at the mean of its neighbours (the old start lifted a rank by 1040 px on drizzle edit 1); the choice of start counts against the top edge; the choice now uses the union moved rule, weight 0.5 and an area guard of 1.3 x fresh, chosen on tuning sets A and LT by a rule fixed before the test sets ran; results reported on test sets B and LX with a raw (unaligned) count. Harness committed as spikes/stable-layout/prototype.patch with the command for each table. 0076 split into 0267, 0268, 0269, 0270; 0076 is now the end-to-end proof with thresholds from held-out data.
+
+## 2026-12-01
+
+Second review, 2026-12-01. The kept picture is drawn alone only when the new graph has exactly the entries of the earlier one (Seed::complete in 0267); the harness now does exactly that, and every table reran unchanged except the LX px mean area (1.02 -> 1.01). The looser covered rule the reviewer probed lets a removed link skip the area guard (worst area 1.38 on B cells, 1.44 on LT px), so 0270 forbids it. Corrected: the old '91 of 100' came from the max count, seed 75 and the old start (union rule, weight 2: 49); px single additions add more crossings than fresh (+460 vs +395); git one-step rerun under the union rule (232 vs 187 moved on the recorded edits). The moved rule moved into 0267; Seed::bends is an Option per link.

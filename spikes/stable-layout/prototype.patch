@@ -1,9 +1,9 @@
 diff --git i/crates/horsegirl-core/examples/stay.rs w/crates/horsegirl-core/examples/stay.rs
 new file mode 100644
-index 0000000..aefa8bd
+index 0000000..c177c08
 --- /dev/null
 +++ w/crates/horsegirl-core/examples/stay.rs
-@@ -0,0 +1,961 @@
+@@ -0,0 +1,1002 @@
 +//! PROTOTYPE (SPIKE-75). Measures the seeded layout.
 +//!
 +//! cargo run --release -p horsegirl-core --example stay -- still
@@ -783,6 +783,25 @@ index 0000000..aefa8bd
 +    let fresh = lay(f, options, None, Keep::Order);
 +    let (fa, fc) = (area(&fresh.0), crossings(&fresh.0.paths) as f64);
 +    let kept = lay(f, options, Some(&seed), Keep::Order);
++    // The rule of 0270: only the kept picture when the graph has exactly the
++    // entries of the earlier graph, no new one and none gone. COVER=1 runs
++    // the looser rule that the review probed: every new entry seeded.
++    let same = |a: &Flow, b: &Flow| {
++        let set = |v: Vec<String>| { let mut v = v; v.sort(); v };
++        let links = |x: &Flow| { let mut v = link_keys(x); v.sort(); v };
++        set(node_names(a)) == set(node_names(b)) && set(group_names(a)) == set(group_names(b)) && links(a) == links(b)
++    };
++    let covered = if std::env::var_os("COVER").is_some() {
++        seed.nodes.iter().all(Option::is_some)
++            && seed.groups.iter().all(Option::is_some)
++            && link_keys(f).iter().all(|k| link_keys(old).contains(k))
++    } else {
++        same(old, f)
++    };
++    if covered {
++        KEPT_ONLY.with(|c| c.set(c.get() + 1));
++        return (kept, fresh);
++    }
 +    let sweep = lay(f, options, Some(&seed), Keep::Sweep);
 +    let pick = [kept, sweep, fresh.clone()]
 +        .into_iter()
@@ -809,6 +828,9 @@ index 0000000..aefa8bd
 +            }
 +        }
 +    }
++    if std::env::var_os("ONESTEP").is_some() {
++        pols.push(("one step".into(), None));
++    }
 +    let units_wanted = std::env::var("UNITS").unwrap_or_else(|_| "px,cells".into());
 +    for (unit_name, unit, options) in units() {
 +        if !units_wanted.split(',').any(|u| u == unit_name) {
@@ -827,12 +849,18 @@ index 0000000..aefa8bd
 +                let texts = chain_texts(&file, s);
 +                let flows: Vec<Flow> = texts.iter().map(|t| flow(t, unit)).collect();
 +                let mut shown = lay(&flows[0], &options, None, Keep::Order);
++                let mut fresh_before = shown.clone();
 +                for v in 1..flows.len() {
 +                    let (old, f) = (&flows[v - 1], &flows[v]);
 +                    let (next, fresh) = match g {
++                        None if name == "one step" => {
++                            let fr = lay(f, &options, None, Keep::Order);
++                            (lay(f, &options, Some(&carry(old, &fresh_before.1, f)), Keep::Order), fr)
++                        }
 +                        None => { let fr = lay(f, &options, None, Keep::Order); (fr.clone(), fr) }
 +                        Some(g) => guarded(f, &options, old, &shown, *g),
 +                    };
++                    fresh_before = fresh.clone();
 +                    let (r, al, _) = kinds(old, &shown.0, f, &next.0, cells);
 +                    let u = union_moved(old, &shown.0, f, &next.0, cells);
 +                    let st = strict(old, &shown.0, f, &next.0);
@@ -848,9 +876,15 @@ index 0000000..aefa8bd
 +                    shown = next;
 +                }
 +            }
++            if std::env::var_os("SHOW_KEPT").is_some() { eprintln!("{unit_name} {name}: kept only {} times", KEPT_ONLY.with(|c| c.replace(0))); }
 +            println!("| {name} | {} | {} | {} | {} | {} | {} | {:+} | {:+} | {:.2} | {:.2} | {} of {} |", t[0], t[1], t[2], t[3], t[4], t[5], t[6], over_fresh, ar_sum / ar_n, ar_worst, ar_over, ar_n);
 +        }
 +    }
++}
++
++thread_local! {
++    /// How many times `guarded` drew the kept picture only.
++    static KEPT_ONLY: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 +}
 +
 +/// The chosen rule of SPIKE-75.
@@ -878,14 +912,21 @@ index 0000000..aefa8bd
 +            let c0 = crossings(&start.0.paths) as i64;
 +            let mut st: u64 = s.parse().unwrap();
 +            let mut here = Vec::new();
++            let mut fresh_moved = 0;
 +            for k in 0..n {
 +                st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
 +                let pick = ((st >> 33) as usize) % names.len();
 +                let line = if (st >> 13) % 2 == 0 { format!("{} -> New thing {k}", quote(&names[pick])) } else { format!("New thing {k} -> {}", quote(&names[pick])) };
 +                let f = flow(&format!("{source}\n{line}\n"), unit);
-+                let (pic, fresh) = guarded(&f, &options, &base, &start, CHOSEN);
++                let g = Guard {
++                    w: std::env::var("ADDS_W").ok().and_then(|v| v.parse().ok()).unwrap_or(CHOSEN.w),
++                    area: std::env::var("ADDS_AREA").ok().and_then(|v| v.parse().ok()).unwrap_or(CHOSEN.area),
++                    cross: f64::INFINITY,
++                };
++                let (pic, fresh) = guarded(&f, &options, &base, &start, g);
 +                let m = union_moved(&base, &start.0, &f, &pic.0, cells);
 +                here.push(m);
++                fresh_moved += union_moved(&base, &start.0, &f, &fresh.0, cells);
 +                add_c += crossings(&pic.0.paths) as i64 - c0;
 +                add_f += crossings(&fresh.0.paths) as i64 - c0;
 +                let r = area(&pic.0) / area(&fresh.0);
@@ -893,7 +934,7 @@ index 0000000..aefa8bd
 +                if r > 1.25 { over += 1; }
 +            }
 +            let under = here.iter().filter(|&&m| m < 3).count();
-+            println!("{unit_name} {file}: {} things; {under} of {n} move fewer than three; mean {:.2}", names.len(), here.iter().sum::<usize>() as f64 / n as f64);
++            println!("{unit_name} {file}: {} things; {under} of {n} move fewer than three; mean {:.2}; fresh mean {:.2}", names.len(), here.iter().sum::<usize>() as f64 / n as f64, fresh_moved as f64 / n as f64);
 +            all.extend(here);
 +        }
 +        let under = all.iter().filter(|&&m| m < 3).count();

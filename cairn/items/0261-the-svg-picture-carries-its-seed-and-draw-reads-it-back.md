@@ -66,3 +66,11 @@ SPIKE-75 review: the seed in the SVG makes an earlier picture an input of draw, 
 ## 2026-12-01
 
 SPIKE-75 revised this body on 2026-12-01 after a review: the determinism contract, the checks on seed values, --seed on diff, the rule for text pictures, the note when a tool strips the metadata, the action, merge conflicts, and the measured seed sizes.
+
+## Proposed priority: p2 -> p1 (Oddur Sigurdsson, 2026-12-01)
+
+SPIKE-75: without it, the shape that 0076 keeps is lost between two CLI runs; the v0.3 outcome 'a layout keeps its shape when the source changes' needs it for committed pictures.
+
+## 2026-12-01
+
+The p1 priority proposal of the first SPIKE-75 round was not withdrawn on purpose. The body rewrite of the second round replaced the section that held it. It is proposed again with the same reason.

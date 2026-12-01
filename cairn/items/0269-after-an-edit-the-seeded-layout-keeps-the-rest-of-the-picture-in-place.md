@@ -35,9 +35,9 @@ With a `Pin`, the pinned ranks hold, and a new item in a lane goes to the mean o
 ## Acceptance criteria
 
 - [ ] A test seeds each version of the 20 recorded edits in `crates/horsegirl-core/tests/edits` with the kept picture before it in its chain. Every one of those pictures, seeded with its own seed, gives an equal `Layout`.
-- [ ] In that test, the edit `checkout/v1.horse` to `v2.horse` (a label 24 characters wider) changes no rank and no order in px or in cells. In px no thing moves along its rank. In cells only things in the two ranks of the label's link move along their rank: SPIKE-75 found 3.
-- [ ] In that test, the edit `drizzle/v0.horse` to `v1.horse` makes the px picture at most 60 px taller (SPIKE-75: 2032 to 2092 px).
-- [ ] On the 20 recorded edits, the kept picture changes rank or order for at most 4 of 543 shared things (SPIKE-75: 2, px and cells).
+- [ ] In that test, the edit `checkout/v1.horse` to `v2.horse` (a label 24 characters wider) changes no rank and no order in px or in cells. In px no thing's centre along its rank changes: the ranks after the wider corridor move right as one block (SPIKE-75: 6 things, 249 px each). In cells only things in the two ranks of the label's link move along their rank: SPIKE-75 found 3.
+- [ ] In that test, the edit `drizzle/v0.horse` to `v1.horse` makes the px picture at most two slots, 120 px, taller (SPIKE-75: one slot, 2032 to 2092 px; the first prototype grew it to 3072 px).
+- [ ] On the 20 recorded edits, the kept picture changes rank or order, as `layout::moved` of 0267 judges rank and order, for at most 4 of 543 shared things (SPIKE-75: 2, px and cells).
 
 ## Proposed priority: p2 -> p0 (Oddur Sigurdsson, 2026-12-01)
 
