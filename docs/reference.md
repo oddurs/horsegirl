@@ -647,7 +647,9 @@ holds. It reads a path from the repository root, and never a path outside it:
 an absolute path, a `..` part and a symbolic link that leads out give `E0701`,
 and nothing is read. The root is `--root DIR`, or else the nearest folder above
 the file that holds `.git`, or else the folder of the file. A file that is gone
-gives `E0700` with its old path. A line past the end of the file gives `E0702`.
+gives `E0700` with its old path, and so does a path that is no regular file or
+is larger than 8 MiB. A line past the end of the file, or line 0, gives
+`E0702`.
 A line that names neither end of its link gives `E0703`. A line names a thing
 when it holds the name with case and every character that is not a letter or
 a digit left out, so `webApp` and `web_app` name `Web app`. Each error of `check` comes first. The command
@@ -655,7 +657,7 @@ exits 1 when it reports an error.
 
 ```text
 $ horsegirl verify shop.horse
-error[E0700]: `@ src/repo.ts:17` cites `src/repo.ts`, and verify cannot read it: no file is there. The file moved or is gone. Find the code that now holds the fact, and write its path and line after the `@`, or remove the citation.
+error[E0700]: `@ src/repo.ts:17` cites `src/repo.ts`, and verify cannot read it: no file is there. Find the file that now holds the fact, and write its path and line after the `@`, or remove the citation.
  --> shop.horse:1:27
   |
 1 | Orders -> Postgres: save  @ src/repo.ts:17

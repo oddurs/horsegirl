@@ -77,7 +77,8 @@ pub struct Evidence {
     /// The path as the file writes it, without double quotes around it.
     pub path: String,
     /// The number after the last `:`. A number too large to hold is
-    /// `usize::MAX`, which is past the end of every file.
+    /// `usize::MAX`, which is past the end of every file. A message quotes
+    /// the number from the source, so it reads the same on every target.
     pub line: usize,
     /// The bytes of the citation, from the `@` to the end of the number.
     pub span: Range<usize>,

@@ -67,7 +67,8 @@ horsegirl draw shop.horse          # write shop.svg beside the file
 horsegirl convert shop.mmd         # print a Mermaid diagram in horsegirl
 ```
 
-An agent in an MCP client calls the same commands as tools. Run
+An agent in an MCP client calls the same commands as tools, except
+`convert`, `verify` and `theme`. Run
 `horsegirl mcp --config` and add what it prints to the configuration of the
 client. [docs/mcp.md](docs/mcp.md) states the shape of each tool.
 

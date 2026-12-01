@@ -1603,6 +1603,116 @@ mod verify {
         assert!(text(&out.stdout).starts_with("{\"code\":\"E0010\""));
     }
 
+    /// Runs verify in the folder `dir` with `args`, and `input` on standard
+    /// input, and stops it after ten seconds: a run that hangs fails.
+    fn verify_in(dir: &Path, args: &[&str], input: &str) -> std::process::Output {
+        use std::io::Write as _;
+        let mut child = horsegirl()
+            .arg("verify")
+            .args(args)
+            .current_dir(dir)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        let start = std::time::Instant::now();
+        while child.try_wait().unwrap().is_none() {
+            if start.elapsed() > std::time::Duration::from_secs(10) {
+                child.kill().unwrap();
+                panic!("verify did not end in ten seconds");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        child.wait_with_output().unwrap()
+    }
+
+    #[test]
+    fn the_root_is_found_from_a_relative_file_and_from_standard_input() {
+        let root = repository("verify-relative", SHOP);
+        let docs = root.join("docs");
+        for (dir, args) in [
+            (&docs, &["shop.horse"][..]),
+            (&root, &["docs/shop.horse"][..]),
+        ] {
+            let out = verify_in(dir, args, "");
+            assert_eq!(
+                out.status.code(),
+                Some(0),
+                "{args:?}: {}",
+                text(&out.stdout)
+            );
+        }
+        let out = verify_in(&docs, &[], SHOP);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stdout));
+        assert_eq!(
+            text(&out.stdout),
+            "<stdin>: 0 errors, 0 warnings, 0 notes\n"
+        );
+        let out = verify_in(&docs, &[], "Orders -> Postgres  @ src/gone.rs:1\n");
+        assert_eq!(out.status.code(), Some(1));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_fifo_is_not_read_and_does_not_hang() {
+        let root = repository("verify-fifo", "A -> B  @ src/pipe:1\n");
+        let made = std::process::Command::new("mkfifo")
+            .arg(root.join("src/pipe"))
+            .status()
+            .unwrap();
+        assert!(made.success());
+        let out = verify_in(&root, &["--json", "docs/shop.horse"], "");
+        assert_eq!(out.status.code(), Some(1));
+        let stdout = text(&out.stdout);
+        assert!(stdout.starts_with("{\"code\":\"E0700\""), "{stdout}");
+        assert!(stdout.contains("it is not a file"), "{stdout}");
+    }
+
+    #[test]
+    fn a_file_over_8_mib_is_not_read() {
+        let root = repository("verify-large", "A -> B  @ src/big.txt:1\n");
+        let big = vec![b'A'; 8 * 1024 * 1024 + 1];
+        std::fs::write(root.join("src/big.txt"), big).unwrap();
+        let out = verify(&root, &["--json"]);
+        assert_eq!(out.status.code(), Some(1));
+        let stdout = text(&out.stdout);
+        assert!(stdout.contains("larger than 8 MiB"), "{stdout}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_dangling_link_out_of_the_root_is_outside_and_not_gone() {
+        let root = repository(
+            "verify-dangling",
+            "A -> B  @ src/link.rs:1\nA -> C  @ lib/gone.rs:1\n",
+        );
+        let target = root.with_file_name("verify-dangling-nothing.txt");
+        let _ = std::fs::remove_file(&target);
+        std::os::unix::fs::symlink(&target, root.join("src/link.rs")).unwrap();
+        // A folder link out of the root, with no file under it.
+        std::os::unix::fs::symlink(root.parent().unwrap(), root.join("lib")).unwrap();
+        let out = verify(&root, &["--json"]);
+        let stdout = text(&out.stdout);
+        let codes: Vec<&str> = stdout.lines().map(|line| &line[9..14]).collect();
+        assert_eq!(codes, ["E0701", "E0701"], "{stdout}");
+    }
+
+    #[test]
+    fn a_root_that_is_a_file_exits_2() {
+        let root = repository("verify-root-file", SHOP);
+        let file = root.join("src/repo.rs");
+        let out = verify(&root, &["--root", file.to_str().unwrap()]);
+        assert_eq!(out.status.code(), Some(2));
+        assert!(text(&out.stderr).contains("is not a folder"));
+    }
+
     #[test]
     fn a_root_that_cannot_be_read_exits_2() {
         let root = repository("verify-no-root", SHOP);

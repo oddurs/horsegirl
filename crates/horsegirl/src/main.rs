@@ -39,7 +39,7 @@ Commands:
   suggest    Print which lenses the facts of a file support
   verify     Report each citation that no longer holds
   theme      Check the contrast and the owner colours of a theme
-  mcp        Serve every command but theme as an MCP tool over stdio
+  mcp        Serve each command but convert, verify and theme over MCP
   --version  Print the version
   --help     Print this help";
 
@@ -535,8 +535,14 @@ fn verify_command(options: &Options) -> ExitCode {
 /// path read under it can be compared with it.
 fn repository_root(options: &Options) -> Result<PathBuf, String> {
     if let Some(root) = options.value("--root") {
-        return std::fs::canonicalize(root)
-            .map_err(|error| format!("cannot read --root {root}: {error}"));
+        let real = std::fs::canonicalize(root)
+            .map_err(|error| format!("cannot read --root {root}: {error}"))?;
+        if !real.is_dir() {
+            return Err(format!(
+                "--root {root} is not a folder; give the folder of the repository"
+            ));
+        }
+        return Ok(real);
     }
     let start = match &options.input.path {
         Some(path) => path
@@ -557,26 +563,88 @@ fn repository_root(options: &Options) -> Result<PathBuf, String> {
     Ok(found.unwrap_or(&start).to_path_buf())
 }
 
+/// The most bytes that verify reads from one cited file. A source file is far
+/// smaller, and a larger one is likely data that no fact cites by line.
+const CITED_LIMIT: u64 = 8 * 1024 * 1024;
+
 /// The file at `path` under `root`. A symbolic link that leads out of the
-/// root is outside it, so verify reads nothing there.
+/// root is outside it, so verify reads nothing there, whether or not its
+/// target exists. Only a regular file is read, so a FIFO or a device cannot
+/// hold the command.
 fn read_cited(root: &Path, path: &str) -> Found {
-    let real = match root.join(path).canonicalize() {
+    let full = root.join(path);
+    let real = match full.canonicalize() {
         Ok(real) => real,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Found::Missing("no file is there".to_owned());
+        Err(error) => {
+            if links_out(root, &full) {
+                return Found::Outside;
+            }
+            return Found::Missing(why(error.kind()).to_owned());
         }
-        Err(error) => return Found::Missing(error.to_string()),
     };
     if !real.starts_with(root) {
         return Found::Outside;
     }
-    if real.is_dir() {
-        return Found::Missing("it is a folder".to_owned());
+    match std::fs::metadata(&real) {
+        Ok(meta) if !meta.is_file() => return Found::Missing("it is not a file".to_owned()),
+        Ok(meta) if meta.len() > CITED_LIMIT => return too_large(),
+        Ok(_) => {}
+        Err(error) => return Found::Missing(why(error.kind()).to_owned()),
     }
-    match std::fs::read(&real) {
-        Ok(bytes) => Found::Text(String::from_utf8_lossy(&bytes).into_owned()),
-        Err(error) => Found::Missing(error.to_string()),
+    let mut bytes = Vec::new();
+    let loaded = std::fs::File::open(&real)
+        .and_then(|file| file.take(CITED_LIMIT + 1).read_to_end(&mut bytes));
+    match loaded {
+        // The file can grow between the two looks.
+        Ok(_) if bytes.len() as u64 > CITED_LIMIT => too_large(),
+        Ok(_) => Found::Text(String::from_utf8_lossy(&bytes).into_owned()),
+        Err(error) => Found::Missing(why(error.kind()).to_owned()),
     }
+}
+
+fn too_large() -> Found {
+    Found::Missing("it is larger than 8 MiB, the most that verify reads".to_owned())
+}
+
+/// The reason for an error, in the same words on every machine. The text of
+/// an operating system error differs between systems.
+fn why(kind: std::io::ErrorKind) -> &'static str {
+    match kind {
+        std::io::ErrorKind::NotFound => "no file is there",
+        std::io::ErrorKind::PermissionDenied => "permission is denied",
+        _ => "the file cannot be read",
+    }
+}
+
+/// Whether a symbolic link on the way from `root` to `full` points outside
+/// `root`, read as text. A link whose target is gone cannot be resolved,
+/// so its text is the only evidence of where it leads.
+fn links_out(root: &Path, full: &Path) -> bool {
+    full.ancestors()
+        .take_while(|at| *at != root)
+        .any(|at| match std::fs::read_link(at) {
+            Ok(target) => {
+                let parent = at.parent().unwrap_or(root);
+                !lexical(&parent.join(target)).starts_with(root)
+            }
+            Err(_) => false,
+        })
+}
+
+/// `path` with each `.` part dropped and each `..` part taken with the part
+/// before it, without asking the disk.
+fn lexical(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for part in path.components() {
+        match part {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 fn fix(options: &Options) -> ExitCode {
@@ -1182,5 +1250,19 @@ fn theme_command(args: &[String]) -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::why;
+    use std::io::ErrorKind;
+
+    #[test]
+    fn an_io_error_reads_the_same_on_every_machine() {
+        assert_eq!(why(ErrorKind::NotFound), "no file is there");
+        assert_eq!(why(ErrorKind::PermissionDenied), "permission is denied");
+        assert_eq!(why(ErrorKind::InvalidData), "the file cannot be read");
+        assert_eq!(why(ErrorKind::Other), "the file cannot be read");
     }
 }

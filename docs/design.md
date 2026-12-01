@@ -86,7 +86,7 @@ WebAssembly, and gives the same bytes in each.
 | `convert` | A Mermaid flowchart or sequence diagram as a horsegirl file |
 | `verify` | Each citation whose file is gone or whose line no longer names the fact |
 
-Each command is also an MCP tool.
+Each command but `convert`, `verify` and `theme` is also an MCP tool.
 
 ## Decisions
 

@@ -118,11 +118,11 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "E0700",
-        summary: "`verify` cannot read the file that a citation names: the file moved, is gone or is a folder. The message names the old path.",
+        summary: "`verify` cannot read the file that a citation names: no file is there, permission is denied, it is not a regular file (a folder, a FIFO or a device), or it is larger than 8 MiB. The message names the old path and the reason, in the same words on every machine.",
     },
     Code {
         code: "E0701",
-        summary: "A citation names a path outside the repository root: an absolute path, a path with a `..` part, or a symbolic link that leads out. `verify` does not read it.",
+        summary: "A citation names a path outside the repository root: an absolute path, a path with a `..` part, or a symbolic link that leads out, whether or not its target exists. `verify` does not read it.",
     },
     Code {
         code: "E0702",

@@ -52,8 +52,16 @@ pub fn verify(source: &str, mut read: impl FnMut(&str) -> Found) -> Vec<Diagnost
     }
     diagnostics.sort_by(|a, b| (a.span.start, a.code).cmp(&(b.span.start, b.code)));
     // A citation at the end of `A, B -> C` belongs to two links. A fault of
-    // its file is one fault.
-    diagnostics.dedup();
+    // its file or of its number is one fault. Each link judges its line on
+    // its own, so `E0703` stays one for each link. Two links can want two
+    // lines, and then the one error has no fix.
+    diagnostics.dedup_by(|later, kept| {
+        let same = later.code == kept.code && later.span == kept.span && later.code != "E0703";
+        if same && later.fix != kept.fix {
+            kept.fix = None;
+        }
+        same
+    });
     diagnostics
 }
 
@@ -109,7 +117,7 @@ fn one(
                 code: "E0700",
                 span: evidence.span.clone(),
                 message: format!(
-                    "`{cited}` cites `{path}`, and verify cannot read it: {why}. The file moved or is gone. Find the code that now holds the fact, and write its path and line after the `@`, or remove the citation."
+                    "`{cited}` cites `{path}`, and verify cannot read it: {why}. Find the file that now holds the fact, and write its path and line after the `@`, or remove the citation."
                 ),
                 fix: None,
             });
@@ -117,8 +125,11 @@ fn one(
         Found::Text(text) => text,
     };
     let lines: Vec<&str> = text.lines().collect();
-    let line = evidence.line;
-    let stated = line
+    // The number as the file writes it: a number too large to hold reads the
+    // same on a 32-bit and a 64-bit target.
+    let line = cited.rsplit(':').next().unwrap_or_default();
+    let stated = evidence
+        .line
         .checked_sub(1)
         .and_then(|index| lines.get(index))
         .copied();
@@ -129,7 +140,7 @@ fn one(
             code: "E0702",
             span: evidence.span.clone(),
             message: format!(
-                "`{cited}` cites line {line}, and `{path}` has {count} lines, numbered from 1. The code moved. Find the line that holds `{fact}`, and write its number after the `:`."
+                "`{cited}` cites line {line}, and `{path}` has {count} lines, numbered from 1. The code moved. Find the line that holds the fact, and write its number after the `:`."
             ),
             fix: fix(),
         });

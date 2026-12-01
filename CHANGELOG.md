@@ -16,8 +16,10 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   line names neither end of the link or rule, with case and every character
   that is not a letter or a digit left out. `E0702` and `E0703` carry a
   suggested fix that cites the nearest line that names both ends, when one
-  does. The root is `--root DIR`, or else the nearest folder above FILE that
-  holds `.git`. Each error of `check` comes first, and the command exits 1
+  does. A fanned line gives one `E0700`, `E0701` or `E0702` for its
+  citation. Only a regular file of at most 8 MiB is read. The root is
+  `--root DIR`, a folder, or else the nearest folder above FILE that holds
+  `.git`. Each error of `check` comes first, and the command exits 1
   when it reports an error. The MCP server has no `verify` tool yet. In the
   library, `verify::verify`, `verify::Found`, `model::Evidence`, and
   `Link::evidence` and `Rule::evidence` are new.
@@ -28,12 +30,6 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   it draws any link. In the library, `scene::Shape::guess` is new.
 
 ### Changed
-
-- The `rosette` theme has the colours of the new website palette: the accent
-  is `#C92C6D` in light and `#EA6FA3` in dark, on a cool grey. Each of the
-  twelve values is the one that `.hg-brand` in
-  `site/system/tokens/semantic.css` gives, and a test holds the two together.
-  A picture drawn with `--theme rosette` gets new colours and the same shapes.
 
 ### Fixed
 

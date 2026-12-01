@@ -152,3 +152,59 @@ fn the_model_holds_each_citation_of_a_link_once() {
     assert_eq!(&source[model.links[0].evidence[0].span.clone()], "@ a.rs:3");
     assert_eq!(model.rules[0].evidence[0].path, "d.rs");
 }
+
+#[test]
+fn a_number_too_large_to_hold_is_printed_as_written() {
+    // 2^64 and more: past usize on every target, so a 32-bit and a 64-bit
+    // build give the same bytes.
+    let source = "Orders -> Postgres  @ src/repo.rs:99999999999999999999999\n";
+    let (found, _) = run(source, &[("src/repo.rs", REPO)]);
+    assert_eq!(codes(&found), ["E0702"]);
+    assert!(
+        found[0].message.starts_with(
+            "`@ src/repo.rs:99999999999999999999999` cites line 99999999999999999999999,"
+        ),
+        "{}",
+        found[0].message
+    );
+    // Between 2^32 and 2^64: the number holds on a 64-bit target only.
+    let source = "Orders -> Postgres  @ src/repo.rs:4294967296\n";
+    let (found, _) = run(source, &[("src/repo.rs", REPO)]);
+    assert!(
+        found[0].message.contains("cites line 4294967296,"),
+        "{}",
+        found[0].message
+    );
+}
+
+#[test]
+fn a_line_past_the_end_gets_a_fix_to_the_line_that_names_both_ends() {
+    let source = "Orders -> Postgres  @ src/repo.rs:40\n";
+    let (found, _) = run(source, &[("src/repo.rs", "x\nOrders into Postgres\nx\n")]);
+    assert_eq!(codes(&found), ["E0702"]);
+    let fix = found[0].fix.as_ref().expect("line 2 names both ends");
+    assert_eq!(fix.confidence, Confidence::Suggested);
+    assert_eq!(fix.apply(source), "Orders -> Postgres  @ src/repo.rs:2\n");
+}
+
+#[test]
+fn of_two_lines_at_one_distance_the_fix_cites_the_earlier() {
+    let text = "x\nOrders, Postgres\nx\nx\nOrders, Postgres\n";
+    let source = "Orders -> Postgres  @ a.rs:3\n";
+    let (found, _) = run(source, &[("a.rs", text)]);
+    let fix = found[0].fix.as_ref().expect("two lines name both ends");
+    assert_eq!(fix.apply(source), "Orders -> Postgres  @ a.rs:2\n");
+}
+
+#[test]
+fn one_line_past_the_end_on_a_fanned_line_is_one_error() {
+    let source = "Web, Mobile -> Orders  @ a.rs:99\n";
+    let (found, _) = run(source, &[("a.rs", "web orders\nmobile orders\n")]);
+    assert_eq!(codes(&found), ["E0702"]);
+    // `Web -> Orders` wants line 1 and `Mobile -> Orders` wants line 2, so
+    // the one error offers no fix.
+    assert_eq!(found[0].fix, None);
+    let (found, _) = run(source, &[("a.rs", "web, mobile and orders\n")]);
+    assert_eq!(codes(&found), ["E0702"]);
+    assert!(found[0].fix.is_some());
+}
