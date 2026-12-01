@@ -3,15 +3,15 @@ id: 216
 uid: de0bc68f-c8ae-4e81-a090-42cf7990d825
 title: 'The grid solver: a cell for each pair of things'
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 depends_on:
 - 31
 - 186
 created: 2026-11-29
 updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p2
 risk: low
 surface: svg
