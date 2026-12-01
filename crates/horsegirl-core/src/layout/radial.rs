@@ -236,31 +236,25 @@ fn radii(graph: &Graph, rings: &[Vec<usize>]) -> Vec<f64> {
         .fold(0.0, f64::max);
     let gap = RING_GAP.max(label);
     let mut radii = Vec::with_capacity(rings.len());
-    // The radius and the largest half diagonal of the last ring with a node.
+    // The radius and the largest half diagonal of the ring inside.
     let mut inner: Option<(f64, f64)> = None;
     for members in rings {
         let half = members
             .iter()
             .map(|&i| diagonal(graph.nodes[i].width, graph.nodes[i].height) / 2.0)
             .fold(0.0, f64::max);
-        let radius = if members.is_empty() {
-            inner.map_or(0.0, |(radius, _)| radius)
+        // Two neighbouring centres at equal angles are a chord of
+        // 2 r sin(π / n) apart. Boxes whose half diagonals and a gap fit in
+        // that chord cannot overlap.
+        let around = if members.len() < 2 {
+            0.0
         } else {
-            // Two neighbouring centres at equal angles are a chord of
-            // 2 r sin(π / n) apart. Boxes whose half diagonals and a gap fit
-            // in that chord cannot overlap.
-            let around = if members.len() < 2 {
-                0.0
-            } else {
-                let (_, sin) = turn(0.5 / real(members.len()));
-                (2.0 * half + NODE_GAP) / (2.0 * sin)
-            };
-            let out = inner.map_or(0.0, |(radius, inside)| radius + inside + half + gap);
-            around.max(out)
+            let (_, sin) = turn(0.5 / real(members.len()));
+            (2.0 * half + NODE_GAP) / (2.0 * sin)
         };
-        if !members.is_empty() {
-            inner = Some((radius, half));
-        }
+        let out = inner.map_or(0.0, |(radius, inside)| radius + inside + half + gap);
+        let radius = around.max(out);
+        inner = Some((radius, half));
         radii.push(radius);
     }
     radii
