@@ -3,15 +3,15 @@ id: 77
 uid: d45db747-e735-49be-bff8-2bb424b5dcf4
 title: Evidence on facts, and verify to find stale ones
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 depends_on:
 - 25
 - 37
 created: 2026-11-25
 updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p0
 risk: medium
 surface: language
