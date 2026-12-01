@@ -3,12 +3,12 @@ id: 252
 uid: bf8e2c3d-2da7-49b2-aeda-b79e0fe34bf5
 title: A keystroke in the playground redraws within one frame on a CI runner
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 created: 2026-11-30
 updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p1
 risk: low
 surface: none
@@ -26,8 +26,8 @@ Profile one keystroke in headless Chrome on a CI runner, and cut the work that d
 
 ## Acceptance criteria
 
-- [ ] The pull request gives a profile of one keystroke on a CI runner, with the time of each step.
-- [ ] The strict budget in `site/scripts/check-playground.mjs` is 16 ms for the median, and the `check` job passes on three runs in a row.
+- [x] The pull request gives a profile of one keystroke on a CI runner, with the time of each step.
+- [x] The strict budget in `site/scripts/check-playground.mjs` is 16 ms for the median, and the `check` job passes on three runs in a row.
 
 ## 2026-12-01
 
@@ -44,3 +44,7 @@ Before and after, same machine, same harness (site/scripts/check-playground.mjs 
 ## 2026-12-01
 
 The page now keeps three step measures beside playground:draw: playground:input (input event to the call of the core), playground:core (draw() in WebAssembly with its JSON answer) and playground:commit (React commit and SVG swap). check-playground prints the median of each step of the round held to the budget, in local and strict modes, with no budget. Four clearMeasures and measure pairs cost 23 us a keystroke in headless Chrome (10,000 runs). Local default run at load 25.6: fastest-round median 20.2 ms; steps: input 0.5 ms, draw() 14.1 ms, commit and swap 3.8 ms. The CI log of the pull request gives the same lines for criterion 1.
+
+## 2026-12-01
+
+CI run 46628222024 on 4c56857, three attempts of the check job, all success. Fastest-round medians: 9.3, 7.9, 6.6 ms against the 16 ms strict budget; max 10.7, 9.2, 8.3 ms against 50. Step profile on the runner (median of the held round): input event to draw() 0.2 / 0.2 / 0.3 ms; draw() in WebAssembly 7.7 / 6.2 / 5.0 ms; React commit and SVG swap 1.4 / 1.5 / 1.4 ms. The core is still most of the keystroke, at about 75 %.
