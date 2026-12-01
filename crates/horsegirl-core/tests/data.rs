@@ -477,7 +477,8 @@ fn a_fold_keeps_small_numbers_skips_others_and_stops_at_the_largest() {
     assert_eq!(fold("from,to,n\nA,B,many\nA,C,2\nA,D,3\n"), "5");
     assert_eq!(fold("from,to,n\nA,B,2\nA,C,many\nA,D,3\n"), "5");
     let largest = fold("from,to,n\nA,B,1.7e308\nA,C,1.7e308\nA,D,1\n");
-    assert_eq!(largest.parse::<f64>().unwrap(), f64::MAX);
+    assert_eq!(largest, "1.79769313486e308");
+    assert_eq!(fold("from,to,n\nA,B,0.1\nA,C,0.2\nA,D,many\n"), "0.3");
 }
 
 #[test]
@@ -519,4 +520,77 @@ fn a_table_that_is_not_utf8_is_w0803() {
         &[("t.csv", "name,n\nA,1\nB\u{fffd},2\n")],
     );
     assert_eq!(codes(&found), ["W0800", "W0803"]);
+}
+
+#[test]
+fn fmt_keeps_the_meaning_of_braces_after_the_lens() {
+    for source in [
+        "A -> B\nshow flow{thickness: calls}\n",
+        "A -> B\nshow flow{owner: team}\n",
+        "A -> B\nshow flow { owner: team }\n",
+        "A -> B\nshow flow { A, B }\n",
+    ] {
+        let formatted = format(source).unwrap();
+        assert_eq!(
+            codes(&check(source)),
+            codes(&check(&formatted)),
+            "{source:?} -> {formatted:?}"
+        );
+        let before = lower(&parse(source).tree);
+        let after = lower(&parse(&formatted).tree);
+        assert_eq!(
+            before.shows.len(),
+            after.shows.len(),
+            "{source:?} -> {formatted:?}"
+        );
+        assert_eq!(
+            before.things.len(),
+            after.things.len(),
+            "{source:?} -> {formatted:?}"
+        );
+    }
+    // Braces glued to a name after `from` stay in the name, as in a path.
+    let found = check("A -> B\nshow rings from A{thickness: calls}\n");
+    assert_eq!(codes(&found), ["E0004"]);
+    // A `{` straight after the lens binds, with or without a space.
+    let model = lower(&parse("A -> B\nshow flow{thickness: calls}\n").tree);
+    assert_eq!(model.shows[0].dials[0].field, "calls");
+}
+
+#[test]
+fn a_byte_order_mark_before_from_still_names_links() {
+    let source = "load l.csv\nA -> B\n";
+    let table = [("l.csv", "\u{feff}from,to,n\nA,B,4\n")];
+    let (files, _) = files(source, &table);
+    let (model, found) = data::join(&lower(&parse(source).tree), &files);
+    assert_eq!(found, []);
+    assert_eq!(model.links[0].facts[0].value, "4");
+}
+
+#[test]
+fn one_row_takes_a_singular_verb() {
+    let found = checked(
+        "load t.csv\nA -> B\n",
+        &[("t.csv", "name,n\nGhost,1\nA,1\nA,2\n")],
+    );
+    assert_eq!(codes(&found), ["W0800", "W0804"]);
+    assert!(
+        found[0]
+            .message
+            .starts_with("1 row of `t.csv` names no thing"),
+        "{}",
+        found[0].message
+    );
+    assert!(
+        found[0].message.contains("so its facts"),
+        "{}",
+        found[0].message
+    );
+    assert!(
+        found[1]
+            .message
+            .starts_with("1 row of `t.csv` names a thing"),
+        "{}",
+        found[1].message
+    );
 }

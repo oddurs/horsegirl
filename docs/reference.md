@@ -272,8 +272,9 @@ show <lens> [of <name>] [at depth <n>] [where <field> is <value>] [{ <channel>: 
   no thing states, or a value that no thing states for that field, gives
   `E0304`, and the message lists the fields or the values of the file.
 - `{ <channel>: <field> }` binds a channel of the picture to a fact. A space
-  comes before the `{`: braces glued to a word, as in `GET /users/{id:int}`,
-  are characters of a name. This
+  comes before the `{`, or the `{` follows the lens, as in
+  `show flow{thickness: calls}`. Braces glued to any other word, as in
+  `GET /users/{id:int}`, are characters of a name. This
   version binds one channel, `thickness`, on `show flow` only: each link draws
   as wide as its number for the field. The link with the largest number is
   6 px wide, the others are in proportion, and none is thinner than 1 px. A

@@ -57,7 +57,7 @@ Decided under the owner's delegation for milestone v0.3:
 - A `show` line can end in braces that bind a channel to a field: `show flow { thickness: calls }`. The braces hold `channel: field` pairs with commas between them, as the braces of a thing hold facts. `fmt` writes them last on the line.
 - This version binds one channel, `thickness`, on `show flow` only. Another channel, or `thickness` on another lens, is `E0308`. A link draws as wide as its number, in proportion to the largest number of the picture: the largest is 6 px wide, and no link is thinner than 1 px. A link with no number for the field draws 1 px wide. When no link states a number for the field, or a link states a value that is no number, the warning `W0801` names them.
 - A link folded into a group carries the sum of the numbers of the links it stands for, in full `f64` precision. A value that is no number is left out of the sum, and a sum past `f64::MAX` stays at `f64::MAX`. The width divides before it multiplies, so it is never infinite.
-- Braces on a `show` line are dials only when a space comes before the `{` and a word, or a quoted text, and a colon follow it, as in `{ thickness: calls }`. Braces with no `key:` hold the parts of a thing named `show flow`, as in `show flow { A, B }`. Braces glued to a word are characters of a name, so `show rings from GET /users/{id:int}` gives `E0004`, as it did before item 86. A quoted key counts, so the quotes that N0101 removes change no meaning.
+- Braces on a `show` line are dials only when a space comes before the `{`, or the `{` follows the lens straight away, and a word, or a quoted text, and a colon follow it, as in `{ thickness: calls }`. Braces with no `key:` hold the parts of a thing named `show flow`, as in `show flow { A, B }`. Braces glued to a word are characters of a name, so `show rings from GET /users/{id:int}` gives `E0004`, as it did before item 86. A quoted key counts, so the quotes that N0101 removes change no meaning.
 - `check` alone, the library function, reads no table. Every command line command that checks a file reads the tables (`check`, `fix`, `add`, `draw`, `describe`, `query`, `verify`), so all give the same diagnostics, and each but `add` takes `--root DIR`. The MCP server and the WebAssembly package read no file, so each `load` line there is `E0800`. A text picture and a Mermaid block draw every link one width.
 - The card gains two lines (197 words of 200):
   `show flow { thickness: calls } draws links as wide as their number.` under the `show` line, and
@@ -74,7 +74,7 @@ Consequences:
 
 - `show flow { ... }` with `word:` in the braces is no longer a thing named `show flow`.
 - `fmt` and `suggest` read no table. A library caller that uses `check::check` instead of `data::check` gets `E0304` for a `where` clause on a field that only a table states.
-- `show flow{thickness: calls}`, with no space before the brace, stays a thing named `show flow`.
+- `show flow{thickness: calls}` binds as `show flow { thickness: calls }` does, so `fmt`, which adds the space, keeps the meaning.
 - An agent through MCP cannot draw a file that loads a table. Item 278 gives the tables to MCP and WebAssembly as text.
 - The card has 3 words left before 200. The next syntax needs a shorter card or a decision to grow it.
 

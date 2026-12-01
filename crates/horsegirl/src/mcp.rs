@@ -8,7 +8,7 @@
 
 use std::process::ExitCode;
 
-use horsegirl_core::check::{check, fix_all_with};
+use horsegirl_core::check::fix_all_with;
 use horsegirl_core::data::{self, Files};
 use horsegirl_core::diagnostic::{self, LineIndex};
 use horsegirl_core::lens;
@@ -740,7 +740,7 @@ impl Horsegirl {
                 "The file has no canonical form: the name `{name}` needs quotes, and quotes cannot hold a `\"`. Rename it without the `\"`."
             ));
         }
-        let checked = CheckResult::of(&source, &check(&source));
+        let checked = CheckResult::of(&source, &checked(&source));
         Ok(Json(FmtResult {
             source: formatted,
             diagnostics: checked.diagnostics,
@@ -948,6 +948,7 @@ impl ServerHandler for Horsegirl {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use horsegirl_core::check::check;
 
     /// The MCP shape and the `--json` line of the command line are the same
     /// bytes, as `docs/diagnostics.md` promises.

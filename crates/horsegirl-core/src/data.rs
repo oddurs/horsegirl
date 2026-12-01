@@ -295,9 +295,11 @@ fn add(model: &mut Model, load: &Load, rows: &[(usize, Vec<String>)]) -> Vec<Dia
             code: "W0800",
             span: load.span.clone(),
             message: format!(
-                "{} of `{}` name no thing or no link of the file, so their facts go nowhere: {}. Correct each name in the table, or add the thing or the link to the file.",
-                rows_of(lost.len()),
+                "{} of `{}` {} no thing or no link of the file, so {} facts go nowhere: {}. Correct each name in the table, or add the thing or the link to the file.",
+                rows_of(lost.len()).0,
                 load.path,
+                rows_of(lost.len()).1,
+                rows_of(lost.len()).2,
                 first(&lost)
             ),
             fix: None,
@@ -309,9 +311,10 @@ fn add(model: &mut Model, load: &Load, rows: &[(usize, Vec<String>)]) -> Vec<Dia
             code: "W0804",
             span: load.span.clone(),
             message: format!(
-                "{} of `{}` name a thing or a link that an earlier row names, so the earlier row wins and these add nothing: {}. Keep one row for each name.",
-                rows_of(again.len()),
+                "{} of `{}` {} a thing or a link that an earlier row names, so the earlier row wins and the later adds nothing: {}. Keep one row for each name.",
+                rows_of(again.len()).0,
                 load.path,
+                rows_of(again.len()).1,
                 first(&named)
             ),
             fix: None,
@@ -320,12 +323,13 @@ fn add(model: &mut Model, load: &Load, rows: &[(usize, Vec<String>)]) -> Vec<Dia
     diagnostics
 }
 
-/// `1 row` or `N rows`.
-fn rows_of(count: usize) -> String {
+/// `1 row`, `names` and `its`, or `N rows`, `name` and `their`, so the
+/// subject, the verb and the pronoun agree.
+fn rows_of(count: usize) -> (String, &'static str, &'static str) {
     if count == 1 {
-        "1 row".to_owned()
+        ("1 row".to_owned(), "names", "its")
     } else {
-        format!("{count} rows")
+        (format!("{count} rows"), "name", "their")
     }
 }
 

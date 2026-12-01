@@ -1960,4 +1960,26 @@ mod load {
             text(&add.stdout)
         );
     }
+
+    #[test]
+    fn query_owners_reads_the_owners_of_a_table() {
+        let horse = "load data/owners.csv\nstory S {\n  A -> B\n}\n";
+        let root = repository("load-owners", horse);
+        std::fs::write(
+            root.join("data/owners.csv"),
+            "name,owner\nA,Web\nB,Platform\n",
+        )
+        .unwrap();
+        let out = horsegirl()
+            .args(["query", "owners of S"])
+            .arg(root.join("docs/shop.horse"))
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        let stdout = text(&out.stdout);
+        assert!(
+            stdout.contains("Web") && stdout.contains("Platform"),
+            "{stdout}"
+        );
+    }
 }

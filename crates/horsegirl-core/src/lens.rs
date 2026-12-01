@@ -626,10 +626,23 @@ fn add_facts(into: &mut Vec<Fact>, facts: &[Fact]) {
             continue;
         };
         match (number(&kept.value), number(&fact.value)) {
-            (Some(a), Some(b)) => kept.value = (a + b).min(f64::MAX).to_string(),
+            (Some(a), Some(b)) => kept.value = short((a + b).min(f64::MAX)),
             (None, Some(_)) => kept.value.clone_from(&fact.value),
             (_, None) => {}
         }
+    }
+}
+
+/// A sum as a fact value: 12 significant digits, so `0.1 + 0.2` reads `0.3`,
+/// in exponent form when the plain form is long, as `1.7e308` is. The value
+/// is never rounded to a fixed count of decimals, so `0.001` stays above 0.
+fn short(value: f64) -> String {
+    let rounded: f64 = format!("{value:.11e}").parse().unwrap_or(value);
+    let plain = rounded.to_string();
+    if plain.len() <= 16 {
+        plain
+    } else {
+        format!("{rounded:e}")
     }
 }
 

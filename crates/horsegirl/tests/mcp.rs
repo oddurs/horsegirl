@@ -926,4 +926,7 @@ fn a_load_line_is_e0800_because_the_server_reads_no_file() {
     assert!(message.contains("reads no files"), "{message}");
     let drawn = structured(&answers[1]);
     assert_eq!(drawn["svg"], Value::Null, "{drawn}");
+    let answers = session(&[call("fmt", &json!({ "source": source }))]);
+    let formatted = structured(&answers[0]);
+    assert_eq!(formatted["diagnostics"][0]["code"], "E0800", "{formatted}");
 }

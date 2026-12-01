@@ -1952,14 +1952,23 @@ impl<'s> Parser<'s> {
             && !self.line_has_structure(close + 1)
     }
 
-    /// Whether the token at `index` is a `{` after a space, that a word or a
-    /// quoted text and a colon follow, as in `{ thickness: calls }`. A quoted
+    /// Whether the token at `index` is a `{` after a space or straight after
+    /// the lens, that a word or a quoted text and a colon follow, as in
+    /// `{ thickness: calls }`. A quoted
     /// key counts, so the quotes that N0101 removes change no meaning. Braces
     /// glued to a word, as in `GET /users/{id:int}`, are characters of a name.
     fn opens_dials(&self, index: usize) -> bool {
         let key = self.skip(index + 1);
+        // A `{` straight after the lens, as in `show flow{thickness: calls}`,
+        // cannot be part of a name: `fmt` writes it with a space, and the
+        // line must mean the same before and after.
+        let after_lens = index >= 3
+            && self.kind_at(index - 1) == Some(TokenKind::Word)
+            && LENSES.contains(&self.tokens[index - 1].text)
+            && self.kind_at(index - 2) == Some(TokenKind::Space)
+            && self.is_word(index - 3, "show");
         index > 0
-            && self.kind_at(index - 1) == Some(TokenKind::Space)
+            && (after_lens || self.kind_at(index - 1) == Some(TokenKind::Space))
             && self.kind_at(index) == Some(TokenKind::Open)
             && matches!(self.kind_at(key), Some(TokenKind::Word | TokenKind::Quoted))
             && self.kind_at(self.skip(key + 1)) == Some(TokenKind::Colon)
