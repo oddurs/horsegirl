@@ -958,7 +958,7 @@ impl<'s> Parser<'s> {
     /// same name. `start` is the first token of the last name. A name in
     /// quotes gives none.
     fn dotted_label(&self, start: usize, arrow: usize) -> Option<(Range<usize>, String)> {
-        if self.tokens[arrow].text != "->" {
+        if !self.closes_dotted(start, arrow) {
             return None;
         }
         let words: Vec<usize> = (start..arrow)
@@ -974,7 +974,9 @@ impl<'s> Parser<'s> {
         let mark = words
             .iter()
             .position(|&index| self.tokens[index].text.starts_with("-."))?;
-        if mark == 0 || !self.tokens[last].text.ends_with('.') {
+        // A mark inside the first word, as in `A-.yes.->B`, has no label to
+        // cut out: the line gets the guard of a safe fix, and no warning.
+        if mark == 0 {
             return None;
         }
         let open = self.span_at(words[mark]).start;
@@ -982,6 +984,23 @@ impl<'s> Parser<'s> {
             .trim_start_matches(' ')
             .trim_end_matches(['.', ' ']);
         Some((open..self.span_at(arrow).start, canonical_label(label)?))
+    }
+
+    /// Whether the native arrow `->` at `arrow` closes a dotted label that
+    /// opens after `start`: the word before the arrow ends in `.`, and a word
+    /// holds `-.`, as in `A -. yes .-> B`, `A -. yes . -> B` and `A-.yes.->B`.
+    /// The warning and the guard of a safe fix both ask it, so they agree on
+    /// which lines hold the label. See BUG-250.
+    fn closes_dotted(&self, start: usize, arrow: usize) -> bool {
+        let last = self.last_token(arrow);
+        self.tokens[arrow].text == "->"
+            && last >= start
+            && self.kind_at(last) == Some(TokenKind::Word)
+            && self.tokens[last].text.ends_with('.')
+            && (start..=last).any(|index| {
+                self.kind_at(index) == Some(TokenKind::Word)
+                    && self.tokens[index].text.contains("-.")
+            })
     }
 
     /// Whether the tokens from `start` to `end` hold a Mermaid label: a word in
@@ -996,16 +1015,10 @@ impl<'s> Parser<'s> {
                 return false;
             }
             // A native `->` holds no Mermaid label, except at the end of the
-            // dotted label `A -. text .-> B`, which the lexer reads as a word
-            // ending in `.` and the arrow `->`. `-.->`, `-->` and `==>` are
+            // dotted label `A -. text .-> B`. `-.->`, `-->` and `==>` are
             // arrows of their own.
             if self.tokens[arrow].text == "->" {
-                let closes = self.source[..self.span_at(arrow).start].ends_with('.');
-                return closes
-                    && (start..arrow).any(|index| {
-                        let word = self.tokens[index].text;
-                        self.kind_at(index) == Some(TokenKind::Word) && word.contains("-.")
-                    });
+                return self.closes_dotted(start, arrow);
             }
             let after = self.skip(arrow + 1);
             let piped = after < end && self.tokens[after].text.starts_with('|');

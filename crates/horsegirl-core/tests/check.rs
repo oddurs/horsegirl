@@ -1177,6 +1177,10 @@ fn an_error_on_a_line_with_a_mermaid_label_has_no_safe_fix() {
         ("A--a b-->B{x}\n", "E0004"),
         ("A-.yes.->B{x}\n", "E0004"),
         ("G4-.flail or fail: regenerate.->P4{x}\n", "E0004"),
+        // BUG-250: the forms that `fmt` writes and the glued marks.
+        ("A -. ok . -> B{x}\n", "E0004"),
+        ("A -.ok. -> B{x}\n", "E0004"),
+        ("A -. ok . -> B -> C\n", "E0010"),
     ] {
         let diagnostics = check(source);
         let error = diagnostics.iter().find(|d| d.code == code);
