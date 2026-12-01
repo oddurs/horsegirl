@@ -1,0 +1,11 @@
+[
+  {"parent": "web-app", "child": "api-gateway", "callCount": 1200},
+  {"parent": "mobile-app", "child": "api-gateway", "callCount": 800},
+  {"parent": "api-gateway", "child": "orders", "callCount": 1900},
+  {"parent": "api-gateway", "child": "payments", "callCount": 400},
+  {"parent": "orders", "child": "payments", "callCount": 1500},
+  {"parent": "orders", "child": "postgres", "callCount": 3800},
+  {"parent": "payments", "child": "notify", "callCount": 1450},
+  {"parent": "notify", "child": "events", "callCount": 1450},
+  {"parent": "events", "child": "email-provider", "callCount": 1440}
+]

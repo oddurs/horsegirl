@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 51 done
+`··········` 0% · 0 of 55 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -26,7 +26,6 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`0109`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0109-the-age-lens.md) The age lens <sup>feature · p3 · lens</sup>
 - [ ] [`0110`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0110-facets-with-per.md) Facets with per <sup>feature · p2 · lens</sup>
 - [ ] [`0111`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0111-make-a-theme-from-a-design-token-file.md) Make a theme from a design token file <sup>feature · p2 · render</sup>
-- [ ] [`0112`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0112-more-importers.md) More importers <sup>feature · p2 · interop</sup>
 - [ ] [`0113`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0113-incremental-compilation-for-live-preview.md) Incremental compilation for live preview <sup>feature · p3 · layout</sup>
 - [ ] [`0114`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0114-a-hand-drawn-line-for-guesses.md) A hand-drawn line for guesses <sup>feature · p3 · render</sup>
 - [ ] [`0128`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0128-a-label-that-changes-script-is-never-measured-narrower-than-the-browser-draws-it.md) A label that changes script is never measured narrower than the browser draws it <sup>feature · p2 · render</sup>
@@ -67,6 +66,11 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`0259`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0259-verify-as-an-mcp-tool.md) verify as an MCP tool <sup>feature · p2 · mcp</sup>
 - [ ] [`0260`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0260-the-text-backend-draws-a-guess-dashed.md) The text backend draws a guess dashed <sup>feature · p2 · render</sup>
 - [ ] [`0276`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0276-the-radial-solver-routes-a-dense-graph-in-less-than-square-time.md) The radial solver routes a dense graph in less than square time <sup>feature · p2 · layout</sup>
+- [ ] [`0280`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0280-verify-holds-a-citation-on-a-line-of-facts.md) verify holds a citation on a line of facts <sup>feature · p2 · check</sup>
+- [ ] [`0281`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0281-import-a-service-catalog.md) Import a service catalog <sup>feature · p2 · interop</sup>
+- [ ] [`SPIKE-282`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-282-what-does-a-fact-from-a-running-system-cite.md) What does a fact from a running system cite? <sup>spike · p3 · interop</sup>
+- [ ] [`0283`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0283-import-a-pnpm-or-npm-workspace.md) Import a pnpm or npm workspace <sup>feature · p2 · interop</sup>
+- [ ] [`BUG-284`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-284-two-dev-labels-of-a-flow-of-8-things-lie-on-other-lines.md) Two dev labels of a flow of 8 things lie on other lines <sup>bug · p2 · layout</sup>
 
 ## v0.3 — Canter
 
@@ -83,8 +87,7 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0086`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0086-load-data-files-and-bind-thickness-to-a-number.md) Load data files and bind thickness to a number <sup>feature · p1 · interop</sup>
 - [ ] [`0087`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0087-the-nested-solver.md) The nested solver <sup>feature · p2 · layout</sup>
 - [ ] [`LENS-88`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-88-weight.md) weight <sup>lens · p2 · lens</sup>
-- [ ] [`SPIKE-89`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-89-which-importer-do-we-build-first.md) Which importer do we build first? <sup>spike · p1 · interop</sup>
-- [ ] [`0090`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0090-the-first-importer-facts-from-a-source-of-truth.md) The first importer: facts from a source of truth <sup>feature · p1 · interop</sup>
+- [ ] [`0090`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0090-the-first-importer-a-cargo-workspace-as-cited-facts.md) The first importer: a Cargo workspace as cited facts <sup>feature · p1 · interop</sup>
 - [ ] [`0092`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0092-guide-keep-diagrams-true-in-a-repository.md) Guide: keep diagrams true in a repository <sup>docs · p2 · site</sup>
 - [ ] [`0216`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0216-the-grid-solver-a-cell-for-each-pair-of-things.md) The grid solver: a cell for each pair of things <sup>feature · p2 · layout</sup>
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
@@ -100,6 +103,7 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0270`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0270-after-an-edit-choose-the-kept-swept-or-fresh-picture-with-an-area-guard.md) After an edit, choose the kept, swept or fresh picture, with an area guard <sup>feature · p2 · layout</sup>
 - [ ] [`ADR-272`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-272-does-the-language-card-name-the-storyline-lens.md) Does the language card name the storyline lens <sup>decision · p2 · language</sup>
 - [ ] [`0273`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0273-the-kept-layout-beats-a-fresh-one-on-0137-and-0235.md) The kept layout beats a fresh one on 0137 and 0235 <sup>feature · p2 · layout</sup>
+- [ ] [`SPIKE-89`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-89-which-importer-do-we-build-first.md) Which importer do we build first? <sup>spike · p1 · interop</sup>
 
 ## v1.0 — Gallop
 

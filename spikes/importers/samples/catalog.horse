@@ -1,0 +1,17 @@
+# Converted by hand from catalog/catalog-info.yaml.
+api-gateway -> orders  @ catalog/catalog-info.yaml:35
+api-gateway -> payments  @ catalog/catalog-info.yaml:36
+orders -> payments  @ catalog/catalog-info.yaml:47
+orders -> postgres  @ catalog/catalog-info.yaml:48
+payments -> notify  @ catalog/catalog-info.yaml:59
+notify -> events  @ catalog/catalog-info.yaml:70
+web-app -> api-gateway: checkout-api  @ catalog/catalog-info.yaml:15
+mobile-app -> api-gateway: checkout-api  @ catalog/catalog-info.yaml:24
+
+services {
+  orders, payments, notify
+}
+web-app, mobile-app { owner: apps }
+api-gateway, postgres, events { owner: platform }
+orders, payments { owner: commerce }
+notify { owner: growth }

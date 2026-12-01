@@ -1,0 +1,86 @@
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: services
+spec:
+  owner: commerce
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: web-app
+spec:
+  type: website
+  owner: apps
+  consumesApis: [checkout-api]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: mobile-app
+spec:
+  type: mobile
+  owner: apps
+  consumesApis: [checkout-api]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: api-gateway
+spec:
+  type: service
+  owner: platform
+  providesApis: [checkout-api]
+  dependsOn:
+    - component:orders
+    - component:payments
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: orders
+spec:
+  type: service
+  owner: commerce
+  system: services
+  dependsOn:
+    - component:payments
+    - resource:postgres
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: payments
+spec:
+  type: service
+  owner: commerce
+  system: services
+  dependsOn:
+    - component:notify
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: notify
+spec:
+  type: service
+  owner: growth
+  system: services
+  dependsOn:
+    - resource:events
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: postgres
+spec:
+  type: database
+  owner: platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: events
+spec:
+  type: topic
+  owner: platform
