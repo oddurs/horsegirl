@@ -247,6 +247,9 @@ pub struct Scene {
     pub colour: Option<String>,
     /// The name of the story that the picture draws. `None` for a flow.
     pub story: Option<String>,
+    /// The thing at the centre of a rings picture. `None` for every other
+    /// lens.
+    pub focus: Option<String>,
     /// Every shape in the order to draw it: a later shape covers an earlier
     /// one. Lanes come first, then groups, outer before inner, then
     /// lifelines, activations, links, things, and then labels.
@@ -424,6 +427,7 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
         font_size: unit.font_size(),
         colour: None,
         story: story.map(|story| story.name.clone()),
+        focus: None,
         shapes,
     })
 }
@@ -716,6 +720,9 @@ impl Scene {
         }
         if let Some(name) = &self.story {
             writeln!(out, "  \"story\": {},", string(name)).expect("a String takes any write");
+        }
+        if let Some(name) = &self.focus {
+            writeln!(out, "  \"focus\": {},", string(name)).expect("a String takes any write");
         }
         if self.shapes.is_empty() {
             out.push_str("  \"shapes\": []\n}\n");

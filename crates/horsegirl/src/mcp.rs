@@ -294,6 +294,18 @@ struct Description {
     /// The story that a sequence or lanes picture draws. Absent for a flow.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     story: Option<StoryRead>,
+    /// The rings around the focus of a rings picture. Absent for every other lens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rings: Option<RingsRead>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+struct RingsRead {
+    /// The thing at the centre.
+    focus: String,
+    /// The names on each ring, from the centre out, each in sort order. Ring
+    /// `n` holds the things `n` links from the focus, in either direction.
+    hops: Vec<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
@@ -367,6 +379,8 @@ enum Need {
     Links,
     /// A story, written as `story <name> { ... }`.
     Story,
+    /// A thing at the centre, named after `from`.
+    Focus,
 }
 
 /// The `structuredContent` of a `query` result.
@@ -824,6 +838,7 @@ impl Horsegirl {
                         .map(|need| match need {
                             lens::Need::Links => Need::Links,
                             lens::Need::Story => Need::Story,
+                            lens::Need::Focus => Need::Focus,
                         })
                         .collect(),
                 }

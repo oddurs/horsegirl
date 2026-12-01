@@ -94,6 +94,17 @@ test("a lens replaces the lens of the first show line, or adds one", () => {
     'show flow where owner is "at depth of"',
   );
   assert.equal(withLens("show rings from T at depth 1", "flow").text, "show flow at depth 1");
+  // Rings keeps a thing after `from`, and drops a story after `of`.
+  assert.equal(withLens("show flow at depth 1", "rings").text, "show rings at depth 1");
+  assert.equal(
+    withLens("show sequence of S where t is x", "rings").text,
+    "show rings where t is x",
+  );
+  assert.equal(
+    withLens("show rings from T where t is x", "rings").text,
+    "show rings from T where t is x",
+  );
+  assert.equal(withLens("show rings from T", "lanes").text, "show lanes");
   // A keyword of a clause kind that the line has had is a word of the name.
   assert.equal(
     withLens("show sequence of S where team is Pay by card", "flow").text,

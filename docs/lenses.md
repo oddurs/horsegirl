@@ -13,6 +13,7 @@ This page lists each lens that this version draws. A test makes the table from
 | `flow` | What depends on what. | `x: depth`, `inside: group`, `colour: owner` | links | layered |
 | `sequence` | Who calls whom, in what order. | `x: thing`, `y: step` | story | sequence |
 | `lanes` | Where the handoffs between owners are. | `x: step`, `y: owner` | story | layered |
+| `rings` | How far a failure spreads from one thing. | `radius: hops from focus`, `colour: owner` | focus | radial |
 <!-- lenses: end -->
 
 ## Which lens
@@ -25,6 +26,7 @@ lens needs.
 | What depends on what? | `flow` | At least one link, as `A -> B`. |
 | Who calls whom, in what order? | `sequence` | A `story` with steps, and `show sequence of <story>`. |
 | Where are the handoffs between owners? | `lanes` | A `story` with steps, an `owner` fact on each thing, and `show lanes of <story>`. |
+| How far does a failure spread from one thing? | `rings` | Links, and `show rings from <thing>`. |
 
 Each example below is drawn by the program when the site builds. A block that
 does not draw fails `scripts/task build`.
@@ -39,6 +41,7 @@ A channel is a property of the picture. A field is what the facts say.
 | `inside` | The box that holds a thing. |
 | `y` | The position from top to bottom. |
 | `colour` | The palette slot of a thing. |
+| `radius` | The distance of a thing from the centre of the picture. |
 
 | Field | What it reads |
 | --- | --- |
@@ -47,6 +50,7 @@ A channel is a property of the picture. A field is what the facts say.
 | `owner` | The value of the `owner` fact. |
 | `thing` | Each thing that a step of the story names, in the order of the file. |
 | `step` | The place of a step in its story. |
+| `hops from focus` | The fewest links between a thing and the thing after `from`, in either direction. |
 
 ## flow
 
@@ -218,3 +222,59 @@ sign-in story of 11 steps draws 1857 px wide, so a story of about 14 such
 steps fits. A wider picture is still drawn, and `check` gives the note
 `N0301`. The note names the story, says to split it, and names the last step
 of the longest start of the story that fits.
+
+## rings
+
+Dials: `radius: hops from focus`, `colour: owner`. Needs: a focus, the thing
+after `from`.
+
+The rings lens answers the question "how far does a failure spread from one
+thing". The thing after `from` is the focus, at the centre. Each other thing
+stands on a ring around it: ring 1 holds the things one link from the focus,
+ring 2 the things two links away, and so on. A link counts in either
+direction, because a failure reaches a caller and a callee. Each thing takes
+the palette slot of its `owner`, as in a flow (ADR-271).
+
+```horsegirl draw
+Web app, Mobile app -> API gateway
+API gateway -> Payments, Orders
+Orders -> Payments: charge
+Orders -> Postgres: save
+Payments -> Notify: paid
+Notify -> Events: publish
+Events -> Email provider: send
+Web app, Mobile app { owner: Apps }
+API gateway, Postgres, Events { owner: Platform }
+Orders, Payments { owner: Commerce }
+Notify { owner: Growth }
+show rings from Payments
+```
+
+A thing that no path of links reaches from the focus is not drawn. A `-x`
+rule is no link. The lens draws no group: a group is a box like any other
+thing, and braces are no link, so a group with no link of its own is not
+drawn. A link between a group and a thing inside it is drawn, so `check`
+gives no `W0110` for it. `at depth` has no effect. A `where` clause selects
+the things first, and the rings count the links among them.
+
+Each link is a straight line between the borders of its two boxes, with its
+label on the line. No two boxes overlap. A label that finds no clean place on
+its line is drawn at the place that covers the least, and `describe` counts
+what it covers as an overlap. A loop, two links between the same two things
+and a line that passes a box are not yet drawn well (item 0257).
+
+`describe` reads a rings picture back as the focus, the things of each ring
+in sort order, and the handoffs between owners:
+
+```text
+Rings from Payments: 9 things within 3 hops, 9 links.
+1 hop: API gateway, Notify, Orders.
+2 hops: Events, Mobile app, Postgres, Web app.
+3 hops: Email provider.
+```
+
+`show rings` with no `from`, a name after `from` that is no thing, and a
+focus that the `where` clause leaves out each give `E0307`. The message
+names the closest thing, and the suggested fix writes it. `of` and `by` read
+as `from` does. The lens draws in pixels only, so `draw --to text` gives
+`E0302` for it, and `draw --to mermaid` gives `E0601`.

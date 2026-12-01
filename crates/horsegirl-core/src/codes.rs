@@ -78,7 +78,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "E0302",
-        summary: "A `show` line names a lens of the language card that this version does not draw, so `draw` gives no picture. The message names the lenses this version draws. `draw --to text` gives it for `show sequence` and `show lanes` too, because they draw in pixels only.",
+        summary: "A `show` line names a lens of the language card that this version does not draw, so `draw` gives no picture. The message names the lenses this version draws. `draw --to text` gives it for `show sequence`, `show lanes` and `show rings` too, because they draw in pixels only.",
     },
     Code {
         code: "E0303",
@@ -95,6 +95,10 @@ pub const CATALOGUE: &[Code] = &[
     Code {
         code: "E0306",
         summary: "`draw --to text` gives a picture wider than its width limit: 100 columns, or the number after `--width`. A cut picture would draw a link to nowhere, so `draw` gives no picture. The message names the width and the limit. Give a larger limit, draw the picture as SVG, or draw a part of it with `at depth` or `where`.",
+    },
+    Code {
+        code: "E0307",
+        summary: "A `show rings` line has no thing at its centre: the line names none after `from`, the name is no thing of the file, or the `where` clause leaves that thing out. The message names the closest thing of the picture. The fix writes it, or adds `from` and the thing with the most links. It is only suggested, because the writer must choose the centre.",
     },
     Code {
         code: "E0412",
@@ -170,7 +174,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "W0110",
-        summary: "A link joins a group to itself or to a thing inside it, at any depth. A picture draws a group as a box around its parts, so the flow lens leaves the link out. A link between a group and a thing outside it is drawn, and meets the border of the group box. The sequence and the lanes lens draw a group as a box like any other thing and draw the link, so a file whose `show` lines all pick `sequence` or `lanes` gets no warning.",
+        summary: "A link joins a group to itself or to a thing inside it, at any depth. A picture draws a group as a box around its parts, so the flow lens leaves the link out. A link between a group and a thing outside it is drawn, and meets the border of the group box. The sequence, the lanes and the rings lens draw a group as a box like any other thing and draw the link, so a file whose `show` lines all pick `sequence`, `lanes` or `rings` gets no warning.",
     },
     Code {
         code: "W0111",

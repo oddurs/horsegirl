@@ -552,6 +552,17 @@
               "minimum": 0,
               "type": "integer"
             },
+            "rings": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RingsRead"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The rings around the focus of a rings picture. Absent for every other lens."
+            },
             "story": {
               "anyOf": [
                 {
@@ -715,6 +726,29 @@
           "required": [
             "line",
             "column"
+          ],
+          "type": "object"
+        },
+        "RingsRead": {
+          "properties": {
+            "focus": {
+              "description": "The thing at the centre.",
+              "type": "string"
+            },
+            "hops": {
+              "description": "The names on each ring, from the centre out, each in sort order. Ring\n`n` holds the things `n` links from the focus, in either direction.",
+              "items": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "focus",
+            "hops"
           ],
           "type": "object"
         },
@@ -1806,6 +1840,11 @@
             {
               "const": "story",
               "description": "A story, written as `story <name> { ... }`.",
+              "type": "string"
+            },
+            {
+              "const": "focus",
+              "description": "A thing at the centre, named after `from`.",
               "type": "string"
             }
           ]

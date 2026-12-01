@@ -189,8 +189,8 @@ show flow
 
 ### The `show` line
 
-`show` and a lens name pick the lens. This version draws `flow`, `sequence`
-and `lanes`. The card names `matrix`, `rings` and `seams` for later
+`show` and a lens name pick the lens. This version draws `flow`, `sequence`,
+`lanes` and `rings`. The card names `matrix` and `seams` for later
 versions. `draw` refuses a lens that it cannot draw with `E0302`, and names the
 lenses that it can. `show flow` needs at least one link, and `show sequence`
 and `show lanes` need a story with a step, or `check` gives `E0301`.
@@ -198,9 +198,12 @@ and `show lanes` need a story with a step, or `check` gives `E0301`.
 step of it gives `E0304`. A `show sequence` or `show lanes` line with no `of`
 gives `E0303`, with a fix that adds the first story of the file.
 `show lanes of S` gives `W0221` when a thing of the story states no `owner`.
+`show rings from T` draws the things around the thing `T`. A line with no
+`from`, or a `T` that is no thing of the picture, gives `E0307`, with a
+suggested fix that names the closest thing.
 
 Each `show` line gives one picture. A file with no `show` line draws as
-flow. [Lenses](lenses.md) states what the flow lens does.
+flow. [Lenses](lenses.md) states what each lens does.
 
 After the lens, a `show` line takes three clauses, in any order and each at
 most once:
@@ -638,7 +641,7 @@ flow: drawn. What depends on what.
 sequence: needs a story. Add one with `story <name> { ... }`. Who calls whom, in what order.
 lanes: needs a story. Add one with `story <name> { ... }`. Where the handoffs between owners are.
 matrix: not drawn by this version. Which thing links to which.
-rings: not drawn by this version. What lies within n links of a thing.
+rings: drawn. How far a failure spreads from one thing.
 seams: not drawn by this version. Where links cross from one owner to another.
 ```
 
@@ -722,6 +725,7 @@ from it.
 | `E0304` | Write a field and a value that a thing in the file states. The message lists them. |
 | `E0305` | Write `at depth 1` or more. The suggested fix writes 1. |
 | `E0306` | Give `draw --to text` a larger `--width`, draw the picture as SVG, or draw a part of it with `at depth` or `where`. |
+| `E0307` | Write the thing at the centre after `from`, as in `show rings from Payments`. The suggested fix writes the closest thing. |
 | `E0412` | Write the name that you meant. When only one name is near, the suggested fix writes it; apply it only when the two names mean one thing. `fix` does not apply it. |
 | `E0420` | Keep the thing in one group, and write a part in the braces after one name. The suggested fix removes the later name; apply it only when the two mentions mean one thing. |
 | `E0500` | Remove the link, or remove the rule if it no longer holds. |

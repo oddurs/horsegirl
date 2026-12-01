@@ -217,16 +217,21 @@ export function Playground({ initial }: { initial: string }) {
       return;
     }
     try {
-      // A story lens needs `of <story>`, and the check names the story in a safe fix.
-      const fix = check(text).find((d) => d.code === "E0303" && d.span.start.line === line)?.fix;
-      const next = fix?.confidence === "safe" ? applyEdits(text, fix.edits) : text;
+      // A story lens needs `of <story>`, and the check names the story in a
+      // safe fix. A focus lens needs `from <thing>`, and the check names the
+      // thing with the most links. That fix is only suggested, because the
+      // writer chooses the centre; the tab takes it so that a picture shows,
+      // and the writer edits the name on the line.
+      const own = (d: Diagnostic) =>
+        (d.code === "E0303" || d.code === "E0307") && d.span.start.line === line;
+      const found = check(text).find(own);
+      const take = found?.code === "E0307" || found?.fix?.confidence === "safe";
+      const next = found?.fix && take ? applyEdits(text, found.fix.edits) : text;
       // The tab splits the line as the core does, and the core checks that
-      // it did: a change that adds an error, other than the missing story of
-      // a story lens, changed what the line says, so the source stays.
+      // it did: a change that adds an error, other than the missing story or
+      // focus of the line, changed what the line says, so the source stays.
       const errors = (t: string) =>
-        check(t).filter(
-          (d) => d.severity === "error" && !(d.code === "E0303" && d.span.start.line === line),
-        ).length;
+        check(t).filter((d) => d.severity === "error" && !own(d)).length;
       if (errors(next) > errors(source)) setNotice(refuse);
       else edit(next);
     } catch (error) {

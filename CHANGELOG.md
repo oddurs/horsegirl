@@ -7,31 +7,7 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `horsegirl verify FILE` reads the file that each citation `@ path:line` of
-  a link or a rule names, and reports each citation that no longer holds.
-  `E0700`: the file is gone or moved, and the message names the old path.
-  `E0701`: the path leads outside the repository root (an absolute path, a
-  `..` part or a symbolic link out of it), and verify reads nothing there.
-  `E0702`: the line is past the end of the file, or is line 0. `E0703`: the
-  line names neither end of the link or rule, with case and every character
-  that is not a letter or a digit left out. `E0702` and `E0703` carry a
-  suggested fix that cites the nearest line that names both ends, when one
-  does. A fanned line gives one `E0700`, `E0701` or `E0702` for its
-  citation. Only a regular file of at most 8 MiB is read. The root is
-  `--root DIR`, a folder, or else the nearest folder above FILE that holds
-  `.git`. Each error of `check` comes first, and the command exits 1
-  when it reports an error. The MCP server has no `verify` tool yet. In the
-  library, `verify::verify`, `verify::Found`, `model::Evidence`, and
-  `Link::evidence` and `Rule::evidence` are new.
-- A guess draws dashed in every lens: an SVG link that is a guess has the
-  classes `link guess` and `stroke-dasharray:3 3`, and its scene JSON shape
-  has `"guess": true`. A link with a citation, or with no mark, draws solid.
-  A picture with no guess keeps its bytes. The text backend draws a guess as
-  it draws any link. In the library, `scene::Shape::guess` is new.
-
 ### Changed
-
-
 
 - The `E0412` typo fix is suggested, not safe, so `horsegirl fix` and the MCP
   `fix` tool no longer apply it. Two names one edit apart are often two

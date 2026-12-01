@@ -12,7 +12,7 @@ use horsegirl_core::lens::{self, Channel, Dial, FLOW, Field, LANES, Lens, Need, 
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::overlap::overlaps;
 use horsegirl_core::picture::{self, pictures};
-use horsegirl_core::scene::{self, LABEL_CUT, Placement, Point, Role, Scene, Shape};
+use horsegirl_core::scene::{self, LABEL_CUT, Placement, Point, Role, Scene, Shape, Unit};
 use horsegirl_core::svg;
 use horsegirl_core::syntax::parse;
 use horsegirl_core::text::Style;
@@ -180,7 +180,9 @@ fn every_lens_the_check_knows_and_this_version_draws_binds() {
             lens.name
         );
         assert_eq!(lens.unshown(), None, "{}", lens.name);
-        let drawn = lens::draw(&model(CHECKOUT), lens, None, STYLE);
+        // Only rings reads the focus.
+        let unit = Unit::Px(STYLE);
+        let drawn = lens::draw_in(&model(CHECKOUT), lens, None, Some("Payments"), unit);
         assert!(!drawn.shapes.is_empty(), "{}", lens.name);
         if lens.solver == Solver::Layered {
             let bound = lens::bind(&model(CHECKOUT), lens, STYLE);

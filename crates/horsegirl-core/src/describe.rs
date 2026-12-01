@@ -37,6 +37,19 @@ pub struct Description {
     pub crossings: usize,
     /// What a picture of a story adds: `None` for a flow.
     pub story: Option<StoryRead>,
+    /// What a rings picture adds: `None` for every other lens.
+    pub rings: Option<RingsRead>,
+}
+
+/// A rings picture, read back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RingsRead {
+    /// The thing at the centre.
+    pub focus: String,
+    /// The names on each ring, from the centre out, each ring in sort order.
+    /// Ring `n` holds the things `n` links from the focus, so the first ring
+    /// holds the focus alone.
+    pub hops: Vec<Vec<String>>,
 }
 
 /// A picture of a story, read back.
@@ -147,7 +160,37 @@ pub fn describe(scene: &Scene) -> Description {
         overlaps: overlap::overlaps(scene).len(),
         crossings: overlap::crossings(scene),
         story: scene.story.as_ref().map(|name| story(scene, name)),
+        rings: scene.focus.as_ref().map(|focus| RingsRead {
+            focus: focus.clone(),
+            hops: rings(&links, focus),
+        }),
     }
+}
+
+/// The names of each ring around `focus`: the hops along `links`, in either
+/// direction, as the rings lens counts them. The lens draws each link between
+/// the things that it reaches, so the drawn links give the same hops.
+fn rings(links: &[(&str, &str)], focus: &str) -> Vec<Vec<String>> {
+    let mut seen: BTreeSet<&str> = BTreeSet::from([focus]);
+    let mut rings: Vec<BTreeSet<&str>> = vec![BTreeSet::from([focus])];
+    while let Some(ring) = rings.last() {
+        let mut next = BTreeSet::new();
+        for &(from, to) in links {
+            for (here, there) in [(from, to), (to, from)] {
+                if ring.contains(here) && seen.insert(there) {
+                    next.insert(there);
+                }
+            }
+        }
+        if next.is_empty() {
+            break;
+        }
+        rings.push(next);
+    }
+    rings
+        .into_iter()
+        .map(|ring| ring.into_iter().map(str::to_owned).collect())
+        .collect()
 }
 
 /// The story that `scene` draws: its steps, its replies, and its columns or
@@ -371,6 +414,9 @@ impl Description {
         if let Some(story) = &self.story {
             return self.story_text(story);
         }
+        if let Some(rings) = &self.rings {
+            return self.rings_text(rings);
+        }
         let mut out = format!(
             "{}, {} and {}.\n",
             noun(self.things, "thing", "things"),
@@ -402,9 +448,16 @@ impl Description {
                 ),
             ),
         }
+        self.handoffs_text(&mut out);
+        self.size_text(&mut out);
+        out
+    }
+
+    /// The handoffs of a flow or of rings on one line.
+    fn handoffs_text(&self, out: &mut String) {
         let handoffs = noun(self.handoffs.len(), "handoff", "handoffs");
         if self.handoffs.is_empty() {
-            write(&mut out, format!("{handoffs}."));
+            writeln!(out, "{handoffs}.").expect("a String takes any write");
         } else {
             let each: Vec<String> = self
                 .handoffs
@@ -419,8 +472,27 @@ impl Description {
                     )
                 })
                 .collect();
-            write(&mut out, format!("{handoffs}: {}.", each.join(", ")));
+            writeln!(out, "{handoffs}: {}.", each.join(", ")).expect("a String takes any write");
         }
+    }
+
+    /// A rings picture: the focus, then the things of each ring, nearest
+    /// first, and the handoffs between owners.
+    fn rings_text(&self, rings: &RingsRead) -> String {
+        let far = rings.hops.len().saturating_sub(1);
+        let mut out = format!(
+            "Rings from {}: {} within {}, {}.\n",
+            written(&rings.focus),
+            noun(self.things, "thing", "things"),
+            noun(far, "hop", "hops"),
+            noun(self.links, "link", "links"),
+        );
+        for (n, ring) in rings.hops.iter().enumerate().skip(1) {
+            let names: Vec<String> = ring.iter().map(|name| written(name)).collect();
+            writeln!(out, "{}: {}.", noun(n, "hop", "hops"), names.join(", "))
+                .expect("a String takes any write");
+        }
+        self.handoffs_text(&mut out);
         self.size_text(&mut out);
         out
     }
@@ -549,9 +621,18 @@ impl Description {
                 strings(&story.columns)
             )
         });
+        // Every other lens keeps the fields it had before rings.
+        let rings = self.rings.as_ref().map_or_else(String::new, |rings| {
+            let hops: Vec<String> = rings.hops.iter().map(|ring| strings(ring)).collect();
+            format!(
+                ",\"rings\":{{\"focus\":{},\"hops\":[{}]}}",
+                json_string(&rings.focus),
+                hops.join(",")
+            )
+        });
         format!(
             "{{\"things\":{},\"groups\":{},\"links\":{},\"deepest_path\":{},\"busiest\":{busiest},\
-             \"handoffs\":[{}],\"width\":{},\"height\":{},\"overlaps\":{},\"crossings\":{}{story}}}",
+             \"handoffs\":[{}],\"width\":{},\"height\":{},\"overlaps\":{},\"crossings\":{}{story}{rings}}}",
             self.things,
             self.groups,
             self.links,
