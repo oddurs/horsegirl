@@ -41,3 +41,7 @@ Design: crates/horsegirl-core/src/layout/radial.rs takes its own small Graph (no
 ## 2026-12-01
 
 Criterion 1 evidence: tests/radial.rs the_reference_draws_around_payments_with_no_overlap rings checkout.horse by hops from Payments (4 rings), builds the scene and asserts overlap::overlaps is empty of every kind, not only Labels. 7 labels drawn. Looked at the SVG: Payments at the centre, API gateway, Orders and Notify on ring 1.
+
+## 2026-12-01
+
+Correction to the design note: a label does not always find a clean place. The solver takes the place of 7 with the fewest boxes, earlier labels and other lines it covers, and Layout::crowded lists each link whose label still covers one. The only promise on any graph is that no two boxes overlap; the property test now also checks that every label outside crowded is clean. Lines can still cross a third box (0257). Ring numbers now count by order only: Layout::radii is (ring, radius) for each ring that holds a node, so a ring of usize::MAX costs nothing. Review fixes: centre of an empty graph is +0, not -0; the series doc states the 1e-15 test instead of 'exact to the last bit'. 257 added to depends_on of LENS-83; priority p1 proposed for 257.

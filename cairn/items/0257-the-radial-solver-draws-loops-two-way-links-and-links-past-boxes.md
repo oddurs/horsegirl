@@ -5,6 +5,8 @@ title: The radial solver draws loops, two-way links and links past boxes
 type: feature
 status: backlog
 milestone: v0.3
+depends_on:
+- 80
 created: 2026-12-01
 updated: 2026-12-01
 priority: p2
@@ -12,8 +14,6 @@ risk: low
 surface: none
 effort: m
 area: layout
-depends_on:
-- 80
 ---
 
 ## Problem
@@ -44,3 +44,7 @@ it once outside the box.
 
 - [ ] A graph with a loop, a two-way link and a link past a box draws with no overlap.
 - [ ] A test in `tests/radial.rs` draws that graph and finds no overlap.
+
+## Proposed priority: p2 -> p1 (Oddur Sigurdsson, 2026-12-01)
+
+LENS-83 seams is p1 in v0.3 and now depends on 257: two owners that link both ways draw on one line until 257 is done.
