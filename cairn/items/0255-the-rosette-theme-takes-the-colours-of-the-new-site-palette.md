@@ -3,14 +3,14 @@ id: 255
 uid: 9138c957-8166-4a42-ad86-2999943eae94
 title: The rosette theme takes the colours of the new site palette
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 depends_on:
 - 254
 created: 2026-11-30
 updated: 2026-12-01
+closed_at: 2026-12-01
 priority: p3
 risk: low
 surface: theme
