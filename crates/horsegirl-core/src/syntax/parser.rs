@@ -940,7 +940,7 @@ impl<'s> Parser<'s> {
         self.foreign = Some(ForeignArrow {
             kind: Foreign::Dotted,
             arrow: remove.start..self.tokens[at].span().end,
-            named: Some(self.span_at(name).start..remove.end),
+            named: Some(self.span_at(name).start..self.source[..remove.end].trim_end().len()),
             edit: (!colon).then_some(Edit {
                 span: remove,
                 text: String::new(),
@@ -952,13 +952,13 @@ impl<'s> Parser<'s> {
     /// For the names `A -. yes .` before the arrow `->`: the span to remove,
     /// from `-.` to the arrow, and the label text as the canonical form writes
     /// it. Mermaid writes a dotted link with a label as `A -. yes .-> B`, and
-    /// the lexer reads the `.` that touches `->` as the end of a word. `start`
-    /// is the first token of the last name. A name in quotes gives none.
+    /// the lexer reads the `.` that touches `->` as the end of a word. The
+    /// marks can touch the label, as in `A -.yes.-> B`, and `fmt` writes a
+    /// space before the arrow, as in `A -. yes . -> B`: each form states the
+    /// same name. `start` is the first token of the last name. A name in
+    /// quotes gives none.
     fn dotted_label(&self, start: usize, arrow: usize) -> Option<(Range<usize>, String)> {
-        let closed = arrow > start
-            && self.kind_at(arrow - 1) == Some(TokenKind::Word)
-            && self.tokens[arrow - 1].text.ends_with('.');
-        if self.tokens[arrow].text != "->" || !closed {
+        if self.tokens[arrow].text != "->" {
             return None;
         }
         let words: Vec<usize> = (start..arrow)
@@ -970,16 +970,18 @@ impl<'s> Parser<'s> {
         {
             return None;
         }
+        let last = *words.last()?;
         let mark = words
             .iter()
-            .position(|&index| self.tokens[index].text == "-.")?;
-        if mark == 0 || mark + 1 == words.len() {
+            .position(|&index| self.tokens[index].text.starts_with("-."))?;
+        if mark == 0 || !self.tokens[last].text.ends_with('.') {
             return None;
         }
-        let remove = self.span_at(words[mark]).start..self.span_at(arrow).start;
-        let label = self.source[self.span_at(words[mark + 1]).start..remove.end]
+        let open = self.span_at(words[mark]).start;
+        let label = self.source[open + "-.".len()..self.span_at(last).end]
+            .trim_start_matches(' ')
             .trim_end_matches(['.', ' ']);
-        Some((remove, canonical_label(label)?))
+        Some((open..self.span_at(arrow).start, canonical_label(label)?))
     }
 
     /// Whether the tokens from `start` to `end` hold a Mermaid label: a word in
@@ -2498,7 +2500,7 @@ impl<'s> Parser<'s> {
                 };
                 let message = match &arrow.named {
                     Some(named) => format!(
-                        "`{text}` is Mermaid's dotted arrow with a label. horsegirl reads `.->` as the end of a name and the arrow `->`, so the line states a plain link from a thing named `{}`. horsegirl draws no dotted link and writes a label after the target, as in `A -> B: label`. Write the line again in that form.",
+                        "`{text}` is Mermaid's dotted arrow with a label. horsegirl reads the text before `->` as a name, so the line states a plain link from a thing named `{}`. horsegirl draws no dotted link and writes a label after the target, as in `A -> B: label`. Write the line again in that form.",
                         quote(&self.source[named.clone()])
                     ),
                     None => format!(

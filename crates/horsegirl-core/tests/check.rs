@@ -1291,6 +1291,9 @@ fn a_dotted_or_thick_arrow_gets_a_suggested_fix_that_writes_the_arrow() {
         ("A -. ok .-> B\n", "A -> B: ok\n"),
         ("A -. not now ..-> B;\n", "A -> B: not now\n"),
         ("A, C -. ok.-> B\n", "A, C -> B: ok\n"),
+        ("A -.x.-> B, C\n", "A -> B, C: x\n"),
+        // The form that `fmt` writes for a dotted label.
+        ("A -. ok . -> B\n", "A -> B: ok\n"),
     ] {
         let (warning, found) = foreign(source);
         assert_eq!(found, ["W0112"], "{source:?}");
@@ -1305,12 +1308,14 @@ fn a_dotted_or_thick_arrow_gets_a_suggested_fix_that_writes_the_arrow() {
 // with no diagnostic.
 #[test]
 fn a_dotted_label_says_what_horsegirl_reads() {
-    let (warning, _) = foreign("A -. ok .-> B\n");
-    assert!(
-        warning.message.contains("a thing named `A -. ok .`"),
-        "{}",
-        warning.message
-    );
+    for source in ["A -. ok .-> B\n", "A -. ok . -> B\n"] {
+        let (warning, _) = foreign(source);
+        assert!(
+            warning.message.contains("a thing named `A -. ok .`"),
+            "{source:?}: {}",
+            warning.message
+        );
+    }
     // A second label leaves no place to move the first one to.
     let (warning, found) = foreign("A -. ok .-> B: no\n");
     assert_eq!(found, ["W0112"]);
@@ -1323,6 +1328,17 @@ fn a_dotted_label_says_what_horsegirl_reads() {
         "-. ok .-> B\n",
     ] {
         assert_eq!(codes(&check(source)), [] as [&str; 0], "{source:?}");
+    }
+}
+
+// The formatter writes `A -. ok .-> B` as `A -. ok . -> B`. The line still
+// states a thing named `A -. ok .`, so it keeps its warning.
+#[test]
+fn a_formatted_dotted_label_keeps_its_warning() {
+    for source in ["A -. ok .-> B\n", "A -.ok.-> B\n", "A -. a b ..-> B, C\n"] {
+        let formatted = horsegirl_core::format::format(source).expect("the line formats");
+        let (_, found) = foreign(&formatted);
+        assert_eq!(found, ["W0112"], "{source:?} became {formatted:?}");
     }
 }
 
