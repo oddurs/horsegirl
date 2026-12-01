@@ -5,6 +5,14 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The `rosette` theme has the colours of the new website palette: the accent
+  is `#C92C6D` in light and `#EA6FA3` in dark, on a cool grey. Each of the
+  twelve values is the one that `.hg-brand` in
+  `site/system/tokens/semantic.css` gives, and a test holds the two together.
+  A picture drawn with `--theme rosette` gets new colours and the same shapes.
+
 ### Fixed
 
 - `A -. yes .-> B`, Mermaid's dotted arrow with a label, gave no diagnostic.

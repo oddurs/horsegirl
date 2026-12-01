@@ -67,7 +67,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 24 done · due 2027-06-15
+`··········` 0% · 0 of 23 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -93,7 +93,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`BUG-248`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-248-down-on-cells-a-label-has-a-part-of-its-own-line-that-no-other-link-shares.md) Down on cells, a label has a part of its own line that no other link shares <sup>bug · p2 · layout</sup>
 - [ ] [`0252`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0252-a-keystroke-in-the-playground-redraws-within-one-frame-on-a-ci-runner.md) A keystroke in the playground redraws within one frame on a CI runner <sup>feature · p1 · site</sup>
 - [ ] [`ADR-253`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-253-whether-the-e0412-typo-fix-is-ever-safe.md) Whether the E0412 typo fix is ever safe <sup>decision · p1 · check</sup>
-- [ ] [`0255`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0255-the-rosette-theme-takes-the-colours-of-the-new-site-palette.md) The rosette theme takes the colours of the new site palette <sup>feature · p3 · render</sup>
 - [ ] [`0257`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0257-the-radial-solver-draws-loops-two-way-links-and-links-past-boxes.md) The radial solver draws loops, two-way links and links past boxes <sup>feature · p2 · layout</sup>
 
 ## v1.0 — Gallop

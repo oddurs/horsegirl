@@ -750,7 +750,7 @@ mod draw {
             assert_eq!(body(&svg), body(&plain), "{theme}");
         }
         let rosette = text(&run(&["--theme", "rosette"], SOURCE).stdout);
-        assert!(rosette.contains("--hg-accent,light-dark(#D4246F,#FF5C9E)"));
+        assert!(rosette.contains("--hg-accent,light-dark(#C92C6D,#EA6FA3)"));
         let ink = text(&run(&["--theme", "ink"], SOURCE).stdout);
         assert!(ink.contains("--hg-accent,light-dark(#000000,#FFFFFF)"));
     }
