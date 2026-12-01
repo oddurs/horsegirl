@@ -184,10 +184,13 @@ on a computer it is the merge base with `origin/main`. Against the base:
   changes that item, and its status is `done`. A row that names no decision,
   an item of another type, an open decision or a decision that the change
   does not touch fails.
-- No recorded reply in `bench/runs` is changed, removed or renamed. A
-  rewritten reply would hide a drop, so the replies are history too: add new
-  replies only. A `report.md` or `report.txt` is output, not a reply, and can
-  change.
+- No recorded reply in `bench/runs` is changed, removed, renamed or
+  replaced, for example by a symlink. A rewritten reply would hide a drop, so
+  the replies are history too.
+- No reply is added to a run that exists at the base. The totals are for
+  each run, so a new reply that scores could make up for a reply that lost
+  its score. Put new replies into a new run, with its own rows.
+- A `report.md` or `report.txt` is output, not a reply, and can change.
 
 The models of the recorded runs write few Mermaid habits, so their replies
 need few rules of the forgiving reader. `bench/runs/habits` holds 16 replies

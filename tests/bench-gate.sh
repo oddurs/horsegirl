@@ -78,18 +78,46 @@ BENCH_BASE=base run_gate 0 || fail "bench_gate failed with a new item: $(cat "$t
 [ "$(cat "$tmp/changed")" = cairn/items/ADR-8-b.md ] ||
   fail "the gate does not get the item that the change adds: $(cat "$tmp/changed")"
 
-# A new reply and a new report are allowed.
-echo 'C -> D' >"$repo/bench/runs/m1/003.txt"
+# A new run with its replies, and a new report, are allowed.
+mkdir "$repo/bench/runs/m2"
+echo 'C -> D' >"$repo/bench/runs/m2/001.txt"
 echo '# a new report' >"$repo/bench/runs/m1/report.txt"
 git -C "$repo" add bench
-BENCH_BASE=base run_gate 0 || fail "bench_gate refused a new reply or a new report: $(cat "$tmp/err")"
+BENCH_BASE=base run_gate 0 || fail "bench_gate refused a new run or a new report: $(cat "$tmp/err")"
+
+# A new reply in a run of the base could make up for a lost one, because
+# the totals are for each run. Committed or not, it is refused.
+for staged in yes no; do
+  echo 'C -> D' >"$repo/bench/runs/m1/003.txt"
+  [ "$staged" = no ] || git -C "$repo" add bench/runs/m1/003.txt
+  if BENCH_BASE=base run_gate 0; then
+    fail "bench_gate passed with a reply added to a run of the base (staged: $staged)"
+  fi
+  grep -q 'bench/runs/m1/003.txt' "$tmp/err" || fail "the message does not name the added reply"
+  grep -q 'into a new run' "$tmp/err" || fail "the message does not say to add a new run"
+  [ ! -f "$tmp/ran" ] || fail "the gate ran after a reply was added to a run of the base"
+  git -C "$repo" rm -q --cached --ignore-unmatch bench/runs/m1/003.txt
+  rm "$repo/bench/runs/m1/003.txt"
+done
+
+# A reply replaced by a symlink is a change of type, and the gate would read
+# the linked file.
+ln -sf 002.txt "$repo/bench/runs/m1/001.txt"
+git -C "$repo" add bench/runs/m1/001.txt
+if BENCH_BASE=base run_gate 0; then
+  fail "bench_gate passed with a reply replaced by a symlink"
+fi
+grep -q 'bench/runs/m1/001.txt' "$tmp/err" || fail "the message does not name the reply that became a symlink"
+git -C "$repo" reset -q -- bench/runs/m1/001.txt
+rm "$repo/bench/runs/m1/001.txt"
+git -C "$repo" checkout -q -- bench/runs/m1/001.txt
 
 # A changed, removed or renamed reply would hide a drop.
 echo 'A -> C' >"$repo/bench/runs/m1/001.txt"
 if BENCH_BASE=base run_gate 0; then
   fail "bench_gate passed with a changed reply"
 fi
-grep -q 'a recorded reply in bench/runs is changed, removed or renamed' "$tmp/err" ||
+grep -q 'a recorded reply in bench/runs is changed, removed, renamed or replaced' "$tmp/err" ||
   fail "the message does not say that a reply changed"
 grep -q 'bench/runs/m1/001.txt' "$tmp/err" || fail "the message does not name the reply"
 [ ! -f "$tmp/ran" ] || fail "the gate ran after a reply changed"

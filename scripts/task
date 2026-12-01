@@ -104,10 +104,31 @@ bench_gate() {
       return 1
     }
     # The report files are output, not replies; a bless rewrites them.
-    replies=$(git diff --name-status --diff-filter=MDR "$base" -- bench/runs ':(exclude)bench/runs/*/report.*')
+    # Every status but an addition (a change, a removal, a rename, a change
+    # of type such as a symlink) rewrites a reply.
+    runs='bench/runs'
+    output=':(exclude)bench/runs/*/report.*'
+    replies=$(git diff --name-status --diff-filter=a "$base" -- "$runs" "$output")
     if [ -n "$replies" ]; then
       printf '%s\n' "$replies" >&2
-      echo "task: a recorded reply in bench/runs is changed, removed or renamed against $base. Recorded replies are the history, as the rows of bench/gate.tsv are: restore them, and add new replies only." >&2
+      echo "task: a recorded reply in bench/runs is changed, removed, renamed or replaced against $base. Recorded replies are the history, as the rows of bench/gate.tsv are: restore them." >&2
+      return 1
+    fi
+    # The totals are for each run, so a reply added to a run of the base could
+    # make up for one that lost its score. Untracked files count too.
+    added=$({
+      git diff --name-only --diff-filter=A "$base" -- "$runs" "$output"
+      git ls-files --others --exclude-standard -- "$runs" "$output"
+    } | while IFS= read -r path; do
+      run=${path#bench/runs/}
+      run=${run%%/*}
+      if git cat-file -e "$base:bench/runs/$run" 2>/dev/null; then
+        printf '%s\n' "$path"
+      fi
+    done)
+    if [ -n "$added" ]; then
+      printf '%s\n' "$added" >&2
+      echo "task: a reply is added to a run that exists at $base, so it could make up for a reply that lost its score. Put new replies into a new run in bench/runs, with its own rows in bench/gate.tsv." >&2
       return 1
     fi
   elif [ -n "${CI:-}" ]; then
