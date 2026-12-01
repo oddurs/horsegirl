@@ -45,7 +45,7 @@ playground keeps the theme the reader picks.
 
 ## Acceptance criteria
 
-- [x] site/app/tokens holds a primitive and a semantic layer, and a test fails when a CSS module outside it holds a hex colour or a named colour
+- [x] site/system/tokens holds a primitive and a semantic layer, and a test fails when a CSS module outside it holds a hex colour or a named colour
 - [x] a test computes WCAG contrast for each text and surface pair in light and dark, and fails under 4.5:1 for text and 3:1 for borders of controls and the focus ring
 - [x] the type families are Inter and JetBrains Mono, served from the site with their licences, and the old families are gone
 - [x] every page (home, docs, gallery, playground, design) uses the primitives and components, and no page module sets its own font size or colour

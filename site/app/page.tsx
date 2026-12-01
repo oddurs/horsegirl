@@ -18,7 +18,6 @@ import {
   Table,
   Text,
 } from "../system";
-import styles from "./home.module.css";
 
 const install =
   "curl -fsSL https://raw.githubusercontent.com/oddurs/horsegirl/main/install.sh | sh";
@@ -99,9 +98,7 @@ export default function Home() {
           }
         >
           <Figure bleed dots svg={checkoutSvg} />
-          <div className={styles.source}>
-            <CodeBlock flush html={highlightHorsegirl(checkout.trimEnd())} />
-          </div>
+          <CodeBlock flush html={highlightHorsegirl(checkout.trimEnd())} />
         </Frame>
         <Text size="sm" tone="muted">
           The file is the reference file of the repository. The build of this site drew the picture
@@ -132,9 +129,9 @@ export default function Home() {
           </>
         }
       >
-        <Stack as="ol" gap="0">
+        <Stack as="ol" gap="0" divided>
           {rules.map(({ rule, detail, code }) => (
-            <li key={rule} className={styles.rule}>
+            <li key={rule}>
               <Grid columns="split" gap="5">
                 <Stack gap="1">
                   <Heading level={3}>{rule}</Heading>

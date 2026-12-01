@@ -29,6 +29,33 @@ const sheets = ["app", "components", "system"].flatMap(stylesheets);
 const read = (path: string) =>
   readFileSync(join(site, path), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
+// Every TypeScript source of the site that renders: pages, patterns, the system.
+function sources(dir: string): string[] {
+  return readdirSync(join(site, dir), { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return sources(path);
+    return /\.tsx?$/.test(entry.name) ? [path] : [];
+  });
+}
+const code = ["app", "components", "system"].flatMap(sources);
+
+// The hues of the primitive palette, read from the file, so a new ramp is
+// covered the day it is added.
+const hues = [
+  ...new Set(
+    [...prim]
+      .filter(([, value]) => value.startsWith("#"))
+      .flatMap(([name]) => name.match(/^([a-z]+)-\d+$/)?.[1] ?? []),
+  ),
+];
+const primitiveColour = new RegExp(`--(${hues.join("|")})-\\d+`);
+
+// The CSS named colours, less transparent and currentColor.
+const named = new RegExp(
+  `(?<![-\\w])(${"aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen".split(" ").join("|")})(?![-\\w])`,
+  "i",
+);
+
 test("each semantic colour names a primitive, in light and in dark", () => {
   for (const [scheme, tokens] of [
     ["light", light],
@@ -48,22 +75,43 @@ test("the dark block redefines only tokens that light defines", () => {
 
 test("no stylesheet outside the tokens holds a raw colour or a primitive colour", () => {
   assert.ok(sheets.length > 5, `found only ${sheets.length} stylesheets`);
-  const named =
-    /:\s*[^;]*\b(white|black|red|green|blue|pink|gray|grey|orange|yellow|purple)\b(?![-\w])/;
   for (const sheet of sheets) {
     const css = read(sheet);
+    // Only declarations: a selector or a class name may say "pink".
+    const values = [...css.matchAll(/:\s*([^;{}]+);/g)].map((m) => m[1]).join("\n");
     assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, `${sheet} holds a hex colour`);
-    assert.doesNotMatch(css, /\b(rgb|hsl|oklch)a?\(/i, `${sheet} holds a colour function`);
-    assert.doesNotMatch(css, named, `${sheet} names a colour`);
     assert.doesNotMatch(
       css,
-      /var\(--(pink|gray|green|amber|red|blue)-\d+/,
-      `${sheet} reads a primitive colour`,
+      /\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i,
+      `${sheet} holds a colour function`,
+    );
+    assert.doesNotMatch(values, named, `${sheet} names a colour`);
+    assert.doesNotMatch(css, primitiveColour, `${sheet} reads a primitive colour`);
+  }
+});
+
+test("no source sets a raw colour or reads a primitive colour by name", () => {
+  assert.ok(code.length > 10, `found only ${code.length} sources`);
+  for (const file of code) {
+    const text = readFileSync(join(site, file), "utf8");
+    assert.doesNotMatch(text, /["'`]#[0-9a-f]{3,8}\b/i, `${file} holds a hex colour`);
+    assert.doesNotMatch(text, primitiveColour, `${file} reads a primitive colour`);
+  }
+});
+
+// A page lays itself out; its type and colour come from the system, so a page
+// module sets neither.
+test("no page module sets type or colour", () => {
+  for (const sheet of sheets.filter((s) => s.startsWith("app"))) {
+    assert.doesNotMatch(
+      read(sheet),
+      /(?:^|[;{\s])(font|font-size|font-family|font-weight|color|background(-color)?|border(-[a-z]+)?-color)\s*:|--color-/,
+      `${sheet} sets type or colour`,
     );
   }
 });
 
-test("no page or pattern sets a font size, a family or a colour outside the tokens", () => {
+test("the system and the patterns set a font size, a family or a colour only from tokens", () => {
   const own = /(?:^|[;{\s])(font-size|font-family|color)\s*:\s*([^;]+);/g;
   for (const sheet of sheets) {
     // An @font-face names the family it defines, which is not a use of one.
@@ -147,11 +195,19 @@ test("the favicon draws the same mark as the header", () => {
   for (const c of [mark.disc, mark.ring, ...mark.nodes]) {
     assert.ok(icon.includes(`cx="${c.cx}" cy="${c.cy}" r="${c.r}"`), JSON.stringify(c));
   }
+  // A favicon cannot read the page's variables, so it holds the light values
+  // of the tokens the header uses.
+  const hex = (name: string) => resolve(`var(--${name})`, light, prim);
+  const fills = [...icon.matchAll(/(?:fill|stroke)="(#[0-9a-f]{6})"/gi)].map((m) => m[1]);
+  assert.deepEqual(
+    [...new Set(fills)].sort(),
+    [hex("color-accent-hover"), hex("color-accent"), hex("color-on-accent")].sort(),
+  );
 });
 
 test("the stylesheets list covers each module the pages import", () => {
   const listed = new Set(sheets.map((s) => relative(".", s)));
-  for (const want of ["app/home.module.css", "components/playground.module.css"]) {
+  for (const want of ["app/docs/docs.module.css", "components/playground.module.css"]) {
     assert.ok(listed.has(want), `${want} is not checked`);
   }
 });

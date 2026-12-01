@@ -25,7 +25,11 @@
     background-color var(--duration-fast) var(--ease-standard),
     color var(--duration-fast) var(--ease-standard);
 }
-.item:hover {
+.item:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.item:hover:not(:disabled) {
   color: var(--color-text);
 }
 .item[aria-pressed="true"] {

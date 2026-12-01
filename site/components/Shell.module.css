@@ -38,20 +38,6 @@
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-tighter);
 }
-.navLink {
-  font-size: var(--size-sm);
-  font-weight: var(--weight-medium);
-  color: var(--color-text-muted);
-  text-decoration: none;
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  transition: color var(--duration-fast) var(--ease-standard);
-}
-.navLink:hover {
-  color: var(--color-text);
-  background: var(--color-surface-muted);
-}
-
 .main {
   padding-block: var(--space-8) var(--space-9);
 }
@@ -63,9 +49,4 @@
 
 .section {
   scroll-margin-top: var(--space-9);
-}
-@media (max-width: 40rem) {
-  .navLink {
-    padding-inline: var(--space-2);
-  }
 }

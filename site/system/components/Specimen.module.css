@@ -1,5 +1,3 @@
-/* The specimens of the design page. Each one shows a token, so a few set the
-   token they show inline; every value here is still a token. */
 .chip {
   display: inline-block;
   flex: none;
@@ -25,20 +23,28 @@
   width: 100%;
   height: var(--space-8);
 }
-.typeRow {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding-block: var(--space-4);
-  border-top: var(--border-thin) solid var(--color-border);
-  min-width: 0;
-  overflow-wrap: anywhere;
+.label,
+.note {
+  font-family: var(--font-code);
+  font-size: var(--size-xs);
 }
-.spaceRow {
+.note {
+  color: var(--color-text-muted);
+}
+.row {
   display: grid;
-  grid-template-columns: 10rem 1fr;
+  grid-template-columns: 10rem minmax(0, 1fr);
   align-items: center;
   gap: var(--space-4);
+  padding-block: var(--space-3);
+  border-top: var(--border-thin) solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 40rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
 }
 .spaceBar {
   display: block;
@@ -50,6 +56,8 @@
   display: grid;
   place-items: center;
   min-height: 6rem;
+  font-family: var(--font-code);
+  font-size: var(--size-xs);
   background: var(--color-surface);
   border: var(--border-thin) solid var(--color-border-strong);
 }

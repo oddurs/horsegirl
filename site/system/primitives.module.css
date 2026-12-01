@@ -22,6 +22,10 @@
 .grid > * {
   min-width: 0;
 }
+.divided > * {
+  border-top: var(--border-thin) solid var(--color-border);
+  padding-block: var(--space-5);
+}
 /* A primitive that is a list lays out its items; the items carry no marker. */
 :is(ul, ol):is(.stack, .inline, .grid) {
   list-style: none;

@@ -268,6 +268,28 @@ async function checkLens(cdp, origin) {
   console.log("check-playground: each lens button drew its picture of examples/checkout.horse");
 }
 
+// With no picture drawn, no lens button is pressed, even after a click: the
+// pressed button names the lens of the picture on screen.
+async function checkNoPicture(cdp, origin) {
+  await open(cdp, origin, encodeSource("Web app ->\nshow flow\n"));
+  await until(
+    cdp,
+    `/[1-9] error/.test(document.querySelector('[aria-label="Diagnostics"] p')?.textContent ?? "")`,
+    "the error of a link with no end",
+  );
+  await evaluate(
+    cdp,
+    `[...document.querySelectorAll("button")].find((b) => b.textContent === "Lanes").click(); true`,
+  );
+  await until(cdp, `${field}.value.includes("show lanes")`, "the lanes show line");
+  const pressed = await evaluate(
+    cdp,
+    `[...document.querySelectorAll('[aria-pressed="true"]')].map((b) => b.textContent)`,
+  );
+  if (pressed.length > 0) fail(`with no picture, ${pressed.join(", ")} is pressed`);
+  else console.log("check-playground: with no picture, no lens button is pressed");
+}
+
 async function checkAxe(cdp, origin) {
   for (const scheme of ["light", "dark"]) {
     for (const size of [
@@ -319,6 +341,7 @@ try {
   await checkKeyboard(cdp, server.origin);
   await checkSkipLink(cdp, server.origin);
   await checkLens(cdp, server.origin);
+  await checkNoPicture(cdp, server.origin);
   await checkAxe(cdp, server.origin);
   cdp.close();
 } finally {

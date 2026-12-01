@@ -1,26 +1,26 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Container, Heading, Inline, Stack, Text } from "../system";
+import { Container, Heading, Inline, NavLink, Stack, Text } from "../system";
 import { Mark } from "./Mark";
 import styles from "./Shell.module.css";
 
-export type NavLink = { href: string; label: string };
+export type Place = { href: string; label: string };
 
-function NavItem({ href, label }: NavLink) {
-  return href.startsWith("/") ? (
-    <Link className={styles.navLink} href={href}>
-      {label}
-    </Link>
-  ) : (
-    <a className={styles.navLink} href={href}>
-      {label}
-    </a>
+function Links({ nav }: { nav: Place[] }) {
+  return (
+    <Inline gap="1">
+      {nav.map(({ href, label }) => (
+        <NavLink key={href} href={href}>
+          {label}
+        </NavLink>
+      ))}
+    </Inline>
   );
 }
 
 // The page shell: a skip link, the sticky header, one column of content and
 // the footer.
-export function Shell({ nav, children }: { nav: NavLink[]; children: ReactNode }) {
+export function Shell({ nav, children }: { nav: Place[]; children: ReactNode }) {
   return (
     <>
       <a className={styles.skip} href="#main">
@@ -34,11 +34,7 @@ export function Shell({ nav, children }: { nav: NavLink[]; children: ReactNode }
               <span className={styles.wordmark}>horsegirl</span>
             </Link>
             <nav aria-label="Site">
-              <Inline gap="1">
-                {nav.map((link) => (
-                  <NavItem key={link.href} {...link} />
-                ))}
-              </Inline>
+              <Links nav={nav} />
             </nav>
           </Inline>
         </Container>
@@ -58,11 +54,7 @@ export function Shell({ nav, children }: { nav: NavLink[]; children: ReactNode }
               </Text>
             </Inline>
             <nav aria-label="Footer">
-              <Inline gap="1">
-                {nav.map((link) => (
-                  <NavItem key={link.href} {...link} />
-                ))}
-              </Inline>
+              <Links nav={nav} />
             </nav>
           </Inline>
         </Container>

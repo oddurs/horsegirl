@@ -11,11 +11,13 @@ export function Select({
   value,
   options,
   onChange,
+  disabled = false,
 }: {
   label: string;
   value: string;
   options: readonly SelectOption[];
   onChange: (value: string) => void;
+  disabled?: boolean;
 }) {
   return (
     <label className={styles.field}>
@@ -23,6 +25,7 @@ export function Select({
       <select
         className={styles.select}
         value={value}
+        disabled={disabled}
         onChange={(event: ChangeEvent<HTMLSelectElement>) => onChange(event.target.value)}
       >
         {options.map((option) => (

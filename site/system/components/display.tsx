@@ -105,12 +105,13 @@ export function Figure({
   );
 }
 
-// A tool window: a bar of labels or controls over its content.
+// A tool window: a bar of labels or controls over its content. A line parts
+// each piece of the content from the next.
 export function Frame({ bar, children }: { bar: ReactNode; children: ReactNode }) {
   return (
     <div className={styles.frame}>
       <div className={styles.frameBar}>{bar}</div>
-      {children}
+      <div className={styles.frameBody}>{children}</div>
     </div>
   );
 }

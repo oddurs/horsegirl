@@ -244,12 +244,7 @@ export function Playground({ initial }: { initial: string }) {
   return (
     <div className={styles.play}>
       <div className={styles.bar}>
-        <SegmentedControl
-          label="Lens"
-          options={lenses}
-          value={shown ?? undefined}
-          onChange={pickLens}
-        />
+        <SegmentedControl label="Lens" options={lenses} value={shown} onChange={pickLens} />
         <Select
           label="Theme"
           value={theme}

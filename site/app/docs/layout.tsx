@@ -1,7 +1,6 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { loadPages } from "../../lib/docs.ts";
-import { Grid, Stack, Text } from "../../system";
+import { Grid, NavLink, Stack, Text } from "../../system";
 import styles from "./docs.module.css";
 
 export default function DocsLayout({ children }: { children: ReactNode }) {
@@ -18,9 +17,9 @@ export default function DocsLayout({ children }: { children: ReactNode }) {
             <Stack as="ul" gap="0">
               {pages.map((page) => (
                 <li key={page.slug}>
-                  <Link className={styles.link} href={`/docs/${page.slug}/`}>
+                  <NavLink block href={`/docs/${page.slug}/`}>
                     {page.title}
-                  </Link>
+                  </NavLink>
                 </li>
               ))}
             </Stack>

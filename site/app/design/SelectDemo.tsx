@@ -4,13 +4,14 @@ import { useState } from "react";
 import { Select } from "../../system";
 
 // Select owns no state, so the design page needs a client to hold it.
-export function SelectDemo() {
+export function SelectDemo({ disabled = false }: { disabled?: boolean }) {
   const [theme, setTheme] = useState("plain");
   return (
     <Select
-      label="Theme"
+      label={disabled ? "Theme, disabled" : "Theme"}
       value={theme}
       onChange={setTheme}
+      disabled={disabled}
       options={[
         { value: "plain", label: "Plain" },
         { value: "rosette", label: "Rosette" },

@@ -8,6 +8,7 @@ import { highlightHorsegirl } from "../../lib/highlight.ts";
 import { primitives, ramps, reference, semantic } from "../../lib/tokens.ts";
 import {
   Badge,
+  Chip,
   Button,
   Callout,
   Card,
@@ -17,13 +18,16 @@ import {
   Grid,
   Heading,
   Inline,
+  Ramp,
+  ScaleRow,
   SegmentedControl,
+  Shape,
   type Size,
+  SpaceBar,
   Stack,
   Table,
   Text,
 } from "../../system";
-import styles from "./design.module.css";
 import { SelectDemo } from "./SelectDemo";
 
 export const metadata: Metadata = {
@@ -54,28 +58,6 @@ const principles = [
     text: "Every picture on the site was drawn by the program when the site was built. Nothing is a mock-up.",
   },
 ];
-
-// A colour chip. The swatch reads the token, so the page shows the value the
-// site uses in the scheme the reader has.
-function Chip({ token }: { token: string }) {
-  return <span className={styles.chip} style={{ background: `var(--${token})` }} />;
-}
-
-function Swatch({ token, note }: { token: string; note?: string }) {
-  return (
-    <li className={styles.swatch}>
-      <Chip token={token} />
-      <Text as="span" size="xs" mono>
-        {token}
-      </Text>
-      {note && (
-        <Text as="span" size="xs" tone="muted" mono>
-          {note}
-        </Text>
-      )}
-    </li>
-  );
-}
 
 function Sample({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -146,11 +128,7 @@ export default function Design() {
         {[...ramps(prim)].map(([hue, steps]) => (
           <Stack key={hue} gap="2">
             <Heading level={3}>{hue}</Heading>
-            <ul className={styles.ramp}>
-              {steps.map(([name, value]) => (
-                <Swatch key={name} token={name} note={value} />
-              ))}
-            </ul>
+            <Ramp steps={steps} />
           </Stack>
         ))}
       </Section>
@@ -203,10 +181,7 @@ export default function Design() {
       >
         <Stack as="ul" gap="0">
           {sizes.toReversed().map((size) => (
-            <li key={size} className={styles.typeRow}>
-              <Text as="span" size="xs" tone="muted" mono>
-                size-{size} · {prim.get(`size-${size}`)}
-              </Text>
+            <ScaleRow key={size} label={`size-${size} · ${prim.get(`size-${size}`)}`}>
               <Text
                 as="span"
                 size={size}
@@ -214,7 +189,7 @@ export default function Design() {
               >
                 Write what is true.
               </Text>
-            </li>
+            </ScaleRow>
           ))}
         </Stack>
         <Grid columns="3" gap="4">
@@ -242,14 +217,11 @@ export default function Design() {
         title="Space"
         lede="One scale for padding, margin and gap, on a 4 px base."
       >
-        <Stack as="ul" gap="2">
+        <Stack as="ul" gap="0">
           {spaces.map((step) => (
-            <li key={step} className={styles.spaceRow}>
-              <Text as="span" size="xs" tone="muted" mono>
-                space-{step} · {prim.get(`space-${step}`)}
-              </Text>
-              <span className={styles.spaceBar} style={{ width: `var(--space-${step})` }} />
-            </li>
+            <ScaleRow key={step} label={`space-${step} · ${prim.get(`space-${step}`)}`}>
+              <SpaceBar step={step} />
+            </ScaleRow>
           ))}
         </Stack>
       </Section>
@@ -261,18 +233,14 @@ export default function Design() {
       >
         <Grid min="sm" gap="4">
           {radii.map((r) => (
-            <div key={r} className={styles.shape} style={{ borderRadius: `var(--radius-${r})` }}>
-              <Text as="span" size="xs" mono>
-                radius-{r}
-              </Text>
-            </div>
+            <Shape key={r} radius={r}>
+              radius-{r}
+            </Shape>
           ))}
           {shadows.map((s) => (
-            <div key={s} className={styles.shape} style={{ boxShadow: `var(--shadow-${s})` }}>
-              <Text as="span" size="xs" mono>
-                shadow-{s}
-              </Text>
-            </div>
+            <Shape key={s} shadow={s}>
+              shadow-{s}
+            </Shape>
           ))}
         </Grid>
         <Table caption="Motion and layers">
@@ -332,7 +300,7 @@ export default function Design() {
             <Button disabled>Disabled</Button>
           </Inline>
         </Sample>
-        <Sample label="SegmentedControl and Select">
+        <Sample label="SegmentedControl and Select; disabled">
           <Inline gap="4">
             <SegmentedControl
               label="Lens"
@@ -344,6 +312,18 @@ export default function Design() {
               ]}
             />
             <SelectDemo />
+          </Inline>
+          <Inline gap="4">
+            <SegmentedControl
+              label="Lens, disabled"
+              disabled
+              defaultValue="flow"
+              options={[
+                { value: "flow", label: "Flow" },
+                { value: "sequence", label: "Sequence" },
+              ]}
+            />
+            <SelectDemo disabled />
           </Inline>
         </Sample>
         <Sample label="Badge">
@@ -363,6 +343,9 @@ export default function Design() {
             </Callout>
             <Callout tone="success" title="Checked">
               The file has no errors.
+            </Callout>
+            <Callout tone="warning" title="Warning">
+              A warning names something that draws but may mislead.
             </Callout>
             <Callout tone="danger" title="Error">
               An error names its line, its cause and the fix.

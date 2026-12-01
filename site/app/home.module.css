@@ -1,8 +1,0 @@
-/* Layout only: type and colour come from the system. */
-.source {
-  border-top: var(--border-thin) solid var(--color-border);
-}
-.rule {
-  padding-block: var(--space-5);
-  border-top: var(--border-thin) solid var(--color-border);
-}

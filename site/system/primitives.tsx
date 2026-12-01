@@ -23,15 +23,29 @@ function cx(...names: (string | false | undefined)[]): string {
   return names.filter(Boolean).join(" ");
 }
 
+// Safari drops the list role of a list with no markers, so a primitive that
+// is a list says so.
+function listRole(tag: ElementType): { role?: "list" } {
+  return tag === "ul" || tag === "ol" ? { role: "list" } : {};
+}
+
+// `divided` rules a line above each item and gives it room on both sides.
 export function Stack({
   as: Tag = "div",
   gap = "4",
   align,
+  divided = false,
   ...rest
-}: Base & { gap?: Space; align?: Align }) {
+}: Base & { gap?: Space; align?: Align; divided?: boolean }) {
   return (
     <Tag
-      className={cx(styles.stack, styles[`gap${gap}`], align && styles[`align${cap(align)}`])}
+      className={cx(
+        styles.stack,
+        styles[`gap${gap}`],
+        align && styles[`align${cap(align)}`],
+        divided && styles.divided,
+      )}
+      {...listRole(Tag)}
       {...rest}
     />
   );
@@ -54,6 +68,7 @@ export function Inline({
         justify && styles[`justify${cap(justify)}`],
         !wrap && styles.nowrap,
       )}
+      {...listRole(Tag)}
       {...rest}
     />
   );
@@ -76,6 +91,7 @@ export function Grid({
         columns && styles[`cols${cap(columns)}`],
         min && styles[`min${cap(min)}`],
       )}
+      {...listRole(Tag)}
       {...rest}
     />
   );

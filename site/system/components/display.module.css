@@ -99,6 +99,10 @@
   border-radius: 0;
   height: 100%;
 }
+/* The frame clips its content, so the ring is drawn inside the block. */
+.flush:focus-visible {
+  outline-offset: -2px;
+}
 
 /* Figure */
 .figure {
@@ -165,6 +169,10 @@
   font-size: var(--size-xs);
   color: var(--color-text-muted);
   min-height: 3.25rem;
+}
+
+.frameBody > * + * {
+  border-top: var(--border-thin) solid var(--color-border);
 }
 
 /* Table */
