@@ -2,7 +2,8 @@
 //! a font.
 //!
 //! The values are the `--d-*` variables of each theme in
-//! `docs/concept/index.html`. The SVG backend writes each token as the CSS
+//! `docs/concept/index.html`, but for rosette, which has the colours of the
+//! site's design system. The SVG backend writes each token as the CSS
 //! variable `--hg-<name>` with the light and dark value as its fallback, and
 //! `docs/theme.md` lists them. A test holds the three in step.
 //!
@@ -114,23 +115,24 @@ pub const NAMES: [&str; 4] = ["plain", "rosette", "blueprint", "ink"];
 /// The light and dark value of each token, in the order of [`TOKENS`].
 type Values = [(&'static str, &'static str); 12];
 
-/// Rosette takes the colours of the website. The concept page gives it no
-/// `s2` and `s3`: a green second stroke beside the pink accent fails
-/// [`SLOT_DISTANCE`] under deuteranopia, so the second stroke is blue and the
-/// third a darker brown.
+/// Rosette takes the colours of the website: each value is the one that
+/// `.hg-brand` in `site/system/tokens/semantic.css` resolves to, and a test
+/// holds the two together. The second stroke is blue, not green: a green
+/// second stroke beside the pink accent fails [`SLOT_DISTANCE`] under
+/// deuteranopia.
 const ROSETTE: Values = [
-    ("#241627", "#F4EAF3"),
-    ("#FFFFFF", "#211725"),
-    ("#D9CCD9", "#403044"),
-    ("#6E5F72", "#B3A2B6"),
-    ("#D4246F", "#FF5C9E"),
-    ("#FFFFFF", "#2A0B18"),
-    ("#F1EAF1", "#2C2030"),
-    ("#FBE3EE", "#4A1C33"),
-    ("#DFF1E8", "#173A2C"),
-    ("#F6E9D6", "#40301A"),
-    ("#1971C2", "#74C0FC"),
-    ("#8A5A00", "#E3A75C"),
+    ("#17181C", "#F5F5F7"),
+    ("#FFFFFF", "#17181C"),
+    ("#CBCCD3", "#43454E"),
+    ("#767985", "#767985"),
+    ("#C92C6D", "#EA6FA3"),
+    ("#FFFFFF", "#2E0A1A"),
+    ("#F5F5F7", "#212228"),
+    ("#FDF2F7", "#2E0A1A"),
+    ("#E7EEFB", "#131D36"),
+    ("#F9EFDC", "#2C2010"),
+    ("#2553C0", "#7FA8FF"),
+    ("#8A5300", "#E8AC5F"),
 ];
 
 /// Blueprint is the concept page's, but for the light accent: white text on

@@ -11,6 +11,8 @@ use support::scene;
 
 const CHECKOUT: &str = include_str!("../../../examples/checkout.horse");
 const REFERENCE: &str = include_str!("../../../docs/theme.md");
+const PRIMITIVES: &str = include_str!("../../../site/system/tokens/primitives.css");
+const SEMANTIC: &str = include_str!("../../../site/system/tokens/semantic.css");
 
 fn token(name: &str) -> Token {
     *TOKENS.iter().find(|t| t.name == name).unwrap()
@@ -187,5 +189,120 @@ fn each_other_theme_is_listed_in_the_reference_with_both_values() {
             cell("ink")
         );
         assert!(REFERENCE.contains(&row), "docs/theme.md lacks: {row}");
+    }
+}
+
+/// Each custom property of `css`, with the rule it stands in and whether that
+/// rule is inside the dark colour scheme. The token files hold only plain
+/// rules and `@media` blocks, so a count of braces is enough to read them.
+fn properties(css: &str) -> Vec<(bool, String, String, String)> {
+    let mut text = String::new();
+    let mut rest = css;
+    while let Some(start) = rest.find("/*") {
+        text.push_str(&rest[..start]);
+        let end = rest[start..].find("*/").expect("a comment is closed");
+        rest = &rest[start + end + 2..];
+    }
+    text.push_str(rest);
+    let mut found = Vec::new();
+    let mut open: Vec<String> = Vec::new();
+    let mut piece = String::new();
+    for c in text.chars() {
+        match c {
+            '{' => open.push(std::mem::take(&mut piece).trim().to_owned()),
+            '}' => {
+                open.pop();
+                piece.clear();
+            }
+            ';' => {
+                let declaration = std::mem::take(&mut piece);
+                if let Some((name, value)) = declaration.trim().split_once(':')
+                    && let Some(name) = name.trim().strip_prefix("--")
+                {
+                    let dark = open
+                        .iter()
+                        .any(|o| o.contains("prefers-color-scheme: dark"));
+                    let rule = open.last().cloned().unwrap_or_default();
+                    found.push((dark, rule, name.to_owned(), value.trim().to_owned()));
+                }
+            }
+            _ => piece.push(c),
+        }
+    }
+    found
+}
+
+/// The colour that `--name` has on an element inside `.hg-brand`, in the
+/// light or the dark scheme: the dark rules win over the light ones, and
+/// `.hg-brand` wins over `:root`.
+fn brand(name: &str, dark: bool) -> String {
+    let all: Vec<_> = properties(PRIMITIVES)
+        .into_iter()
+        .chain(properties(SEMANTIC))
+        .collect();
+    let mut order = Vec::new();
+    for rule in [".hg-brand", ":root"] {
+        if dark {
+            order.push((true, rule));
+        }
+        order.push((false, rule));
+    }
+    let value = order
+        .iter()
+        .find_map(|&(d, rule)| {
+            all.iter()
+                .rev()
+                .find(|(pd, pr, pn, _)| *pd == d && pr == rule && pn == name)
+        })
+        .map_or_else(
+            || panic!("the site tokens do not set --{name}"),
+            |(_, _, _, v)| v.clone(),
+        );
+    match value
+        .strip_prefix("var(--")
+        .and_then(|v| v.strip_suffix(')'))
+    {
+        Some(inner) => brand(inner, dark),
+        None => value.to_ascii_uppercase(),
+    }
+}
+
+#[test]
+fn rosette_has_the_colours_that_the_site_brand_gives_each_token() {
+    let rosette = Theme::named("rosette").unwrap();
+    for t in TOKENS {
+        let (light, dark) = rosette.value(t.name).unwrap();
+        let name = format!("hg-{}", t.name);
+        assert_eq!(light, brand(&name, false), "light --{name}");
+        assert_eq!(dark, brand(&name, true), "dark --{name}");
+    }
+}
+
+/// The least contrast of a line or an edge with what lies next to it, as WCAG
+/// 2.1 success criterion 1.4.11 asks of a graphical object.
+const EDGE_CONTRAST: f64 = 3.0;
+
+// A link and a box sit on the page or inside a group, so each stroke that
+// draws one is held to 3:1 against both. The stroke of a group is left out:
+// the group fill and its label mark the group, and its stroke is a quiet
+// border, as --color-border-strong is on the site.
+#[test]
+fn each_link_head_and_box_edge_has_3_to_1_on_the_page_and_in_a_group() {
+    let edges = ["ink", "accent", "muted", "s2", "s3"];
+    for name in NAMES {
+        let theme = Theme::named(name).unwrap();
+        for edge in edges {
+            for under in ["paper", "c0"] {
+                let (el, ed) = theme.value(edge).unwrap();
+                let (ul, ud) = theme.value(under).unwrap();
+                for (mode, a, b) in [("light", el, ul), ("dark", ed, ud)] {
+                    let measured = contrast(a, b);
+                    assert!(
+                        measured >= EDGE_CONTRAST,
+                        "{name} {mode}: {edge} {a} on {under} {b} is {measured:.2}:1"
+                    );
+                }
+            }
+        }
     }
 }

@@ -61,21 +61,24 @@ Each cell holds the light value, then the dark value.
 
 | Token | `rosette` | `blueprint` | `ink` |
 | --- | --- | --- | --- |
-| `--hg-ink` | `#241627` / `#F4EAF3` | `#173B6C` / `#CFE1FF` | `#000000` / `#FFFFFF` |
-| `--hg-paper` | `#FFFFFF` / `#211725` | `#F3F7FC` / `#0D1F38` | `#FFFFFF` / `#000000` |
-| `--hg-line` | `#D9CCD9` / `#403044` | `#C5D5EA` / `#27426B` | `#BDBDBD` / `#555555` |
-| `--hg-muted` | `#6E5F72` / `#B3A2B6` | `#5C7AA3` / `#8FB0DD` | `#555555` / `#AAAAAA` |
-| `--hg-accent` | `#D4246F` / `#FF5C9E` | `#C2410C` / `#FFA94D` | `#000000` / `#FFFFFF` |
-| `--hg-accent-ink` | `#FFFFFF` / `#2A0B18` | `#FFFFFF` / `#2B1400` | `#FFFFFF` / `#000000` |
-| `--hg-c0` | `#F1EAF1` / `#2C2030` | `#FFFFFF` / `#132A4A` | `#FFFFFF` / `#000000` |
-| `--hg-c1` | `#FBE3EE` / `#4A1C33` | `#DCE9FA` / `#1B3A66` | `#FFFFFF` / `#000000` |
-| `--hg-c2` | `#DFF1E8` / `#173A2C` | `#E4F3F1` / `#143A44` | `#FFFFFF` / `#000000` |
-| `--hg-c3` | `#F6E9D6` / `#40301A` | `#FFF1E0` / `#3B2A14` | `#FFFFFF` / `#000000` |
-| `--hg-s2` | `#1971C2` / `#74C0FC` | `#0F766E` / `#5EEAD4` | `#555555` / `#AAAAAA` |
-| `--hg-s3` | `#8A5A00` / `#E3A75C` | `#D9480F` / `#FFA94D` | `#888888` / `#777777` |
+| `--hg-ink` | `#17181C` / `#F5F5F7` | `#173B6C` / `#CFE1FF` | `#000000` / `#FFFFFF` |
+| `--hg-paper` | `#FFFFFF` / `#17181C` | `#F3F7FC` / `#0D1F38` | `#FFFFFF` / `#000000` |
+| `--hg-line` | `#CBCCD3` / `#43454E` | `#C5D5EA` / `#27426B` | `#BDBDBD` / `#555555` |
+| `--hg-muted` | `#767985` / `#767985` | `#5C7AA3` / `#8FB0DD` | `#555555` / `#AAAAAA` |
+| `--hg-accent` | `#C92C6D` / `#EA6FA3` | `#C2410C` / `#FFA94D` | `#000000` / `#FFFFFF` |
+| `--hg-accent-ink` | `#FFFFFF` / `#2E0A1A` | `#FFFFFF` / `#2B1400` | `#FFFFFF` / `#000000` |
+| `--hg-c0` | `#F5F5F7` / `#212228` | `#FFFFFF` / `#132A4A` | `#FFFFFF` / `#000000` |
+| `--hg-c1` | `#FDF2F7` / `#2E0A1A` | `#DCE9FA` / `#1B3A66` | `#FFFFFF` / `#000000` |
+| `--hg-c2` | `#E7EEFB` / `#131D36` | `#E4F3F1` / `#143A44` | `#FFFFFF` / `#000000` |
+| `--hg-c3` | `#F9EFDC` / `#2C2010` | `#FFF1E0` / `#3B2A14` | `#FFFFFF` / `#000000` |
+| `--hg-s2` | `#2553C0` / `#7FA8FF` | `#0F766E` / `#5EEAD4` | `#555555` / `#AAAAAA` |
+| `--hg-s3` | `#8A5300` / `#E8AC5F` | `#D9480F` / `#FFA94D` | `#888888` / `#777777` |
 
-- `rosette` has the colours of the website: a pink accent on a warm white. Its
-  font is the plain font.
+- `rosette` has the colours of the website: a pink accent on a cool grey and
+  white. Each value is the one that `.hg-brand` in
+  `site/system/tokens/semantic.css` gives. The second owner stroke is blue,
+  because green and pink are close under deuteranopia. Its font is the plain
+  font.
 - `blueprint` is navy ink on a pale blue paper, with an orange accent. Its
   font is the plain font.
 - `ink` is black on white, for print. Every owner keeps the paper fill, and
