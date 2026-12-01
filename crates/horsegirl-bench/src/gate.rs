@@ -120,8 +120,8 @@ pub fn runs(rows: &[Row]) -> Vec<&str> {
     runs
 }
 
-/// The ids of the `decision` items among the backlog item files `items`:
-/// the text of each file.
+/// The ids of the `decision` items that are done, among the backlog item
+/// files `items`: the text of each file.
 #[must_use]
 pub fn decisions<'t>(items: impl IntoIterator<Item = &'t str>) -> Vec<u32> {
     let mut ids = Vec::new();
@@ -134,6 +134,7 @@ pub fn decisions<'t>(items: impl IntoIterator<Item = &'t str>) -> Vec<u32> {
                 .find_map(|line| line.strip_prefix(key).map(str::trim))
         };
         if field("type:") == Some("decision")
+            && field("status:") == Some("done")
             && let Some(id) = field("id:").and_then(|id| id.parse().ok())
         {
             ids.push(id);
@@ -147,8 +148,10 @@ pub fn decisions<'t>(items: impl IntoIterator<Item = &'t str>) -> Vec<u32> {
 /// change, `base`. The file only gains lines at its end, so no row of the
 /// history is changed, moved or removed. A new row that is lower than the
 /// last row of its run, in any score, names a decision: its seventh field is
-/// the id of a `decision` item, one of `decisions`. Gives each problem, and
-/// none when the change is sound.
+/// one of `decisions`, the ids of the `decision` items that are done and that
+/// the change adds or changes. A drop is accepted by a decision made in the
+/// same change, not by an old or an open one. Gives each problem, and none
+/// when the change is sound.
 #[must_use]
 pub fn history(base: &str, new: &str, decisions: &[u32]) -> Vec<String> {
     let old: Vec<&str> = base.lines().collect();
@@ -185,11 +188,11 @@ pub fn history(base: &str, new: &str, decisions: &[u32]) -> Vec<String> {
             match &row.decision {
                 _ if decided => {}
                 None => problems.push(format!(
-                    "line {number} gives {} a score lower than its last row and names no decision. Add a seventh field: the id of the backlog item of type `decision` that accepts the drop.",
+                    "line {number} gives {} a score lower than its last row and names no decision. Add a seventh field: the id of the backlog item of type `decision` that accepts the drop, is done, and is added or changed in this change.",
                     row.run
                 )),
                 Some(id) => problems.push(format!(
-                    "line {number} names the decision `{id}`, and no backlog item with that id has the type `decision`. Give the number of a `decision` item, as in `253`."
+                    "line {number} names the decision `{id}`, and no item that this change adds or changes is a `decision` with that id and the status `done`. Record the decision that accepts the drop in this change, close it, and give its number, as in `190`."
                 )),
             }
         }
@@ -321,7 +324,7 @@ The gate scores the replies of each run with this checkout. {rule} The columns b
     if !fell.is_empty() {
         let _ = writeln!(
             report,
-            "\nWhen a recorded run falls, a change to the reader, `check`, `fix` or a task made its replies score worse. Run `horsegirl-bench score bench/runs/<run>` to find the replies that lost the score, and restore the rule that read them. When the drop is intended, record the decision in a backlog item of type `decision`, and add a row with the scores of \"Now\" and the id of the decision to `{file}`. When a live run falls, compare its replies with the recorded replies of the run."
+            "\nWhen a recorded run falls, a change to the reader, `check`, `fix` or a task made its replies score worse. Run `horsegirl-bench score bench/runs/<run>` to find the replies that lost the score, and restore the rule that read them. When the drop is intended, record the decision in a backlog item of type `decision` in the same change and close it, and add a row with the scores of \"Now\" and the id of the decision to `{file}`. When a live run falls, compare its replies with the recorded replies of the run."
         );
     }
     if !rose.is_empty() {

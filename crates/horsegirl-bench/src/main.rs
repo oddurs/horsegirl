@@ -24,17 +24,19 @@ Usage:
       then print the report. The report never holds CMD, so keep the command
       in a variable outside the repository: --command \"$HORSEGIRL_BENCH_M1\".
   horsegirl-bench gate [--tasks DIR] [--runs RUNS] [--tolerance N]
-                       [--base BASE] [--items ITEMS] [FILE]
+                       [--base BASE] [--changed LIST] [FILE]
       Score the replies of each run in RUNS, and hold each of the four
       scores to the last score on record in FILE for the run. With N of 0,
       a score must equal it. With N above 0, the runs are live, and a score
       must be at least the last score less N tasks. Each directory in RUNS
       must have a row. With BASE, the same file at the base of the change,
       FILE must only gain lines at its end, and a new row that is lower than
-      the last row of its run must name a decision item in ITEMS. Print the
+      the last row of its run must name a decision item that is done and is
+      one of the backlog item files in LIST, one path on each line: the
+      items that the change adds or changes. Print the
       threshold, the last three scores on record and the score now. FILE is
-      bench/gate.tsv, RUNS is bench/runs, N is 0 and ITEMS is cairn/items
-      when they are not given.
+      bench/gate.tsv, RUNS is bench/runs, and N is 0 when they are not
+      given. With no LIST, the change changes no item.
 
 DIR is bench/tasks when it is not given, and holds the tasks and the seeds.
 NAME is the name of the report, and the last part of REPLIES when it is not
@@ -59,7 +61,7 @@ enum Action {
         runs: PathBuf,
         tolerance: usize,
         base: Option<PathBuf>,
-        items: PathBuf,
+        changed: Option<PathBuf>,
     },
 }
 
@@ -122,8 +124,15 @@ fn main() -> ExitCode {
             runs,
             tolerance,
             base,
-            items,
-        } => match hold(&tasks, &file, &runs, tolerance, base.as_deref(), &items) {
+            changed,
+        } => match hold(
+            &tasks,
+            &file,
+            &runs,
+            tolerance,
+            base.as_deref(),
+            changed.as_deref(),
+        ) {
             Ok(verdict) => {
                 print!("{}", verdict.report);
                 if verdict.passed {
@@ -152,7 +161,7 @@ fn read(args: &[String]) -> Result<Args, String> {
     let mut runs = PathBuf::from("bench/runs");
     let mut tolerance = 0;
     let mut base = None;
-    let mut items = PathBuf::from("cairn/items");
+    let mut changed = None;
     let mut operand: Option<String> = None;
     while let Some(arg) = args.next() {
         let mut value = || {
@@ -166,7 +175,7 @@ fn read(args: &[String]) -> Result<Args, String> {
             "--command" if command == "run" => model = Some(value()?),
             "--runs" if command == "gate" => runs = PathBuf::from(value()?),
             "--base" if command == "gate" => base = Some(PathBuf::from(value()?)),
-            "--items" if command == "gate" => items = PathBuf::from(value()?),
+            "--changed" if command == "gate" => changed = Some(PathBuf::from(value()?)),
             "--tolerance" if command == "gate" => {
                 let text = value()?;
                 tolerance = text.parse().map_err(|_| {
@@ -196,7 +205,7 @@ fn read(args: &[String]) -> Result<Args, String> {
             runs,
             tolerance,
             base,
-            items,
+            changed,
         },
         _ => return Err(format!("`{command}` needs the directory of the replies")),
     };
@@ -233,13 +242,17 @@ fn print_report(name: &str, tasks: &[Task], seeds: &[Seed], model: &mut dyn Mode
     }
 }
 
-/// The text of each file in `dir`.
-fn texts(dir: &Path) -> std::io::Result<Vec<String>> {
-    let mut texts = Vec::new();
-    for entry in std::fs::read_dir(dir)? {
-        texts.push(std::fs::read_to_string(entry?.path())?);
-    }
-    Ok(texts)
+/// The text of each file that `list` names, one path on each line.
+fn texts(list: &Path) -> Result<Vec<String>, String> {
+    let paths = std::fs::read_to_string(list)
+        .map_err(|error| format!("cannot read {}: {error}", list.display()))?;
+    paths
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|path| {
+            std::fs::read_to_string(path).map_err(|error| format!("cannot read {path}: {error}"))
+        })
+        .collect()
 }
 
 /// Scores the replies of each run in `runs`, judges them against the rows
@@ -250,7 +263,7 @@ fn hold(
     runs: &Path,
     tolerance: usize,
     base: Option<&Path>,
-    items: &Path,
+    changed: Option<&Path>,
 ) -> Result<gate::Verdict, String> {
     let shown = file.display().to_string();
     let text =
@@ -293,8 +306,10 @@ fn hold(
         Some(base) => {
             let old = std::fs::read_to_string(base)
                 .map_err(|error| format!("cannot read {}: {error}", base.display()))?;
-            let items = texts(items)
-                .map_err(|error| format!("cannot read {}: {error}", items.display()))?;
+            let items = match changed {
+                None => Vec::new(),
+                Some(list) => texts(list)?,
+            };
             let decisions = gate::decisions(items.iter().map(String::as_str));
             Some(gate::history(&old, &text, &decisions))
         }

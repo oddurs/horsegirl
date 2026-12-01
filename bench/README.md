@@ -168,8 +168,8 @@ score moves only when the reader, `check`, `fix` or a task changes:
 
 - When a score falls, the gate fails. Restore the rule that read the replies,
   or record the decision that accepts the drop in a backlog item of type
-  `decision`. Then add a row with the new scores and the id of the decision
-  in a seventh field, as in `253`.
+  `decision`, and close it, in the same change. Then add a row with the new
+  scores and the id of the decision in a seventh field, as in `190`.
 - When a score rises, the gate also fails, and asks for a new row. The row
   keeps the gain, so a later change cannot lose it unseen.
 
@@ -178,10 +178,16 @@ the change. CI sets the base to the commit that the pull request merges into;
 on a computer it is the merge base with `origin/main`. Against the base:
 
 - The file only gains lines at its end. A change that edits, moves or removes
-  a line fails.
+  a line fails. This holds for the comment at the top of the file too.
 - A new row that is lower than the last row of its run, in any score, names a
-  backlog item of type `decision` in its seventh field. A row that names no
-  decision, or names an item of another type, fails.
+  backlog item of type `decision` in its seventh field. The change adds or
+  changes that item, and its status is `done`. A row that names no decision,
+  an item of another type, an open decision or a decision that the change
+  does not touch fails.
+- No recorded reply in `bench/runs` is changed, removed or renamed. A
+  rewritten reply would hide a drop, so the replies are history too: add new
+  replies only. A `report.md` or `report.txt` is output, not a reply, and can
+  change.
 
 The models of the recorded runs write few Mermaid habits, so their replies
 need few rules of the forgiving reader. `bench/runs/habits` holds 16 replies

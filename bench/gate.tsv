@@ -7,10 +7,12 @@
 # report: valid on the first try, valid after one `fix`, with every expected
 # fact, and the read-back matches the intent. A row that is lower than the
 # last row of its run has a seventh field: the id of the `decision` item
-# that accepts the drop, as in `253`.
+# that accepts the drop, as in `190`. The change that adds the row also adds
+# or changes that item, and the item is done.
 #
-# Only add rows at the end. A change that edits, moves or removes a line
-# fails the gate: the rows are the history.
+# Only add lines at the end. A change that edits, moves or removes a line
+# fails the gate: the rows are the history. The gate compares every line,
+# so this comment can never change either.
 #
 # The first rows score the replies with the code of 514aab8, 1673bb2 and
 # v0.2.0. At 1673bb2 the fix that moves a Mermaid label became a suggestion,

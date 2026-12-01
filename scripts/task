@@ -83,35 +83,51 @@ test_package() {
 
 # The benchmark gate: the replies of each run, scored with this checkout,
 # held to the scores on record in bench/gate.tsv. It needs no network, so it
-# runs on every pull request, not only on a language change. The file is also
-# held to its history at the base of the change: BENCH_BASE, which CI sets,
-# or the merge base with origin/main. In CI the report also goes to the
-# summary of the job.
+# runs on every pull request, not only on a language change. The change is
+# also held to its base: BENCH_BASE, which CI sets, or the merge base with
+# origin/main. Against the base, bench/gate.tsv only gains lines at its end,
+# a lower row names a decision that the change closes, and no recorded reply
+# is changed, moved or removed: a rewritten reply would hide a drop. In CI the
+# report also goes to the summary of the job.
 bench_gate() {
   base=${BENCH_BASE:-}
   if [ -z "$base" ] && git rev-parse --verify --quiet origin/main >/dev/null; then
-    base=$(git merge-base HEAD origin/main)
+    if ! base=$(git merge-base HEAD origin/main); then
+      echo "task: HEAD and origin/main have no merge base (an orphan branch or a shallow clone), so the gate has no base. Fetch the history of origin/main, or set BENCH_BASE." >&2
+      return 1
+    fi
   fi
-  old=$(mktemp)
-  report=$(mktemp)
   set --
   if [ -n "$base" ]; then
     git rev-parse --verify --quiet "$base^{commit}" >/dev/null || {
       echo "task: the base '$base' is not a commit" >&2
-      rm -f "$old" "$report"
       return 1
     }
+    # The report files are output, not replies; a bless rewrites them.
+    replies=$(git diff --name-status --diff-filter=MDR "$base" -- bench/runs ':(exclude)bench/runs/*/report.*')
+    if [ -n "$replies" ]; then
+      printf '%s\n' "$replies" >&2
+      echo "task: a recorded reply in bench/runs is changed, removed or renamed against $base. Recorded replies are the history, as the rows of bench/gate.tsv are: restore them, and add new replies only." >&2
+      return 1
+    fi
+  elif [ -n "${CI:-}" ]; then
+    echo "task: set BENCH_BASE to the commit that the change merges into" >&2
+    return 1
+  else
+    echo "task: no origin/main, so the change is not held to a base (CI holds it)" >&2
+  fi
+  old=$(mktemp)
+  changed=$(mktemp)
+  report=$(mktemp)
+  if [ -n "$base" ]; then
     # A base with no bench/gate.tsv gives an empty file: every row is new.
     if git cat-file -e "$base:bench/gate.tsv" 2>/dev/null; then
       git show "$base:bench/gate.tsv" >"$old"
     fi
-    set -- --base "$old"
-  elif [ -n "${CI:-}" ]; then
-    echo "task: set BENCH_BASE to the commit that the change merges into" >&2
-    rm -f "$old" "$report"
-    return 1
-  else
-    echo "task: no origin/main, so the history of bench/gate.tsv is not compared (CI compares it)" >&2
+    # The backlog items that the change adds or changes: only a decision
+    # among them can accept a drop.
+    git diff --name-only --diff-filter=AMR "$base" -- cairn/items >"$changed"
+    set -- --base "$old" --changed "$changed"
   fi
   status=0
   cargo run --locked --quiet -p horsegirl-bench -- gate "$@" >"$report" || status=$?
@@ -119,7 +135,7 @@ bench_gate() {
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     cat "$report" >>"$GITHUB_STEP_SUMMARY"
   fi
-  rm -f "$old" "$report"
+  rm -f "$old" "$changed" "$report"
   return "$status"
 }
 

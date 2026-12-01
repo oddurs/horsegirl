@@ -848,31 +848,55 @@ fn a_gate_file_reads_its_rows_and_refuses_a_bad_one() {
     assert!(gate::parse("# only a comment\n").is_err());
 }
 
-/// The ids of the decision items of the backlog.
-fn decisions() -> Vec<u32> {
+/// The text of each backlog item whose file name starts with one of
+/// `prefixes`: the items that a change adds or changes.
+fn items(prefixes: &[&str]) -> Vec<String> {
     let mut texts = Vec::new();
     for entry in fs::read_dir(root().join("cairn/items")).expect("the backlog exists") {
-        texts.push(fs::read_to_string(entry.expect("an entry").path()).expect("an item"));
+        let path = entry.expect("an entry").path();
+        let name = path
+            .file_name()
+            .expect("a name")
+            .to_string_lossy()
+            .into_owned();
+        if prefixes.iter().any(|prefix| name.starts_with(prefix)) {
+            texts.push(fs::read_to_string(&path).expect("an item"));
+        }
     }
+    assert_eq!(texts.len(), prefixes.len(), "{prefixes:?}");
+    texts
+}
+
+/// The decisions that a change that adds or changes the items `prefixes`
+/// can name.
+fn decided(prefixes: &[&str]) -> Vec<u32> {
+    let texts = items(prefixes);
     gate::decisions(texts.iter().map(String::as_str))
 }
 
 #[test]
-fn the_decisions_are_the_items_of_type_decision() {
-    let ids = decisions();
-    assert!(ids.contains(&253), "ADR-253 is a decision");
-    assert!(!ids.contains(&91), "0091 is a feature");
+fn the_decisions_are_the_items_of_type_decision_that_are_done() {
+    let ids = decided(&["ADR-190-", "ADR-253-", "0091-"]);
+    assert_eq!(
+        ids,
+        [190],
+        "190 is a done decision, 253 is open, 0091 a feature"
+    );
 }
 
 const BASE: &str = "# the rows\nm1\tv1\t90\t90\t80\t70\nhabits\tv1\t8\t8\t6\t6\n";
 
 #[test]
 fn the_history_accepts_rows_added_at_the_end() {
-    let ids = decisions();
+    let ids = decided(&["ADR-190-"]);
     let higher = format!("{BASE}m1\t0091\t91\t90\t80\t70\n");
     assert_eq!(gate::history(BASE, &higher, &ids), Vec::<String>::new());
-    let decided = format!("{BASE}habits\t0300\t7\t8\t6\t6\t253\n");
-    assert_eq!(gate::history(BASE, &decided, &ids), Vec::<String>::new());
+    // A done decision that the change adds or changes accepts a drop.
+    let decided_row = format!("{BASE}habits\t0300\t7\t8\t6\t6\t190\n");
+    assert_eq!(
+        gate::history(BASE, &decided_row, &ids),
+        Vec::<String>::new()
+    );
     // A run that is new in the change has no row to fall below.
     let new_run = format!("{BASE}story\tv1\t1\t1\t1\t1\n");
     assert_eq!(gate::history(BASE, &new_run, &ids), Vec::<String>::new());
@@ -882,7 +906,7 @@ fn the_history_accepts_rows_added_at_the_end() {
 
 #[test]
 fn the_history_refuses_a_changed_moved_or_removed_line() {
-    let ids = decisions();
+    let ids = decided(&["ADR-190-"]);
     let changed = BASE.replace("90\t90\t80\t70", "80\t80\t70\t60");
     let moved = "# the rows\nhabits\tv1\t8\t8\t6\t6\nm1\tv1\t90\t90\t80\t70\n";
     let removed = "# the rows\nm1\tv1\t90\t90\t80\t70\n";
@@ -897,10 +921,19 @@ fn the_history_refuses_a_changed_moved_or_removed_line() {
 }
 
 #[test]
-fn a_lower_row_must_name_a_decision_item() {
-    let ids = decisions();
+fn a_lower_row_must_name_a_done_decision_that_the_change_touches() {
+    let refused = |row: &str, changed: &[&str], id: &str| {
+        let problems = gate::history(BASE, &format!("{BASE}{row}\n"), &decided(changed));
+        assert_eq!(problems.len(), 1, "{row}: {problems:?}");
+        assert!(
+            problems[0].contains(&format!(
+                "names the decision `{id}`, and no item that this change adds or changes"
+            )),
+            "{problems:?}"
+        );
+    };
     let silent = format!("{BASE}habits\t0300\t7\t8\t6\t6\n");
-    let problems = gate::history(BASE, &silent, &ids);
+    let problems = gate::history(BASE, &silent, &decided(&["ADR-190-"]));
     assert_eq!(problems.len(), 1);
     assert!(
         problems[0].starts_with(
@@ -908,16 +941,15 @@ fn a_lower_row_must_name_a_decision_item() {
         ),
         "{problems:?}"
     );
-    let feature = format!("{BASE}habits\t0300\t7\t8\t6\t6\t0091\n");
-    let problems = gate::history(BASE, &feature, &ids);
-    assert_eq!(problems.len(), 1);
-    assert!(
-        problems[0].contains("names the decision `0091`, and no backlog item"),
-        "{problems:?}"
-    );
+    // A done decision that the change does not touch.
+    refused("habits\t0300\t7\t8\t6\t6\t190", &["ADR-191-"], "190");
+    // A decision that is not done, though the change touches it.
+    refused("habits\t0300\t7\t8\t6\t6\t253", &["ADR-253-"], "253");
+    // An item that is not a decision.
+    refused("habits\t0300\t7\t8\t6\t6\t0091", &["0091-"], "0091");
     // Two new rows: the second is held to the first, not to the base.
     let twice = format!("{BASE}m1\ta\t91\t90\t80\t70\nm1\tb\t90\t90\t80\t70\n");
-    assert_eq!(gate::history(BASE, &twice, &ids).len(), 1);
+    assert_eq!(gate::history(BASE, &twice, &decided(&[])).len(), 1);
 }
 
 #[test]
@@ -973,11 +1005,21 @@ fn the_command_line_gate_holds_the_scores_the_runs_and_the_history() {
     }
     let file = dir.join("gate.tsv");
     let base = dir.join("base.tsv");
+    // The change touches one done decision, 190.
+    let changed = dir.join("changed.txt");
+    let decision = fs::read_dir(root().join("cairn/items"))
+        .expect("the backlog exists")
+        .map(|entry| entry.expect("an entry").path())
+        .find(|path| path.to_string_lossy().contains("/ADR-190-"))
+        .expect("ADR-190 exists");
+    fs::write(&changed, format!("{}\n", decision.display())).expect("the list is written");
     let args = |extra: &[&Path]| {
         let mut args: Vec<&std::ffi::OsStr> = vec!["--runs".as_ref(), runs.as_os_str()];
         for path in extra {
             args.push("--base".as_ref());
             args.push(path.as_os_str());
+            args.push("--changed".as_ref());
+            args.push(changed.as_os_str());
         }
         args.push(file.as_os_str());
         gate_command(&args)
@@ -1013,7 +1055,7 @@ fn the_command_line_gate_holds_the_scores_the_runs_and_the_history() {
     assert!(stdout.contains("names no decision"), "{stdout}");
     fs::write(
         &file,
-        "hand\tbefore\t7\t12\t9\t8\nhand\tafter\t7\t11\t9\t8\t253\n",
+        "hand\tbefore\t7\t12\t9\t8\nhand\tafter\t7\t11\t9\t8\t190\n",
     )
     .expect("the file is written");
     let output = args(&[&base]);
