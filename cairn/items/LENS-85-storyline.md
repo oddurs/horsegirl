@@ -52,7 +52,7 @@ show storyline of checkout
 
 ## Known limits
 
-- The height of the picture is bounded, not least. Each line stays within 30 of its packed height in each slot, so a picture is at most its packed height plus 60. Without that bound the lines drift apart: SPIKE-84 measured 8 times the packed height at 12 things and 1000 steps.
+- The height of the picture is bounded, not least. Each line stays within 30 of its packed height in each slot, so a picture is at most its packed height plus 60. Without that bound the lines drift apart: SPIKE-84 measured 8 times the packed height at 12 things and 1000 steps. The bound costs wiggles: against heights with no bound, 7 to 23 % more on stories that pick pairs at random (23 % at 16 things and 60 steps), and 1 to 3 % more on call-stack stories.
 - The order is not optimal. On stories of 7 things the solver is 8 to 11 % above the fewest crossings, and nothing measures the gap at 12 things.
 
 ## Example pictures
