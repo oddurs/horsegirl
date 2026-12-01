@@ -1,0 +1,8 @@
+{"traceId": "4bf92f35", "spanId": "s1", "parentSpanId": "", "service": "web-app", "name": "click checkout", "startNs": 1000}
+{"traceId": "4bf92f35", "spanId": "s2", "parentSpanId": "s1", "service": "api-gateway", "name": "POST /checkout", "startNs": 1200}
+{"traceId": "4bf92f35", "spanId": "s3", "parentSpanId": "s2", "service": "orders", "name": "create", "startNs": 1500}
+{"traceId": "4bf92f35", "spanId": "s4", "parentSpanId": "s3", "service": "payments", "name": "charge", "startNs": 1900}
+{"traceId": "4bf92f35", "spanId": "s5", "parentSpanId": "s3", "service": "postgres", "name": "INSERT orders", "startNs": 2600}
+{"traceId": "4bf92f35", "spanId": "s6", "parentSpanId": "s4", "service": "notify", "name": "paid", "startNs": 2700}
+{"traceId": "4bf92f35", "spanId": "s7", "parentSpanId": "s6", "service": "events", "name": "publish", "startNs": 2900}
+{"traceId": "4bf92f35", "spanId": "s8", "parentSpanId": "s7", "service": "email-provider", "name": "send", "startNs": 3300}

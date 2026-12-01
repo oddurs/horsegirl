@@ -1,0 +1,12 @@
+# Converted by hand from terraform/terraform.tfstate. Of 14 dependencies,
+# 11 name plumbing (a cluster, a role, a subnet, a target group, a security
+# group) and are left out. None is a call between two services.
+orders -> postgres @ terraform/terraform.tfstate:30
+payments -> events @ terraform/terraform.tfstate:49
+notify -> events @ terraform/terraform.tfstate:64
+api-gateway { owner: platform } @ terraform/terraform.tfstate:14
+orders { owner: commerce } @ terraform/terraform.tfstate:28
+payments { owner: commerce } @ terraform/terraform.tfstate:44
+notify { owner: growth } @ terraform/terraform.tfstate:60
+postgres { owner: platform } @ terraform/terraform.tfstate:75
+events { owner: platform } @ terraform/terraform.tfstate:88
