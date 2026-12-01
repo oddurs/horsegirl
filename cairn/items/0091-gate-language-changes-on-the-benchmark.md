@@ -81,3 +81,7 @@ Second review fixes: a lower row in bench/gate.tsv must name a decision item tha
 ## 2026-12-01
 
 Third review fixes: bench_gate refuses every status but an addition in bench/runs (--diff-filter=a), so a reply replaced by a symlink (T) fails. It also refuses a reply added to a run that exists at the base, committed or untracked, because totals are per run and a new passing reply could make up for a lost one; new replies go into a new run with its own rows. Known limit for the PR body: a whitespace edit to any done decision still makes it count as touched and accepts a drop, but that edit is in the diff for a reviewer to see.
+
+## 2026-12-01
+
+Bootstrap rule: when the base holds no row of bench/gate.tsv (the change that first adds it), the history check accepts the rows as they stand; only the scores of the checkout are held to the last rows. Without it, the 1673bb2 habits drop failed the full check after the rebase, because the merge base has no gate.tsv. The rule does not depend on ADR-253. Watched: bench_gate with BENCH_BASE=$(git merge-base HEAD origin/main) exits 0.
