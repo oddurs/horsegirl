@@ -10,7 +10,7 @@ claimed: 2026-12-01
 depends_on:
 - 36
 created: 2026-11-25
-updated: 2026-12-01
+updated: 2026-12-05
 priority: p1
 risk: medium
 surface: language
@@ -50,3 +50,7 @@ Benchmark limit: the recorded runs replay old replies, so they show only that th
 ## 2026-12-01
 
 Review fixes: E0307 renumbered to E0308 after #193 took E0307 for rings. Names that read as a load line keep quotes in fmt, N0101 and convert (format::load_text). Quoted dial keys count as dials. Every CLI command that checks reads the tables (fix_all_with, add_with). Width divides before it multiplies; fold sums keep full f64 and skip non-numbers. W0800 is one per table with a count. New W0802 (load-like bare names), W0803 (not UTF-8), W0804 (duplicate rows); E0802 also covers CR-only line ends and duplicate headers. Dials need a space before the brace, so GET /users/{id:int} stays E0004.
+
+## 2026-12-05
+
+WebAssembly size: main (8704bc31) is 304735 B after gzip -9. 0086 was 330429 B (+25694). A core feature `tables` (default on) now builds data/table.rs: the CSV reader, the row join, f64 parsing and the sum of folded link facts. horsegirl-wasm uses default-features = false, so there each load line is the E0800 of a host that reads no files and no fact is a number (a link has facts from a table only). dec2flt and flt2dec are gone from the package. join now mutates the model in place, the empty files are a constant (data::NONE), byte searches replace [char] patterns, and W0801 searches for links with no number only after one is a number. Result: 308679 B, +3944 over main, still 1479 B over the 307200 budget. What remains is the language itself in wasm: the checks W0802 and E0308 (~900 B gz), the parse of show braces (~620 B), the W0801 check (~300 B), the load parse (~220 B), plus E0800/E0801, lowering, fmt and the picture thickness plumbing. Reaching the budget needs a decision: shorter messages, or a smaller language surface in the package.
