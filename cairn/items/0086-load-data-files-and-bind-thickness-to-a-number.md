@@ -3,14 +3,14 @@ id: 86
 uid: 61999f44-7439-422b-95b9-7e4433f9336e
 title: Load data files and bind thickness to a number
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 depends_on:
 - 36
 created: 2026-11-25
 updated: 2026-12-05
+closed_at: 2026-12-05
 priority: p1
 risk: medium
 surface: language
