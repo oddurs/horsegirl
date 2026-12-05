@@ -96,7 +96,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0262`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0262-the-playground-keeps-the-shape-of-the-picture-while-one-types.md) The playground keeps the shape of the picture while one types <sup>feature · p2 · site</sup>
 - [ ] [`0263`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0263-the-matrix-shows-a-rule-and-a-guess-in-the-cell-of-its-pair.md) The matrix shows a rule and a guess in the cell of its pair <sup>feature · p2 · layout</sup>
 - [ ] [`0264`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0264-the-matrix-draws-a-guide-along-each-row-and-each-column.md) The matrix draws a guide along each row and each column <sup>feature · p2 · layout</sup>
-- [ ] [`0265`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0265-the-storyline-solver-an-order-for-each-step-by-beam-search.md) The storyline solver: an order for each step by beam search <sup>feature · p2 · layout</sup>
 - [ ] [`0266`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0266-a-storyline-keeps-the-order-of-its-lines-when-a-step-is-added.md) A storyline keeps the order of its lines when a step is added <sup>feature · p2 · layout</sup>
 - [ ] [`0268`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0268-a-seed-keyed-by-name-so-it-maps-across-versions-of-a-file.md) A seed keyed by name, so it maps across versions of a file <sup>feature · p2 · lens</sup>
 - [ ] [`0269`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0269-after-an-edit-the-seeded-layout-keeps-the-rest-of-the-picture-in-place.md) After an edit, the seeded layout keeps the rest of the picture in place <sup>feature · p2 · layout</sup>
@@ -105,6 +104,7 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0273`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0273-the-kept-layout-beats-a-fresh-one-on-0137-and-0235.md) The kept layout beats a fresh one on 0137 and 0235 <sup>feature · p2 · layout</sup>
 - [ ] [`BUG-275`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-275-land-finishes-after-a-rebase-conflict-it-asked-to-resolve.md) land finishes after a rebase conflict it asked to resolve <sup>bug · p2 · workflow</sup>
 - [ ] [`0287`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0287-the-webassembly-package-drops-the-code-that-the-playground-never-runs.md) The WebAssembly package drops the code that the playground never runs <sup>chore · p2 · wasm</sup>
+- [ ] [`0265`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0265-the-storyline-solver-an-order-for-each-step-by-beam-search.md) The storyline solver: an order for each step by beam search <sup>feature · p2 · layout</sup>
 
 ## v1.0 — Gallop
 
