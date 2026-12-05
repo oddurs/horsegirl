@@ -534,3 +534,23 @@ fn a_step_label_that_shares_room_with_a_bar_overlaps_it() {
     let beside = bar("b", (180.0, 70.0, 8.0, 40.0));
     assert_eq!(found(vec![text, beside]), []);
 }
+
+fn mark(from: &str, to: &str, rect: (f64, f64, f64, f64)) -> Shape {
+    shape(Role::Mark, &[from, to], rect, &[])
+}
+
+#[test]
+fn a_mark_is_held_to_marks_labels_and_links_as_a_box_is() {
+    let first = mark("a", "b", (100.0, 50.0, 12.0, 12.0));
+    let beside = mark("a", "c", (112.0, 50.0, 12.0, 12.0));
+    assert_eq!(found(vec![first.clone(), beside]), []);
+    let on = mark("a", "c", (106.0, 50.0, 12.0, 12.0));
+    assert_eq!(found(vec![first.clone(), on]), [(Kind::Boxes, 0, 1)]);
+    let name = label(&["a"], (90.0, 55.0, 40.0, 16.0));
+    assert_eq!(
+        found(vec![first.clone(), name]),
+        [(Kind::LabelOnThing, 1, 0)]
+    );
+    let across = link("c", "d", &[(80.0, 56.0), (140.0, 56.0)]);
+    assert_eq!(found(vec![first, across]), [(Kind::LinkOnThing, 1, 0)]);
+}

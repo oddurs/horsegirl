@@ -27,6 +27,13 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `Channel::Radius`, `Field::Hops`, `Scene::focus` and
   `describe::RingsRead` are new, and `lens::draw_in` takes the focus.
 
+- The grid solver places a model as a matrix: a row and a column for each
+  thing in model order, the name of each thing at the head of its row and of
+  its column, and a mark in the cell of each link. The scene has the new role
+  `mark`, and the SVG draws a mark as a square `rect` with the class `mark`.
+  The overlap detector holds a mark to the rules of the box of a thing. No
+  lens draws with the solver yet: the matrix lens will.
+
 ### Changed
 
 - The `E0412` typo fix is suggested, not safe, so `horsegirl fix` and the MCP

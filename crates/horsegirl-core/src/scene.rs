@@ -17,7 +17,9 @@
 //! A flow places each thing and each link of the model once. A story picture
 //! places each step of a story instead, because a link can repeat in a story,
 //! and adds lifelines and activation bars (a sequence) or lanes and a box for
-//! each step that reaches a thing (lanes).
+//! each step that reaches a thing (lanes). A grid places no box and no line:
+//! it places the name of each thing at the head of its row and its column,
+//! and a mark for each link.
 
 use std::fmt::Write as _;
 
@@ -47,6 +49,9 @@ pub enum Role {
     Activation,
     /// The band of one owner across a lanes picture, behind its things.
     Lane,
+    /// The square in the cell of a grid that a link fills: in the row of its
+    /// start and the column of its end.
+    Mark,
 }
 
 impl Role {
@@ -61,6 +66,7 @@ impl Role {
             Role::Lifeline => "lifeline",
             Role::Activation => "activation",
             Role::Lane => "lane",
+            Role::Mark => "mark",
         }
     }
 }
@@ -252,7 +258,7 @@ pub struct Scene {
     pub focus: Option<String>,
     /// Every shape in the order to draw it: a later shape covers an earlier
     /// one. Lanes come first, then groups, outer before inner, then
-    /// lifelines, activations, links, things, and then labels.
+    /// lifelines, activations, links, marks, things, and then labels.
     pub shapes: Vec<Shape>,
 }
 
@@ -262,7 +268,8 @@ pub struct Scene {
 /// or link of the model, at the same index. `None`, or a link with fewer than
 /// two points, is not drawn. A flow sets only the first three. A story
 /// picture leaves `links` and `labels` empty and sets `story` and `steps`; a
-/// lanes picture leaves `things` empty too and sets `occurrences`.
+/// lanes picture leaves `things` empty too and sets `occurrences`. A grid
+/// sets only `headers` and `marks`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Placement {
     /// The box of each thing, groups included.
@@ -284,6 +291,11 @@ pub struct Placement {
     /// The boxes of a picture that draws a thing once for each step that
     /// reaches it.
     pub occurrences: Vec<Occurrence>,
+    /// The centre of each name at the head of a row or a column of a grid,
+    /// with the thing that it names. A thing can have two.
+    pub headers: Vec<(ThingId, Point)>,
+    /// The mark of each link in a grid, at the index of the link in the model.
+    pub marks: Vec<Rect>,
 }
 
 /// The path of one step of a story.
@@ -377,6 +389,12 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
     for &(index, routed, _, step) in &steps {
         shapes.push(link(model, index, &routed.points, Some(step)));
     }
+    let marks = placement.marks.iter().take(model.links.len());
+    shapes.extend(
+        marks
+            .enumerate()
+            .map(|(index, &rect)| mark(model, index, rect)),
+    );
     for &(id, rect, step) in &leaves {
         shapes.push(thing(model, id, Role::Thing, rect, step));
     }
@@ -401,6 +419,13 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
             x: rect.x + rect.width / 2.0,
             y: rect.y + rect.height / 2.0,
         };
+        shapes.push(label(model, id, centred(&model.things[id].name, at, unit)));
+    }
+    for &(id, at) in placement
+        .headers
+        .iter()
+        .filter(|(id, _)| *id < model.things.len())
+    {
         shapes.push(label(model, id, centred(&model.things[id].name, at, unit)));
     }
     for (index, link) in model.links.iter().enumerate() {
@@ -460,6 +485,21 @@ fn link(model: &Model, index: usize, points: &[Point], step: Option<StepOf>) -> 
         facts: Vec::new(),
         step,
         guess: model.links[index].guess,
+    }
+}
+
+/// The mark of the link `index` in a cell of a grid.
+fn mark(model: &Model, index: usize, rect: Rect) -> Shape {
+    Shape {
+        role: Role::Mark,
+        of: ends(model, index),
+        rect,
+        points: Vec::new(),
+        text: String::new(),
+        facts: Vec::new(),
+        step: None,
+        // A guessed mark draws as a firm one until 0263 gives it a look.
+        guess: false,
     }
 }
 

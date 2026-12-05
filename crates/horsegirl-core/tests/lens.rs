@@ -2,12 +2,13 @@
 //! diagnostic that names them, the language reference lists its dials, and
 //! the picture follows the dials and nothing else. The sequence solver: a
 //! story draws with a column for each thing, a row for each step, and no
-//! label across a lifeline or a bar.
+//! label across a lifeline or a bar. The grid solver: a mark for each link,
+//! with no overlap.
 
 use std::fmt::Write as _;
 
 use horsegirl_core::check::check;
-use horsegirl_core::layout::{Graph, sequence};
+use horsegirl_core::layout::{Graph, grid, sequence};
 use horsegirl_core::lens::{self, Channel, Dial, FLOW, Field, LANES, Lens, Need, SEQUENCE, Solver};
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::overlap::overlaps;
@@ -1469,4 +1470,48 @@ fn describe_counts_each_thing_of_a_lanes_picture_once() {
         .count();
     assert!(boxes > 5, "{boxes}");
     assert_eq!(horsegirl_core::describe::describe(&scene).things, 5);
+}
+
+/// The model of `source`, placed by the grid solver.
+fn matrix(source: &str) -> (Model, Placement, Scene) {
+    let model = model(source);
+    let placement = grid::place(&model, STYLE);
+    let scene = scene::build(&model, &placement, STYLE);
+    (model, placement, scene)
+}
+
+#[test]
+fn the_checkout_example_draws_as_a_grid_with_one_mark_for_each_link_and_no_overlap() {
+    let (model, _, scene) = matrix(CHECKOUT);
+    assert_eq!(overlaps(&scene), []);
+    let mut marks = names(&scene, Role::Mark);
+    let mut links: Vec<String> = (model.links.iter())
+        .map(|link| {
+            let name = |id: usize| model.things[id].name.as_str();
+            format!("{} -> {}", name(link.from), name(link.to))
+        })
+        .collect();
+    assert_eq!(marks.len(), 9);
+    marks.sort();
+    links.sort();
+    assert_eq!(marks, links);
+}
+
+#[test]
+fn the_grid_solver_gives_the_same_positions_on_each_run() {
+    let json = matrix(CHECKOUT).2.to_json();
+    #[cfg(not(target_family = "wasm"))]
+    if std::env::var_os("HORSEGIRL_BLESS").is_some() {
+        let path = format!("{}/tests/checkout.grid.json", env!("CARGO_MANIFEST_DIR"));
+        std::fs::write(path, &json).unwrap();
+        return;
+    }
+    // The bytes are held in a file, so a native run and a WebAssembly run
+    // must give the same ones.
+    assert_eq!(
+        json,
+        include_str!("checkout.grid.json"),
+        "checkout.grid.json moved; read the diff, then run HORSEGIRL_BLESS=1 cargo test -p horsegirl-core --test lens"
+    );
+    assert_eq!(matrix(CHECKOUT).1, matrix(CHECKOUT).1);
 }
