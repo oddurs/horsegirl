@@ -1389,22 +1389,33 @@ fn no_key(source: &str, model: &Model, show: &Show, key: &str) -> Option<Diagnos
             message: format!(
                 "`{written}` is a thing, and `show {lens}` takes a key after `by`, such as `owner`. To draw the things around `{written}`, write `show rings {from}`."
             ),
-            // Two edits, so a clause between the lens and the name stays.
-            fix: clause.map(|clause| Fix {
-                confidence: Confidence::Suggested,
-                description: format!(
-                    "Replace `{lens}` with `rings`, and `{word} {written}` with `{from}`."
-                ),
-                edits: vec![
-                    Edit {
-                        span: show.span.clone(),
-                        text: "rings".to_owned(),
-                    },
-                    Edit {
-                        span: clause,
-                        text: from.clone(),
-                    },
-                ],
+            // Two edits, so a clause between the lens and the name stays. A
+            // clause that already reads `from <thing>` keeps its text.
+            fix: clause.map(|clause| {
+                let lens_word = Edit {
+                    span: show.span.clone(),
+                    text: "rings".to_owned(),
+                };
+                if source.get(clause.clone()) == Some(from.as_str()) {
+                    return Fix {
+                        confidence: Confidence::Suggested,
+                        description: format!("Replace `{lens}` with `rings`."),
+                        edits: vec![lens_word],
+                    };
+                }
+                Fix {
+                    confidence: Confidence::Suggested,
+                    description: format!(
+                        "Replace `{lens}` with `rings`, and `{word} {written}` with `{from}`."
+                    ),
+                    edits: vec![
+                        lens_word,
+                        Edit {
+                            span: clause,
+                            text: from.clone(),
+                        },
+                    ],
+                }
             }),
         });
     }

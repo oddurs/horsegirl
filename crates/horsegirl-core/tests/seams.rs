@@ -545,11 +545,21 @@ fn a_fix_of_the_clause_keeps_the_clauses_before_it() {
         assert_eq!(text, format!("{base}{after}\n"), "{line}");
         assert_eq!(codes(&check(&text)), [""; 0], "{line}");
     }
+    // A clause that already reads `from A` is not edited.
     let source = format!("{base}show seams at depth 1 from A\n");
     let fix = check(&source)[0].fix.clone().unwrap();
+    assert_eq!(fix.description, "Replace `seams` with `rings`.");
+    assert_eq!(fix.edits.len(), 1);
+    let source = format!("{base}show seams at depth 1 of A\n");
+    let found = check(&source);
+    let fix = found[0].fix.clone().unwrap();
     assert_eq!(
         fix.description,
-        "Replace `seams` with `rings`, and `from A` with `from A`."
+        "Replace `seams` with `rings`, and `of A` with `from A`."
+    );
+    assert_eq!(
+        fixed(&source, &found[0]),
+        format!("{base}show rings at depth 1 from A\n")
     );
 }
 
