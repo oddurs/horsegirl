@@ -3,10 +3,11 @@ id: 286
 uid: fb90444e-ecfe-4953-bf51-7ed1ee837c18
 title: Hold the WebAssembly package to 320 KiB
 type: decision
-status: backlog
+status: done
 milestone: v0.3
 created: 2026-12-05
 updated: 2026-12-05
+closed_at: 2026-12-05
 priority: p1
 risk: low
 surface: none
