@@ -146,34 +146,33 @@ fn thickness(model: &Model) -> Vec<Diagnostic> {
         };
         let key = &dial.field;
         let name = |id: usize| model.things[id].name.as_str();
-        let mut some = false;
-        let mut bad: Vec<String> = Vec::new();
-        for link in &model.links {
-            let Some(fact) = link.facts.iter().find(|fact| &fact.key == key) else {
+        let values = || {
+            model.links.iter().filter_map(|link| {
+                let fact = link.facts.iter().find(|fact| &fact.key == key)?;
+                Some((link, fact.value.as_str()))
+            })
+        };
+        // The search for the links that are no number waits until one link
+        // is a number. Without the feature `tables` no value is a number, so
+        // the compiler leaves that search out of the WebAssembly package.
+        let message = if values().any(|(_, value)| number(value).is_some()) {
+            let bad: Vec<String> = values()
+                .filter(|(_, value)| number(value).is_none())
+                .map(|(link, value)| {
+                    format!("`{} -> {}` ({value})", name(link.from), name(link.to))
+                })
+                .collect();
+            if bad.is_empty() {
                 continue;
-            };
-            if number(&fact.value).is_some() {
-                some = true;
-            } else {
-                bad.push(format!(
-                    "`{} -> {}` ({})",
-                    name(link.from),
-                    name(link.to),
-                    fact.value
-                ));
             }
-        }
-        let message = if !some {
-            format!(
-                "No link states a number for `{key}`, so every link draws 1 px wide. A link gets facts from a table that `load` names, with the headers `from`, `to` and `{key}`."
-            )
-        } else if !bad.is_empty() {
             format!(
                 "`{key}` is no number on {}, so each of them draws 1 px wide. Write a number of 0 or more in the table.",
                 bad.join(", ")
             )
         } else {
-            continue;
+            format!(
+                "No link states a number for `{key}`, so every link draws 1 px wide. A link gets facts from a table that `load` names, with the headers `from`, `to` and `{key}`."
+            )
         };
         diagnostics.push(Diagnostic {
             code: "W0801",
