@@ -18,11 +18,14 @@
 //! the lengths of the first two.
 //!
 //! The module imports nothing: no clock, no file and no host function. So the
-//! same source gives the same bytes in a browser, in Node and natively.
+//! same source gives the same bytes in a browser, in Node and natively. It
+//! reads no table, so `check`, `fix`, `draw`, `describe` and `text` give `E0800`
+//! for each `load` line.
 
 use std::cell::RefCell;
 
-use horsegirl_core::check::{check as check_source, fix_all};
+use horsegirl_core::check::fix_all_with;
+use horsegirl_core::data;
 use horsegirl_core::describe::describe as describe_scene;
 use horsegirl_core::diagnostic::{Diagnostic, LineIndex, Severity, json_string};
 use horsegirl_core::picture::{Picture, pictures, texts};
@@ -59,7 +62,7 @@ pub extern "C" fn output() -> *const u8 {
 pub extern "C" fn check() -> usize {
     respond(|input| {
         let source = text(input);
-        diagnostics(source, &check_source(source))
+        diagnostics(source, &checked(source))
     })
 }
 
@@ -69,8 +72,8 @@ pub extern "C" fn check() -> usize {
 #[unsafe(no_mangle)]
 pub extern "C" fn fix() -> usize {
     respond(|input| {
-        let fixed = fix_all(text(input));
-        let left = check_source(&fixed.text);
+        let fixed = fix_all_with(text(input), data::NONE);
+        let left = checked(&fixed.text);
         format!(
             "{{\"text\":{},\"applied\":{},\"diagnostics\":{}}}",
             json_string(&fixed.text),
@@ -121,7 +124,7 @@ pub extern "C" fn text_picture(chars_len: usize, width_len: usize) -> usize {
             );
             return format!("{{\"error\":{}}}", json_string(&message));
         };
-        let mut found = check_source(source);
+        let mut found = checked(source);
         let clean = !found.iter().any(|d| d.severity() == Severity::Error);
         let mut drawn = Vec::new();
         if clean {
@@ -184,6 +187,12 @@ fn text(bytes: &[u8]) -> &str {
     std::str::from_utf8(bytes).expect("the input buffer holds UTF-8")
 }
 
+/// The diagnostics of `source` with no table read, so each `load` line is
+/// `E0800`, as the MCP server gives it.
+fn checked(source: &str) -> Vec<Diagnostic> {
+    data::check(source, data::NONE)
+}
+
 /// The diagnostics as a JSON array, in the shape of `horsegirl check --json`.
 fn diagnostics(source: &str, diagnostics: &[Diagnostic]) -> String {
     let lines = LineIndex::new(source);
@@ -210,7 +219,7 @@ fn drawn(
         );
         return format!("{{\"error\":{}}}", json_string(&message));
     };
-    let mut found = check_source(source);
+    let mut found = checked(source);
     let clean = !found.iter().any(|d| d.severity() == Severity::Error);
     let drawn = if clean {
         match pictures(source, title, &theme) {
@@ -257,6 +266,15 @@ mod tests {
         assert!(answer.starts_with("[{\"code\":\"W0107\""), "{answer}");
         assert!(answer.ends_with("}]"), "{answer}");
         assert_eq!(call(&["A -> B\n"], || check()), "[]");
+    }
+
+    #[test]
+    fn a_load_line_is_e0800_and_no_picture() {
+        let source = "load data/calls.csv\nA -> B\n";
+        let answer = call(&[source], || check());
+        assert!(answer.starts_with("[{\"code\":\"E0800\""), "{answer}");
+        let drawn = call(&["t", "plain", source], || draw(1, 5));
+        assert!(drawn.ends_with("\"pictures\":[]}"), "{drawn}");
     }
 
     #[test]

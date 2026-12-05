@@ -574,6 +574,7 @@ pub fn fold(model: &Model, folded: &[ThingId]) -> Model {
                 for evidence in &link.evidence {
                     crate::model::cite(&mut same.evidence, Some(evidence));
                 }
+                crate::data::add_facts(&mut same.facts, &link.facts);
             }
             None => links.push(Link {
                 from,
@@ -599,6 +600,7 @@ pub fn fold(model: &Model, folded: &[ThingId]) -> Model {
         links,
         rules,
         shows: model.shows.clone(),
+        loads: model.loads.clone(),
         // A fold renumbers the links, so a story's steps would point at the
         // wrong ones. A picture does not read a story.
         stories: if folded.is_empty() {
@@ -677,6 +679,7 @@ pub fn select(model: &Model, fact: &Fact) -> Model {
         links,
         rules,
         shows: model.shows.clone(),
+        loads: model.loads.clone(),
         stories,
         // The checks read misplaced names, and a picture does not.
         misplaced: Vec::new(),

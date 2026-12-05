@@ -255,6 +255,10 @@ pub struct Scene {
     /// The key of the fact whose value picks the palette slot of a thing, as
     /// the lens binds `colour`. `None` draws every thing in one colour.
     pub colour: Option<String>,
+    /// The key of the fact whose number sets the width of each link, as a
+    /// `show` line binds `thickness`. `None` draws every link 1 wide. See
+    /// [`Scene::thickness`].
+    pub thickness: Option<String>,
     /// The name of the story that the picture draws. `None` for a flow.
     pub story: Option<String>,
     /// The thing at the centre of a rings picture. `None` for every other
@@ -264,6 +268,42 @@ pub struct Scene {
     /// one. Lanes come first, then groups, outer before inner, then
     /// lifelines, activations, tracks, links, marks, things, and then labels.
     pub shapes: Vec<Shape>,
+}
+
+/// The width of the line of the link with the largest number, when a scene
+/// binds thickness, in px. Wider, and the line would hide its arrow head,
+/// which is [`HEAD_LENGTH`] across.
+pub const THICKEST: f64 = 6.0;
+
+/// The width of the line of a link whose number is small, or is no number,
+/// when a scene binds thickness, in px. Thinner, and the line is hard to see.
+pub const THINNEST: f64 = 1.0;
+
+impl Scene {
+    /// The width of the line of `shape`, when it is a link and the scene binds
+    /// thickness: in proportion to its number, with the largest number of
+    /// the scene [`THICKEST`] wide, and never thinner than [`THINNEST`]. A
+    /// link with no number is `THINNEST` wide. `None` when the scene binds no
+    /// thickness, or when no link has a number above 0.
+    #[must_use]
+    pub fn thickness(&self, shape: &Shape) -> Option<f64> {
+        let key = self.thickness.as_deref()?;
+        if shape.role != Role::Link {
+            return None;
+        }
+        let value = |shape: &Shape| {
+            let fact = shape.facts.iter().find(|fact| fact.key == key);
+            fact.and_then(|fact| crate::data::number(&fact.value))
+        };
+        let links = self.shapes.iter().filter(|s| s.role == Role::Link);
+        let largest = links.filter_map(value).fold(0.0, f64::max);
+        if largest <= 0.0 {
+            return None;
+        }
+        // Divide first: `THICKEST * n` overflows to infinity near `f64::MAX`.
+        let width = value(shape).map_or(0.0, |n| n / largest * THICKEST);
+        Some(width.max(THINNEST))
+    }
 }
 
 /// Where the layout put each part of a model.
@@ -446,6 +486,7 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
         height: 0.0,
         font_size: unit.font_size(),
         colour: None,
+        thickness: None,
         story: story.map(|story| story.name.clone()),
         focus: None,
         shapes,
@@ -483,7 +524,7 @@ fn link(model: &Model, index: usize, points: &[Point], step: Option<StepOf>) -> 
         rect: around(points),
         points: points.to_vec(),
         text: String::new(),
-        facts: Vec::new(),
+        facts: model.links[index].facts.clone(),
         step,
         guess: model.links[index].guess,
     }
@@ -814,6 +855,9 @@ impl Scene {
         }
         if let Some(name) = &self.focus {
             writeln!(out, "  \"focus\": {},", string(name)).expect("a String takes any write");
+        }
+        if let Some(key) = &self.thickness {
+            writeln!(out, "  \"thickness\": {},", string(key)).expect("a String takes any write");
         }
         if self.shapes.is_empty() {
             out.push_str("  \"shapes\": []\n}\n");

@@ -119,6 +119,7 @@ fn statement(node: &Node<'_>, depth: usize) -> String {
         NodeKind::Facts => facts(node),
         NodeKind::Show => show(node),
         NodeKind::Story => story(node, depth),
+        NodeKind::Load => load(node),
         // An error never reaches here, and any other shape keeps its text.
         _ => return node.to_string(),
     };
@@ -203,11 +204,20 @@ fn story(node: &Node<'_>, depth: usize) -> String {
     text
 }
 
+/// `load` and its path, as written.
+fn load(node: &Node<'_>) -> String {
+    let path = node.children.iter().find_map(|child| match child {
+        Element::Node(path) if path.kind == NodeKind::Path => Some(path.to_string()),
+        _ => None,
+    });
+    format!("load {}", path.unwrap_or_default())
+}
+
 /// A `show` line with its clauses in the order of the grammar: the argument,
-/// `at depth` and `where`.
+/// `at depth`, `where` and the braces.
 fn show(node: &Node<'_>) -> String {
     let mut text = String::from("show");
-    let (mut arg, mut depth, mut select) = (None, None, None);
+    let (mut arg, mut depth, mut select, mut dials) = (None, None, None, None);
     let mut keyword = "of";
     for child in &node.children {
         match child {
@@ -239,10 +249,13 @@ fn show(node: &Node<'_>) -> String {
                     select = Some(format!(" where {key} is {value}"));
                 }
             }
+            Element::Node(inner) if inner.kind == NodeKind::Dials => {
+                dials = Some(format!(" {{ {} }}", facts(inner)));
+            }
             _ => {}
         }
     }
-    for clause in [arg, depth, select].into_iter().flatten() {
+    for clause in [arg, depth, select, dials].into_iter().flatten() {
         text.push_str(&clause);
     }
     text
@@ -384,7 +397,21 @@ fn name(node: &Node<'_>) -> String {
     if bare_name.starts_with('#') || (node.kind == NodeKind::Value && bare_name.ends_with(" ?")) {
         return format!("\"{bare_name}\"");
     }
+    // A thing whose name starts with `show`, `story` or `load` and a path can
+    // read as that kind of line once `fmt` moves its braces or its spaces, as
+    // `show flow at depth 1{owner: team}` would. `bare` says such a name
+    // needs quotes, and quotes keep it a thing wherever its braces go.
+    if node.kind == NodeKind::Name && starts_a_line(&bare_name) && !bare_name.contains('"') {
+        return format!("\"{bare_name}\"");
+    }
     bare_name
+}
+
+/// Whether a bare name starts with a word that starts a line of its own:
+/// `show`, `story`, or `load` and a path.
+fn starts_a_line(text: &str) -> bool {
+    let first = text.split(' ').next().unwrap_or_default();
+    ["show", "story"].contains(&first) || load_text(text)
 }
 
 /// Whether `text` is a Mermaid header: `graph` or `flowchart`, then an
@@ -421,7 +448,22 @@ pub(crate) fn bare(text: &str) -> bool {
         && !words.iter().any(|word| foreign(arrow_part(word)).is_some())
         // `show` and `story` start a line of their own.
         && !["show", "story"].contains(&words[0])
+        && !load_text(text)
         && !header_text(text)
+}
+
+/// Whether `text`, bare and alone on a line, reads as a `load` line: `load`
+/// and one word that holds a `.` or a `/`. Such a name keeps its quotes.
+pub(crate) fn load_text(text: &str) -> bool {
+    text.strip_prefix("load ")
+        .is_some_and(|path| !path.contains(' ') && holds_a_path(path))
+}
+
+/// Whether the word after `load` holds a `.` or a `/`, so it reads as a path.
+// Bytes, not a `[char]` pattern: a char pattern costs the WebAssembly
+// package its own search code.
+pub(crate) fn holds_a_path(word: &str) -> bool {
+    word.bytes().any(|b| b == b'.' || b == b'/')
 }
 
 /// The part of a word that the reader tests for a Mermaid arrow: the part

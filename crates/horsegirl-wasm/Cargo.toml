@@ -13,7 +13,8 @@ publish.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
-horsegirl-core = { path = "../horsegirl-core" }
+# It reads no table, so it leaves out the feature `tables` of the core.
+horsegirl-core = { path = "../horsegirl-core", default-features = false }
 
 # The workspace forbids unsafe code, and a forbid cannot be lifted. An exported
 # function needs #[unsafe(no_mangle)], so this crate denies unsafe code and

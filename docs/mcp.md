@@ -39,7 +39,10 @@ Each tool takes the whole text of one file, not a path:
 
 `spec` takes no argument. `add` also takes `fact`, and `query` also takes
 `question`. No tool reads or writes a file. `fix`, `fmt` and `add` return the
-new text, and the agent writes it where it wants.
+new text, and the agent writes it where it wants. So no tool reads the table
+of a `load` line: `check`, `fix`, `add`, `draw`, `describe` and `query` give
+`E0800` for each one.
+Draw such a file with `horsegirl draw`, which reads the table.
 
 | Tool | Returns |
 | --- | --- |

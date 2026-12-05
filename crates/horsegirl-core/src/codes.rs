@@ -101,6 +101,10 @@ pub const CATALOGUE: &[Code] = &[
         summary: "A `show rings` line has no thing at its centre: the line names none after `from`, the name is no thing of the file, or the `where` clause leaves that thing out. The message names the closest thing of the picture, within two edits, and the fix writes it; a name further from every thing gets the list of things and no fix. A line with no `from` gets a fix that adds `from` and the thing with the most links. Each fix is only suggested, because the writer must choose the centre.",
     },
     Code {
+        code: "E0308",
+        summary: "The braces of a `show` line bind a channel that this version cannot draw: a channel other than `thickness`, `thickness` on a lens other than `flow`, or one channel twice. The message names the channel and says what to write.",
+    },
+    Code {
         code: "E0412",
         summary: "A name is written once and is one edit from a name written more often, so it is likely a typo that makes a new thing. The suggested fix writes the other name. It is never safe, because two names one edit apart, such as `APP` and `API`, are often two things, and only the writer knows. When more than one such name is one edit away, the message names each and there is no fix. Two names are not a typo when they differ only in a final word that is a number, one letter or a version such as `v2` (`Service A` and `Service B`, `Billing v1` and `Billing v2`), when the one edit changes, adds, removes or swaps digits anywhere in the name, in any script (`Block0` and `Block2`, `BB0_state` and `BB2_state`, `Block12` and `Block21`), or when both are shorter than three characters.",
     },
@@ -135,6 +139,18 @@ pub const CATALOGUE: &[Code] = &[
     Code {
         code: "E0703",
         summary: "The line that a citation names names neither end of its link or rule, so the evidence may be stale. Case and every character that is not a letter or a digit are ignored, so `webApp` names `Web app`. A suggested fix cites the nearest line that names both ends, when one does.",
+    },
+    Code {
+        code: "E0800",
+        summary: "A `load` line names a table that cannot be read: no file is there, permission is denied, it is not a regular file, or it is larger than 8 MiB. The MCP server and the WebAssembly package read no file, so there each `load` line is this error. The message names the path and the reason.",
+    },
+    Code {
+        code: "E0801",
+        summary: "A `load` line names a path outside the repository root: an absolute path, a path with a `..` part, or a symbolic link that leads out. The table is not read.",
+    },
+    Code {
+        code: "E0802",
+        summary: "A `load` line names a file that is not a CSV table: its name does not end in `.csv`, its lines end in a carriage return alone, it has no header row, its header has one column, an empty header or one header twice, a row has more cells than the header, or a double quote does not close on its line.",
     },
     Code {
         code: "N0101",
@@ -203,6 +219,26 @@ pub const CATALOGUE: &[Code] = &[
     Code {
         code: "W0603",
         summary: "A Mermaid sequence diagram has a block that a story cannot hold: `alt`, `opt`, `loop`, `par`, `critical` or `break`. `convert` keeps the messages inside the block as steps, in the order of the file, and drops the block, its condition and its branches. The warning names the line of the opening word and quotes the condition.",
+    },
+    Code {
+        code: "W0800",
+        summary: "Rows of a loaded table name no thing, or no link, of the file, or have an empty first cell, so their facts go nowhere. One warning for each table counts the rows and names the first three, with the line and the name.",
+    },
+    Code {
+        code: "W0801",
+        summary: "A `show flow` line binds `thickness` to a field that is no number on some link, or that no link states as a number. Each such link draws 1 px wide. The message names the links and their values.",
+    },
+    Code {
+        code: "W0802",
+        summary: "A bare name starts with `load` and a path, as in `load a.csv, b.csv`, `load x.csv extra`, `load x.csv { ... }` or `G { load x.csv }`. It names a thing, and no table is read: a `load` line is `load` and one path, alone on a top-level line. A name in double quotes gives no warning.",
+    },
+    Code {
+        code: "W0803",
+        summary: "A loaded table holds bytes that are not UTF-8. Each reads as U+FFFD, so a name that holds one matches no thing.",
+    },
+    Code {
+        code: "W0804",
+        summary: "Rows of a loaded table name a thing or a link that an earlier row names. The earlier row wins. One warning for each table counts the rows and names the first three lines.",
     },
 ];
 

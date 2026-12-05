@@ -7,6 +7,7 @@
 //! file does not state. They also report a story that is not at the top level,
 //! two stories with one name and a line in a story that is not a link.
 
+use crate::data::{self, Files};
 use crate::diagnostic::{Confidence, Diagnostic, Edit, Fix, Fixed, LineIndex, apply_safe};
 use crate::lens::{Channel, Field, Need};
 use crate::model::{Model, Show, Thing, ThingId, Why, lower};
@@ -19,9 +20,20 @@ pub const LENSES: &[&str] = &["flow", "sequence", "lanes", "matrix", "rings", "s
 /// start of the span and then by code.
 #[must_use]
 pub fn check(source: &str) -> Vec<Diagnostic> {
+    checked(source, None)
+}
+
+/// The diagnostics of [`check`]. With `files`, the checks read the model
+/// with the facts of the tables that it loads, and the diagnostics of the
+/// tables come too. Without, a `load` line adds nothing and reports nothing.
+pub(crate) fn checked(source: &str, files: Option<&Files>) -> Vec<Diagnostic> {
     let parse = parse(source);
     let mut diagnostics = parse.diagnostics;
-    diagnostics.extend(of_model(source, &lower(&parse.tree)));
+    let mut model = lower(&parse.tree);
+    if let Some(files) = files {
+        diagnostics.extend(data::join(&mut model, files));
+    }
+    diagnostics.extend(of_model(source, &model));
     diagnostics.extend(paths(&parse.tree));
     diagnostics.extend(label_links(source, &parse.tree));
     diagnostics.extend(story_lines(&parse.tree));
@@ -42,6 +54,8 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(guesses(model));
     diagnostics.extend(story_names(source, model));
     diagnostics.extend(lenses(model));
+    diagnostics.extend(dials(model));
+    diagnostics.extend(load_names(source, model));
     diagnostics.extend(needs(model));
     diagnostics.extend(stories(model));
     diagnostics.extend(focuses(model));
@@ -64,12 +78,23 @@ const FIX_PASSES: usize = 16;
 /// of a pass, so this checks again until a pass applies none.
 #[must_use]
 pub fn fix_all(source: &str) -> Fixed {
+    fix_all_in(source, None)
+}
+
+/// [`fix_all`], with the checks reading the facts of `files`, as
+/// [`crate::data::check`] reads them.
+#[must_use]
+pub fn fix_all_with(source: &str, files: &Files) -> Fixed {
+    fix_all_in(source, Some(files))
+}
+
+fn fix_all_in(source: &str, files: Option<&Files>) -> Fixed {
     let mut fixed = Fixed {
         text: source.to_owned(),
         applied: 0,
     };
     for _ in 0..FIX_PASSES {
-        let pass = apply_safe(&fixed.text, &check(&fixed.text));
+        let pass = apply_safe(&fixed.text, &checked(&fixed.text, files));
         if pass.applied == 0 {
             break;
         }
@@ -891,6 +916,82 @@ fn lenses(model: &Model) -> Vec<Diagnostic> {
             }
         })
         .collect()
+}
+
+/// The one channel that the braces of a `show` line bind in this version.
+pub const THICKNESS: &str = "thickness";
+
+/// W0802: a bare name that starts with `load` and a path, as `load a.csv, b.csv`,
+/// `load x.csv extra`, `load x.csv { ... }` and `G { load x.csv }` write it.
+/// A `load` line is `load` and one path alone on a top-level line, so each of
+/// these names a thing, and no table is read. A name in double quotes is a
+/// thing on purpose.
+fn load_names(source: &str, model: &Model) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for thing in &model.things {
+        let mut words = thing.name.split(' ');
+        let starts =
+            words.next() == Some("load") && words.next().is_some_and(crate::format::holds_a_path);
+        let Some(first) = thing.mentions.first() else {
+            continue;
+        };
+        if !starts || source[first.clone()].starts_with('"') {
+            continue;
+        }
+        found.push(Diagnostic {
+            code: "W0802",
+            span: first.clone(),
+            message: format!(
+                "`{}` is a thing, not a `load` line, and no table is read. A `load` line is `load` and one path, alone on a line outside any braces, as in `load data/calls.csv`. Write one `load` line for each table, with nothing after the path. If you mean a thing, write its name in double quotes.",
+                thing.name
+            ),
+            fix: None,
+        });
+    }
+    found
+}
+
+/// E0308: a binding in the braces of a `show` line that this version cannot
+/// draw: a channel other than `thickness`, `thickness` on a lens other than
+/// `flow`, or a channel bound twice. A line with an unknown lens has E0300,
+/// and its braces are not judged.
+fn dials(model: &Model) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for show in &model.shows {
+        if !LENSES.contains(&show.lens.as_str()) {
+            continue;
+        }
+        for (index, dial) in show.dials.iter().enumerate() {
+            let earlier = show.dials[..index]
+                .iter()
+                .find(|other| other.channel == dial.channel);
+            let message = if let Some(earlier) = earlier {
+                format!(
+                    "This `show` line binds `{}` twice, to `{}` and to `{}`. Keep one of them.",
+                    dial.channel, earlier.field, dial.field
+                )
+            } else if dial.channel != THICKNESS {
+                format!(
+                    "`{}` is no channel that a `show` line binds. This version binds `{THICKNESS}` only, as in `show flow {{ {THICKNESS}: calls }}`. Remove `{}: {}`.",
+                    dial.channel, dial.channel, dial.field
+                )
+            } else if show.lens != "flow" {
+                format!(
+                    "`show {}` cannot bind `{THICKNESS}`: only `show flow` draws each link as wide as a number. Remove the braces, or bind `{THICKNESS}` on a `show flow` line.",
+                    show.lens
+                )
+            } else {
+                continue;
+            };
+            found.push(Diagnostic {
+                code: "E0308",
+                span: dial.channel_span.clone(),
+                message,
+                fix: None,
+            });
+        }
+    }
+    found
 }
 
 /// E0301: a `show` line whose lens needs facts that the file does not state.

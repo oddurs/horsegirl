@@ -102,6 +102,21 @@ test("check gives the JSON lines of check --json", () => {
   }
 });
 
+test("the package reads no table: a load line is E0800 or E0801, and a thickness has no number", () => {
+  const found = hg.check("load data/calls.csv\nA -> B\nshow flow { thickness: calls }\n");
+  assert.deepEqual(
+    found.map((d) => d.code),
+    ["E0800", "W0801"],
+  );
+  assert.match(found[0].message, /and this host reads no files\./);
+  assert.match(found[1].message, /^No link states a number for `calls`/);
+  const outside = hg.check("load ../calls.csv\nA -> B\n");
+  assert.deepEqual(
+    outside.map((d) => d.code),
+    ["E0801"],
+  );
+});
+
 test("fix applies the safe fixes as fix does", () => {
   const source = "Web app -> API@v2\n";
   const native = horsegirl(["fix", "--json"], source);

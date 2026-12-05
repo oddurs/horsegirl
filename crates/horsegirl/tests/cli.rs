@@ -1799,3 +1799,187 @@ mod verify {
         assert!(text(&out.stderr).contains("cannot read --root"));
     }
 }
+
+mod load {
+    use super::{horsegirl, scratch, text};
+    use std::path::{Path, PathBuf};
+
+    const CHECKOUT: &str = include_str!("../../../examples/checkout.horse");
+    const CALLS: &str = include_str!("../../../examples/checkout.calls.csv");
+
+    /// A repository in its own folder: a `.git` folder, the reference table
+    /// in `data/calls.csv`, and `horse` in `docs/shop.horse`.
+    fn repository(test: &str, horse: &str) -> PathBuf {
+        let root = scratch(test);
+        for dir in [".git", "data", "docs"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        std::fs::write(root.join("data/calls.csv"), CALLS).unwrap();
+        std::fs::write(root.join("docs/shop.horse"), horse).unwrap();
+        root
+    }
+
+    /// The reference file, with the table loaded and thickness bound.
+    fn thick() -> String {
+        let body = CHECKOUT.replace("show flow\n", "");
+        format!("load data/calls.csv\n{body}show flow {{ thickness: calls }}\n")
+    }
+
+    fn command(root: &Path, args: &[&str]) -> std::process::Output {
+        horsegirl()
+            .args(args)
+            .arg(root.join("docs/shop.horse"))
+            .output()
+            .unwrap()
+    }
+
+    /// The `stroke-width` of each link path of `svg`, in order.
+    fn widths(svg: &str) -> Vec<String> {
+        svg.lines()
+            .filter(|line| line.starts_with("<path class=\"link"))
+            .map(|line| {
+                let at = line.find("stroke-width=\"").map(|at| at + 14);
+                at.map_or_else(String::new, |at| {
+                    line[at..].split('"').next().unwrap_or_default().to_owned()
+                })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn thickness_draws_the_reference_file_in_proportion_to_the_data() {
+        let root = repository("load-thick", &thick());
+        let out = command(&root, &["draw", "-o", "-"]);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        let svg = text(&out.stdout);
+        // The links in the order of the model, and the largest, 1200 calls,
+        // is 6 px wide: 600 calls is 3 px and 300 is 1.5 px.
+        assert_eq!(
+            widths(&svg),
+            ["6", "3", "1.5", "6", "4.5", "6", "4.5", "4.5", "3"],
+            "{svg}"
+        );
+    }
+
+    #[test]
+    fn a_row_that_names_no_thing_is_a_warning_with_the_name() {
+        let root = repository("load-unnamed", &thick());
+        let table = format!("{CALLS}Orders,Shipping,40\n");
+        std::fs::write(root.join("data/calls.csv"), table).unwrap();
+        let things = root.join("data/teams.csv");
+        std::fs::write(things, "name,team\nOrders,Commerce\nLedger,Finance\n").unwrap();
+        let horse = format!("load data/teams.csv\n{}", thick());
+        std::fs::write(root.join("docs/shop.horse"), horse).unwrap();
+        let out = command(&root, &["check", "--json"]);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stdout));
+        let stdout = text(&out.stdout);
+        let warnings: Vec<&str> = stdout.lines().filter(|l| l.contains("W0800")).collect();
+        assert_eq!(warnings.len(), 2, "{stdout}");
+        assert!(warnings[0].contains("`Ledger`"), "{stdout}");
+        assert!(warnings[1].contains("`Shipping`"), "{stdout}");
+    }
+
+    #[test]
+    fn load_reads_only_paths_inside_the_root() {
+        let root = repository(
+            "load-outside",
+            "load ../outside.csv\nload /etc/hostname.csv\nA -> B\n",
+        );
+        std::fs::write(root.with_file_name("outside.csv"), "name,n\nA,1\n").unwrap();
+        let out = command(&root, &["check", "--json"]);
+        assert_eq!(out.status.code(), Some(1));
+        let stdout = text(&out.stdout);
+        let codes: Vec<&str> = stdout.lines().map(|line| &line[9..14]).collect();
+        assert_eq!(codes, ["E0801", "E0801"], "{stdout}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symbolic_link_out_of_the_root_is_not_loaded() {
+        let root = repository("load-symlink", "load data/link.csv\nA -> B\n");
+        let outside = root.with_file_name("load-symlink-outside.csv");
+        std::fs::write(&outside, "name,n\nA,1\n").unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("data/link.csv")).unwrap();
+        let out = command(&root, &["draw", "-o", "-"]);
+        assert_eq!(out.status.code(), Some(1));
+        assert!(
+            text(&out.stderr).contains("error[E0801]"),
+            "{}",
+            text(&out.stderr)
+        );
+    }
+
+    #[test]
+    fn root_names_the_folder_that_a_table_is_read_from() {
+        let root = repository("load-root", "load calls.csv\nA -> B\n");
+        let data = root.join("data");
+        let out = command(&root, &["check", "--root", data.to_str().unwrap()]);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stdout));
+        let out = command(&root, &["check"]);
+        assert_eq!(out.status.code(), Some(1));
+        assert!(text(&out.stdout).contains("error[E0800]"));
+    }
+
+    #[test]
+    fn every_command_that_checks_reads_the_tables() {
+        let horse = "load data/tier.csv\nA -> B\nB -> C\nshow flow where tier is gold\nshow flow { thickness: calls }\n";
+        let root = repository("load-agree", horse);
+        std::fs::write(root.join("data/tier.csv"), "name,tier\nA,gold\nB,gold\n").unwrap();
+        let file = root.join("docs/shop.horse");
+        let check = command(&root, &["check"]);
+        assert_eq!(check.status.code(), Some(0), "{}", text(&check.stdout));
+        assert!(text(&check.stdout).ends_with(": 0 errors, 1 warning, 0 notes\n"));
+        let fix = command(&root, &["fix"]);
+        assert_eq!(fix.status.code(), Some(0), "{}", text(&fix.stderr));
+        let stderr = text(&fix.stderr);
+        assert!(stderr.contains("warning[W0801]"), "{stderr}");
+        assert!(
+            stderr.ends_with("left: 0 errors, 1 warning, 0 notes\n"),
+            "{stderr}"
+        );
+        let verify = command(&root, &["verify"]);
+        assert_eq!(verify.status.code(), Some(0), "{}", text(&verify.stdout));
+        let query = horsegirl()
+            .args(["query", "paths A to C"])
+            .arg(&file)
+            .output()
+            .unwrap();
+        assert_eq!(query.status.code(), Some(0), "{}", text(&query.stderr));
+        assert!(!text(&query.stderr).contains("E0304"));
+        let add = horsegirl()
+            .arg("add")
+            .arg(&file)
+            .arg("C -> D")
+            .output()
+            .unwrap();
+        assert_eq!(add.status.code(), Some(0), "{}", text(&add.stderr));
+        assert_eq!(
+            text(&add.stdout).lines().count(),
+            1,
+            "{}",
+            text(&add.stdout)
+        );
+    }
+
+    #[test]
+    fn query_owners_reads_the_owners_of_a_table() {
+        let horse = "load data/owners.csv\nstory S {\n  A -> B\n}\n";
+        let root = repository("load-owners", horse);
+        std::fs::write(
+            root.join("data/owners.csv"),
+            "name,owner\nA,Web\nB,Platform\n",
+        )
+        .unwrap();
+        let out = horsegirl()
+            .args(["query", "owners of S"])
+            .arg(root.join("docs/shop.horse"))
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        let stdout = text(&out.stdout);
+        assert!(
+            stdout.contains("Web") && stdout.contains("Platform"),
+            "{stdout}"
+        );
+    }
+}

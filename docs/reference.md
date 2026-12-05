@@ -187,6 +187,52 @@ Orders -> Postgres: save  @ src/repo.ts:17
 show flow
 ```
 
+### Data
+
+`load` and a path add the columns of a CSV table as facts. Write the line at
+the top level, as in `load data/calls.csv`. The path holds a `.` or a `/`, so
+`load balancer` stays a thing. Write a path with a space in double quotes.
+
+The first row of the table names the columns. When the first two are `from`
+and `to`, each row names a link, from its first cell to its second. Otherwise
+the first cell of each row names a thing. Each other column is a fact, keyed
+by its header, and an empty cell states no fact. A fact that the file states
+wins over a fact from a table, and an earlier table wins over a later one.
+
+```text
+from,to,calls
+Web app,API gateway,1200
+API gateway,Orders,900
+```
+
+A path is read from the repository root, as `verify` reads a cited file: the
+root is `--root DIR`, or the nearest folder above the file that holds `.git`,
+or else the folder of the file. An absolute path, a `..` part and a symbolic
+link that leads out give `E0801`, and nothing is read. A table that cannot be
+read gives `E0800`, and a file that is not a CSV table gives `E0802`: a name
+that does not end in `.csv`, lines that end in a carriage return alone, no
+header row, a header with one column, an empty header or one header twice, a
+row with more cells than the header, or a double quote that does not close.
+Rows that name no thing or no link, or that have an empty first cell, give
+one `W0800` for the table, which counts them and names the first three. A
+row that names a thing or a link of an earlier row gives `W0804`, and the
+earlier row wins. A table with bytes that are not UTF-8 gives `W0803`. A
+cell is trimmed of spaces, a cell in double quotes can hold a comma, `""` in
+it is one double quote, and a byte order mark at the start is left out.
+
+A bare name that starts with `load` and a path, as in `load a.csv, b.csv`,
+`load x.csv extra` or `G { load x.csv }`, is a thing and gives `W0802`. A
+name such as `"load x.csv"` keeps its quotes in `fmt`, in the fixes and in
+`convert`, so it never becomes a `load` line. `fmt` writes a thing whose
+name starts with `show`, `story`, or `load` and a path in double quotes, so
+moving its braces can never make it a line of that kind.
+
+Every command line command that checks a file reads its tables: `check`,
+`fix`, `add`, `draw`, `describe`, `query` and `verify`, so they give the same
+diagnostics. `check`, `fix`, `draw`, `describe`, `query` and `verify` take
+`--root DIR`. `fmt` and `suggest` read no table. The MCP server and the
+WebAssembly package read no file, so there each `load` line gives `E0800`.
+
 ### The `show` line
 
 `show` and a lens name pick the lens. This version draws `flow`, `sequence`,
@@ -205,11 +251,11 @@ suggested fix names the closest thing, within two edits.
 Each `show` line gives one picture. A file with no `show` line draws as
 flow. [Lenses](lenses.md) states what each lens does.
 
-After the lens, a `show` line takes three clauses, in any order and each at
+After the lens, a `show` line takes four clauses, in any order and each at
 most once:
 
 ```text
-show <lens> [of <name>] [at depth <n>] [where <field> is <value>]
+show <lens> [of <name>] [at depth <n>] [where <field> is <value>] [{ <channel>: <field> }]
 ```
 
 - `of <name>` names a story. `from` and `by` take a name in the same place, as
@@ -227,9 +273,24 @@ show <lens> [of <name>] [at depth <n>] [where <field> is <value>]
   nearest group around it that states it too, or is at the top. A field that
   no thing states, or a value that no thing states for that field, gives
   `E0304`, and the message lists the fields or the values of the file.
+- `{ <channel>: <field> }` binds a channel of the picture to a fact. A space
+  comes before the `{`, or the `{` follows the lens, as in
+  `show flow{thickness: calls}`. Braces glued to any other word, as in
+  `GET /users/{id:int}`, are characters of a name. This
+  version binds one channel, `thickness`, on `show flow` only: each link draws
+  as wide as its number for the field. The link with the largest number is
+  6 px wide, the others are in proportion, and none is thinner than 1 px. A
+  link with no number draws 1 px wide. A link that a fold draws into a group
+  carries the sum of the numbers of its links. A link gets a fact only from a
+  table that `load` names, so `show flow { thickness: calls }` needs a table
+  with a `calls` column. Another channel, `thickness` on another lens, or one
+  channel twice gives `E0308`. A field that no link states as a number, or a
+  value that is no number, gives `W0801`. A text picture and a Mermaid block
+  draw every link one width.
 
 A bare name, field or value on a `show` line ends before a word that starts a
-clause the line does not have yet: `of`, `from`, `by`, `where`, or `at depth`.
+clause the line does not have yet: `of`, `from`, `by`, `where`, `at depth`, or
+a `{`.
 The field of a `where` clause also ends before `is`. Write a text that holds
 such a word in double quotes, as in `show sequence of "Sign up by email"`.
 `fmt` writes the clauses in the order above, and adds those quotes.
@@ -267,9 +328,10 @@ mistake in the command line. A warning or a note does not change the code.
 
 ### check
 
-`horsegirl check [--json] [FILE]` prints every diagnostic: its code, its
-place, what to do next and, where one exists, the exact fix. The last line
-counts them.
+`horsegirl check [--root DIR] [--json] [FILE]` prints every diagnostic: its
+code, its place, what to do next and, where one exists, the exact fix. The last
+line counts them. It reads each table that a `load` line names, from the root
+that [Data](#data) states, and the checks read the facts of the tables.
 
 ```text
 $ horsegirl check typo.horse
@@ -358,8 +420,8 @@ shop.horse:42: added Cache -> Postgres
 
 ### draw
 
-`horsegirl draw [--to svg|mermaid|text] [-o OUT] [--theme THEME] [--width N] [--chars ascii|boxes] [--from mermaid] [--json] [FILE]` draws the file through the
-lens of each `show` line. A file with one `show` line, or none, gives one
+`horsegirl draw [--to svg|mermaid|text] [-o OUT] [--theme THEME] [--json] [--width N] [--chars ascii|boxes] [--from mermaid] [--root DIR] [FILE]` draws the file through the
+lens of each `show` line. It reads the tables of the file as `check` does. A file with one `show` line, or none, gives one
 picture. It goes beside the file with the extension `.svg`, or to `OUT`. `-o -`,
 or standard input with no `-o`, prints the picture.
 
@@ -513,8 +575,9 @@ $ horsegirl convert shop.mmd -o shop.horse
 
 ### describe
 
-`horsegirl describe [--json] [FILE]` prints what the picture shows, as `draw`
-would draw it. Read it to learn whether the picture is good without seeing it.
+`horsegirl describe [--root DIR] [--json] [FILE]` prints what the picture
+shows, as `draw` would draw it, with the tables of the file read as `check`
+reads them. Read it to learn whether the picture is good without seeing it.
 
 - The count of things, groups and links.
 - The deepest path: the longest chain of links with no thing on it twice. A
@@ -712,7 +775,7 @@ from it.
 | `E0005` | Close the double quote on the same line. |
 | `E0006` | Write the name that is missing. |
 | `E0007` | Nest the braces less than 64 deep. |
-| `E0008` | Write `show` and a lens, then each clause at most once: `of <name>`, `at depth <n>`, `where <field> is <value>`. Write a name that holds a clause word in double quotes. |
+| `E0008` | Write `show` and a lens, then each clause at most once: `of <name>`, `at depth <n>`, `where <field> is <value>`, `{ <channel>: <field> }`. Write a name that holds a clause word in double quotes. |
 | `E0009` | Put a fact inside braces, and keep names and facts on separate lines. |
 | `E0010` | Write each link on its own line. The fix does it. |
 | `E0011` | Write the Mermaid label after the colon of the link, as in `A -> B: label`, with one target and one label. There is no fix. |
@@ -726,6 +789,7 @@ from it.
 | `E0305` | Write `at depth 1` or more. The suggested fix writes 1. |
 | `E0306` | Give `draw --to text` a larger `--width`, draw the picture as SVG, or draw a part of it with `at depth` or `where`. |
 | `E0307` | Write the thing at the centre after `from`, as in `show rings from Payments`. The suggested fix writes the closest thing. |
+| `E0308` | Bind `thickness` on a `show flow` line, once, or remove the braces. |
 | `E0412` | Write the name that you meant. When only one name is near, the suggested fix writes it; apply it only when the two names mean one thing. `fix` does not apply it. |
 | `E0420` | Keep the thing in one group, and write a part in the braces after one name. The suggested fix removes the later name; apply it only when the two mentions mean one thing. |
 | `E0500` | Remove the link, or remove the rule if it no longer holds. |
@@ -735,6 +799,9 @@ from it.
 | `E0701` | Write the path of a file inside the repository, from its root. |
 | `E0702` | Write the number of the line that holds the fact. The suggested fix cites the nearest line that names both ends. |
 | `E0703` | Read the file. Cite the line that holds the fact, or remove the fact if it no longer holds. The suggested fix cites the nearest line that names both ends. |
+| `E0800` | Write the path of the table from the repository root, or remove the `load` line. Through MCP or WebAssembly, draw the file with the command line, which reads the table. |
+| `E0801` | Write the path of a table inside the repository, from its root. |
+| `E0802` | Give `load` a CSV table: a name that ends in `.csv`, a header row with a name for each column, and no row with more cells than the header. |
 | `N0101` | Write the canonical form. The fix does it. |
 | `N0200` | Confirm the guess against the system, then remove the final `?`. |
 | `N0300` | Nothing, or draw less: move a folded group and its links into a file of its own, or write `at depth`. |
@@ -752,6 +819,11 @@ from it.
 | `W0601` | Read the link that `convert` wrote. Turn it around when its direction is wrong. For `~~~`, write `->` when the two names are linked. |
 | `W0602` | Nothing in the file: it keeps the rule, the fact, the citation or the clause. Say it in words beside the Mermaid picture when its reader needs it. |
 | `W0603` | Read the steps of the block again. When two branches must not follow each other, write a story for each branch by hand. |
+| `W0800` | Correct the name in the table, or add the thing or the link to the file. |
+| `W0801` | Write a number of 0 or more in the column of the field for each link, or bind `thickness` to another field. |
+| `W0802` | Write `load` and one path alone on a top-level line, one line for each table. Write the name in double quotes if you mean a thing. |
+| `W0803` | Save the table as UTF-8. |
+| `W0804` | Keep one row for each thing or link in the table. |
 
 These files each show one mistake:
 

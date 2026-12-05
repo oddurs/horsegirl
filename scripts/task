@@ -46,6 +46,9 @@ fmt_check() {
 
 lint() {
   cargo clippy --workspace --all-targets --locked -- -D warnings
+  # The npm package builds the core without `tables`, and a workspace build
+  # always turns the feature on, so that build is linted on its own.
+  cargo clippy -p horsegirl-core --no-default-features --all-targets --locked -- -D warnings
   cargo clippy --manifest-path "$generator" --all-targets --locked -- -D warnings
   scripts/check-core-deps
   if optional shellcheck; then
@@ -160,8 +163,14 @@ bench_gate() {
   return "$status"
 }
 
+# The core without `tables` is the core of the npm package.
+test_core_bare() {
+  cargo test -p horsegirl-core --no-default-features --locked
+}
+
 test_core() {
   cargo test -p horsegirl-core --locked
+  test_core_bare
   test_wasm
 }
 
@@ -171,6 +180,7 @@ test_all() {
   else
     cargo test --workspace --locked
   fi
+  test_core_bare
   test_wasm
   test_package
   # The release gate: how many corpus files draw with no overlap, held to a baseline.

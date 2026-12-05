@@ -379,6 +379,8 @@ enum Clause {
     Depth,
     /// `where`, a field, `is` and a value.
     Where,
+    /// Braces that bind channels to fields.
+    Dials,
 }
 
 /// What ends a bare text on a `show` line.
@@ -646,6 +648,8 @@ impl<'s> Parser<'s> {
             self.show(depth, into)?
         } else if self.is_word(self.pos, "story") && self.is_story() {
             self.story(depth, into)?
+        } else if depth == 0 && self.is_word(self.pos, "load") && self.is_load() {
+            self.load(into)
         } else {
             let kind = self.names_or_link(depth, into)?;
             let mut marked = false;
@@ -1896,7 +1900,7 @@ impl<'s> Parser<'s> {
     /// on a line with no arrow, cross or brace. Any other word does not, or `show room of Mirrors
     /// -> Hall` would stop being a link.
     fn is_show_line(&self, depth: usize) -> bool {
-        if self.show_argument(self.pos, depth).is_some() {
+        if self.show_argument(self.pos, depth).is_some() || self.has_dials() {
             return true;
         }
         let mut index = self.pos + 1;
@@ -1913,6 +1917,61 @@ impl<'s> Parser<'s> {
                 Some(_) => index += 1,
             }
         }
+    }
+
+    /// Whether the line from `show` is `show`, a known lens, and braces that
+    /// open with `word:` and close on the line, with no arrow, cross or other
+    /// brace on it.
+    /// Such braces bind channels, as in `show flow { thickness: calls }`.
+    /// Without them the braces hold the facts of a thing named `show flow`.
+    fn has_dials(&self) -> bool {
+        let lens = self.pos + 2;
+        if self.kind_at(self.pos + 1) != Some(TokenKind::Space)
+            || self.kind_at(lens) != Some(TokenKind::Word)
+            || !LENSES.contains(&self.tokens[lens].text)
+        {
+            return false;
+        }
+        let mut index = lens + 1;
+        loop {
+            match self.kind_at(index) {
+                None
+                | Some(
+                    TokenKind::Newline | TokenKind::Close | TokenKind::Arrow | TokenKind::Cross,
+                ) => return false,
+                Some(TokenKind::Open) => break,
+                Some(_) => index += 1,
+            }
+        }
+        let Some(close) = self.closes[index] else {
+            return false;
+        };
+        self.opens_dials(index)
+            && !(lens..close)
+                .any(|at| matches!(self.kind_at(at), Some(TokenKind::Arrow | TokenKind::Cross)))
+            && !self.line_has_structure(close + 1)
+    }
+
+    /// Whether the token at `index` is a `{` after a space or straight after
+    /// the lens, that a word or a quoted text and a colon follow, as in
+    /// `{ thickness: calls }`. A quoted
+    /// key counts, so the quotes that N0101 removes change no meaning. Braces
+    /// glued to a word, as in `GET /users/{id:int}`, are characters of a name.
+    fn opens_dials(&self, index: usize) -> bool {
+        let key = self.skip(index + 1);
+        // A `{` straight after the lens, as in `show flow{thickness: calls}`,
+        // cannot be part of a name: `fmt` writes it with a space, and the
+        // line must mean the same before and after.
+        let after_lens = index >= 3
+            && self.kind_at(index - 1) == Some(TokenKind::Word)
+            && LENSES.contains(&self.tokens[index - 1].text)
+            && self.kind_at(index - 2) == Some(TokenKind::Space)
+            && self.is_word(index - 3, "show");
+        index > 0
+            && (after_lens || self.kind_at(index - 1) == Some(TokenKind::Space))
+            && self.kind_at(index) == Some(TokenKind::Open)
+            && matches!(self.kind_at(key), Some(TokenKind::Word | TokenKind::Quoted))
+            && self.kind_at(self.skip(key + 1)) == Some(TokenKind::Colon)
     }
 
     /// Whether an arrow, a cross or a brace comes between token `from` and the
@@ -2118,7 +2177,9 @@ impl<'s> Parser<'s> {
     /// The clause that the token at `index` starts on a `show` line.
     fn clause_at(&self, index: usize) -> Option<Clause> {
         let word = |text| self.is_word(index, text);
-        if word("of") || word("from") || word("by") {
+        if self.opens_dials(index) {
+            Some(Clause::Dials)
+        } else if word("of") || word("from") || word("by") {
             Some(Clause::Arg)
         } else if word("where") {
             Some(Clause::Where)
@@ -2138,6 +2199,9 @@ impl<'s> Parser<'s> {
         clause: Clause,
         into: &mut Children<'s>,
     ) -> Result<(), Option<Diagnostic>> {
+        if clause == Clause::Dials {
+            return self.dials(into).map_err(Some);
+        }
         let from = into.len();
         self.bump_as(Some(TokenKind::Keyword), into);
         self.spaces(into);
@@ -2179,8 +2243,81 @@ impl<'s> Parser<'s> {
                 }
                 wrap(into, from, NodeKind::Where);
             }
+            Clause::Dials => unreachable!("read by `dials`"),
         }
         Ok(())
+    }
+
+    /// Reads the braces of a `show` line: `{`, `channel: field` pairs with
+    /// commas between them, and `}`.
+    fn dials(&mut self, into: &mut Children<'s>) -> Result<(), Diagnostic> {
+        let from = into.len();
+        let close = self.closes[self.pos];
+        self.bump(into);
+        self.spaces(into);
+        let read = self.list(true, into).and_then(|entries| {
+            match entries.iter().find(|entry| entry.value.is_none()) {
+                Some(entry) => Err(self.dials_form(entry.start)),
+                None => Ok(()),
+            }
+        });
+        let read = read.and_then(|()| {
+            self.spaces(into);
+            if self.kind() == Some(TokenKind::Close) {
+                Ok(())
+            } else {
+                Err(self.dials_form(self.pos))
+            }
+        });
+        if let Err(error) = read {
+            // The bad line keeps its `}`, so the `}` closes no group around it.
+            while close.is_some_and(|close| self.pos <= close) {
+                self.bump(into);
+            }
+            return Err(error);
+        }
+        self.bump(into);
+        wrap(into, from, NodeKind::Dials);
+        Ok(())
+    }
+
+    /// The error for braces on a `show` line that do not hold only
+    /// `channel: field` pairs.
+    fn dials_form(&self, index: usize) -> Diagnostic {
+        diagnostic(
+            "E0008",
+            self.span_at(index),
+            "The braces of a `show` line bind a channel to a field, as in `show flow { thickness: calls }`. Write `channel: field` pairs with commas between them, and nothing else, inside the braces.",
+        )
+    }
+
+    /// `load`, a space, one path that holds a `.` or a `/`, and the end of
+    /// the line. Any other line that starts with `load` names a thing, as
+    /// `load balancer` does.
+    fn is_load(&self) -> bool {
+        let path = self.pos + 2;
+        let named = match self.kind_at(path) {
+            Some(TokenKind::Word | TokenKind::Quoted) => {
+                crate::format::holds_a_path(self.tokens[path].text)
+            }
+            _ => false,
+        };
+        self.kind_at(self.pos + 1) == Some(TokenKind::Space)
+            && named
+            && matches!(
+                self.kind_at(self.skip(path + 1)),
+                None | Some(TokenKind::Newline)
+            )
+    }
+
+    /// Reads `load` and its path.
+    fn load(&mut self, into: &mut Children<'s>) -> NodeKind {
+        self.bump_as(Some(TokenKind::Keyword), into);
+        self.spaces(into);
+        let from = into.len();
+        self.bump(into);
+        wrap(into, from, NodeKind::Path);
+        NodeKind::Load
     }
 
     /// The error for a number after `at depth` that is no whole number, or
@@ -2249,7 +2386,7 @@ impl<'s> Parser<'s> {
             "E0008",
             self.span_at(self.pos),
             format!(
-                "`{word}` starts no clause of a `show` line. After the lens, write any of `of <name>`, `at depth <n>` and `where <field> is <value>`, in any order, as in `show flow at depth 1`. `from` and `by` take a name as `of` does. A thing whose name starts with `show` is written in double quotes."
+                "`{word}` starts no clause of a `show` line. After the lens, write any of `of <name>`, `at depth <n>`, `where <field> is <value>` and `{{ <channel>: <field> }}`, in any order, as in `show flow at depth 1`. `from` and `by` take a name as `of` does. A thing whose name starts with `show` is written in double quotes."
             ),
         )
     }
@@ -2777,6 +2914,7 @@ fn bare_is_safe(text: &str) -> bool {
         && !text.starts_with('#')
         && !text.starts_with("show")
         && !text.starts_with("story")
+        && !crate::format::load_text(text)
         && !crate::format::header_text(text)
         && !text.contains("->")
 }

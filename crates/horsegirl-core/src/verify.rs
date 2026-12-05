@@ -86,8 +86,9 @@ fn citations(model: &Model) -> Vec<(String, ThingId, ThingId, &Evidence)> {
 
 /// Whether `path` stays inside the root when read from it: it is relative and
 /// no part of it is `..`.
-fn inside(path: &str) -> bool {
-    let absolute = path.starts_with(['/', '\\']) || path.as_bytes().get(1) == Some(&b':');
+pub(crate) fn inside(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    let absolute = matches!(bytes.first(), Some(b'/' | b'\\')) || bytes.get(1) == Some(&b':');
     !absolute && !path.split(['/', '\\']).any(|part| part == "..")
 }
 

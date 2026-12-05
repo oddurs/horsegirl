@@ -8,5 +8,12 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+default = ["tables"]
+# Reads the tables that `load` lines name. The WebAssembly package reads no
+# file (ADR-277), so it builds without this and leaves out the CSV reader and
+# the parsing of numbers, which hold its size to the budget.
+tables = []
+
 [lints]
 workspace = true

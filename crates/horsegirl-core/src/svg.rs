@@ -283,7 +283,10 @@ fn element(
                     .expect("a String takes any write");
                 }
             }
-            format!("<path {attrs} d=\"{d}\" marker-end=\"url(#{head})\"/>\n")
+            let width = scene.thickness(shape).map_or_else(String::new, |width| {
+                format!(" stroke-width=\"{}\"", number(width))
+            });
+            format!("<path {attrs} d=\"{d}\"{width} marker-end=\"url(#{head})\"/>\n")
         }
         // The baseline comes from the measured face, not from
         // `dominant-baseline`, which renderers treat differently.

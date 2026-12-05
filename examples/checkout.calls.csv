@@ -1,0 +1,10 @@
+from,to,calls
+Web app,API gateway,1200
+Mobile app,API gateway,600
+API gateway,Payments,300
+API gateway,Orders,1200
+Orders,Payments,900
+Orders,Postgres,1200
+Payments,Notify,900
+Notify,Events,900
+Events,Email provider,600
