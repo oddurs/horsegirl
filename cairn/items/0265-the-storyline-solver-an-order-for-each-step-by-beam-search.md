@@ -3,14 +3,14 @@ id: 265
 uid: eb1a63a6-26a8-4786-a8dc-248c6ad1bede
 title: 'The storyline solver: an order for each step by beam search'
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 depends_on:
 - 84
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-05
+closed_at: 2026-12-05
 priority: p2
 risk: low
 surface: svg
