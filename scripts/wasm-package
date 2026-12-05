@@ -6,9 +6,12 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-# 256 KiB. The core measured 141,437 B at opt-level=z on 2026-11-28; the rest
-# is for the new lenses, describe and the importer.
-budget=${WASM_BUDGET:-262144}
+# 300 KiB, for the package: horsegirl.wasm and index.js, each after gzip -9.
+# horsegirl.wasm alone measured 141,437 B at opt-level=z on 2026-11-28. On
+# 2026-12-01 horsegirl.wasm alone measured 238,068 B at "z" and 274,557 B at
+# "s", and the package 239,713 B and 276,202 B. "s" draws twice as fast, so
+# the playground keeps to one frame a keystroke (ADR-274).
+budget=${WASM_BUDGET:-307200}
 target=wasm32-unknown-unknown
 out=target/npm
 

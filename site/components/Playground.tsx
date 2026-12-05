@@ -31,13 +31,29 @@ import {
 import { Button, SegmentedControl, Select, Text } from "../system";
 import styles from "./playground.module.css";
 
-type Drawing = { pictures: Picture[]; diagnostics: Diagnostic[]; failure: string | null };
+// `core` is when the call to the core started and ended, on the clock of
+// performance.now().
+type Drawing = {
+  pictures: Picture[];
+  diagnostics: Diagnostic[];
+  failure: string | null;
+  core: { start: number; end: number };
+};
 
 const none: Diagnostic[] = [];
 
 // The name of the measure from an input event to the new SVG in the page.
 // scripts/check-playground.mjs reads it; it holds the typing budget.
 const measure = "playground:draw";
+// The steps of that measure, so that a CI log profiles each keystroke: the
+// input event and React up to the call of the core, the call of the core
+// (draw() in WebAssembly and its JSON answer), and the React commit with the
+// SVG swap. They cost three performance.measure calls a keystroke.
+const steps = {
+  input: "playground:input",
+  core: "playground:core",
+  commit: "playground:commit",
+} as const;
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -122,10 +138,13 @@ export function Playground({ initial }: { initial: string }) {
 
   const drawing = useMemo<Drawing | null>(() => {
     if (!ready) return null;
+    const start = performance.now();
     try {
-      return { ...draw(source, { title: "playground", theme }), failure: null };
+      const drawn = draw(source, { title: "playground", theme });
+      return { ...drawn, failure: null, core: { start, end: performance.now() } };
     } catch (error) {
-      return { pictures: [], diagnostics: [], failure: message(error) };
+      const core = { start, end: performance.now() };
+      return { pictures: [], diagnostics: [], failure: message(error), core };
     }
   }, [ready, source, theme]);
 
@@ -133,8 +152,19 @@ export function Playground({ initial }: { initial: string }) {
     const start = inputAt.current;
     if (drawing === null || start === null) return;
     inputAt.current = null;
-    performance.clearMeasures(measure);
-    performance.measure(measure, { start, end: performance.now() });
+    const end = performance.now();
+    const { core } = drawing;
+    // The timeline keeps every measure until it is cleared, so each name
+    // keeps only its last one; the observer of the check sees each as it comes.
+    for (const [name, from, to] of [
+      [steps.input, start, core.start],
+      [steps.core, core.start, core.end],
+      [steps.commit, core.end, end],
+      [measure, start, end],
+    ] as const) {
+      performance.clearMeasures(name);
+      performance.measure(name, { start: from, end: to });
+    }
   }, [drawing]);
 
   // The read-back and the address wait for a pause in typing, so a key press

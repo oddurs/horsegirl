@@ -14,7 +14,7 @@ depends_on:
 - 66
 - 67
 created: 2026-11-25
-updated: 2026-11-30
+updated: 2026-12-01
 closed_at: 2026-11-30
 priority: p0
 risk: medium
@@ -92,3 +92,7 @@ Closed by the owner, 2026-11-30: all five criteria hold on main. #167 merged; th
 ## Result
 
 The playground at /play/ runs the WebAssembly package: an editor with diagnostics and fixes, the flow, sequence and lanes tabs, a theme menu and the read-back, with the source in the URL hash. CI holds its typing budget (BUG-251, 0252).
+
+## 2026-12-01
+
+0252 moved the strict CI typing budget in site/scripts/check-playground.mjs from a median of 25 ms (BUG-251) back to 16 ms, one frame. The maximum stays 50 ms. The WebAssembly core now builds at opt-level=s (ADR-274), which halves draw().
