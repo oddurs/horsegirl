@@ -3,16 +3,16 @@ id: 83
 uid: d3db49f5-270c-444c-8af0-ae7f002118b5
 title: seams
 type: lens
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-01
 depends_on:
 - 59
 - 80
 - 257
 created: 2026-11-25
 updated: 2026-12-05
+closed_at: 2026-12-05
 priority: p1
 risk: low
 surface: language
