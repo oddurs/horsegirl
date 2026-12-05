@@ -44,7 +44,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   picture keeps its bytes. The npm package, which reads no table, still
   reads a whole number of a fact, so it draws the same widths. The
   playground has a Seams tab, and the lens tabs keep the `of`, `from` or
-  `by` clause when the new lens takes what it names. Benchmark task 099
+  `by` clause when the new lens takes what it names. A lens tab no longer
+  refuses a lens whose facts the file lacks: the Sequence and the Lanes
+  tab in a file with no story switch, and the list shows `E0301`. Benchmark task 099
   now states the owner of the nurse station and the monitor, so its
   checker draws seams (ADR-279). In the library, `lens::SEAMS`,
   `lens::THINGS`, `lens::LINKS`, `lens::seams_drawn`,

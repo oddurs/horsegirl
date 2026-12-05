@@ -518,6 +518,42 @@ fn a_thing_after_from_points_to_rings() {
 }
 
 #[test]
+fn a_fix_of_the_clause_keeps_the_clauses_before_it() {
+    let base = "A -> B\nA { owner: X }\nB { owner: Y }\nA, B { tier: web }\n";
+    for (line, after) in [
+        (
+            "show seams where tier is web from A",
+            "show rings where tier is web from A",
+        ),
+        (
+            "show seams at depth 1 from A",
+            "show rings at depth 1 from A",
+        ),
+        (
+            "show seams at depth 1 of Y",
+            "show seams at depth 1 by owner",
+        ),
+        (
+            "show seams where tier is web of Y",
+            "show seams where tier is web by owner",
+        ),
+    ] {
+        let source = format!("{base}{line}\n");
+        let found = check(&source);
+        let error = found.iter().find(|d| d.code == "E0309").expect(line);
+        let text = fixed(&source, error);
+        assert_eq!(text, format!("{base}{after}\n"), "{line}");
+        assert_eq!(codes(&check(&text)), [""; 0], "{line}");
+    }
+    let source = format!("{base}show seams at depth 1 from A\n");
+    let fix = check(&source)[0].fix.clone().unwrap();
+    assert_eq!(
+        fix.description,
+        "Replace `seams` with `rings`, and `from A` with `from A`."
+    );
+}
+
+#[test]
 fn a_line_with_no_by_in_a_file_of_one_key_gets_by_that_key() {
     let source = "A -> B\nA { team: Red }\nB { team: Blue }\nshow seams\n";
     let found = check(source);

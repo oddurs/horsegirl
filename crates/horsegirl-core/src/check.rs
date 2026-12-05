@@ -1382,19 +1382,29 @@ fn no_key(source: &str, model: &Model, show: &Show, key: &str) -> Option<Diagnos
         });
     }
     if model.find(key).is_some() {
-        let rings = format!("rings from {}", after_of(key));
+        let from = format!("from {}", after_of(key));
         return Some(Diagnostic {
             code: "E0309",
             span: span.clone(),
             message: format!(
-                "`{written}` is a thing, and `show {lens}` takes a key after `by`, such as `owner`. To draw the things around `{written}`, write `show {rings}`."
+                "`{written}` is a thing, and `show {lens}` takes a key after `by`, such as `owner`. To draw the things around `{written}`, write `show rings {from}`."
             ),
-            fix: clause.map(|clause| {
-                suggested(
-                    format!("Replace `{lens} {word} {written}` with `{rings}`."),
-                    show.span.start..clause.end,
-                    rings.clone(),
-                )
+            // Two edits, so a clause between the lens and the name stays.
+            fix: clause.map(|clause| Fix {
+                confidence: Confidence::Suggested,
+                description: format!(
+                    "Replace `{lens}` with `rings`, and `{word} {written}` with `{from}`."
+                ),
+                edits: vec![
+                    Edit {
+                        span: show.span.clone(),
+                        text: "rings".to_owned(),
+                    },
+                    Edit {
+                        span: clause,
+                        text: from.clone(),
+                    },
+                ],
             }),
         });
     }
