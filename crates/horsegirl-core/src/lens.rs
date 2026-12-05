@@ -574,7 +574,7 @@ pub fn fold(model: &Model, folded: &[ThingId]) -> Model {
                 for evidence in &link.evidence {
                     crate::model::cite(&mut same.evidence, Some(evidence));
                 }
-                add_facts(&mut same.facts, &link.facts);
+                crate::data::add_facts(&mut same.facts, &link.facts);
             }
             None => links.push(Link {
                 from,
@@ -611,49 +611,6 @@ pub fn fold(model: &Model, folded: &[ThingId]) -> Model {
         // The checks read misplaced names, and a picture does not.
         misplaced: Vec::new(),
     }
-}
-
-/// Adds `facts` to the facts of a link that a fold merges them into. The
-/// numbers of one key add up, so a folded link of a thickness is as wide as
-/// the links it stands for. A value that is no number is left out of the
-/// sum: it stays only while no number of its key comes. The sum keeps every
-/// digit of an `f64`, so small numbers do not round to 0, and a sum past
-/// `f64::MAX` stays at `f64::MAX`.
-fn add_facts(into: &mut Vec<Fact>, facts: &[Fact]) {
-    for fact in facts {
-        let Some(kept) = into.iter_mut().find(|kept| kept.key == fact.key) else {
-            into.push(fact.clone());
-            continue;
-        };
-        match (number(&kept.value), number(&fact.value)) {
-            (Some(a), Some(b)) => kept.value = short((a + b).min(f64::MAX)),
-            (None, Some(_)) => kept.value.clone_from(&fact.value),
-            (_, None) => {}
-        }
-    }
-}
-
-/// A sum as a fact value: 12 significant digits, so `0.1 + 0.2` reads `0.3`,
-/// in exponent form when the plain form is long, as `1.7e308` is. The value
-/// is never rounded to a fixed count of decimals, so `0.001` stays above 0.
-fn short(value: f64) -> String {
-    let rounded: f64 = format!("{value:.11e}").parse().unwrap_or(value);
-    let plain = rounded.to_string();
-    if plain.len() <= 16 {
-        plain
-    } else {
-        format!("{rounded:e}")
-    }
-}
-
-/// The value of a fact as a number, when it is one: finite and not below 0.
-#[must_use]
-pub fn number(value: &str) -> Option<f64> {
-    value
-        .trim()
-        .parse::<f64>()
-        .ok()
-        .filter(|n| n.is_finite() && *n >= 0.0)
 }
 
 /// `model` with only the things that state `fact`, as `where field is value`

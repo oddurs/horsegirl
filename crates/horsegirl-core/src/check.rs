@@ -29,15 +29,11 @@ pub fn check(source: &str) -> Vec<Diagnostic> {
 pub(crate) fn checked(source: &str, files: Option<&Files>) -> Vec<Diagnostic> {
     let parse = parse(source);
     let mut diagnostics = parse.diagnostics;
-    let model = lower(&parse.tree);
-    match files {
-        Some(files) => {
-            let (joined, found) = data::join(&model, files);
-            diagnostics.extend(found);
-            diagnostics.extend(of_model(source, &joined));
-        }
-        None => diagnostics.extend(of_model(source, &model)),
+    let mut model = lower(&parse.tree);
+    if let Some(files) = files {
+        diagnostics.extend(data::join(&mut model, files));
     }
+    diagnostics.extend(of_model(source, &model));
     diagnostics.extend(paths(&parse.tree));
     diagnostics.extend(label_links(source, &parse.tree));
     diagnostics.extend(story_lines(&parse.tree));
@@ -934,8 +930,8 @@ fn load_names(source: &str, model: &Model) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     for thing in &model.things {
         let mut words = thing.name.split(' ');
-        let starts = words.next() == Some("load")
-            && words.next().is_some_and(|path| path.contains(['.', '/']));
+        let starts =
+            words.next() == Some("load") && words.next().is_some_and(crate::format::holds_a_path);
         let Some(first) = thing.mentions.first() else {
             continue;
         };

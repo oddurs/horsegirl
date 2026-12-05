@@ -455,10 +455,15 @@ pub(crate) fn bare(text: &str) -> bool {
 /// Whether `text`, bare and alone on a line, reads as a `load` line: `load`
 /// and one word that holds a `.` or a `/`. Such a name keeps its quotes.
 pub(crate) fn load_text(text: &str) -> bool {
-    matches!(
-        text.split(' ').collect::<Vec<_>>().as_slice(),
-        ["load", path] if path.contains(['.', '/'])
-    )
+    text.strip_prefix("load ")
+        .is_some_and(|path| !path.contains(' ') && holds_a_path(path))
+}
+
+/// Whether the word after `load` holds a `.` or a `/`, so it reads as a path.
+// Bytes, not a `[char]` pattern: a char pattern costs the WebAssembly
+// package its own search code.
+pub(crate) fn holds_a_path(word: &str) -> bool {
+    word.bytes().any(|b| b == b'.' || b == b'/')
 }
 
 /// The part of a word that the reader tests for a Mermaid arrow: the part

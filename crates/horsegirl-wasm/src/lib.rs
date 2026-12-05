@@ -25,7 +25,7 @@
 use std::cell::RefCell;
 
 use horsegirl_core::check::fix_all_with;
-use horsegirl_core::data::{self, Files};
+use horsegirl_core::data;
 use horsegirl_core::describe::describe as describe_scene;
 use horsegirl_core::diagnostic::{Diagnostic, LineIndex, Severity, json_string};
 use horsegirl_core::picture::{Picture, pictures, texts};
@@ -72,7 +72,7 @@ pub extern "C" fn check() -> usize {
 #[unsafe(no_mangle)]
 pub extern "C" fn fix() -> usize {
     respond(|input| {
-        let fixed = fix_all_with(text(input), &Files::new());
+        let fixed = fix_all_with(text(input), data::NONE);
         let left = checked(&fixed.text);
         format!(
             "{{\"text\":{},\"applied\":{},\"diagnostics\":{}}}",
@@ -190,7 +190,7 @@ fn text(bytes: &[u8]) -> &str {
 /// The diagnostics of `source` with no table read, so each `load` line is
 /// `E0800`, as the MCP server gives it.
 fn checked(source: &str) -> Vec<Diagnostic> {
-    data::check(source, &Files::new())
+    data::check(source, data::NONE)
 }
 
 /// The diagnostics as a JSON array, in the shape of `horsegirl check --json`.

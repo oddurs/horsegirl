@@ -140,7 +140,8 @@ fn rows_add_facts_to_things_and_links_by_name() {
     let tables = [("teams.csv", teams), ("calls.csv", calls)];
     let (files, asked) = files(source, &tables);
     assert_eq!(asked, ["teams.csv", "calls.csv"]);
-    let (model, found) = data::join(&lower(&parse(source).tree), &files);
+    let mut model = lower(&parse(source).tree);
+    let found = data::join(&mut model, &files);
     assert!(found.is_empty(), "{found:?}");
     let fact = |key: &str, value: &str| Fact {
         key: key.to_owned(),
@@ -201,7 +202,8 @@ fn a_name_in_two_rows_is_w0804_and_the_first_row_wins() {
         found[0].message
     );
     let (files, _) = files(source, &table);
-    let model = data::join(&lower(&parse(source).tree), &files).0;
+    let mut model = lower(&parse(source).tree);
+    let _ = data::join(&mut model, &files);
     assert_eq!(model.things[0].facts[0].value, "1");
 }
 
@@ -325,7 +327,8 @@ fn a_folded_link_carries_the_sum_of_its_links() {
     let source = "load l.csv\nG { B, C }\nA -> B\nA -> C\nshow flow at depth 1 { thickness: n }\n";
     let table = [("l.csv", "from,to,n\nA,B,2\nA,C,3\n")];
     let files = files(source, &table).0;
-    let model = data::join(&lower(&parse(source).tree), &files).0;
+    let mut model = lower(&parse(source).tree);
+    let _ = data::join(&mut model, &files);
     let show = &model.shows[0];
     let folded = lens::fold(&model, &lens::folds(&model, &lens::FLOW, show.depth).all());
     assert_eq!(folded.links.len(), 1);
@@ -466,7 +469,8 @@ fn a_fold_keeps_small_numbers_skips_others_and_stops_at_the_largest() {
         let source = "load l.csv\nG { B, C, D }\nA -> B\nA -> C\nA -> D\nshow flow at depth 1 { thickness: n }\n";
         let table = [("l.csv", rows)];
         let files = files(source, &table).0;
-        let model = data::join(&lower(&parse(source).tree), &files).0;
+        let mut model = lower(&parse(source).tree);
+        let _ = data::join(&mut model, &files);
         let folded = lens::fold(&model, &lens::folds(&model, &lens::FLOW, Some(1)).all());
         folded.links[0].facts[0].value.clone()
     };
@@ -490,7 +494,8 @@ fn csv_reads_doubled_quotes_and_drops_a_byte_order_mark() {
         "\u{feff}name,note\nA,\"say \"\"hi\"\", then go\"\n",
     )];
     let (files, _) = files(&source, &table);
-    let (model, found) = data::join(&lower(&parse(&source).tree), &files);
+    let mut model = lower(&parse(&source).tree);
+    let found = data::join(&mut model, &files);
     assert_eq!(found, []);
     assert_eq!(model.things[0].facts[0].key, "note");
     assert_eq!(model.things[0].facts[0].value, "say \"hi\", then go");
@@ -564,7 +569,8 @@ fn a_byte_order_mark_before_from_still_names_links() {
     let source = "load l.csv\nA -> B\n";
     let table = [("l.csv", "\u{feff}from,to,n\nA,B,4\n")];
     let (files, _) = files(source, &table);
-    let (model, found) = data::join(&lower(&parse(source).tree), &files);
+    let mut model = lower(&parse(source).tree);
+    let found = data::join(&mut model, &files);
     assert_eq!(found, []);
     assert_eq!(model.links[0].facts[0].value, "4");
 }

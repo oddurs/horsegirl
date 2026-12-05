@@ -2298,7 +2298,7 @@ impl<'s> Parser<'s> {
         let path = self.pos + 2;
         let named = match self.kind_at(path) {
             Some(TokenKind::Word | TokenKind::Quoted) => {
-                self.tokens[path].text.contains(['.', '/'])
+                crate::format::holds_a_path(self.tokens[path].text)
             }
             _ => false,
         };

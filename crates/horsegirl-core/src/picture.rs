@@ -37,7 +37,7 @@ pub struct Picture {
 /// E0302: a `show` line names a lens that this version does not draw. Its
 /// message says what to write instead.
 pub fn pictures(source: &str, title: &str, theme: &Theme) -> Result<Vec<Picture>, Diagnostic> {
-    pictures_with(source, title, theme, &Files::new())
+    pictures_with(source, title, theme, data::NONE)
 }
 
 /// [`pictures`], with the facts of the tables in `files` joined to the
@@ -53,7 +53,10 @@ pub fn pictures_with(
     theme: &Theme,
     files: &Files,
 ) -> Result<Vec<Picture>, Diagnostic> {
-    let model = data::join(&lower(&parse(source).tree), files).0;
+    let mut model = lower(&parse(source).tree);
+    // The checks report the diagnostics of the tables, and a host checks a
+    // file before it draws it.
+    let _ = data::join(&mut model, files);
     let pictures = shows(&model)?.into_iter().map(|(label, show, lens)| {
         let depth = show.and_then(|show| show.depth);
         let unit = Unit::Px(STYLE);
@@ -77,7 +80,7 @@ pub fn texts(
     source: &str,
     options: terminal::Options,
 ) -> Result<Vec<(String, String)>, Diagnostic> {
-    texts_with(source, options, &Files::new())
+    texts_with(source, options, data::NONE)
 }
 
 /// [`texts`], with the facts of the tables in `files` joined to the model.
@@ -91,7 +94,10 @@ pub fn texts_with(
     options: terminal::Options,
     files: &Files,
 ) -> Result<Vec<(String, String)>, Diagnostic> {
-    let model = data::join(&lower(&parse(source).tree), files).0;
+    let mut model = lower(&parse(source).tree);
+    // The checks report the diagnostics of the tables, and a host checks a
+    // file before it draws it.
+    let _ = data::join(&mut model, files);
     let mut texts = Vec::new();
     for (label, show, lens) in shows(&model)? {
         if !lens.draws_cells() {

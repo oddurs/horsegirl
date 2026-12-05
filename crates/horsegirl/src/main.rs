@@ -1023,7 +1023,9 @@ fn query_command(mut args: Vec<String>) -> ExitCode {
             return ExitCode::FAILURE;
         }
         // The owners of a story can come from a table.
-        let model = data::join(&lower(&parse(&input.source).tree), &files).0;
+        let mut model = lower(&parse(&input.source).tree);
+        // The check above reported the diagnostics of the tables.
+        let _ = data::join(&mut model, &files);
         match query::answer(&model, &question) {
             Ok(answer) => {
                 println!("{answer}");

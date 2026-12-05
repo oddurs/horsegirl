@@ -293,7 +293,7 @@ impl Scene {
         }
         let value = |shape: &Shape| {
             let fact = shape.facts.iter().find(|fact| fact.key == key);
-            fact.and_then(|fact| crate::lens::number(&fact.value))
+            fact.and_then(|fact| crate::data::number(&fact.value))
         };
         let links = self.shapes.iter().filter(|s| s.role == Role::Link);
         let largest = links.filter_map(value).fold(0.0, f64::max);
