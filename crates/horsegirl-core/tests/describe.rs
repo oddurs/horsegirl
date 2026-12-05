@@ -25,7 +25,6 @@ fn shape(role: Role, of: &[&str], rect: (f64, f64, f64, f64), points: &[(f64, f6
         facts: Vec::new(),
         step: None,
         guess: false,
-        weight: 1,
     }
 }
 

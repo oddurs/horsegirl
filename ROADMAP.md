@@ -76,7 +76,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 24 done · due 2027-06-15
+`··········` 0% · 0 of 25 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -84,7 +84,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0078`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0078-diff-one-picture-of-what-changed.md) diff: one picture of what changed <sup>feature · p0 · render</sup>
 - [ ] [`0079`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0079-comment-the-picture-diff-on-a-pull-request.md) Comment the picture diff on a pull request <sup>feature · p1 · workflow</sup>
 - [ ] [`LENS-82`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-82-matrix.md) matrix <sup>lens · p1 · lens</sup>
-- [ ] [`LENS-83`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-83-seams.md) seams <sup>lens · p1 · lens</sup>
 - [ ] [`LENS-85`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-85-storyline.md) storyline <sup>lens · p2 · lens</sup>
 - [ ] [`0087`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0087-the-nested-solver.md) The nested solver <sup>feature · p2 · layout</sup>
 - [ ] [`LENS-88`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-88-weight.md) weight <sup>lens · p2 · lens</sup>
@@ -104,6 +103,8 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0273`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0273-the-kept-layout-beats-a-fresh-one-on-0137-and-0235.md) The kept layout beats a fresh one on 0137 and 0235 <sup>feature · p2 · layout</sup>
 - [ ] [`BUG-275`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-275-land-finishes-after-a-rebase-conflict-it-asked-to-resolve.md) land finishes after a rebase conflict it asked to resolve <sup>bug · p2 · workflow</sup>
 - [ ] [`0287`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0287-the-webassembly-package-drops-the-code-that-the-playground-never-runs.md) The WebAssembly package drops the code that the playground never runs <sup>chore · p2 · wasm</sup>
+- [ ] [`ADR-288`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-288-whether-a-group-gives-its-owner-to-its-parts-in-every-lens.md) Whether a group gives its owner to its parts, in every lens <sup>decision · p2 · lens</sup>
+- [ ] [`LENS-83`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-83-seams.md) seams <sup>lens · p1 · lens</sup>
 
 ## v1.0 — Gallop
 

@@ -456,7 +456,6 @@ mod tests {
             facts: Vec::new(),
             step: None,
             guess: false,
-            weight: 1,
         }
     }
 

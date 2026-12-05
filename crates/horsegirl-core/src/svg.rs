@@ -283,10 +283,9 @@ fn element(
                     .expect("a String takes any write");
                 }
             }
-            let width = scene.thickness(shape).map_or_else(
-                || thickness(shape.weight),
-                |width| format!(" stroke-width=\"{}\"", number(width)),
-            );
+            let width = scene.thickness(shape).map_or_else(String::new, |width| {
+                format!(" stroke-width=\"{}\"", number(width))
+            });
             format!("<path {attrs} d=\"{d}\"{width} marker-end=\"url(#{head})\"/>\n")
         }
         // The baseline comes from the measured face, not from
@@ -317,21 +316,6 @@ fn element(
                 escape(&shape.text)
             )
         }
-    }
-}
-
-/// The widest that a line draws, in px. A seams line of more links than
-/// this is as wide, and its label gives the number.
-pub const THICKEST: usize = 6;
-
-/// The width of a line that stands for `weight` links, as an attribute: 1 px
-/// for each link, up to [`THICKEST`]. A line of one link keeps the width of
-/// the style, so every other picture keeps its bytes.
-fn thickness(weight: usize) -> String {
-    if weight <= 1 {
-        String::new()
-    } else {
-        format!(" stroke-width=\"{}\"", weight.min(THICKEST))
     }
 }
 

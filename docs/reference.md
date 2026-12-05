@@ -248,8 +248,8 @@ gives `E0303`, with a fix that adds the first story of the file.
 `from`, or a `T` that is no thing of the picture, gives `E0307`. Its
 suggested fix names the closest thing, within two edits.
 `show seams by K` draws a box for each value of the fact `K`, and `owner`
-when the line has no `by`. A picture with fewer than two things that state
-`K` gives `E0308`.
+when the line has no `by`. A picture whose drawn things state fewer than two
+values of `K` gives `E0309`.
 
 Each `show` line gives one picture. A file with no `show` line draws as
 flow. [Lenses](lenses.md) states what each lens does.
@@ -708,7 +708,7 @@ sequence: needs a story. Add one with `story <name> { ... }`. Who calls whom, in
 lanes: needs a story. Add one with `story <name> { ... }`. Where the handoffs between owners are.
 matrix: not drawn by this version. Which thing links to which.
 rings: drawn. How far a failure spreads from one thing.
-seams: needs an `owner` on two things. Add one in braces, as in `Orders { owner: Commerce }` and `Postgres { owner: Platform }`. Where owners depend on each other.
+seams: needs two values of `owner`. Add each in braces, as in `Orders { owner: Commerce }` and `Postgres { owner: Platform }`. Where owners depend on each other.
 ```
 
 `--json` prints one JSON object on one line for each lens. `state` is `drawn`,
@@ -793,7 +793,7 @@ from it.
 | `E0306` | Give `draw --to text` a larger `--width`, draw the picture as SVG, or draw a part of it with `at depth` or `where`. |
 | `E0307` | Write the thing at the centre after `from`, as in `show rings from Payments`. The suggested fix writes the closest thing. |
 | `E0308` | Bind `thickness` on a `show flow` line, once, or remove the braces. |
-| `E0309` | Add the fact in braces to at least two things, as in `Orders { owner: Commerce }`, or write a key of the file after `by`. The suggested fix writes the closest key. |
+| `E0309` | Add the fact in braces to the things that state none, with a second value, as in `Orders { owner: Commerce }`, or write a key of the file after `by`. A suggested fix writes the closest key, `by` and the key of a value, or `rings from` a thing. |
 | `E0412` | Write the name that you meant. When only one name is near, the suggested fix writes it; apply it only when the two names mean one thing. `fix` does not apply it. |
 | `E0420` | Keep the thing in one group, and write a part in the braces after one name. The suggested fix removes the later name; apply it only when the two mentions mean one thing. |
 | `E0500` | Remove the link, or remove the rule if it no longer holds. |

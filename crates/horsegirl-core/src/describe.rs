@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 
 use crate::format;
 use crate::overlap;
-use crate::scene::{Rect, Role, Scene, number};
+use crate::scene::{Rect, Role, Scene, Shape, number};
 
 /// A picture, counted and read back.
 #[derive(Clone, Debug, PartialEq)]
@@ -191,7 +191,16 @@ pub fn describe(scene: &Scene) -> Description {
     }
 }
 
-/// The boxes and the lines of a seams picture, with the weight of each.
+/// The whole number of the fact `key` of a seams shape. The seams lens
+/// writes a count on each box and line; a scene built by hand may have
+/// none, and reads as 0.
+fn count(shape: &Shape, key: &str) -> usize {
+    let fact = shape.facts.iter().find(|fact| fact.key == key);
+    fact.and_then(|fact| fact.value.parse().ok()).unwrap_or(0)
+}
+
+/// The boxes and the lines of a seams picture, each with the count of the
+/// things or the links that it stands for.
 ///
 /// Each list is sorted by insertion: a picture has few boxes, and a slice
 /// sort of a new type adds kilobytes to the WebAssembly package.
@@ -202,18 +211,20 @@ fn seams(scene: &Scene, key: &str) -> SeamsRead {
         match (shape.role, shape.of.as_slice()) {
             (Role::Thing, [name]) => {
                 let at = owners.iter().position(|(other, _)| other > name);
-                owners.insert(at.unwrap_or(owners.len()), (name.clone(), shape.weight));
+                let things = count(shape, crate::lens::THINGS);
+                owners.insert(at.unwrap_or(owners.len()), (name.clone(), things));
             }
             (Role::Link, [from, to]) => {
+                let links = count(shape, crate::lens::LINKS);
                 let after = |seam: &Seam| {
                     (std::cmp::Reverse(seam.links), &seam.from, &seam.to)
-                        > (std::cmp::Reverse(shape.weight), from, to)
+                        > (std::cmp::Reverse(links), from, to)
                 };
                 let at = seams.iter().position(after).unwrap_or(seams.len());
                 let seam = Seam {
                     from: from.clone(),
                     to: to.clone(),
-                    links: shape.weight,
+                    links,
                 };
                 seams.insert(at, seam);
             }

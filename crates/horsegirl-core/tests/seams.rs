@@ -42,17 +42,26 @@ fn drawn(source: &str) -> Scene {
     found.remove(0).scene
 }
 
-/// Each box, with its weight.
-fn boxes(scene: &Scene) -> Vec<(&str, usize)> {
-    let boxes = scene.shapes.iter().filter(|s| s.role == Role::Thing);
-    boxes.map(|s| (s.of[0].as_str(), s.weight)).collect()
+/// The whole number of the fact `key` of `shape`.
+fn count(shape: &Shape, key: &str) -> usize {
+    let fact = shape.facts.iter().find(|fact| fact.key == key);
+    fact.and_then(|fact| fact.value.parse().ok())
+        .unwrap_or_else(|| panic!("{:?} has a count of {key}", shape.of))
 }
 
-/// Each line, with its weight.
+/// Each box, with the number of its things.
+fn boxes(scene: &Scene) -> Vec<(&str, usize)> {
+    let boxes = scene.shapes.iter().filter(|s| s.role == Role::Thing);
+    boxes
+        .map(|s| (s.of[0].as_str(), count(s, lens::THINGS)))
+        .collect()
+}
+
+/// Each line, with the number of its links.
 fn lines(scene: &Scene) -> Vec<(&str, &str, usize)> {
     let lines = scene.shapes.iter().filter(|s| s.role == Role::Link);
     lines
-        .map(|s| (s.of[0].as_str(), s.of[1].as_str(), s.weight))
+        .map(|s| (s.of[0].as_str(), s.of[1].as_str(), count(s, lens::LINKS)))
         .collect()
 }
 
@@ -91,9 +100,10 @@ fn the_example_draws_a_box_for_each_owner_with_no_overlap() {
     let scene = drawn(&source);
     assert_eq!(overlaps(&scene), []);
     assert_eq!(scene.by.as_deref(), Some("owner"));
+    assert_eq!(scene.thickness.as_deref(), Some(lens::LINKS));
     assert_eq!(scene.focus, None);
-    // `Services` states no owner and holds things that state their own, so
-    // it is alone in the box of no owner.
+    // `Services` is a group with no link of its own, so it is not drawn,
+    // and no box of no owner is needed.
     assert_eq!(
         boxes(&scene),
         [
@@ -101,8 +111,7 @@ fn the_example_draws_a_box_for_each_owner_with_no_overlap() {
             ("Platform", 3),
             ("Commerce", 2),
             ("Growth", 1),
-            ("External", 1),
-            ("no owner", 1)
+            ("External", 1)
         ]
     );
     assert!(!scene.shapes.iter().any(|s| s.role == Role::Group));
@@ -141,10 +150,12 @@ fn a_box_is_larger_for_more_things() {
 }
 
 #[test]
-fn a_line_is_as_thick_as_its_links_up_to_a_limit() {
+fn a_line_is_as_thick_as_its_links_through_the_thickness_of_the_scene() {
     let theme = Theme::plain();
     let svg = &pictures(&example(), "seams", &theme).unwrap()[0].svg;
-    assert_eq!(svg.matches("stroke-width=\"2\"").count(), 2, "{svg}");
+    // The lines of 2 links are the thickest, and a line of 1 link is half.
+    assert_eq!(svg.matches("stroke-width=\"6\"").count(), 2, "{svg}");
+    assert_eq!(svg.matches("stroke-width=\"3\"").count(), 4, "{svg}");
     let mut many = String::new();
     for n in 0..9 {
         writeln!(
@@ -153,18 +164,25 @@ fn a_line_is_as_thick_as_its_links_up_to_a_limit() {
         )
         .expect("a String takes any write");
     }
+    many.push_str("C -> D\nC { owner: X }\nD { owner: Z }\n");
     let picture = &pictures(&format!("{many}show seams\n"), "seams", &theme).unwrap()[0];
-    assert_eq!(lines(&picture.scene), [("X", "Y", 9)]);
+    assert_eq!(lines(&picture.scene), [("X", "Y", 9), ("X", "Z", 1)]);
     assert!(
         picture.svg.contains("stroke-width=\"6\""),
         "{}",
         picture.svg
     );
-    // A picture of every other lens draws no line wider than the style.
+    assert!(
+        picture.svg.contains("stroke-width=\"1\""),
+        "{}",
+        picture.svg
+    );
+    // A picture of every other lens binds no thickness and draws no line
+    // wider than the style.
     for show in ["show flow", "show rings from Payments"] {
         let other = &pictures(&CHECKOUT.replace("show flow", show), "x", &theme).unwrap()[0];
         assert!(!other.svg.contains("stroke-width"), "{show}");
-        assert!(other.scene.shapes.iter().all(|s| s.weight == 1), "{show}");
+        assert_eq!(other.scene.thickness, None, "{show}");
     }
 }
 
@@ -183,20 +201,48 @@ fn the_scene_of_the_example_is_the_same_on_every_run_and_target() {
     assert_eq!(json, SCENE, "run with HORSEGIRL_BLESS=1 to accept");
 }
 
+/// Benchmark task 099: the team owns the ward, which holds the nurse station
+/// and the monitor, and the ward has no link of its own.
+const HOSPITAL: &str = "Ward { Nurse station, Bedside monitor }\nWard { owner: Nursing }\n\
+                        Records { owner: IT }\n\
+                        Bedside monitor -> Nurse station: alarm\n\
+                        Nurse station -> Records: write\nshow seams by owner\n";
+
 #[test]
-fn a_part_takes_the_owner_of_its_group_and_its_own_wins() {
-    // Benchmark task 099: the team owns the ward, and so what the ward holds.
-    let source = "Ward { Nurse station, Bedside monitor, Pager }\nWard { owner: Nursing }\n\
-                  Pager { owner: Telecom }\nRecords { owner: IT }\n\
-                  Bedside monitor -> Nurse station: alarm\nNurse station -> Records: write\n\
-                  Nurse station -> Pager: page\nshow seams by owner\n";
-    assert_eq!(codes(&check(source)), [""; 0]);
-    let scene = drawn(source);
-    assert_eq!(boxes(&scene), [("Nursing", 3), ("Telecom", 1), ("IT", 1)]);
-    assert_eq!(
-        lines(&scene),
-        [("Nursing", "IT", 1), ("Nursing", "Telecom", 1)]
+fn a_group_with_no_link_is_not_drawn_and_gives_its_owner_to_no_part() {
+    let found = check(HOSPITAL);
+    assert_eq!(codes(&found), ["E0309"]);
+    let message = &found[0].message;
+    assert!(
+        message.contains("state only one value of `owner`, `IT`"),
+        "{message}"
     );
+    assert!(
+        message.contains("These things state none: `Nurse station`, `Bedside monitor`."),
+        "{message}"
+    );
+    assert!(
+        message.contains("The group `Ward` states `owner` and has no link of its own"),
+        "{message}"
+    );
+    // The example copies the value of the group, which the picture lacks.
+    assert!(
+        message.contains("`Nurse station { owner: Nursing }`"),
+        "{message}"
+    );
+    assert_eq!(&HOSPITAL[found[0].span.clone()], "owner");
+    let scene = drawn(HOSPITAL);
+    assert_eq!(boxes(&scene), [("IT", 1), ("no owner", 2)]);
+    assert_eq!(lines(&scene), [("no owner", "IT", 1)]);
+}
+
+#[test]
+fn a_group_with_a_link_of_its_own_is_a_box_of_its_owner_and_its_parts_are_not() {
+    let source = HOSPITAL.replace("show seams", "Ward -> Records: audit\nshow seams");
+    assert_eq!(codes(&check(&source)), [""; 0]);
+    let scene = drawn(&source);
+    assert_eq!(boxes(&scene), [("Nursing", 1), ("IT", 1), ("no owner", 2)]);
+    assert_eq!(lines(&scene), [("no owner", "IT", 1), ("Nursing", "IT", 1)]);
     assert_eq!(overlaps(&scene), []);
 }
 
@@ -223,12 +269,42 @@ fn by_takes_any_key_and_a_value_named_no_owner_keeps_apart() {
 }
 
 #[test]
-fn where_selects_first() {
+fn a_where_clause_changes_no_owner() {
+    // `where` drops the group, and its parts still state no owner.
+    let source = "G { A, B }\nG { owner: X }\nA, B, C, D { tier: web }\n\
+                  C { owner: Y }\nD { owner: Z }\nG -> C\nA -> B\nB -> C\nC -> D\n\
+                  show seams where tier is web\n";
+    assert_eq!(codes(&check(source)), [""; 0]);
+    let scene = drawn(source);
+    assert_eq!(boxes(&scene), [("Y", 1), ("Z", 1), ("no owner", 2)]);
+    assert_eq!(lines(&scene), [("no owner", "Y", 1), ("Y", "Z", 1)]);
+    // Without the clause the group has a link and is a box of its own.
+    let all = drawn(&source.replace(" where tier is web", ""));
+    assert_eq!(boxes(&all), [("X", 1), ("Y", 1), ("Z", 1), ("no owner", 2)]);
+}
+
+#[test]
+fn a_where_clause_that_leaves_one_owner_gets_the_error_on_the_clause() {
     let source = example().replace("by owner", "by owner where owner is Platform");
-    assert_eq!(codes(&check(&source)), [""; 0]);
-    let scene = drawn(&source);
-    assert_eq!(boxes(&scene), [("Platform", 3)]);
-    assert_eq!(lines(&scene), []);
+    let found = check(&source);
+    assert_eq!(codes(&found), ["E0309"]);
+    let error = &found[0];
+    assert_eq!(&source[error.span.clone()], "where owner is Platform");
+    assert!(
+        error
+            .message
+            .contains("they state only the value `Platform` of `owner`"),
+        "{}",
+        error.message
+    );
+    assert!(
+        error.message.contains(
+            "Without the clause the picture has `Apps`, `Platform`, `Commerce`, `Growth`, `External`."
+        ),
+        "{}",
+        error.message
+    );
+    assert!(error.fix.is_none());
 }
 
 // Criterion 2: `describe` reads the picture back as text.
@@ -252,9 +328,9 @@ fn describe_reads_each_owner_and_each_seam_back() {
     let (head, tail) = text.split_once("Drawn size: ").unwrap();
     assert_eq!(
         head,
-        "Seams by owner: 6 boxes, 6 seams, 8 crossing links.\n\
+        "Seams by owner: 5 boxes, 6 seams, 8 crossing links.\n\
          Boxes: Apps (2 things), Commerce (2 things), External (1 thing), \
-         Growth (1 thing), Platform (3 things), no owner (1 thing).\n\
+         Growth (1 thing), Platform (3 things).\n\
          Seams: Apps -> Platform (2 links), Platform -> Commerce (2 links), \
          Commerce -> Growth (1 link), Commerce -> Platform (1 link), \
          Growth -> Platform (1 link), Platform -> External (1 link).\n"
@@ -266,7 +342,7 @@ fn describe_reads_each_owner_and_each_seam_back() {
     let json = read.to_json();
     assert!(
         json.ends_with(
-            r#","seams":{"by":"owner","owners":[{"name":"Apps","things":2},{"name":"Commerce","things":2},{"name":"External","things":1},{"name":"Growth","things":1},{"name":"Platform","things":3},{"name":"no owner","things":1}],"seams":[{"from":"Apps","to":"Platform","links":2},{"from":"Platform","to":"Commerce","links":2},{"from":"Commerce","to":"Growth","links":1},{"from":"Commerce","to":"Platform","links":1},{"from":"Growth","to":"Platform","links":1},{"from":"Platform","to":"External","links":1}]}}"#
+            r#","seams":{"by":"owner","owners":[{"name":"Apps","things":2},{"name":"Commerce","things":2},{"name":"External","things":1},{"name":"Growth","things":1},{"name":"Platform","things":3}],"seams":[{"from":"Apps","to":"Platform","links":2},{"from":"Platform","to":"Commerce","links":2},{"from":"Commerce","to":"Growth","links":1},{"from":"Commerce","to":"Platform","links":1},{"from":"Growth","to":"Platform","links":1},{"from":"Platform","to":"External","links":1}]}}"#
         ),
         "{json}"
     );
@@ -274,11 +350,12 @@ fn describe_reads_each_owner_and_each_seam_back() {
 
 #[test]
 fn a_picture_with_no_seam_says_so() {
-    let source = "A -> B\nA, B { owner: X }\nshow seams\n";
+    let source = "A -> B\nC -> D\nA, B { owner: X }\nC, D { owner: Y }\nshow seams\n";
+    assert_eq!(codes(&check(source)), [""; 0]);
     let text = describe(&drawn(source)).text();
     assert!(
         text.starts_with(
-            "Seams by owner: 1 box, 0 seams, 0 crossing links.\nBoxes: X (2 things).\nSeams: none.\n"
+            "Seams by owner: 2 boxes, 0 seams, 0 crossing links.\nBoxes: X (2 things), Y (2 things).\nSeams: none.\n"
         ),
         "{text}"
     );
@@ -301,7 +378,7 @@ fn a_file_with_no_owner_names_the_things_and_the_fact_to_add() {
     let error = &found[0];
     assert_eq!(&source[error.span.clone()], "owner");
     assert!(
-        error.message.contains("no thing states `owner`"),
+        error.message.contains("state no value of `owner`"),
         "{}",
         error.message
     );
@@ -326,22 +403,32 @@ fn a_file_with_no_owner_names_the_things_and_the_fact_to_add() {
 }
 
 #[test]
-fn one_owner_on_one_thing_copies_its_value_into_the_example() {
+fn one_value_on_every_thing_asks_for_a_second() {
     let source = "Orders -> Payments\nOrders { owner: Commerce }\nshow seams\n";
     let found = check(source);
     assert_eq!(codes(&found), ["E0309"]);
     let message = &found[0].message;
     assert!(
-        message.contains("only one thing states `owner`"),
+        message.contains("state only one value of `owner`, `Commerce`"),
+        "{message}"
+    );
+    assert!(
+        message.contains("a thing with none goes in the box `no owner`, which does not count"),
         "{message}"
     );
     assert!(
         message.contains("These things state none: `Payments`."),
         "{message}"
     );
+    assert!(message.contains("`Payments { owner: Team }`"), "{message}");
+    // Two things of one owner are still one value.
+    let one = "Orders -> Payments\nOrders, Payments { owner: Commerce }\nshow seams\n";
+    let found = check(one);
+    assert_eq!(codes(&found), ["E0309"]);
     assert!(
-        message.contains("`Payments { owner: Commerce }`"),
-        "{message}"
+        !found[0].message.contains("These things state none"),
+        "{}",
+        found[0].message
     );
 }
 
@@ -378,14 +465,95 @@ fn a_key_near_a_key_of_the_file_gets_a_suggested_fix() {
 }
 
 #[test]
+fn a_value_after_of_gets_by_and_its_key() {
+    for word in ["of", "from", "by"] {
+        let source = CHECKOUT.replace("show flow", &format!("show seams {word} Commerce"));
+        let found = check(&source);
+        assert_eq!(codes(&found), ["E0309"], "{word}");
+        let error = &found[0];
+        assert_eq!(&source[error.span.clone()], "Commerce");
+        assert!(
+            error
+                .message
+                .contains("`Commerce` is a value of the key `owner`"),
+            "{}",
+            error.message
+        );
+        let fix = error.fix.as_ref().unwrap();
+        assert_eq!(fix.confidence, Confidence::Suggested);
+        assert_eq!(fixed(&source, error), example(), "{word}");
+    }
+}
+
+#[test]
+fn a_thing_after_from_points_to_rings() {
+    let source = CHECKOUT.replace("show flow", "show seams from Payments");
+    let found = check(&source);
+    assert_eq!(codes(&found), ["E0309"]);
+    let error = &found[0];
+    assert!(
+        error
+            .message
+            .contains("`Payments` is a thing, and `show seams` takes a key"),
+        "{}",
+        error.message
+    );
+    assert!(
+        error.message.contains("write `show rings from Payments`"),
+        "{}",
+        error.message
+    );
+    let rings = CHECKOUT.replace("show flow", "show rings from Payments");
+    assert_eq!(fixed(&source, error), rings);
+    assert_eq!(codes(&check(&rings)), [""; 0]);
+    // The fix covers the quotes of a name in quotes, and writes the name
+    // as `from` reads it.
+    let quoted = CHECKOUT.replace("show flow", "show seams of \"API gateway\"");
+    let found = check(&quoted);
+    assert_eq!(codes(&found), ["E0309"]);
+    assert_eq!(
+        fixed(&quoted, &found[0]),
+        CHECKOUT.replace("show flow", "show rings from API gateway")
+    );
+}
+
+#[test]
+fn a_line_with_no_by_in_a_file_of_one_key_gets_by_that_key() {
+    let source = "A -> B\nA { team: Red }\nB { team: Blue }\nshow seams\n";
+    let found = check(source);
+    assert_eq!(codes(&found), ["E0309"]);
+    let error = &found[0];
+    assert_eq!(&source[error.span.clone()], "seams");
+    assert!(
+        error.message.contains("write `show seams by team`"),
+        "{}",
+        error.message
+    );
+    let fixed = fixed(source, error);
+    assert_eq!(fixed, source.replace("show seams", "show seams by team"));
+    assert_eq!(codes(&check(&fixed)), [""; 0]);
+    // With two keys the line gets the list of things instead.
+    let two = "A -> B\nA { team: Red, tier: web }\nB { team: Blue }\nshow seams\n";
+    assert!(check(two)[0].fix.is_none());
+}
+
+#[test]
 fn a_link_to_a_part_is_drawn_only_across_owners_and_warned_otherwise() {
-    // G and A have different owners: the seams picture draws G -> A.
+    // G and A state different owners: the seams picture draws G -> A.
     let crossing = "G { A }\nG -> A\nG { owner: X }\nA { owner: Y }\nshow seams\n";
     assert_eq!(codes(&check(crossing)), [""; 0]);
     assert_eq!(lines(&drawn(crossing)), [("X", "Y", 1)]);
-    // A takes the owner of G, so the link is inside one box and no picture
+    // A states no owner, so it is in the box of no owner, and G -> A is a
+    // seam.
+    let unowned = "G { A }\nG -> A\nA -> B\nG { owner: X }\nB { owner: Y }\nshow seams\n";
+    assert_eq!(codes(&check(unowned)), [""; 0]);
+    assert_eq!(
+        lines(&drawn(unowned)),
+        [("X", "no owner", 1), ("no owner", "Y", 1)]
+    );
+    // G and A state one owner, so the link is inside one box and no picture
     // draws it.
-    let inside = "G { A }\nG -> A\nA -> B\nG { owner: X }\nB { owner: Y }\nshow seams\n";
+    let inside = "G { A }\nG -> A\nA -> B\nG, A { owner: X }\nB { owner: Y }\nshow seams\n";
     assert_eq!(codes(&check(inside)), ["W0110"]);
     assert_eq!(lines(&drawn(inside)), [("X", "Y", 1)]);
 }
@@ -443,5 +611,5 @@ fn suggest_lists_seams_as_drawn_or_names_the_owner_it_needs() {
     let bare = suggest(&lower(&parse("A -> B\n").tree));
     let seams = bare.iter().find(|s| s.lens == "seams").unwrap();
     assert_eq!(seams.state, State::Missing(vec![Need::Owner]));
-    assert!(seams.text().contains("needs an `owner` on two things"));
+    assert!(seams.text().contains("needs two values of `owner`"));
 }

@@ -1,7 +1,7 @@
 // The packed package, in Node, against the native command.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { before, test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -115,6 +115,25 @@ test("the package reads no table: a load line is E0800 or E0801, and a thickness
     outside.map((d) => d.code),
     ["E0801"],
   );
+});
+
+// The package reads no table, so the core leaves out the float reader. The
+// seams lens counts the links of each line in a whole number, and the line
+// must still be as wide as the command draws it.
+test("the packed tarball draws seams with the line widths of the command", () => {
+  const source = read(checkout).replace("show flow", "show seams by owner");
+  const path = join(dir, "seams.horse");
+  writeFileSync(path, source);
+  const native = horsegirl(["draw", "-o", "-", path]);
+  assert.equal(native.status, 0, native.stderr);
+  const { diagnostics, pictures } = hg.draw(source, { title: "seams" });
+  assert.deepEqual(
+    diagnostics.filter((d) => d.severity === "error"),
+    [],
+  );
+  const widths = (svg) => [...svg.matchAll(/stroke-width="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(widths(pictures[0].svg), ["6", "6", "3", "3", "3", "3"]);
+  assert.equal(sha256(pictures[0].svg), sha256(native.stdout));
 });
 
 test("fix applies the safe fixes as fix does", () => {

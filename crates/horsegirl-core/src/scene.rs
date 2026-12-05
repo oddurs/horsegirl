@@ -241,10 +241,6 @@ pub struct Shape {
     /// draws it dashed, so it reads apart from a link that the file states
     /// as true. `false` on every other role.
     pub guess: bool,
-    /// How many things or links of the file the shape stands for. A seams
-    /// box stands for the things of one owner and a seams line for the
-    /// links between two owners. 1 on every other shape.
-    pub weight: usize,
 }
 
 /// The whole picture.
@@ -522,7 +518,6 @@ fn thing(model: &Model, id: usize, role: Role, rect: Rect, step: Option<StepOf>)
         facts: model.things[id].facts.clone(),
         step,
         guess: false,
-        weight: 1,
     }
 }
 
@@ -536,7 +531,6 @@ fn link(model: &Model, index: usize, points: &[Point], step: Option<StepOf>) -> 
         facts: model.links[index].facts.clone(),
         step,
         guess: model.links[index].guess,
-        weight: 1,
     }
 }
 
@@ -552,7 +546,6 @@ fn mark(model: &Model, index: usize, rect: Rect) -> Shape {
         step: None,
         // A guessed mark draws as a firm one until 0263 gives it a look.
         guess: false,
-        weight: 1,
     }
 }
 
@@ -568,7 +561,6 @@ fn label(model: &Model, id: usize, rect: Rect) -> Shape {
         facts: thing.facts.clone(),
         step: None,
         guess: false,
-        weight: 1,
     }
 }
 
@@ -746,7 +738,6 @@ fn lane(band: &Band) -> Shape {
         }],
         step: None,
         guess: false,
-        weight: 1,
     }
 }
 
@@ -767,7 +758,6 @@ fn link_label(
         facts: Vec::new(),
         step,
         guess: false,
-        weight: 1,
     }
 }
 
@@ -924,11 +914,6 @@ fn shape_json(shape: &Shape) -> String {
     // Only a guess has the field, so a picture with none keeps its bytes.
     if shape.guess {
         fields.push("\"guess\": true".to_owned());
-    }
-    // Only a seams shape has a weight other than 1, so every other picture
-    // keeps its bytes.
-    if shape.weight != 1 {
-        fields.push(format!("\"weight\": {}", shape.weight));
     }
     format!("    {{\n      {}\n    }}", fields.join(",\n      "))
 }

@@ -55,7 +55,7 @@ pub fn suggest(model: &Model) -> Vec<Suggestion> {
         .iter()
         .map(|&name| {
             if let Some(lens) = lens::find(name) {
-                let missing = lens.missing(model);
+                let missing = lens.missing(model, None);
                 let state = if missing.is_empty() {
                     State::Drawn
                 } else {
@@ -73,7 +73,7 @@ pub fn suggest(model: &Model) -> Vec<Suggestion> {
                 .expect("each lens of the card is drawn or planned");
             // A lens that waits on a solver is still not drawn when its facts
             // are there; only a missing fact is worth an agent's next edit.
-            let missing = lens::missing_of(needs, model);
+            let missing = lens::missing_of(needs, model, None);
             let state = if missing.is_empty() {
                 State::NotDrawn
             } else {
@@ -99,7 +99,7 @@ impl Need {
                 "a thing at the centre. Add a link, as in `Web app -> Payments`, and write `show rings from Payments`"
             }
             Need::Owner => {
-                "an `owner` on two things. Add one in braces, as in `Orders { owner: Commerce }` and `Postgres { owner: Platform }`"
+                "two values of `owner`. Add each in braces, as in `Orders { owner: Commerce }` and `Postgres { owner: Platform }`"
             }
         }
     }

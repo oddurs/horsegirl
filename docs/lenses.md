@@ -297,14 +297,15 @@ as `from` does. The lens draws in pixels only, so `draw --to text` gives
 ## seams
 
 Dials: `thing: owner`, `size: things owned`, `thickness: crossing links`.
-Needs: an `owner` on at least two things.
+Needs: two values of `owner` among the things that the picture draws.
 
 The seams lens answers the question "where do owners depend on each other".
 A box stands for one owner and holds no box: it stands for each thing of that
 owner. A box of more things is larger. A line runs from one owner to another
-for the links from the things of the first to the things of the second. The
-line is 1 px wide for each link, up to 6 px, and its label is the number of
-links (ADR-279).
+for the links from the things of the first to the things of the second. Its
+label is the number of links, and it is as wide as that number, as
+`thickness` draws it: the line of the most links is 6 px wide, and each other
+line is wide in proportion (ADR-279).
 
 ```horsegirl draw
 Web app, Mobile app -> API gateway
@@ -322,19 +323,24 @@ Email provider { owner: External }
 show seams by owner
 ```
 
-A thing that states no `owner` takes the owner of the nearest group around it
-that states one. A thing with no owner at all goes in the box `no owner`,
-which comes last. A link between two things of one owner is no seam, and the
-picture does not draw it. Links in both directions between two owners are two
-lines that bend apart. A line is dashed when each of its links is a guess.
+A thing goes in the box of the `owner` that it states itself. A group gives
+its facts to no part, so a part of a group that states no `owner` goes in the
+box `no owner`, which comes last. A group is drawn only when it has a link of
+its own: a group with no link stands for nothing that the picture shows, and
+its `owner` does not count. A link between two things of one owner is no
+seam, and the picture does not draw it. Links in both directions between two
+owners are two lines that bend apart. A line is dashed when each of its links
+is a guess.
 
 `by` names the key of the fact: `show seams by team` draws a box for each
 `team`, and `show seams` alone draws a box for each `owner`. `of` and `from`
 read as `by` does. Every box stands on one ring, and the boxes with the most
-lines between them stand next to each other. The lens draws no group, so
-`check` gives no `W0110` for a link between a group and its part when the two
-have different owners. `at depth` has no effect. A `where` clause selects the
-things first, and the boxes count the selected things.
+lines between them stand next to each other. One ring holds about 12 owners
+well; with more, the boxes and their labels crowd. The lens draws no group,
+so `check` gives no `W0110` for a link between a group and its part when the
+two state different owners themselves. `at depth` has no effect. A `where`
+clause selects the things first, and the boxes count the selected things. It
+changes no owner.
 
 `describe` reads a seams picture back as each owner with its things, in sort
 order, and each seam with its links, the most first:
@@ -345,8 +351,19 @@ Boxes: Apps (2 things), Commerce (2 things), External (1 thing), Growth (1 thing
 Seams: Apps -> Platform (2 links), Platform -> Commerce (2 links), Commerce -> Growth (1 link), Commerce -> Platform (1 link), Growth -> Platform (1 link), Platform -> External (1 link).
 ```
 
-A picture with fewer than two things that state the key gives `E0309`. The
-message names the things that state none and shows a fact to add. A key that
-no thing states and that is within two edits of a key of the file gets a
-suggested fix that writes that key. The lens draws in pixels only, so
+A picture whose drawn things state fewer than two values of the key gives
+`E0309`; the box `no owner` does not count. The message names the drawn
+things that state none and shows a fact to add. Some cases get a suggested
+fix:
+
+- A key within two edits of a key of the file: the fix writes that key.
+- A value of a key after `of`, `from` or `by`, as in `show seams of
+  Commerce`: the fix writes `by owner`.
+- A thing after `of`, `from` or `by`: the fix writes `show rings from` the
+  thing.
+- No `by`, in a file with one key and no `owner`: the fix adds `by` and that
+  key.
+
+A `where` clause that leaves fewer than two values, where the file has two,
+gets the error on the clause. The lens draws in pixels only, so
 `draw --to text` gives `E0302` for it, and `draw --to mermaid` gives `E0601`.

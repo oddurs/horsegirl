@@ -251,13 +251,12 @@ export function Playground({ initial }: { initial: string }) {
       const fix = lensFix(text, check(text), line);
       const next = fix ? applyEdits(text, fix.edits) : text;
       // The tab splits the line as the core does, and the core checks that
-      // it did: a change that adds an error, other than the missing story,
-      // focus or owners of the line, changed what the line says, so the
-      // source stays. The error of missing owners stays in the list, because
-      // only the writer knows who owns what.
+      // it did: a change that adds an error, other than the missing facts,
+      // story, focus or owners of the line, changed what the line says, so
+      // the source stays. The error of missing owners stays in the list,
+      // because only the writer knows who owns what.
       const own = (d: Diagnostic) =>
-        (d.code === "E0303" || d.code === "E0307" || d.code === "E0308") &&
-        d.span.start.line === line;
+        ["E0301", "E0303", "E0307", "E0309"].includes(d.code) && d.span.start.line === line;
       const errors = (t: string) =>
         check(t).filter((d) => d.severity === "error" && !own(d)).length;
       if (errors(next) > errors(source)) {

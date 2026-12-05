@@ -94,7 +94,7 @@ fn a_file_with_no_link_gives_an_error_that_names_links() {
         missing[0].message
     );
     assert!(missing[0].message.contains("->"), "{}", missing[0].message);
-    assert_eq!(FLOW.missing(&model(source)), [Need::Links]);
+    assert_eq!(FLOW.missing(&model(source), None), [Need::Links]);
 }
 
 #[test]
@@ -124,7 +124,7 @@ fn a_sequence_in_a_file_with_no_story_says_to_write_one() {
         "{}",
         found[0].message
     );
-    assert_eq!(SEQUENCE.missing(&model("A -> B\n")), [Need::Story]);
+    assert_eq!(SEQUENCE.missing(&model("A -> B\n"), None), [Need::Story]);
 }
 
 #[test]
@@ -503,9 +503,12 @@ fn a_fold_of_nothing_keeps_the_model() {
 #[test]
 fn a_story_meets_the_need_for_one() {
     let with = model("A -> B\nstory s {\n  A -> B\n}\n");
-    assert_eq!(lens::missing_of(&[Need::Story], &with), []);
+    assert_eq!(lens::missing_of(&[Need::Story], &with, None), []);
     let without = model("A -> B\n");
-    assert_eq!(lens::missing_of(&[Need::Story], &without), [Need::Story]);
+    assert_eq!(
+        lens::missing_of(&[Need::Story], &without, None),
+        [Need::Story]
+    );
 }
 
 #[test]

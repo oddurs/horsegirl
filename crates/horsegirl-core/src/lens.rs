@@ -312,25 +312,26 @@ impl Lens {
     }
 
     /// The needs of this lens that `model` does not meet, in the order of
-    /// [`Lens::needs`].
+    /// [`Lens::needs`]. `arg` is the name after `of`, `from` or `by`.
     #[must_use]
-    pub fn missing(&self, model: &Model) -> Vec<Need> {
-        missing_of(self.needs, model)
+    pub fn missing(&self, model: &Model, arg: Option<&str>) -> Vec<Need> {
+        missing_of(self.needs, model, arg)
     }
 }
 
-/// The members of `needs` that `model` does not meet, in order. A model
-/// meets [`Need::Focus`] when it has a thing to name after `from`; the check
-/// reads the name itself, with `E0307`. A model meets [`Need::Owner`] when
-/// two things state `owner`; the check reads the key after `by`, with
-/// `E0309`.
+/// The members of `needs` that `model` does not meet, in order. `arg` is the
+/// name after `of`, `from` or `by`. A model meets [`Need::Focus`] when it
+/// has a thing to name after `from`; the check reads the name itself, with
+/// `E0307`. A model meets [`Need::Owner`] when the things that a seams
+/// picture draws state two values of the key `arg`, or of `owner` when
+/// `arg` is `None`; the check says what to add, with `E0309`.
 #[must_use]
-pub fn missing_of(needs: &[Need], model: &Model) -> Vec<Need> {
+pub fn missing_of(needs: &[Need], model: &Model, arg: Option<&str>) -> Vec<Need> {
     let met = |need: &Need| match need {
         Need::Links => !model.links.is_empty(),
         Need::Story => !model.stories.is_empty(),
         Need::Focus => !model.things.is_empty(),
-        Need::Owner => stating(model, OWNER) >= 2,
+        Need::Owner => seams_values(model, arg.unwrap_or(OWNER)).len() >= 2,
     };
     needs.iter().filter(|need| !met(need)).copied().collect()
 }
@@ -338,11 +339,56 @@ pub fn missing_of(needs: &[Need], model: &Model) -> Vec<Need> {
 /// The key that a seams picture groups by when its line has no `by`.
 const OWNER: &str = "owner";
 
-/// How many things of `model` state a fact with the key `key`.
+/// The fact of a seams box that holds how many things it stands for.
+pub const THINGS: &str = "things";
+
+/// The fact of a seams line that holds how many links it stands for. The
+/// scene binds thickness to it, so the line is as wide as its links.
+pub const LINKS: &str = "links";
+
+/// Whether a seams picture of `model` draws each thing in a box: a thing
+/// that holds no part always, and a group only when it has a link of its
+/// own. A group gives its facts to no part, so a group with no link stands
+/// for nothing that the picture shows (ADR-279).
 #[must_use]
-pub fn stating(model: &Model, key: &str) -> usize {
-    let states = |thing: &&Thing| thing.facts.iter().any(|fact| fact.key == key);
-    model.things.iter().filter(states).count()
+pub fn seams_drawn(model: &Model) -> Vec<bool> {
+    let mut drawn = vec![true; model.things.len()];
+    for thing in &model.things {
+        if let Some(group) = thing.parent {
+            drawn[group] = false;
+        }
+    }
+    for link in &model.links {
+        drawn[link.from] = true;
+        drawn[link.to] = true;
+    }
+    drawn
+}
+
+/// The value of the fact `key` that each thing of `model` states itself, or
+/// `None`. A part does not take the value of its group.
+pub(crate) fn own_values<'a>(model: &'a Model, key: &str) -> Vec<Option<&'a str>> {
+    let value = |thing: &'a Thing| {
+        (thing.facts.iter())
+            .find(|fact| fact.key == key)
+            .map(|fact| fact.value.as_str())
+    };
+    model.things.iter().map(value).collect()
+}
+
+/// Each distinct value of `key` that a thing of a seams picture of `model`
+/// states itself, in the order of the things. The box of no value is not
+/// one of them.
+#[must_use]
+pub fn seams_values<'a>(model: &'a Model, key: &str) -> Vec<&'a str> {
+    let drawn = seams_drawn(model);
+    let mut values: Vec<&str> = Vec::new();
+    for (thing, value) in own_values(model, key).into_iter().enumerate() {
+        if let Some(value) = value.filter(|value| drawn[thing] && !values.contains(value)) {
+            values.push(value);
+        }
+    }
+    values
 }
 
 /// A model as the solver reads it, with the thing or the link of the model
@@ -944,36 +990,40 @@ fn rings(model: &Model, focus: Option<&str>, style: Style) -> Scene {
 /// on one ring, and a line from one box to another for the links that run
 /// from the things of the first to the things of the second (ADR-279).
 ///
-/// A thing that states no `key` takes the value of the nearest group around
-/// it that states one, as an owner owns what a group holds. A thing with no
-/// value at all goes in the box of [`no_value_lane`], such as `no owner`. The
-/// box of a value is larger for more things, and its shape has the number of
-/// things as its weight. A line has the number of links as its weight and as
-/// its label; a link between two things of one box is no seam and is not
-/// drawn. A line is a guess when each of its links is a guess.
+/// A box holds the things of [`seams_drawn`] that state the value
+/// themselves. A thing that states no value goes in the box of
+/// [`no_value_lane`], such as `no owner`, last. The box of a value is larger
+/// for more things, and has their number as the fact [`THINGS`]. A line has
+/// the number of its links as the fact [`LINKS`] and as its label, and the
+/// scene binds thickness to that fact. A link between two things of one box
+/// is no seam and is not drawn. A line is a guess when each of its links is
+/// a guess.
 ///
 /// Every box is on one ring, because no owner is the centre of the question.
 /// The solver puts the boxes with the most lines between them next to each
 /// other.
 fn seams(model: &Model, key: &str, style: Style) -> Scene {
-    let value = owners(model, key);
+    let drawn = seams_drawn(model);
+    let value = own_values(model, key);
     let none = no_value_lane(key, value.iter().flatten().copied());
     let name = |thing: ThingId| value[thing].unwrap_or(none.as_str());
     let mut boxes: Vec<(&str, usize)> = Vec::new();
     // The box of no value comes last, after every stated value.
-    let stated = (0..model.things.len()).filter(|&thing| value[thing].is_some());
-    let unstated = (0..model.things.len()).filter(|&thing| value[thing].is_none());
+    let things = || (0..model.things.len()).filter(|&thing| drawn[thing]);
+    let stated = things().filter(|&thing| value[thing].is_some());
+    let unstated = things().filter(|&thing| value[thing].is_none());
     for thing in stated.chain(unstated) {
         match boxes.iter_mut().find(|(n, _)| *n == name(thing)) {
             Some((_, owned)) => *owned += 1,
             None => boxes.push((name(thing), 1)),
         }
     }
+    // Both ends of a link are drawn, so each is in a box.
     let box_of = |thing: ThingId| {
         boxes
             .iter()
             .position(|&(n, _)| n == name(thing))
-            .expect("each thing is in a box")
+            .expect("each end of a link is in a box")
     };
     // Each seam: its two boxes, its links and whether each is a guess.
     let mut seams: Vec<(usize, usize, usize, bool)> = Vec::new();
@@ -990,14 +1040,18 @@ fn seams(model: &Model, key: &str, style: Style) -> Scene {
             None => seams.push((from, to, 1, link.guess)),
         }
     }
+    let count = |key: &str, n: usize| Fact {
+        key: key.to_owned(),
+        value: n.to_string(),
+    };
     let flat = Model {
         things: boxes
             .iter()
-            .map(|&(name, _)| Thing {
+            .map(|&(name, owned)| Thing {
                 name: name.to_owned(),
                 mentions: Vec::new(),
                 parent: None,
-                facts: Vec::new(),
+                facts: vec![count(THINGS, owned)],
             })
             .collect(),
         links: seams
@@ -1009,7 +1063,7 @@ fn seams(model: &Model, key: &str, style: Style) -> Scene {
                 span: 0..0,
                 guess,
                 evidence: Vec::new(),
-                facts: Vec::new(),
+                facts: vec![count(LINKS, links)],
             })
             .collect(),
         ..Model::default()
@@ -1042,16 +1096,7 @@ fn seams(model: &Model, key: &str, style: Style) -> Scene {
         ..Placement::default()
     };
     let mut scene = scene::build(&flat, &placement, style);
-    for shape in &mut scene.shapes {
-        shape.weight = match (shape.role, shape.of.as_slice()) {
-            (scene::Role::Thing, [name]) => boxes.iter().find(|b| b.0 == name).map_or(1, |b| b.1),
-            (scene::Role::Link, [from, to]) => seams
-                .iter()
-                .find(|s| (boxes[s.0].0, boxes[s.1].0) == (from.as_str(), to.as_str()))
-                .map_or(1, |s| s.2),
-            _ => 1,
-        };
-    }
+    scene.thickness = Some(LINKS.to_owned());
     scene.by = Some(key.to_owned());
     scene
 }
@@ -1064,22 +1109,6 @@ fn owned_side(owned: usize) -> f64 {
     let owned = owned as f64;
     // A square root is exact to the last bit on every platform.
     BOX_HEIGHT * owned.sqrt()
-}
-
-/// The value of the fact `key` of each thing of `model`: its own, or else
-/// that of the nearest group around it that states one. `None` for a thing
-/// that no such fact reaches.
-pub(crate) fn owners<'a>(model: &'a Model, key: &str) -> Vec<Option<&'a str>> {
-    let own = |thing: ThingId| {
-        (model.things[thing].facts.iter())
-            .find(|fact| fact.key == key)
-            .map(|fact| fact.value.as_str())
-    };
-    (0..model.things.len())
-        .map(|thing| {
-            std::iter::successors(Some(thing), |&at| model.things[at].parent).find_map(own)
-        })
-        .collect()
 }
 
 /// The hops from `start` to each thing of `model` along links in either

@@ -17,31 +17,42 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   track as the new kind `LabelOnTrack`. Two tracks can cross. In the
   library, `Role::Track`, `scene::Track` and `Placement::tracks` are new.
   No lens draws a storyline yet.
-
 - `show seams by owner` draws a box for each owner and a line from one owner
   to another for the links between their things, with the radial solver.
-  Every box stands on one ring. A box of more things is larger, and a line
-  is 1 px wide for each link, up to 6 px, with the number of links as its
-  label. A thing with no `owner` of its own takes the owner of the nearest
-  group around it, and a thing with no owner at all goes in the box
-  `no owner`. `by` names another key, as in `show seams by team`, and
-  `show seams` alone groups by `owner`. A link inside one owner is not
-  drawn. `describe` reads the picture back as each owner with its things and
-  each seam with its links: `--json` and the MCP `describe` tool add
-  `seams`, with `by`, `owners` and `seams`, and the npm types add
-  `SeamsRead`. A picture with fewer than two things that state the key gives
-  the new error `E0309`, which names the things that state none; a key
-  within two edits of a key of the file gets a suggested fix. `draw --to
-  text` gives `E0302` for it. `suggest` lists `seams` as drawn, and MCP
-  `suggest` can name the need `owner`. A link between a group and its part
-  gives no `W0110` when a seams picture draws it. The scene JSON of a seams
-  shape has `weight`, and the scene has `by`; the SVG of a seams line of more
-  than one link has `stroke-width`. Every other picture keeps its bytes. The
-  playground has a Seams tab. In the library, `lens::SEAMS`, `Need::Owner`,
-  `Channel::Thing`, `Channel::Size`, `Channel::Thickness`, `Field::Owned`,
-  `Field::Crossing`, `Lens::grouped_by`, `lens::stating`, `Scene::by`,
-  `Shape::weight`, `svg::THICKEST` and `describe::SeamsRead` are new, and
-  the argument of `lens::draw_in` is the name after `of`, `from` or `by`.
+  Every box stands on one ring. A box of more things is larger. A line has
+  the number of its links as its label and is as wide as that number, with
+  the `thickness` of `show flow`: the line of the most links is 6 px wide.
+  A thing goes in the box of the `owner` that it states itself; a group
+  gives its owner to no part, so a thing with no owner of its own goes in
+  the box `no owner`. A group is drawn only when it has a link of its own.
+  `by` names another key, as in `show seams by team`, and `show seams`
+  alone groups by `owner`. A link inside one owner is not drawn.
+  `describe` reads the picture back as each owner with its things and each
+  seam with its links: `--json` and the MCP `describe` tool add `seams`,
+  with `by`, `owners` and `seams`, and the npm types add `SeamsRead`. A
+  picture whose drawn things state fewer than two values of the key gives
+  the new error `E0309`, which names the things that state none. A key
+  within two edits of a key of the file, a value of a key and a thing after
+  `of`, `from` or `by`, and a line with no `by` in a file of one key each
+  get a suggested fix. A `where` clause that leaves one value gets the
+  error on the clause. `draw --to text` gives `E0302` for it. `W0107` says
+  that a seams picture counts the lone thing in its box. `suggest` lists
+  `seams` as drawn, and MCP `suggest` can name the need `owner`. A link
+  between a group and its part gives no `W0110` when a seams picture draws
+  it. The scene of a seams picture has `by` and binds `thickness` to the
+  fact `links` of each line; each box has the fact `things`. Every other
+  picture keeps its bytes. The npm package, which reads no table, still
+  reads a whole number of a fact, so it draws the same widths. The
+  playground has a Seams tab, and the lens tabs keep the `of`, `from` or
+  `by` clause when the new lens takes what it names. Benchmark task 099
+  now states the owner of the nurse station and the monitor, so its
+  checker draws seams (ADR-279). In the library, `lens::SEAMS`,
+  `lens::THINGS`, `lens::LINKS`, `lens::seams_drawn`,
+  `lens::seams_values`, `Need::Owner`, `Channel::Thing`, `Channel::Size`,
+  `Channel::Thickness`, `Field::Owned`, `Field::Crossing`,
+  `Lens::grouped_by`, `Scene::by` and `describe::SeamsRead` are new,
+  `Lens::missing` and `lens::missing_of` take the name after `of`, `from`
+  or `by`, and the argument of `lens::draw_in` is that name.
 - `show rings from T` draws the things around the thing `T`, with the radial
   solver: `T` at the centre, and each thing on the ring of its hops from
   `T`, where a link counts in either direction. A thing that no path

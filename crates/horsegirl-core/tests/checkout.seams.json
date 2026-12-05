@@ -1,173 +1,156 @@
 {
-  "width": 321.5,
-  "height": 322.77,
+  "width": 303.21,
+  "height": 261.4,
   "font_size": 14,
+  "thickness": "links",
   "by": "owner",
   "shapes": [
     {
       "role": "link",
       "of": ["Apps", "Platform"],
-      "rect": [158.04, 62.35, 0, 209.5],
-      "points": [[158.04, 271.85], [158.04, 62.35]],
-      "facts": [],
-      "weight": 2
+      "rect": [89.07, 62.35, 48.13, 148.14],
+      "points": [[89.07, 210.49], [137.2, 62.35]],
+      "facts": [["links", "2"]]
     },
     {
       "role": "link",
       "of": ["Platform", "Commerce"],
-      "rect": [198.1, 45.11, 45.71, 27.14],
-      "points": [[198.1, 45.11], [222.01, 53.43], [243.81, 72.25]],
-      "facts": [],
-      "weight": 2
+      "rect": [187.39, 50.08, 43.63, 33.85],
+      "points": [[187.39, 50.08], [208.57, 60.08], [231.03, 83.94]],
+      "facts": [["links", "2"]]
     },
     {
       "role": "link",
       "of": ["Commerce", "Platform"],
-      "rect": [194.13, 62.35, 30.92, 18.58],
-      "points": [[225.05, 80.94], [209.3, 75.46], [194.13, 62.35]],
-      "facts": []
+      "rect": [176.68, 62.35, 30.08, 24.28],
+      "points": [[206.76, 86.63], [193.74, 80.49], [176.68, 62.35]],
+      "facts": [["links", "1"]]
     },
     {
       "role": "link",
       "of": ["Commerce", "Growth"],
-      "rect": [273.27, 123.17, 0, 89.61],
-      "points": [[273.27, 123.17], [273.27, 212.78]],
-      "facts": []
+      "rect": [219.71, 134.85, 27, 83.1],
+      "points": [[246.71, 134.85], [219.71, 217.95]],
+      "facts": [["links", "1"]]
     },
     {
       "role": "link",
       "of": ["Growth", "Platform"],
-      "rect": [176.04, 62.35, 86.85, 150.42],
-      "points": [[262.88, 212.78], [176.04, 62.35]],
-      "facts": []
+      "rect": [157.46, 62.35, 50.55, 155.59],
+      "points": [[208.02, 217.95], [157.46, 62.35]],
+      "facts": [["links", "1"]]
     },
     {
       "role": "link",
       "of": ["Platform", "External"],
-      "rect": [53.19, 62.35, 86.85, 150.42],
-      "points": [[140.04, 62.35], [53.19, 212.78]],
-      "facts": []
+      "rect": [64.45, 60.28, 42.82, 31.11],
+      "points": [[107.27, 60.28], [64.45, 91.39]],
+      "facts": [["links", "1"]]
     },
     {
       "role": "thing",
       "of": ["Apps"],
-      "rect": [128.08, 271.85, 59.91, 50.91],
-      "facts": [],
-      "weight": 2
+      "rect": [50.84, 210.49, 59.91, 50.91],
+      "facts": [["things", "2"]]
     },
     {
       "role": "thing",
       "of": ["Platform"],
-      "rect": [117.97, 0, 80.12, 62.35],
-      "facts": [],
-      "weight": 3
+      "rect": [107.27, 0, 80.12, 62.35],
+      "facts": [["things", "3"]]
     },
     {
       "role": "thing",
       "of": ["Commerce"],
-      "rect": [225.05, 72.25, 96.46, 50.91],
-      "facts": [],
-      "weight": 2
+      "rect": [206.76, 83.94, 96.46, 50.91],
+      "facts": [["things", "2"]]
     },
     {
       "role": "thing",
       "of": ["Growth"],
-      "rect": [236.71, 212.78, 73.12, 36],
-      "facts": []
+      "rect": [177.3, 217.95, 73.12, 36],
+      "facts": [["things", "1"]]
     },
     {
       "role": "thing",
       "of": ["External"],
-      "rect": [3.12, 212.78, 79.36, 36],
-      "facts": []
-    },
-    {
-      "role": "thing",
-      "of": ["no owner"],
-      "rect": [0, 79.71, 85.59, 36],
-      "facts": []
+      "rect": [0, 91.39, 79.36, 36],
+      "facts": [["things", "1"]]
     },
     {
       "role": "label",
       "of": ["Apps"],
-      "rect": [142.08, 289.49, 31.91, 15.64],
+      "rect": [64.84, 228.13, 31.91, 15.64],
       "text": "Apps",
-      "facts": []
+      "facts": [["things", "2"]]
     },
     {
       "role": "label",
       "of": ["Platform"],
-      "rect": [131.97, 23.36, 52.12, 15.64],
+      "rect": [121.27, 23.36, 52.12, 15.64],
       "text": "Platform",
-      "facts": []
+      "facts": [["things", "3"]]
     },
     {
       "role": "label",
       "of": ["Commerce"],
-      "rect": [239.05, 89.89, 68.46, 15.64],
+      "rect": [220.76, 101.57, 68.46, 15.64],
       "text": "Commerce",
-      "facts": []
+      "facts": [["things", "2"]]
     },
     {
       "role": "label",
       "of": ["Growth"],
-      "rect": [250.71, 222.96, 45.12, 15.64],
+      "rect": [191.3, 228.13, 45.12, 15.64],
       "text": "Growth",
-      "facts": []
+      "facts": [["things", "1"]]
     },
     {
       "role": "label",
       "of": ["External"],
-      "rect": [17.12, 222.96, 51.36, 15.64],
+      "rect": [14, 101.57, 51.36, 15.64],
       "text": "External",
-      "facts": []
-    },
-    {
-      "role": "label",
-      "of": ["no owner"],
-      "rect": [14, 89.89, 57.59, 15.64],
-      "text": "no owner",
-      "facts": []
+      "facts": [["things", "1"]]
     },
     {
       "role": "label",
       "of": ["Apps", "Platform"],
-      "rect": [154.14, 159.28, 7.79, 15.64],
+      "rect": [109.24, 128.6, 7.79, 15.64],
       "text": "2",
       "facts": []
     },
     {
       "role": "label",
       "of": ["Platform", "Commerce"],
-      "rect": [219.44, 46.74, 7.79, 15.64],
+      "rect": [207.88, 55.66, 7.79, 15.64],
       "text": "2",
       "facts": []
     },
     {
       "role": "label",
       "of": ["Commerce", "Platform"],
-      "rect": [204.13, 66.54, 7.79, 15.64],
+      "rect": [186.25, 68.84, 7.79, 15.64],
       "text": "1",
       "facts": []
     },
     {
       "role": "label",
       "of": ["Commerce", "Growth"],
-      "rect": [269.38, 160.15, 7.79, 15.64],
+      "rect": [229.32, 168.58, 7.79, 15.64],
       "text": "1",
       "facts": []
     },
     {
       "role": "label",
       "of": ["Growth", "Platform"],
-      "rect": [215.57, 129.75, 7.79, 15.64],
+      "rect": [178.85, 132.33, 7.79, 15.64],
       "text": "1",
       "facts": []
     },
     {
       "role": "label",
       "of": ["Platform", "External"],
-      "rect": [92.72, 129.75, 7.79, 15.64],
+      "rect": [81.97, 68.02, 7.79, 15.64],
       "text": "1",
       "facts": []
     }

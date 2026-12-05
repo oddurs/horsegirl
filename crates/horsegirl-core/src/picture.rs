@@ -61,7 +61,10 @@ pub fn pictures_with(
         let depth = show.and_then(|show| show.depth);
         let unit = Unit::Px(STYLE);
         let mut scene = lens::draw_in(&lens::shown(&model, show), lens, depth, arg(show), unit);
-        scene.thickness = thickness(show, lens);
+        // The seams lens binds thickness itself, and its line has no braces.
+        if let Some(field) = thickness(show, lens) {
+            scene.thickness = Some(field);
+        }
         let svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
         Picture { label, scene, svg }
     });

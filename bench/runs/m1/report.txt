@@ -4,9 +4,9 @@
 
 | Score | Tasks |
 | --- | ---: |
-| Valid on the first try | 91 of 100 |
-| Valid after one `fix` | 91 of 100 |
-| Valid after one `fix`, with every expected fact | 82 of 100 |
+| Valid on the first try | 90 of 100 |
+| Valid after one `fix` | 90 of 100 |
+| Valid after one `fix`, with every expected fact | 81 of 100 |
 | Read-back matches the intent | 71 of 86 |
 
 ## The diagnostics that replies hit most often
@@ -16,9 +16,10 @@ Counted on the first try. "Left" counts the replies that still have the code aft
 | Code | Replies | Times | Left | Meaning |
 | --- | ---: | ---: | ---: | --- |
 | `E0006` | 9 | 9 | 9 | A name or a value is missing. At the end of a line, the span is empty. |
-| `W0107` | 3 | 5 | 3 | A thing has no link and no rule, so it stands alone in every picture. A link or a rule that names its group, at any depth, counts as its own. A link from a group to itself or to a part of it does not count, because `W0110` reports it and the picture leaves it out. A group needs no link of its own. |
+| `W0107` | 3 | 5 | 3 | A thing has no link and no rule, so it stands alone in every picture. A link or a rule that names its group, at any depth, counts as its own. A link from a group to itself or to a part of it does not count, because `W0110` reports it and the picture leaves it out. A group needs no link of its own. In a file with a `show seams` line, the message adds that the seams picture counts the thing in its box with no seam. |
 | `N0101` | 2 | 4 | 0 | A line is written the way Mermaid writes it: `-->`, quotes that a name does not need, a space before the colon of a label, or a `;` at the end, or a first line `graph` or `flowchart` with an optional direction. The fix writes the canonical form, or removes the header line. |
 | `N0200` | 2 | 2 | 2 | A link or a rule ends in `?` in every statement, so it is a guess. |
+| `E0309` | 1 | 1 | 1 | A `show seams` line whose drawn things state fewer than two values of its key: the key after `by`, or `owner` when the line has none. A thing with no value goes in the box `no owner`, which does not count. A group is drawn only when it has a link of its own, and gives its facts to no part, so the value of a group with no link does not count either. The message names the drawn things with no value and shows a fact to add, with a value that the file states when it has one. A word after `of`, `from` or `by` that is a value of a key gets a suggested fix that writes `by` and that key; a word that is a thing gets one that writes `rings from` the thing; a key within two edits of a key of the file gets one that writes that key. A line with no `by` in a file with one key and no `owner` gets one that adds `by` and that key. A `where` clause that leaves fewer than two values, where the file has two, is the span of the error. Every fix is only suggested, because only the writer knows who owns what. |
 | `W0111` | 1 | 1 | 1 | A bare name ends the line and ends in `?` with no space, as in `A -> Archive?`. Only a `?` on its own marks a guess, so the line states a firm link to a thing named `Archive?`. The fix adds the space and makes the link a guess. It is only suggested, because it changes the meaning of the line, so `fix` leaves the line as it is. A name that must end in `?` is written in double quotes, as in `"Archive?"`. When the file writes the same name with its `?` where the `?` cannot be a guess, as in `Archive? -> Store` or `"Archive?"`, the name is a name and there is no warning. |
 
 ## Each task
@@ -125,7 +126,7 @@ Counted on the first try. "Left" counts the replies that still have the code aft
 | 096 | A bank transfer | valid | valid | 15/15 |  |  |  |
 | 097 | Quotes and owners | valid | valid | 8/8 | N0101 |  | matches |
 | 098 | A game backend | invalid | invalid | 10/12 | E0006 | `Player -x Stats` | no picture |
-| 099 | Hospital teams | valid | valid | 11/11 |  |  |  |
+| 099 | Hospital teams | invalid | invalid | 11/13 | E0309 | `Nurse station { owner: Nursing }` |  |
 | 100 | A model in production | invalid | invalid | 9/13 | E0006 | `Serving -> Model registry: load` | no picture |
 
 ## The read-back
