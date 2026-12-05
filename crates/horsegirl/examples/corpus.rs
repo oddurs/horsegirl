@@ -43,7 +43,7 @@ const BASELINE: usize = 229;
 /// the command line draws.
 const STYLE: Style = Style { size: 14.0 };
 
-const KINDS: [Kind; 12] = [
+const KINDS: [Kind; 13] = [
     Kind::Boxes,
     Kind::LinkOnThing,
     Kind::LinkThroughGroup,
@@ -56,6 +56,7 @@ const KINDS: [Kind; 12] = [
     Kind::LinkOnLabel,
     Kind::LabelOnSharedLine,
     Kind::LabelOnLifeline,
+    Kind::LabelOnTrack,
 ];
 
 /// What one file gives.

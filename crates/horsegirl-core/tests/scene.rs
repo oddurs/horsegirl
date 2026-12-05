@@ -43,7 +43,7 @@ fn draw(scene: &Scene) -> String {
                 "<rect class=\"{class}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/>\n",
                 r.x, r.y, r.width, r.height
             ),
-            Role::Link | Role::Lifeline => {
+            Role::Link | Role::Lifeline | Role::Track => {
                 let points: Vec<String> = shape
                     .points
                     .iter()

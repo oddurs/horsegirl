@@ -6,7 +6,7 @@
 //! plain picture where no property is set, such as in an image viewer.
 //!
 //! Each shape has a class for its role (`thing`, `group`, `link`, `label`,
-//! `lifeline`, `activation`, `lane`) and one for each of its facts, such as
+//! `lifeline`, `activation`, `lane`, `track`) and one for each of its facts, such as
 //! `owner-commerce`, so a theme can colour by meaning. A reply has the classes
 //! `link reply`, a guess has `link guess` and draws dashed, and each shape that draws a step of a story has
 //! `data-step="<n>"`. The document holds no script and loads nothing: the
@@ -31,7 +31,7 @@ use crate::theme::{self, Theme};
 /// and a fourth value takes slot 1 again. `color-scheme` lets `light-dark()` follow the reader's
 /// mode; a page sets `--hg-scheme` to `light` or `dark` to force one.
 ///
-/// The rules for a lane, a lifeline, an activation, a reply and a guess come only
+/// The rules for a lane, a lifeline, an activation, a track, a reply and a guess come only
 /// with a shape that needs them, so a flow keeps the style it had before
 /// stories drew.
 fn style(theme: &Theme, scene: &Scene) -> String {
@@ -102,6 +102,14 @@ fn style(theme: &Theme, scene: &Scene) -> String {
     }
     if has(Role::Mark) {
         writeln!(css, ".horsegirl .mark{{fill:{}}}", v("ink")).expect("a String takes any write");
+    }
+    if has(Role::Track) {
+        writeln!(
+            css,
+            ".horsegirl .track{{fill:none;stroke:{};stroke-width:2;stroke-linejoin:round}}",
+            v("muted")
+        )
+        .expect("a String takes any write");
     }
     if scene.shapes.iter().any(is_reply) {
         css.push_str(".horsegirl .link.reply{stroke-dasharray:6 4}\n");
@@ -231,7 +239,7 @@ fn element(
         // A lane, a bar and a mark have square corners: a lane meets the next
         // lane, and a bar and a mark are too small for a round corner.
         Role::Lane | Role::Activation | Role::Mark => format!("<rect {attrs} {}/>\n", place(r)),
-        Role::Lifeline => {
+        Role::Lifeline | Role::Track => {
             let path: Vec<String> = shape
                 .points
                 .iter()

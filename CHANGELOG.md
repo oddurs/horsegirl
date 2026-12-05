@@ -7,6 +7,16 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The storyline solver, `layout::storyline`, places one story as a line for
+  each thing from left to right, with the two lines of each step 10 px
+  apart (SPIKE-84). A beam search of width 16 chooses the order of the lines
+  in each step, and is never worse than greedy. Each line stays within 30 px
+  of its packed height. The scene has a new role, `track`: the line of a
+  thing across a storyline, with its points in the JSON and the class
+  `track` in the SVG. The overlap detector reports a label that touches a
+  track as the new kind `LabelOnTrack`. Two tracks can cross. In the
+  library, `Role::Track`, `scene::Track` and `Placement::tracks` are new.
+  No lens draws a storyline yet.
 - `show rings from T` draws the things around the thing `T`, with the radial
   solver: `T` at the centre, and each thing on the ring of its hops from
   `T`, where a link counts in either direction. A thing that no path

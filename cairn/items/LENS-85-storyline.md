@@ -11,7 +11,7 @@ depends_on:
 - 265
 - 272
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-12-01
 priority: p2
 risk: high
 surface: language
@@ -70,3 +70,7 @@ SPIKE-84 shows `examples/checkout.horse` and `crates/horsegirl-core/tests/storie
 - [ ] The language card, `crates/horsegirl-core/src/spec.txt`, names the lens as ADR-272 decides.
 - [ ] `docs/lenses.md`, from `lens::reference_markdown`, lists `storyline` with the dials `x: step` and `y: closeness`, the need `story` and the solver `storyline`.
 - [ ] `CHANGELOG.md` has an entry under Unreleased, and the pull request gives the benchmark score on `bench/runs/story` before and after.
+
+## 2026-12-01
+
+From 0265: the storyline solver has a work budget (layout::storyline::BUDGET, 10,000,000 lines placed by moves). A story whose one beam exceeds it, about 60 things x 200 steps and up, gets fewer beams or the greedy orders, so it can have more crossings. The solver measures step labels as the model states them: number them first (`k. label`), as lanes does. A step label sits LABEL_CUT (3) above its track.

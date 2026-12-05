@@ -11,6 +11,13 @@
 //! no link is held to it. A label of a step is held to every lifeline and
 //! every bar. The mark of a link in a grid is held to every rule of the box
 //! of a thing.
+//!
+//! A track is the line of a thing across a storyline. Two tracks can cross,
+//! as two lines of a storyline do when the order of the things changes. No
+//! label touches a track: a step label sits above its track, and the name
+//! of a thing sits left of the start of its track. The label of a step from
+//! a thing to itself has no link of its own, so it is on its link when it
+//! is on the track of its thing.
 
 use std::collections::BTreeMap;
 
@@ -67,6 +74,9 @@ pub enum Kind {
     /// activation bar. A label whose box only touches a lifeline is no
     /// collision, as a border is not.
     LabelOnLifeline,
+    /// A label touches a track. A label that only touches it is a
+    /// collision too, unlike a border.
+    LabelOnTrack,
 }
 
 /// One collision in a scene.
@@ -99,6 +109,7 @@ impl Overlap {
             Kind::LabelOffLink => format!("{first} is not on {second}"),
             Kind::LabelOnSharedLine => format!("{first} sits on a line that {second} uses too"),
             Kind::LabelOnLifeline => format!("{first} lies across {second}"),
+            Kind::LabelOnTrack => format!("{first} touches {second}"),
         }
     }
 }
@@ -125,6 +136,7 @@ pub fn overlaps(scene: &Scene) -> Vec<Overlap> {
         .filter(|(_, shape)| matches!(shape.role, Role::Link | Role::Lifeline))
         .collect();
     let labels: Vec<(usize, &Shape)> = of_role(Role::Label).collect();
+    let tracks: Vec<(usize, &Shape)> = of_role(Role::Track).collect();
 
     let mut found = Vec::new();
     let mut report = |kind: Kind, first: usize, second: usize| {
@@ -184,16 +196,8 @@ pub fn overlaps(scene: &Scene) -> Vec<Overlap> {
             }
         }
     }
-    // A label with two names is the label of the link between them.
-    for &(i, label) in labels.iter().filter(|(_, label)| label.of.len() == 2) {
-        let own: Vec<(usize, &Shape)> = links
-            .iter()
-            .copied()
-            .filter(|(_, link)| names(link, label))
-            .collect();
-        if !own.iter().any(|(_, link)| on_link(label, link)) {
-            report(Kind::LabelOffLink, i, own.first().map_or(i, |&(j, _)| j));
-        }
+    for (i, j) in off_links(&labels, &links, &tracks) {
+        report(Kind::LabelOffLink, i, j);
     }
     for (i, j) in on_labels(&labels) {
         report(Kind::Labels, i, j);
@@ -207,6 +211,44 @@ pub fn overlaps(scene: &Scene) -> Vec<Overlap> {
     }
     for (i, j) in on_lifelines(scene, &labels) {
         report(Kind::LabelOnLifeline, i, j);
+    }
+    for &(i, label) in &labels {
+        for &(j, track) in &tracks {
+            if parts(&track.points).any(|(a, b)| meets(a, b, &label.rect)) {
+                report(Kind::LabelOnTrack, i, j);
+            }
+        }
+    }
+    found
+}
+
+/// Each label of a link that is not on its link, and its first link or
+/// itself, as [`Kind::LabelOffLink`] reports them. A label with two names is
+/// the label of the link between them. A step from a thing to itself with no
+/// link of its own has its label on the track of its thing.
+fn off_links(
+    labels: &[(usize, &Shape)],
+    links: &[(usize, &Shape)],
+    tracks: &[(usize, &Shape)],
+) -> Pairs {
+    let mut found = Vec::new();
+    for &(i, label) in labels.iter().filter(|(_, label)| label.of.len() == 2) {
+        let own: Vec<(usize, &Shape)> = links
+            .iter()
+            .copied()
+            .filter(|(_, link)| names(link, label))
+            .collect();
+        let on_track = || {
+            let mut own = tracks
+                .iter()
+                .filter(|(_, track)| track.of[..] == label.of[..1]);
+            own.any(|(_, track)| on_link(label, track))
+        };
+        let to_itself = label.of[0] == label.of[1];
+        let on = own.iter().any(|(_, link)| on_link(label, link));
+        if !(on || own.is_empty() && to_itself && on_track()) {
+            found.push((i, own.first().map_or(i, |&(j, _)| j)));
+        }
     }
     found
 }

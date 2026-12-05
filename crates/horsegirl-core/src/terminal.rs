@@ -77,7 +77,7 @@ pub fn draw(scene: &Scene, options: Options) -> Result<String, TooWide> {
                 grid.frame(Area::of(shape.rect), thing(charset), true);
             }
             Role::Link => grid.line(&shape.points, &things, Some(charset)),
-            Role::Lifeline => grid.line(&shape.points, &things, None),
+            Role::Lifeline | Role::Track => grid.line(&shape.points, &things, None),
             Role::Label => grid.text(shape),
         }
     }
