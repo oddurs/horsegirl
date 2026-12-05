@@ -336,7 +336,7 @@ fn a_file_with_no_thing_says_to_add_one() {
         );
         assert!(found[0].fix.is_none());
     }
-    assert_eq!(RINGS.missing(&lower(&parse("").tree)), [Need::Focus]);
+    assert_eq!(RINGS.missing(&lower(&parse("").tree), None), [Need::Focus]);
 }
 
 #[test]

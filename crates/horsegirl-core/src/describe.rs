@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 
 use crate::format;
 use crate::overlap;
-use crate::scene::{Rect, Role, Scene, number};
+use crate::scene::{Rect, Role, Scene, Shape, number};
 
 /// A picture, counted and read back.
 #[derive(Clone, Debug, PartialEq)]
@@ -39,6 +39,29 @@ pub struct Description {
     pub story: Option<StoryRead>,
     /// What a rings picture adds: `None` for every other lens.
     pub rings: Option<RingsRead>,
+    /// What a seams picture adds: `None` for every other lens.
+    pub seams: Option<SeamsRead>,
+}
+
+/// A seams picture, read back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeamsRead {
+    /// The key of the fact that each box is a value of, such as `owner`.
+    pub by: String,
+    /// Each box: its value and the number of things it stands for, in sort
+    /// order of the values.
+    pub owners: Vec<(String, usize)>,
+    /// Each line from one box to another, the most links first, and in sort
+    /// order of the two values among equal lines.
+    pub seams: Vec<Seam>,
+}
+
+/// The links from the things of one owner to the things of another.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Seam {
+    pub from: String,
+    pub to: String,
+    pub links: usize,
 }
 
 /// A rings picture, read back.
@@ -164,6 +187,54 @@ pub fn describe(scene: &Scene) -> Description {
             focus: focus.clone(),
             hops: rings(&links, focus),
         }),
+        seams: scene.by.as_ref().map(|key| seams(scene, key)),
+    }
+}
+
+/// The whole number of the fact `key` of a seams shape. The seams lens
+/// writes a count on each box and line; a scene built by hand may have
+/// none, and reads as 0.
+fn count(shape: &Shape, key: &str) -> usize {
+    let fact = shape.facts.iter().find(|fact| fact.key == key);
+    fact.and_then(|fact| fact.value.parse().ok()).unwrap_or(0)
+}
+
+/// The boxes and the lines of a seams picture, each with the count of the
+/// things or the links that it stands for.
+///
+/// Each list is sorted by insertion: a picture has few boxes, and a slice
+/// sort of a new type adds kilobytes to the WebAssembly package.
+fn seams(scene: &Scene, key: &str) -> SeamsRead {
+    let mut owners: Vec<(String, usize)> = Vec::new();
+    let mut seams: Vec<Seam> = Vec::new();
+    for shape in &scene.shapes {
+        match (shape.role, shape.of.as_slice()) {
+            (Role::Thing, [name]) => {
+                let at = owners.iter().position(|(other, _)| other > name);
+                let things = count(shape, crate::lens::THINGS);
+                owners.insert(at.unwrap_or(owners.len()), (name.clone(), things));
+            }
+            (Role::Link, [from, to]) => {
+                let links = count(shape, crate::lens::LINKS);
+                let after = |seam: &Seam| {
+                    (std::cmp::Reverse(seam.links), &seam.from, &seam.to)
+                        > (std::cmp::Reverse(links), from, to)
+                };
+                let at = seams.iter().position(after).unwrap_or(seams.len());
+                let seam = Seam {
+                    from: from.clone(),
+                    to: to.clone(),
+                    links,
+                };
+                seams.insert(at, seam);
+            }
+            _ => {}
+        }
+    }
+    SeamsRead {
+        by: key.to_owned(),
+        owners,
+        seams,
     }
 }
 
@@ -417,6 +488,9 @@ impl Description {
         if let Some(rings) = &self.rings {
             return self.rings_text(rings);
         }
+        if let Some(seams) = &self.seams {
+            return self.seams_text(seams);
+        }
         let mut out = format!(
             "{}, {} and {}.\n",
             noun(self.things, "thing", "things"),
@@ -493,6 +567,44 @@ impl Description {
                 .expect("a String takes any write");
         }
         self.handoffs_text(&mut out);
+        self.size_text(&mut out);
+        out
+    }
+
+    /// A seams picture: each owner with the things it owns, then each seam
+    /// with its links, the most first.
+    fn seams_text(&self, seams: &SeamsRead) -> String {
+        let crossing: usize = seams.seams.iter().map(|seam| seam.links).sum();
+        let mut out = format!(
+            "Seams by {}: {}, {}, {}.\n",
+            written(&seams.by),
+            noun(seams.owners.len(), "box", "boxes"),
+            noun(seams.seams.len(), "seam", "seams"),
+            noun(crossing, "crossing link", "crossing links"),
+        );
+        let owners: Vec<String> = seams
+            .owners
+            .iter()
+            .map(|(name, n)| format!("{} ({})", written(name), noun(*n, "thing", "things")))
+            .collect();
+        writeln!(out, "Boxes: {}.", owners.join(", ")).expect("a String takes any write");
+        let each: Vec<String> = seams
+            .seams
+            .iter()
+            .map(|seam| {
+                format!(
+                    "{} -> {} ({})",
+                    written(&seam.from),
+                    written(&seam.to),
+                    noun(seam.links, "link", "links")
+                )
+            })
+            .collect();
+        if each.is_empty() {
+            writeln!(out, "Seams: none.").expect("a String takes any write");
+        } else {
+            writeln!(out, "Seams: {}.", each.join(", ")).expect("a String takes any write");
+        }
         self.size_text(&mut out);
         out
     }
@@ -630,9 +742,35 @@ impl Description {
                 hops.join(",")
             )
         });
+        // Every other lens keeps the fields it had before seams.
+        let seams = self.seams.as_ref().map_or_else(String::new, |seams| {
+            let owners: Vec<String> = seams
+                .owners
+                .iter()
+                .map(|(name, n)| format!("{{\"name\":{},\"things\":{n}}}", json_string(name)))
+                .collect();
+            let each: Vec<String> = seams
+                .seams
+                .iter()
+                .map(|seam| {
+                    format!(
+                        "{{\"from\":{},\"to\":{},\"links\":{}}}",
+                        json_string(&seam.from),
+                        json_string(&seam.to),
+                        seam.links
+                    )
+                })
+                .collect();
+            format!(
+                ",\"seams\":{{\"by\":{},\"owners\":[{}],\"seams\":[{}]}}",
+                json_string(&seams.by),
+                owners.join(","),
+                each.join(",")
+            )
+        });
         format!(
             "{{\"things\":{},\"groups\":{},\"links\":{},\"deepest_path\":{},\"busiest\":{busiest},\
-             \"handoffs\":[{}],\"width\":{},\"height\":{},\"overlaps\":{},\"crossings\":{}{story}{rings}}}",
+             \"handoffs\":[{}],\"width\":{},\"height\":{},\"overlaps\":{},\"crossings\":{}{story}{rings}{seams}}}",
             self.things,
             self.groups,
             self.links,

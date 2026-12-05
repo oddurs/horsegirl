@@ -298,6 +298,37 @@ struct Description {
     /// The rings around the focus of a rings picture. Absent for every other lens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     rings: Option<RingsRead>,
+    /// The owners and the seams of a seams picture. Absent for every other lens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    seams: Option<SeamsRead>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+struct SeamsRead {
+    /// The key of the fact that each box is a value of, such as `owner`.
+    by: String,
+    /// Each box, in sort order of its value.
+    owners: Vec<SeamsOwner>,
+    /// Each line from one box to another, the most links first.
+    seams: Vec<Seam>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+struct SeamsOwner {
+    /// The value of the key, or `no owner` for the things that state none.
+    name: String,
+    /// The things in the box.
+    #[schemars(schema_with = "count")]
+    things: usize,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+struct Seam {
+    from: String,
+    to: String,
+    /// The links from the things of `from` to the things of `to`.
+    #[schemars(schema_with = "count")]
+    links: usize,
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
@@ -382,6 +413,8 @@ enum Need {
     Story,
     /// A thing at the centre, named after `from`.
     Focus,
+    /// An `owner` on at least two things, as in `Orders { owner: Commerce }`.
+    Owner,
 }
 
 /// The `structuredContent` of a `query` result.
@@ -842,6 +875,7 @@ impl Horsegirl {
                             lens::Need::Links => Need::Links,
                             lens::Need::Story => Need::Story,
                             lens::Need::Focus => Need::Focus,
+                            lens::Need::Owner => Need::Owner,
                         })
                         .collect(),
                 }

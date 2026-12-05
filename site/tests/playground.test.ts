@@ -95,17 +95,28 @@ test("a lens replaces the lens of the first show line, or adds one", () => {
     'show flow where owner is "at depth of"',
   );
   assert.equal(withLens("show rings from T at depth 1", "flow").text, "show flow at depth 1");
-  // Rings keeps a thing after `from`, and drops a story after `of`.
+  // Rings keeps a thing and drops a story. The lens of the line says what
+  // its name is, whatever the keyword, so `by T` of rings is a thing too.
   assert.equal(withLens("show flow at depth 1", "rings").text, "show rings at depth 1");
   assert.equal(
     withLens("show sequence of S where t is x", "rings").text,
     "show rings where t is x",
   );
+  assert.equal(withLens("show rings by T", "rings").text, "show rings by T");
+  assert.equal(withLens("show rings of T", "rings").text, "show rings of T");
+  assert.equal(withLens("show seams by team", "rings").text, "show rings");
   assert.equal(
     withLens("show rings from T where t is x", "rings").text,
     "show rings from T where t is x",
   );
   assert.equal(withLens("show rings from T", "lanes").text, "show lanes");
+  // Seams keeps a key, written with any keyword, and drops a thing.
+  assert.equal(withLens("show rings from T where t is x", "seams").text, "show seams where t is x");
+  assert.equal(withLens("show seams of owner", "seams").text, "show seams of owner");
+  assert.equal(withLens("show seams from team", "seams").text, "show seams from team");
+  assert.equal(withLens("show lanes of S", "seams").text, "show seams");
+  assert.equal(withLens("show seams by team", "seams").text, "show seams by team");
+  assert.equal(withLens("show seams by team at depth 2", "flow").text, "show flow at depth 2");
   // A keyword of a clause kind that the line has had is a word of the name.
   assert.equal(
     withLens("show sequence of S where team is Pay by card", "flow").text,
@@ -274,4 +285,17 @@ test("the rings tab adds the busiest thing and keeps a typed name", async () => 
   assert.equal(added.text, "Foo -> Bar\nBar -> Baz\nshow rings from Bar\n");
   // `at` is where the name starts, so the page can select it.
   assert.deepEqual(added.focus, { name: "Bar", at: added.text.lastIndexOf("from Bar") + 5 });
+});
+
+// The Seams tab applies no fix: a line with no `by` groups by owner, and the
+// fix of E0309 replaces a key that the writer typed.
+test("the seams tab keeps a typed key and takes no fix", async () => {
+  await init();
+  const key = "A -> B\nA { owner: X }\nB { owner: Y }\nshow seams by ownr\n";
+  const { text, line } = withLens(key, "seams");
+  assert.equal(text, key);
+  assert.ok(text !== null);
+  const found = check(text);
+  assert.ok(found.some((d) => d.code === "E0309" && d.fix !== null));
+  assert.equal(lensFix(text, found, line), null);
 });

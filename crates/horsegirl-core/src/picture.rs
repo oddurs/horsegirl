@@ -60,8 +60,11 @@ pub fn pictures_with(
     let pictures = shows(&model)?.into_iter().map(|(label, show, lens)| {
         let depth = show.and_then(|show| show.depth);
         let unit = Unit::Px(STYLE);
-        let mut scene = lens::draw_in(&lens::shown(&model, show), lens, depth, focus(show), unit);
-        scene.thickness = thickness(show, lens);
+        let mut scene = lens::draw_in(&lens::shown(&model, show), lens, depth, arg(show), unit);
+        // The seams lens binds thickness itself, and its line has no braces.
+        if let Some(field) = thickness(show, lens) {
+            scene.thickness = Some(field);
+        }
         let svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
         Picture { label, scene, svg }
     });
@@ -74,7 +77,7 @@ pub fn pictures_with(
 /// # Errors
 ///
 /// E0302, as [`pictures`], and for a lens that draws in px only, such as
-/// `sequence`, `lanes` and `rings`. E0306: a picture is wider than `options.width`.
+/// `sequence`, `lanes`, `rings` and `seams`. E0306: a picture is wider than `options.width`.
 /// Its message names the width and the limit, and no picture is given.
 pub fn texts(
     source: &str,
@@ -125,7 +128,7 @@ pub fn texts_with(
             &lens::shown(&model, show),
             lens,
             depth,
-            focus(show),
+            arg(show),
             Unit::Cell,
         );
         match terminal::draw(&scene, options) {
@@ -161,8 +164,8 @@ pub fn texts_with(
 }
 
 /// The name after `of`, `from` or `by` on a `show` line: the focus of a
-/// rings picture.
-fn focus(show: Option<&Show>) -> Option<&str> {
+/// rings picture, or the key of a seams picture.
+fn arg(show: Option<&Show>) -> Option<&str> {
     show.and_then(|show| show.arg.as_ref())
         .map(|(_, name)| name.as_str())
 }

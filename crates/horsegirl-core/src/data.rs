@@ -117,13 +117,19 @@ mod table {
         vec![super::no_files(load)]
     }
 
-    /// A link has facts from a table only, and this build reads none, so no
-    /// fact that a number is read from is ever here.
-    pub(crate) fn number(_: &str) -> Option<f64> {
-        None
+    /// A whole number of 0 or more. This build reads no table, so a link
+    /// has facts only from a lens: the seams lens counts the links of each
+    /// line in a whole number. Reading an integer needs none of the tables
+    /// that reading a float or a fraction does, so the package stays small.
+    pub(crate) fn number(value: &str) -> Option<f64> {
+        let n: u64 = value.trim().parse().ok()?;
+        #[expect(clippy::cast_precision_loss, reason = "a count of links is small")]
+        let n = n as f64;
+        Some(n)
     }
 
-    /// No value is a number, so a fact that the link has already is kept.
+    /// This build folds no fact that a lens writes, so a fact that the link
+    /// has already is kept.
     pub(crate) fn add_facts(into: &mut Vec<Fact>, facts: &[Fact]) {
         for fact in facts {
             if !into.iter().any(|kept| kept.key == fact.key) {
@@ -153,8 +159,8 @@ fn thickness(model: &Model) -> Vec<Diagnostic> {
             })
         };
         // The search for the links that are no number waits until one link
-        // is a number. Without the feature `tables` no value is a number, so
-        // the compiler leaves that search out of the WebAssembly package.
+        // is a number. Without the feature `tables` a link of the file has
+        // no fact, so the search never runs in the WebAssembly package.
         let message = if values().any(|(_, value)| number(value).is_some()) {
             let bad: Vec<String> = values()
                 .filter(|(_, value)| number(value).is_none())

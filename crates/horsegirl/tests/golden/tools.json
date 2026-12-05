@@ -563,6 +563,17 @@
               ],
               "description": "The rings around the focus of a rings picture. Absent for every other lens."
             },
+            "seams": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SeamsRead"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The owners and the seams of a seams picture. Absent for every other lens."
+            },
             "story": {
               "anyOf": [
                 {
@@ -749,6 +760,73 @@
           "required": [
             "focus",
             "hops"
+          ],
+          "type": "object"
+        },
+        "Seam": {
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "links": {
+              "description": "The links from the things of `from` to the things of `to`.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "from",
+            "to",
+            "links"
+          ],
+          "type": "object"
+        },
+        "SeamsOwner": {
+          "properties": {
+            "name": {
+              "description": "The value of the key, or `no owner` for the things that state none.",
+              "type": "string"
+            },
+            "things": {
+              "description": "The things in the box.",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "name",
+            "things"
+          ],
+          "type": "object"
+        },
+        "SeamsRead": {
+          "properties": {
+            "by": {
+              "description": "The key of the fact that each box is a value of, such as `owner`.",
+              "type": "string"
+            },
+            "owners": {
+              "description": "Each box, in sort order of its value.",
+              "items": {
+                "$ref": "#/$defs/SeamsOwner"
+              },
+              "type": "array"
+            },
+            "seams": {
+              "description": "Each line from one box to another, the most links first.",
+              "items": {
+                "$ref": "#/$defs/Seam"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "by",
+            "owners",
+            "seams"
           ],
           "type": "object"
         },
@@ -1845,6 +1923,11 @@
             {
               "const": "focus",
               "description": "A thing at the centre, named after `from`.",
+              "type": "string"
+            },
+            {
+              "const": "owner",
+              "description": "An `owner` on at least two things, as in `Orders { owner: Commerce }`.",
               "type": "string"
             }
           ]

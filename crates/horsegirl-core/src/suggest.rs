@@ -27,10 +27,7 @@ pub struct Suggestion {
 
 /// The question and the needs of each lens on the card that this version does
 /// not draw. A drawn lens states its own, in [`lens::Lens`].
-const PLANNED: &[(&str, &str, &[Need])] = &[
-    ("matrix", "Which thing links to which.", &[]),
-    ("seams", "Where links cross from one owner to another.", &[]),
-];
+const PLANNED: &[(&str, &str, &[Need])] = &[("matrix", "Which thing links to which.", &[])];
 
 /// Whether the lens `name` of the card draws a story, so that the name after
 /// its `of` is the name of a story. A lens that this version does not draw
@@ -58,7 +55,7 @@ pub fn suggest(model: &Model) -> Vec<Suggestion> {
         .iter()
         .map(|&name| {
             if let Some(lens) = lens::find(name) {
-                let missing = lens.missing(model);
+                let missing = lens.missing(model, None);
                 let state = if missing.is_empty() {
                     State::Drawn
                 } else {
@@ -76,7 +73,7 @@ pub fn suggest(model: &Model) -> Vec<Suggestion> {
                 .expect("each lens of the card is drawn or planned");
             // A lens that waits on a solver is still not drawn when its facts
             // are there; only a missing fact is worth an agent's next edit.
-            let missing = lens::missing_of(needs, model);
+            let missing = lens::missing_of(needs, model, None);
             let state = if missing.is_empty() {
                 State::NotDrawn
             } else {
@@ -100,6 +97,9 @@ impl Need {
             Need::Story => "a story. Add one with `story <name> { ... }`",
             Need::Focus => {
                 "a thing at the centre. Add a link, as in `Web app -> Payments`, and write `show rings from Payments`"
+            }
+            Need::Owner => {
+                "two values of `owner`. Add each in braces, as in `Orders { owner: Commerce }` and `Postgres { owner: Platform }`"
             }
         }
     }

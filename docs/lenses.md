@@ -14,6 +14,7 @@ This page lists each lens that this version draws. A test makes the table from
 | `sequence` | Who calls whom, in what order. | `x: thing`, `y: step` | story | sequence |
 | `lanes` | Where the handoffs between owners are. | `x: step`, `y: owner` | story | layered |
 | `rings` | How far a failure spreads from one thing. | `radius: hops from focus`, `colour: owner` | focus | radial |
+| `seams` | Where owners depend on each other. | `thing: owner`, `size: things owned`, `thickness: crossing links` | owner | radial |
 <!-- lenses: end -->
 
 ## Which lens
@@ -27,6 +28,7 @@ lens needs.
 | Who calls whom, in what order? | `sequence` | A `story` with steps, and `show sequence of <story>`. |
 | Where are the handoffs between owners? | `lanes` | A `story` with steps, an `owner` fact on each thing, and `show lanes of <story>`. |
 | How far does a failure spread from one thing? | `rings` | Links, and `show rings from <thing>`. |
+| Where do owners depend on each other? | `seams` | Links, and an `owner` fact on at least two things. |
 
 Each example below is drawn by the program when the site builds. A block that
 does not draw fails `scripts/task build`.
@@ -42,6 +44,9 @@ A channel is a property of the picture. A field is what the facts say.
 | `y` | The position from top to bottom. |
 | `colour` | The palette slot of a thing. |
 | `radius` | The distance of a thing from the centre of the picture. |
+| `thing` | What one box of the picture stands for. |
+| `size` | The size of a box. |
+| `thickness` | The width of a line. |
 
 | Field | What it reads |
 | --- | --- |
@@ -51,6 +56,8 @@ A channel is a property of the picture. A field is what the facts say.
 | `thing` | Each thing that a step of the story names, in the order of the file. |
 | `step` | The place of a step in its story. |
 | `hops from focus` | The fewest links between a thing and the thing after `from`, in either direction. |
+| `things owned` | The things that state one value of the `owner` fact, or that a group with that value holds. |
+| `crossing links` | The links from the things of one owner to the things of another. |
 
 ## flow
 
@@ -286,3 +293,77 @@ names the closest thing within two edits, and the suggested fix writes it.
 A name further from every thing gets the list of things and no fix. `of` and `by` read
 as `from` does. The lens draws in pixels only, so `draw --to text` gives
 `E0302` for it, and `draw --to mermaid` gives `E0601`.
+
+## seams
+
+Dials: `thing: owner`, `size: things owned`, `thickness: crossing links`.
+Needs: two values of `owner` among the things that the picture draws.
+
+The seams lens answers the question "where do owners depend on each other".
+A box stands for one owner and holds no box: it stands for each thing of that
+owner. A box of more things is larger. A line runs from one owner to another
+for the links from the things of the first to the things of the second. Its
+label is the number of links, and it is as wide as that number, as
+`thickness` draws it: the line of the most links is 6 px wide, and each other
+line is wide in proportion (ADR-279).
+
+```horsegirl draw
+Web app, Mobile app -> API gateway
+API gateway -> Payments, Orders
+Orders -> Payments: charge
+Orders -> Postgres: save
+Payments -> Notify: paid
+Notify -> Events: publish
+Events -> Email provider: send
+Web app, Mobile app { owner: Apps }
+API gateway, Postgres, Events { owner: Platform }
+Orders, Payments { owner: Commerce }
+Notify { owner: Growth }
+Email provider { owner: External }
+show seams by owner
+```
+
+A thing goes in the box of the `owner` that it states itself. A group gives
+its facts to no part, so a part of a group that states no `owner` goes in the
+box `no owner`, which comes last. A group is drawn only when it has a link of
+its own: a group with no link stands for nothing that the picture shows, and
+its `owner` does not count. A link between two things of one owner is no
+seam, and the picture does not draw it. Links in both directions between two
+owners are two lines that bend apart. A line is dashed when each of its links
+is a guess.
+
+`by` names the key of the fact: `show seams by team` draws a box for each
+`team`, and `show seams` alone draws a box for each `owner`. `of` and `from`
+read as `by` does. Every box stands on one ring, and the boxes with the most
+lines between them stand next to each other. One ring holds about 12 owners
+well; with more, the boxes and their labels crowd. The lens draws no group,
+so `check` gives no `W0110` for a link between a group and its part when the
+two state different owners themselves. `at depth` has no effect. A `where`
+clause selects the things first, and the boxes count the selected things. It
+changes no owner.
+
+`describe` reads a seams picture back as each owner with its things, in sort
+order, and each seam with its links, the most first:
+
+```text
+Seams by owner: 5 boxes, 6 seams, 8 crossing links.
+Boxes: Apps (2 things), Commerce (2 things), External (1 thing), Growth (1 thing), Platform (3 things).
+Seams: Apps -> Platform (2 links), Platform -> Commerce (2 links), Commerce -> Growth (1 link), Commerce -> Platform (1 link), Growth -> Platform (1 link), Platform -> External (1 link).
+```
+
+A picture whose drawn things state fewer than two values of the key gives
+`E0309`; the box `no owner` does not count. The message names the drawn
+things that state none and shows a fact to add. Some cases get a suggested
+fix:
+
+- A key within two edits of a key of the file: the fix writes that key.
+- A value of a key after `of`, `from` or `by`, as in `show seams of
+  Commerce`: the fix writes `by owner`.
+- A thing after `of`, `from` or `by`: the fix writes `show rings from` the
+  thing.
+- No `by`, in a file with one key and no `owner`: the fix adds `by` and that
+  key.
+
+A `where` clause that leaves fewer than two values, where the file has two,
+gets the error on the clause. The lens draws in pixels only, so
+`draw --to text` gives `E0302` for it, and `draw --to mermaid` gives `E0601`.

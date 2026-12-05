@@ -264,6 +264,9 @@ pub struct Scene {
     /// The thing at the centre of a rings picture. `None` for every other
     /// lens.
     pub focus: Option<String>,
+    /// The key of the fact that a seams picture draws a box for each value
+    /// of, such as `owner`. `None` for every other lens.
+    pub by: Option<String>,
     /// Every shape in the order to draw it: a later shape covers an earlier
     /// one. Lanes come first, then groups, outer before inner, then
     /// lifelines, activations, tracks, links, marks, things, and then labels.
@@ -489,6 +492,7 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
         thickness: None,
         story: story.map(|story| story.name.clone()),
         focus: None,
+        by: None,
         shapes,
     })
 }
@@ -858,6 +862,9 @@ impl Scene {
         }
         if let Some(key) = &self.thickness {
             writeln!(out, "  \"thickness\": {},", string(key)).expect("a String takes any write");
+        }
+        if let Some(key) = &self.by {
+            writeln!(out, "  \"by\": {},", string(key)).expect("a String takes any write");
         }
         if self.shapes.is_empty() {
             out.push_str("  \"shapes\": []\n}\n");

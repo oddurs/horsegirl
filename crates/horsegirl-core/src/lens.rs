@@ -26,6 +26,12 @@ pub enum Channel {
     Colour,
     /// The distance of a thing from the centre of the picture.
     Radius,
+    /// What one box of the picture stands for.
+    Thing,
+    /// The size of a box.
+    Size,
+    /// The width of a line.
+    Thickness,
 }
 
 /// What a channel shows.
@@ -44,6 +50,11 @@ pub enum Field {
     /// How many links lie between a thing and the focus that `from` names,
     /// in either direction.
     Hops,
+    /// How many things of the file a box stands for.
+    Owned,
+    /// How many links of the file run from the things of one box to the
+    /// things of another.
+    Crossing,
 }
 
 /// One binding of a field to a channel.
@@ -75,6 +86,8 @@ pub enum Need {
     Story,
     /// A thing that `from` names, at the centre of the picture.
     Focus,
+    /// At least two things that state an `owner`, or the key after `by`.
+    Owner,
 }
 
 /// A lens: the question it answers, its dials, the facts it needs and its
@@ -185,8 +198,31 @@ pub const RINGS: Lens = Lens {
     budget: BUDGET,
 };
 
+/// The seams lens: where owners depend on each other.
+pub const SEAMS: Lens = Lens {
+    name: "seams",
+    question: "Where owners depend on each other.",
+    dials: &[
+        Dial {
+            channel: Channel::Thing,
+            field: Field::Fact(OWNER),
+        },
+        Dial {
+            channel: Channel::Size,
+            field: Field::Owned,
+        },
+        Dial {
+            channel: Channel::Thickness,
+            field: Field::Crossing,
+        },
+    ],
+    needs: &[Need::Owner],
+    solver: Solver::Radial,
+    budget: BUDGET,
+};
+
 /// Every lens that this version draws.
-pub const DRAWN: &[Lens] = &[FLOW, SEQUENCE, LANES, RINGS];
+pub const DRAWN: &[Lens] = &[FLOW, SEQUENCE, LANES, RINGS, SEAMS];
 
 /// The lens that `show <name>` picks, when this version draws it.
 #[must_use]
@@ -222,7 +258,8 @@ impl Lens {
         // to the rank of its step and each lane to a value of the fact on y.
         // The sequence solver puts the things of a story along x and its
         // steps down y, and draws no group and no colour. The radial solver
-        // puts each thing on a ring by its hops from the focus.
+        // puts each thing on a ring by its hops from the focus, or each owner
+        // in a box on one ring.
         let pins = self.pins_steps();
         let shown = |dial: &&Dial| match self.solver {
             Solver::Layered => match (dial.channel, dial.field) {
@@ -238,7 +275,10 @@ impl Lens {
             ),
             Solver::Radial => matches!(
                 (dial.channel, dial.field),
-                (Channel::Radius, Field::Hops) | (Channel::Colour, Field::Fact(_))
+                (Channel::Radius, Field::Hops)
+                    | (Channel::Colour | Channel::Thing, Field::Fact(_))
+                    | (Channel::Size, Field::Owned)
+                    | (Channel::Thickness, Field::Crossing)
             ),
         };
         self.dials.iter().find(|dial| !shown(dial)).copied()
@@ -260,25 +300,95 @@ impl Lens {
         self.solver == Solver::Layered && !self.pins_steps()
     }
 
-    /// The needs of this lens that `model` does not meet, in the order of
-    /// [`Lens::needs`].
+    /// The key of the fact whose values are the boxes of a picture of this
+    /// lens: the key after `by`, or the key of the dial on `thing`. `None`
+    /// for a lens that draws a box for each thing.
     #[must_use]
-    pub fn missing(&self, model: &Model) -> Vec<Need> {
-        missing_of(self.needs, model)
+    pub fn grouped_by<'a>(&self, arg: Option<&'a str>) -> Option<&'a str> {
+        match self.field(Channel::Thing) {
+            Some(Field::Fact(key)) => Some(arg.unwrap_or(key)),
+            _ => None,
+        }
+    }
+
+    /// The needs of this lens that `model` does not meet, in the order of
+    /// [`Lens::needs`]. `arg` is the name after `of`, `from` or `by`.
+    #[must_use]
+    pub fn missing(&self, model: &Model, arg: Option<&str>) -> Vec<Need> {
+        missing_of(self.needs, model, arg)
     }
 }
 
-/// The members of `needs` that `model` does not meet, in order. A model
-/// meets [`Need::Focus`] when it has a thing to name after `from`; the check
-/// reads the name itself, with `E0307`.
+/// The members of `needs` that `model` does not meet, in order. `arg` is the
+/// name after `of`, `from` or `by`. A model meets [`Need::Focus`] when it
+/// has a thing to name after `from`; the check reads the name itself, with
+/// `E0307`. A model meets [`Need::Owner`] when the things that a seams
+/// picture draws state two values of the key `arg`, or of `owner` when
+/// `arg` is `None`; the check says what to add, with `E0309`.
 #[must_use]
-pub fn missing_of(needs: &[Need], model: &Model) -> Vec<Need> {
+pub fn missing_of(needs: &[Need], model: &Model, arg: Option<&str>) -> Vec<Need> {
     let met = |need: &Need| match need {
         Need::Links => !model.links.is_empty(),
         Need::Story => !model.stories.is_empty(),
         Need::Focus => !model.things.is_empty(),
+        Need::Owner => seams_values(model, arg.unwrap_or(OWNER)).len() >= 2,
     };
     needs.iter().filter(|need| !met(need)).copied().collect()
+}
+
+/// The key that a seams picture groups by when its line has no `by`.
+const OWNER: &str = "owner";
+
+/// The fact of a seams box that holds how many things it stands for.
+pub const THINGS: &str = "things";
+
+/// The fact of a seams line that holds how many links it stands for. The
+/// scene binds thickness to it, so the line is as wide as its links.
+pub const LINKS: &str = "links";
+
+/// Whether a seams picture of `model` draws each thing in a box: a thing
+/// that holds no part always, and a group only when it has a link of its
+/// own. A group gives its facts to no part, so a group with no link stands
+/// for nothing that the picture shows (ADR-279).
+#[must_use]
+pub fn seams_drawn(model: &Model) -> Vec<bool> {
+    let mut drawn = vec![true; model.things.len()];
+    for thing in &model.things {
+        if let Some(group) = thing.parent {
+            drawn[group] = false;
+        }
+    }
+    for link in &model.links {
+        drawn[link.from] = true;
+        drawn[link.to] = true;
+    }
+    drawn
+}
+
+/// The value of the fact `key` that each thing of `model` states itself, or
+/// `None`. A part does not take the value of its group.
+pub(crate) fn own_values<'a>(model: &'a Model, key: &str) -> Vec<Option<&'a str>> {
+    let value = |thing: &'a Thing| {
+        (thing.facts.iter())
+            .find(|fact| fact.key == key)
+            .map(|fact| fact.value.as_str())
+    };
+    model.things.iter().map(value).collect()
+}
+
+/// Each distinct value of `key` that a thing of a seams picture of `model`
+/// states itself, in the order of the things. The box of no value is not
+/// one of them.
+#[must_use]
+pub fn seams_values<'a>(model: &'a Model, key: &str) -> Vec<&'a str> {
+    let drawn = seams_drawn(model);
+    let mut values: Vec<&str> = Vec::new();
+    for (thing, value) in own_values(model, key).into_iter().enumerate() {
+        if let Some(value) = value.filter(|value| drawn[thing] && !values.contains(value)) {
+            values.push(value);
+        }
+    }
+    values
 }
 
 /// A model as the solver reads it, with the thing or the link of the model
@@ -707,7 +817,8 @@ pub fn shown(model: &Model, show: Option<&Show>) -> Model {
 ///
 /// [`RINGS`] draws around a focus, which this function does not take, so it
 /// gives an empty picture here. Draw it through [`draw_in`] with the name
-/// after `from`.
+/// after `from`. [`SEAMS`] groups by `owner` here, and by another key
+/// through [`draw_in`].
 #[must_use]
 pub fn draw(model: &Model, lens: &Lens, depth: Option<usize>, style: Style) -> Scene {
     debug_assert!(
@@ -725,19 +836,21 @@ pub fn draw(model: &Model, lens: &Lens, depth: Option<usize>, style: Style) -> S
 ///
 /// A lens of a story, such as sequence or lanes, draws the first story of
 /// `model`, which [`shown`] leaves as the story that `of` names. A model
-/// with no story draws nothing. The rings lens draws around `focus`, the name
-/// after `from`, and draws nothing when no thing has that name.
+/// with no story draws nothing. `arg` is the name after `of`, `from` or `by`.
+/// The rings lens draws around the thing of that name, and draws nothing
+/// when no thing has it. The seams lens groups by the fact with that key,
+/// or by `owner` when `arg` is `None`.
 ///
 /// # Panics
 ///
-/// When `lens` draws a story or rings and `unit` is cells. Those pictures
-/// place in px only, and [`Lens::draws_cells`] says so.
+/// When `lens` draws a story, rings or seams and `unit` is cells. Those
+/// pictures place in px only, and [`Lens::draws_cells`] says so.
 #[must_use]
 pub fn draw_in(
     model: &Model,
     lens: &Lens,
     depth: Option<usize>,
-    focus: Option<&str>,
+    arg: Option<&str>,
     unit: Unit,
 ) -> Scene {
     let px = |unit: Unit| match unit {
@@ -756,7 +869,10 @@ pub fn draw_in(
         }
         (Solver::Layered, _) => layered(model, lens, depth, unit),
         (Solver::Sequence, _) => sequence(model, px(unit)),
-        (Solver::Radial, _) => rings(model, focus, px(unit)),
+        (Solver::Radial, _) => match lens.grouped_by(arg) {
+            Some(key) => seams(model, key, px(unit)),
+            None => rings(model, arg, px(unit)),
+        },
     };
     scene.colour = match colour {
         Some(Field::Fact(key)) => Some(key.to_owned()),
@@ -868,6 +984,131 @@ fn rings(model: &Model, focus: Option<&str>, style: Style) -> Scene {
     let mut scene = scene::build(&flat, &placement, style);
     scene.focus = Some(flat.things[start].name.clone());
     scene
+}
+
+/// The picture of the seams lens: a box for each value of the fact `key`,
+/// on one ring, and a line from one box to another for the links that run
+/// from the things of the first to the things of the second (ADR-279).
+///
+/// A box holds the things of [`seams_drawn`] that state the value
+/// themselves. A thing that states no value goes in the box of
+/// [`no_value_lane`], such as `no owner`, last. The box of a value is larger
+/// for more things, and has their number as the fact [`THINGS`]. A line has
+/// the number of its links as the fact [`LINKS`] and as its label, and the
+/// scene binds thickness to that fact. A link between two things of one box
+/// is no seam and is not drawn. A line is a guess when each of its links is
+/// a guess.
+///
+/// Every box is on one ring, because no owner is the centre of the question.
+/// The solver puts the boxes with the most lines between them next to each
+/// other.
+fn seams(model: &Model, key: &str, style: Style) -> Scene {
+    let drawn = seams_drawn(model);
+    let value = own_values(model, key);
+    let none = no_value_lane(key, value.iter().flatten().copied());
+    let name = |thing: ThingId| value[thing].unwrap_or(none.as_str());
+    let mut boxes: Vec<(&str, usize)> = Vec::new();
+    // The box of no value comes last, after every stated value.
+    let things = || (0..model.things.len()).filter(|&thing| drawn[thing]);
+    let stated = things().filter(|&thing| value[thing].is_some());
+    let unstated = things().filter(|&thing| value[thing].is_none());
+    for thing in stated.chain(unstated) {
+        match boxes.iter_mut().find(|(n, _)| *n == name(thing)) {
+            Some((_, owned)) => *owned += 1,
+            None => boxes.push((name(thing), 1)),
+        }
+    }
+    // Both ends of a link are drawn, so each is in a box.
+    let box_of = |thing: ThingId| {
+        boxes
+            .iter()
+            .position(|&(n, _)| n == name(thing))
+            .expect("each end of a link is in a box")
+    };
+    // Each seam: its two boxes, its links and whether each is a guess.
+    let mut seams: Vec<(usize, usize, usize, bool)> = Vec::new();
+    for link in &model.links {
+        let (from, to) = (box_of(link.from), box_of(link.to));
+        if from == to {
+            continue;
+        }
+        match seams.iter_mut().find(|s| (s.0, s.1) == (from, to)) {
+            Some(seam) => {
+                seam.2 += 1;
+                seam.3 &= link.guess;
+            }
+            None => seams.push((from, to, 1, link.guess)),
+        }
+    }
+    let count = |key: &str, n: usize| Fact {
+        key: key.to_owned(),
+        value: n.to_string(),
+    };
+    let flat = Model {
+        things: boxes
+            .iter()
+            .map(|&(name, owned)| Thing {
+                name: name.to_owned(),
+                mentions: Vec::new(),
+                parent: None,
+                facts: vec![count(THINGS, owned)],
+            })
+            .collect(),
+        links: seams
+            .iter()
+            .map(|&(from, to, links, guess)| Link {
+                from,
+                to,
+                labels: vec![links.to_string()],
+                span: 0..0,
+                guess,
+                evidence: Vec::new(),
+                facts: vec![count(LINKS, links)],
+            })
+            .collect(),
+        ..Model::default()
+    };
+    let unit = Unit::Px(style);
+    let graph = radial::Graph {
+        nodes: boxes
+            .iter()
+            .map(|&(name, owned)| {
+                let side = owned_side(owned);
+                radial::Node {
+                    width: (unit.measure(name).width + 2.0 * NAME_PAD).max(side),
+                    height: side,
+                    ring: 0,
+                }
+            })
+            .collect(),
+        links: seams.iter().map(|&(from, to, _, _)| (from, to)).collect(),
+        labels: flat
+            .links
+            .iter()
+            .map(|link| Some(unit.measure(&link.labels[0])))
+            .collect(),
+    };
+    let picture = radial::layout(&graph);
+    let placement = Placement {
+        things: picture.nodes.iter().copied().map(Some).collect(),
+        links: picture.paths,
+        labels: picture.labels,
+        ..Placement::default()
+    };
+    let mut scene = scene::build(&flat, &placement, style);
+    scene.thickness = Some(LINKS.to_owned());
+    scene.by = Some(key.to_owned());
+    scene
+}
+
+/// The side of the box of a value that `owned` things state: the height of
+/// a box of one thing, times the square root of the count, so the area of
+/// the box grows as the count does. A box is at least as wide as its name.
+fn owned_side(owned: usize) -> f64 {
+    #[expect(clippy::cast_precision_loss, reason = "a count of things is small")]
+    let owned = owned as f64;
+    // A square root is exact to the last bit on every platform.
+    BOX_HEIGHT * owned.sqrt()
 }
 
 /// The hops from `start` to each thing of `model` along links in either
@@ -1043,6 +1284,9 @@ impl fmt::Display for Channel {
             Self::Inside => "inside",
             Self::Colour => "colour",
             Self::Radius => "radius",
+            Self::Thing => "thing",
+            Self::Size => "size",
+            Self::Thickness => "thickness",
         })
     }
 }
@@ -1056,6 +1300,8 @@ impl fmt::Display for Field {
             Self::Thing => "thing",
             Self::Step => "step",
             Self::Hops => "hops from focus",
+            Self::Owned => "things owned",
+            Self::Crossing => "crossing links",
         })
     }
 }
@@ -1082,6 +1328,7 @@ impl fmt::Display for Need {
             Self::Links => "links",
             Self::Story => "story",
             Self::Focus => "focus",
+            Self::Owner => "owner",
         })
     }
 }
