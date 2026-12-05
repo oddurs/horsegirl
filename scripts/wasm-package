@@ -6,12 +6,14 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-# 300 KiB, for the package: horsegirl.wasm and index.js, each after gzip -9.
+# 320 KiB, for the package: horsegirl.wasm and index.js, each after gzip -9.
 # horsegirl.wasm alone measured 141,437 B at opt-level=z on 2026-11-28. On
 # 2026-12-01 horsegirl.wasm alone measured 238,068 B at "z" and 274,557 B at
 # "s", and the package 239,713 B and 276,202 B. "s" draws twice as fast, so
-# the playground keeps to one frame a keystroke (ADR-274).
-budget=${WASM_BUDGET:-307200}
+# the playground keeps to one frame a keystroke (ADR-274). On 2026-12-05 the
+# v0.3 solvers had taken the package to 305,485 B, and the next two needed
+# 2 KB more than 300 KiB left (ADR-286).
+budget=${WASM_BUDGET:-327680}
 target=wasm32-unknown-unknown
 out=target/npm
 
