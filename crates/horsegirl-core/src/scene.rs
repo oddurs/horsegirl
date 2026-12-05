@@ -422,39 +422,7 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
         shapes.push(thing(model, id, Role::Thing, rect, step));
     }
 
-    for band in &placement.lanes {
-        let mut name = lane(band);
-        name.role = Role::Label;
-        name.rect = corner(&band.owner, band.rect, unit);
-        name.text.clone_from(&band.owner);
-        shapes.push(name);
-    }
-    for &(id, rect) in &groups {
-        let name = &model.things[id].name;
-        let mut at = corner(name, rect, unit);
-        if unit == Unit::Cell {
-            at.x = free_start(at, rect, &placement.links);
-        }
-        shapes.push(label(model, id, at));
-    }
-    for &(id, rect, _) in &leaves {
-        let at = Point {
-            x: rect.x + rect.width / 2.0,
-            y: rect.y + rect.height / 2.0,
-        };
-        shapes.push(label(model, id, centred(&model.things[id].name, at, unit)));
-    }
-    for &(id, at) in placement
-        .headers
-        .iter()
-        .filter(|(id, _)| *id < model.things.len())
-    {
-        shapes.push(label(model, id, centred(&model.things[id].name, at, unit)));
-    }
-    shapes.extend(placed(model, &placement.tracks).map(|track| {
-        let name = &model.things[track.thing].name;
-        label(model, track.thing, centred(name, track.name, unit))
-    }));
+    shapes.extend(names(model, placement, unit, &groups, &leaves));
     for (index, link) in model.links.iter().enumerate() {
         let drawn = placement.links.get(index).is_some_and(|p| p.len() >= 2);
         let at = placement.labels.get(index).copied().flatten();
@@ -590,6 +558,52 @@ fn free_start(name: Rect, group: Rect, links: &[Vec<Point>]) -> f64 {
 /// The box of each placed group. A group is drawn before its parts, so an
 /// outer group comes before an inner one. Depth orders them; the sort is
 /// stable, so ties keep the order of first mention.
+/// The name of each lane, group, thing, grid header and track, in the order
+/// to draw them.
+fn names(
+    model: &Model,
+    placement: &Placement,
+    unit: Unit,
+    groups: &[(ThingId, Rect)],
+    leaves: &[(ThingId, Rect, Option<StepOf>)],
+) -> Vec<Shape> {
+    let mut shapes = Vec::new();
+    for band in &placement.lanes {
+        let mut name = lane(band);
+        name.role = Role::Label;
+        name.rect = corner(&band.owner, band.rect, unit);
+        name.text.clone_from(&band.owner);
+        shapes.push(name);
+    }
+    for &(id, rect) in groups {
+        let name = &model.things[id].name;
+        let mut at = corner(name, rect, unit);
+        if unit == Unit::Cell {
+            at.x = free_start(at, rect, &placement.links);
+        }
+        shapes.push(label(model, id, at));
+    }
+    for &(id, rect, _) in leaves {
+        let at = Point {
+            x: rect.x + rect.width / 2.0,
+            y: rect.y + rect.height / 2.0,
+        };
+        shapes.push(label(model, id, centred(&model.things[id].name, at, unit)));
+    }
+    for &(id, at) in placement
+        .headers
+        .iter()
+        .filter(|(id, _)| *id < model.things.len())
+    {
+        shapes.push(label(model, id, centred(&model.things[id].name, at, unit)));
+    }
+    shapes.extend(placed(model, &placement.tracks).map(|track| {
+        let name = &model.things[track.thing].name;
+        label(model, track.thing, centred(name, track.name, unit))
+    }));
+    shapes
+}
+
 fn groups(model: &Model, placement: &Placement) -> Vec<(ThingId, Rect)> {
     let mut ordered = model.groups();
     ordered.sort_by_key(|&id| depth(model, id));
