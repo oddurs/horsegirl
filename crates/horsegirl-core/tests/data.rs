@@ -1,6 +1,9 @@
 //! `load` and the braces of a `show` line: the tables that a file loads, the
 //! facts that they add, and links as wide as a number.
 
+// The tables need the reader, which the npm package leaves out.
+#![cfg(feature = "tables")]
+
 use horsegirl_core::check::check;
 use horsegirl_core::data::{self, Files, Found};
 use horsegirl_core::diagnostic::Diagnostic;
