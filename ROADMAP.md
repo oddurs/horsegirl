@@ -75,7 +75,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 25 done · due 2027-06-15
+`··········` 0% · 0 of 26 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -90,11 +90,12 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`LENS-88`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-88-weight.md) weight <sup>lens · p2 · lens</sup>
 - [ ] [`0090`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0090-the-first-importer-a-cargo-workspace-as-cited-facts.md) The first importer: a Cargo workspace as cited facts <sup>feature · p1 · interop</sup>
 - [ ] [`0092`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0092-guide-keep-diagrams-true-in-a-repository.md) Guide: keep diagrams true in a repository <sup>docs · p2 · site</sup>
-- [ ] [`0216`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0216-the-grid-solver-a-cell-for-each-pair-of-things.md) The grid solver: a cell for each pair of things <sup>feature · p2 · layout</sup>
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
 - [ ] [`BUG-248`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-248-down-on-cells-a-label-has-a-part-of-its-own-line-that-no-other-link-shares.md) Down on cells, a label has a part of its own line that no other link shares <sup>bug · p2 · layout</sup>
 - [ ] [`0261`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0261-the-svg-picture-carries-its-seed-and-draw-reads-it-back.md) The SVG picture carries its seed, and draw reads it back <sup>feature · p2 · render</sup>
 - [ ] [`0262`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0262-the-playground-keeps-the-shape-of-the-picture-while-one-types.md) The playground keeps the shape of the picture while one types <sup>feature · p2 · site</sup>
+- [ ] [`0263`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0263-the-matrix-shows-a-rule-and-a-guess-in-the-cell-of-its-pair.md) The matrix shows a rule and a guess in the cell of its pair <sup>feature · p2 · layout</sup>
+- [ ] [`0264`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0264-the-matrix-draws-a-guide-along-each-row-and-each-column.md) The matrix draws a guide along each row and each column <sup>feature · p2 · layout</sup>
 - [ ] [`0265`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0265-the-storyline-solver-an-order-for-each-step-by-beam-search.md) The storyline solver: an order for each step by beam search <sup>feature · p2 · layout</sup>
 - [ ] [`0266`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0266-a-storyline-keeps-the-order-of-its-lines-when-a-step-is-added.md) A storyline keeps the order of its lines when a step is added <sup>feature · p2 · layout</sup>
 - [ ] [`0267`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0267-the-layout-reads-a-seed-and-a-picture-seeded-with-itself-does-not-move.md) The layout reads a seed, and a picture seeded with itself does not move <sup>feature · p2 · layout</sup>
