@@ -76,7 +76,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 25 done · due 2027-06-15
+`··········` 0% · 0 of 26 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -104,6 +104,7 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`BUG-275`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-275-land-finishes-after-a-rebase-conflict-it-asked-to-resolve.md) land finishes after a rebase conflict it asked to resolve <sup>bug · p2 · workflow</sup>
 - [ ] [`0287`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0287-the-webassembly-package-drops-the-code-that-the-playground-never-runs.md) The WebAssembly package drops the code that the playground never runs <sup>chore · p2 · wasm</sup>
 - [ ] [`ADR-288`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-288-whether-a-group-gives-its-owner-to-its-parts-in-every-lens.md) Whether a group gives its owner to its parts, in every lens <sup>decision · p2 · lens</sup>
+- [ ] [`BUG-289`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-289-a-dense-seams-picture-draws-with-no-overlap.md) A dense seams picture draws with no overlap <sup>bug · p2 · layout</sup>
 - [ ] [`LENS-83`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-83-seams.md) seams <sup>lens · p1 · lens</sup>
 
 ## v1.0 — Gallop
