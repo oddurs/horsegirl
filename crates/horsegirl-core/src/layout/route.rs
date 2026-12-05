@@ -1278,7 +1278,7 @@ fn trunks(
             continue;
         }
         let own = (alone[step] || enters_box(net, step)).then_some(step);
-        let key = (net.steps[step].0, y.to_bits(), own);
+        let key = (net.steps[step].0, in_order(y), own);
         let trunk = by_item.entry(key).or_insert(Trunk {
             y,
             steps: Vec::new(),
@@ -1290,6 +1290,19 @@ fn trunks(
         trunk.bottom = trunk.bottom.max(end);
     }
     by_item.into_values().collect()
+}
+
+/// The bits of `y`, in the order of the numbers. The bits of a negative
+/// number stand after those of every positive one, and in reverse, so a key
+/// of plain bits gives the trunks of a picture above 0 another order than
+/// the same picture moved down the page.
+fn in_order(y: f64) -> u64 {
+    let bits = y.to_bits();
+    if bits >> 63 == 1 {
+        !bits
+    } else {
+        bits | 1 << 63
+    }
 }
 
 /// The step that makes `first` stand before `second`: a step of `second`
@@ -1572,6 +1585,15 @@ mod tests {
     use crate::scene::Role;
     use crate::syntax::parse;
     use crate::text::Style;
+
+    // The trunks of a corridor take the order of their heights, also below
+    // 0, where a kept picture can lie.
+    #[test]
+    fn the_key_of_a_height_keeps_the_order_of_the_heights() {
+        let heights = [-165.0, -159.0, -0.5, 0.0, 0.5, 159.0, 165.0];
+        let keys: Vec<u64> = heights.iter().map(|&y| super::in_order(y)).collect();
+        assert!(keys.is_sorted(), "{keys:?}");
+    }
 
     thread_local! {
         /// How often a place of a label was tested against a line or against

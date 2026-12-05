@@ -46,3 +46,7 @@ SPIKE-75 split 0076 (p0 in v0.3) into this item; 0076 cannot close without it.
 ## Proposed risk: low -> high (Oddur Sigurdsson, 2026-12-01)
 
 SPIKE-75: the edit phases change rank, order and place together; the review found one version that lifted a whole rank by 1040 px.
+
+## 2026-12-01
+
+From the review of 0267: with any seed on cells, layout() reads Seed::rooms and the label-room rounds of down_on_cells do not run. A link that is new after an edit has no room entry, so its label gets room 0, even when the fresh layout would give it more. 0269 must decide this: run the rounds for the new links only, or take the room that the fresh rounds give them. Also from 0267: a seed that does not cover the graph now falls back to the rank phase (unless every node has an earlier rank that keeps the links in order), to order::order and to pack. Only the per-item wishes read such a seed. The marker wish inside the earlier group edges (the prototype's Within) was removed from 0267 because only a partial seed needs it; 0269 adds it back with its test.
