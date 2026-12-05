@@ -93,7 +93,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0216`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0216-the-grid-solver-a-cell-for-each-pair-of-things.md) The grid solver: a cell for each pair of things <sup>feature · p2 · layout</sup>
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
 - [ ] [`BUG-248`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-248-down-on-cells-a-label-has-a-part-of-its-own-line-that-no-other-link-shares.md) Down on cells, a label has a part of its own line that no other link shares <sup>bug · p2 · layout</sup>
-- [ ] [`0252`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0252-a-keystroke-in-the-playground-redraws-within-one-frame-on-a-ci-runner.md) A keystroke in the playground redraws within one frame on a CI runner <sup>feature · p1 · site</sup>
 - [ ] [`0261`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0261-the-svg-picture-carries-its-seed-and-draw-reads-it-back.md) The SVG picture carries its seed, and draw reads it back <sup>feature · p2 · render</sup>
 - [ ] [`0262`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0262-the-playground-keeps-the-shape-of-the-picture-while-one-types.md) The playground keeps the shape of the picture while one types <sup>feature · p2 · site</sup>
 - [ ] [`0265`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0265-the-storyline-solver-an-order-for-each-step-by-beam-search.md) The storyline solver: an order for each step by beam search <sup>feature · p2 · layout</sup>
@@ -104,6 +103,7 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0270`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0270-after-an-edit-choose-the-kept-swept-or-fresh-picture-with-an-area-guard.md) After an edit, choose the kept, swept or fresh picture, with an area guard <sup>feature · p2 · layout</sup>
 - [ ] [`ADR-272`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-272-does-the-language-card-name-the-storyline-lens.md) Does the language card name the storyline lens <sup>decision · p2 · language</sup>
 - [ ] [`0273`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0273-the-kept-layout-beats-a-fresh-one-on-0137-and-0235.md) The kept layout beats a fresh one on 0137 and 0235 <sup>feature · p2 · layout</sup>
+- [ ] [`BUG-275`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-275-land-finishes-after-a-rebase-conflict-it-asked-to-resolve.md) land finishes after a rebase conflict it asked to resolve <sup>bug · p2 · workflow</sup>
 
 ## v1.0 — Gallop
 
