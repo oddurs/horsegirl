@@ -75,7 +75,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 26 done · due 2027-06-15
+`··········` 0% · 0 of 25 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -98,7 +98,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0264`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0264-the-matrix-draws-a-guide-along-each-row-and-each-column.md) The matrix draws a guide along each row and each column <sup>feature · p2 · layout</sup>
 - [ ] [`0265`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0265-the-storyline-solver-an-order-for-each-step-by-beam-search.md) The storyline solver: an order for each step by beam search <sup>feature · p2 · layout</sup>
 - [ ] [`0266`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0266-a-storyline-keeps-the-order-of-its-lines-when-a-step-is-added.md) A storyline keeps the order of its lines when a step is added <sup>feature · p2 · layout</sup>
-- [ ] [`0267`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0267-the-layout-reads-a-seed-and-a-picture-seeded-with-itself-does-not-move.md) The layout reads a seed, and a picture seeded with itself does not move <sup>feature · p2 · layout</sup>
 - [ ] [`0268`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0268-a-seed-keyed-by-name-so-it-maps-across-versions-of-a-file.md) A seed keyed by name, so it maps across versions of a file <sup>feature · p2 · lens</sup>
 - [ ] [`0269`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0269-after-an-edit-the-seeded-layout-keeps-the-rest-of-the-picture-in-place.md) After an edit, the seeded layout keeps the rest of the picture in place <sup>feature · p2 · layout</sup>
 - [ ] [`0270`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0270-after-an-edit-choose-the-kept-swept-or-fresh-picture-with-an-area-guard.md) After an edit, choose the kept, swept or fresh picture, with an area guard <sup>feature · p2 · layout</sup>
