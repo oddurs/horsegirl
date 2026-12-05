@@ -49,5 +49,9 @@ The package passes 320 KiB, or the size audit item finds more than 20 KB to remo
 
 ## Acceptance criteria
 
-- [ ] `scripts/wasm-package` holds 327,680 B, and its comment names this decision and the measurements.
-- [ ] `scripts/wasm-package` passes on main with the new budget.
+- [x] `scripts/wasm-package` holds 327,680 B, and its comment names this decision and the measurements.
+- [x] `scripts/wasm-package` passes on main with the new budget.
+
+## 2026-12-05
+
+Evidence: on this branch (main at 0de73d45 plus the change) scripts/wasm-package prints 'the package is 305485 B after gzip -9; the budget is 327680 B'. Branch sizes measured the same day: 0216 305,485 B on main; 0267 306,253 B before 0216 merged; 0265 305,298 B before 0216 merged.
