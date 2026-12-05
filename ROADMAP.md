@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 56 done
+`··········` 0% · 0 of 57 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -67,6 +67,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`0259`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0259-verify-as-an-mcp-tool.md) verify as an MCP tool <sup>feature · p2 · mcp</sup>
 - [ ] [`0260`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0260-the-text-backend-draws-a-guess-dashed.md) The text backend draws a guess dashed <sup>feature · p2 · render</sup>
 - [ ] [`0276`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0276-the-radial-solver-routes-a-dense-graph-in-less-than-square-time.md) The radial solver routes a dense graph in less than square time <sup>feature · p2 · layout</sup>
+- [ ] [`0278`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0278-give-mcp-and-webassembly-the-tables-of-a-load-line-as-text.md) Give MCP and WebAssembly the tables of a load line as text <sup>feature · p2 · mcp</sup>
 - [ ] [`0280`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0280-verify-holds-a-citation-on-a-line-of-facts.md) verify holds a citation on a line of facts <sup>feature · p2 · check</sup>
 - [ ] [`0281`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0281-import-a-service-catalog.md) Import a service catalog <sup>feature · p2 · interop</sup>
 - [ ] [`SPIKE-282`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-282-what-does-a-fact-from-a-running-system-cite.md) What does a fact from a running system cite? <sup>spike · p3 · interop</sup>
@@ -85,7 +86,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`LENS-82`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-82-matrix.md) matrix <sup>lens · p1 · lens</sup>
 - [ ] [`LENS-83`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-83-seams.md) seams <sup>lens · p1 · lens</sup>
 - [ ] [`LENS-85`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-85-storyline.md) storyline <sup>lens · p2 · lens</sup>
-- [ ] [`0086`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0086-load-data-files-and-bind-thickness-to-a-number.md) Load data files and bind thickness to a number <sup>feature · p1 · interop</sup>
 - [ ] [`0087`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0087-the-nested-solver.md) The nested solver <sup>feature · p2 · layout</sup>
 - [ ] [`LENS-88`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-88-weight.md) weight <sup>lens · p2 · lens</sup>
 - [ ] [`0090`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0090-the-first-importer-a-cargo-workspace-as-cited-facts.md) The first importer: a Cargo workspace as cited facts <sup>feature · p1 · interop</sup>
@@ -104,6 +104,7 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0273`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0273-the-kept-layout-beats-a-fresh-one-on-0137-and-0235.md) The kept layout beats a fresh one on 0137 and 0235 <sup>feature · p2 · layout</sup>
 - [ ] [`BUG-275`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-275-land-finishes-after-a-rebase-conflict-it-asked-to-resolve.md) land finishes after a rebase conflict it asked to resolve <sup>bug · p2 · workflow</sup>
 - [ ] [`0287`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0287-the-webassembly-package-drops-the-code-that-the-playground-never-runs.md) The WebAssembly package drops the code that the playground never runs <sup>chore · p2 · wasm</sup>
+- [ ] [`0086`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0086-load-data-files-and-bind-thickness-to-a-number.md) Load data files and bind thickness to a number <sup>feature · p1 · interop</sup>
 
 ## v1.0 — Gallop
 
