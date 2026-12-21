@@ -3,10 +3,12 @@ id: 275
 uid: b696feec-4d48-4dfa-8024-e7b64ae4910b
 title: land finishes after a rebase conflict it asked to resolve
 type: bug
-status: backlog
+status: done
 milestone: v0.3
+assignee: Oddur Sigurdsson
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-21
+closed_at: 2026-12-21
 priority: p2
 risk: low
 surface: none
@@ -43,5 +45,5 @@ remote that equals it.
 
 ## Acceptance criteria
 
-- [ ] tests/agent.sh runs the reproduction above in a scratch repository, and the second `land` pushes and merges.
-- [ ] tests/agent.sh shows that `land` still refuses when another clone pushed a commit to the branch between the two runs.
+- [x] tests/agent.sh runs the reproduction above in a scratch repository, and the second `land` pushes and merges.
+- [x] tests/agent.sh shows that `land` still refuses when another clone pushed a commit to the branch between the two runs.
