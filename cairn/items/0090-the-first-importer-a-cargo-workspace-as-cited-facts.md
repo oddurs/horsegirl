@@ -3,12 +3,14 @@ id: 90
 uid: e42b5ffd-0795-4a5c-bcf9-cdaf07ada21c
 title: 'The first importer: a Cargo workspace as cited facts'
 type: feature
-status: backlog
+status: done
 milestone: v0.3
+assignee: Oddur Sigurdsson
 depends_on:
 - 89
 created: 2026-11-25
-updated: 2026-12-01
+updated: 2026-12-21
+closed_at: 2026-12-21
 priority: p1
 risk: high
 surface: cli
@@ -88,18 +90,18 @@ Out of scope: dependencies on crates outside the workspace (the prototype counte
 
 ## Acceptance criteria
 
-- [ ] A fixture workspace in `crates/horsegirl/tests/` with at least 5 members imports into a committed file byte for byte. The members hold a normal, a dev, a build, a renamed, a `workspace = true` and a target-specific dependency on other members, one member with no link, and one dependency on a registry crate that gives no link. `check` reports 0 errors and `verify --root` on the fixture reports 0 diagnostics.
-- [ ] After an import with `--into F`, `horsegirl fmt --check F` exits 0.
-- [ ] `docs/reference.md` states the region rules that every importer follows: the marker text, one region per kind per file, how regions of two kinds stand together, and that `fmt` keeps a region as it is.
-- [ ] On this repository, `horsegirl import cargo --into F` writes one thing for each member of the root `Cargo.toml` and one link for each path dependency between members, and `verify` on F reports 0 errors.
-- [ ] A fixture workspace in a subfolder of a fixture repository (a folder with `.git`) imports with `--into F` at the top of that repository, and `verify F`, with no `--root`, reports 0 errors.
-- [ ] Running the import twice with `--into` changes no byte, and `--check` then exits 0. After a dependency on another member is added to a copy of a fixture manifest, `--check` exits 1. `--check` without `--into` exits 2.
-- [ ] In a copy of the fixture, two dependency lines of one member trade places, so that each citation lands on a sibling dependency line. `--check` exits 1.
-- [ ] Lines before and after the region, a `show` line among them, keep every byte after an import.
-- [ ] A file with two regions of kind `cargo`, and a file with a begin line and no end line, each make the import exit 1, and neither file changes.
-- [ ] With a `cargo` that is missing from `PATH`, and with one that exits 1, the import exits 1 and the `--into` file does not change.
-- [ ] A member whose manifest is a symbolic link out of the root gives a warning that names the member, and the import writes the other members.
-- [ ] After a line is added at the top of a member manifest of a copy of the fixture, `verify` on the old import reports at least one `E0703`, and on a new import 0 errors.
+- [x] A fixture workspace in `crates/horsegirl/tests/` with at least 5 members imports into a committed file byte for byte. The members hold a normal, a dev, a build, a renamed, a `workspace = true` and a target-specific dependency on other members, one member with no link, and one dependency on a registry crate that gives no link. `check` reports 0 errors and `verify --root` on the fixture reports 0 diagnostics.
+- [x] After an import with `--into F`, `horsegirl fmt --check F` exits 0.
+- [x] `docs/reference.md` states the region rules that every importer follows: the marker text, one region per kind per file, how regions of two kinds stand together, and that `fmt` keeps a region as it is.
+- [x] On this repository, `horsegirl import cargo --into F` writes one thing for each member of the root `Cargo.toml` and one link for each path dependency between members, and `verify` on F reports 0 errors.
+- [x] A fixture workspace in a subfolder of a fixture repository (a folder with `.git`) imports with `--into F` at the top of that repository, and `verify F`, with no `--root`, reports 0 errors.
+- [x] Running the import twice with `--into` changes no byte, and `--check` then exits 0. After a dependency on another member is added to a copy of a fixture manifest, `--check` exits 1. `--check` without `--into` exits 2.
+- [x] In a copy of the fixture, two dependency lines of one member trade places, so that each citation lands on a sibling dependency line. `--check` exits 1.
+- [x] Lines before and after the region, a `show` line among them, keep every byte after an import.
+- [x] A file with two regions of kind `cargo`, and a file with a begin line and no end line, each make the import exit 1, and neither file changes.
+- [x] With a `cargo` that is missing from `PATH`, and with one that exits 1, the import exits 1 and the `--into` file does not change.
+- [x] A member whose manifest is a symbolic link out of the root gives a warning that names the member, and the import writes the other members.
+- [x] After a line is added at the top of a member manifest of a copy of the fixture, `verify` on the old import reports at least one `E0703`, and on a new import 0 errors.
 
 ## Proposed risk: high -> medium (Oddur Sigurdsson, 2026-12-01)
 
@@ -108,3 +110,7 @@ SPIKE-89 chose a Cargo workspace: the import reads committed manifests, runs car
 ## 2026-12-01
 
 SPIKE-89 rewrote this item for a Cargo workspace. The prototype is spikes/importers/imp.py (function cargo); run.sh reproduces the numbers on this repository. Effort set to m: the prototype is about 60 lines and the work is the region, --check and tests. Risk proposed down to medium.
+
+## 2026-12-21
+
+Implemented horsegirl_core::import and horsegirl import cargo with 6-member fixture workspace, 12 CLI integration tests, 6 core unit tests, docs/reference.md region rules, docs/design.md, and CHANGELOG.md. Full scripts/agent check passed.
