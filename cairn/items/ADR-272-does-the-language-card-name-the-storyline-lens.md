@@ -3,14 +3,14 @@ id: 272
 uid: 7e28e66d-66d5-4764-a335-663e620bec63
 title: Does the language card name the storyline lens
 type: decision
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-21
 depends_on:
 - 84
 created: 2026-12-01
 updated: 2026-12-21
+closed_at: 2026-12-21
 priority: p2
 risk: low
 surface: language
