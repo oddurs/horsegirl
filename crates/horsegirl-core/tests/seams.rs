@@ -659,3 +659,98 @@ fn suggest_lists_seams_as_drawn_or_names_the_owner_it_needs() {
     assert_eq!(seams.state, State::Missing(vec![Need::Owner]));
     assert!(seams.text().contains("needs two values of `owner`"));
 }
+
+#[test]
+fn a_dense_seams_picture_draws_with_no_overlap() {
+    let source = "\
+T0 { owner: O3 }
+T1 { owner: O5 }
+T4 { owner: O2 }
+T5 { owner: O1 }
+T7 { owner: O4 }
+T8 { owner: O5 }
+T9 { owner: O1 }
+T11 { owner: O7 }
+T9 -> T11
+T0 -> T11
+T6 -> T11
+T2 -> T4
+T8 -> T10
+T11 -> T8
+T10 -> T11
+T9 -> T10
+T9 -> T5
+T7 -> T10
+T9 -> T8
+T6 -> T5
+T5 -> T0 ?
+T11 -> T6
+T2 -> T11
+T0 -> T11
+G -> T0
+T9 -> T7
+show seams by owner
+";
+    let scene = drawn(source);
+    let found: Vec<String> = overlaps(&scene)
+        .iter()
+        .map(|o| format!("{:?}: {}", o.kind, o.describe(&scene)))
+        .collect();
+    assert!(found.is_empty(), "{found:#?}");
+}
+
+struct Random(u64);
+
+impl Random {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+
+    fn below(&mut self, limit: usize) -> usize {
+        usize::try_from(self.next() % limit as u64).unwrap()
+    }
+}
+
+fn random_seams(random: &mut Random) -> String {
+    let things = 2 + random.below(13);
+    let owners = 2 + random.below(8);
+    let links = 1 + random.below(30);
+    let mut source = String::new();
+    // Ensure at least two distinct owners so the file is a valid seams file.
+    writeln!(source, "T0 {{ owner: O0 }}").unwrap();
+    writeln!(source, "T1 {{ owner: O1 }}").unwrap();
+    for i in 2..things {
+        let pick = random.below(owners + 2);
+        if pick < owners {
+            writeln!(source, "T{i} {{ owner: O{pick} }}").unwrap();
+        }
+    }
+    for _ in 0..links {
+        let a = random.below(things);
+        let b = random.below(things);
+        let guess = if random.below(5) == 0 { " ?" } else { "" };
+        writeln!(source, "T{a} -> T{b}{guess}").unwrap();
+    }
+    source.push_str("show seams by owner\n");
+    source
+}
+
+#[test]
+fn seeded_random_seams_files_draw_with_no_overlap() {
+    let mut random = Random(0x0289_5eed);
+    for round in 0..500 {
+        let source = random_seams(&mut random);
+        let scene = drawn(&source);
+        let found: Vec<String> = overlaps(&scene)
+            .iter()
+            .map(|o| format!("{:?}: {}", o.kind, o.describe(&scene)))
+            .collect();
+        assert!(
+            found.is_empty(),
+            "round {round} had overlaps: {found:#?}\n{source}"
+        );
+    }
+}

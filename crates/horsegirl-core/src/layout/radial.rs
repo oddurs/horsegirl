@@ -36,8 +36,10 @@
 //! routes do not lie on each other.
 //!
 //! A label is centred on its path, at the place of a fixed list that covers
-//! the fewest boxes, earlier labels and other lines. A label whose place
-//! still covers one is in [`Layout::crowded`], so a lens can tell.
+//! the fewest boxes, earlier labels and other lines. When every place of
+//! that list is crowded, the solver searches finer fractions along the path
+//! and, if any label is still crowded, tries wider ring radii. A label whose
+//! place still covers one is in [`Layout::crowded`], so a lens can tell.
 //!
 //! The solver promises that no two boxes overlap. It also promises that no
 //! line crosses a box while every box is at least 20 px wide and 20 px high,
@@ -153,7 +155,7 @@ pub fn layout(graph: &Graph) -> Layout {
     let rings = rings(&level, numbers.len());
     let neighbours = neighbours(graph);
     let gap = gap(graph);
-    let (radii, halves): (Vec<f64>, Vec<f64>) = radii(graph, &rings, gap).into_iter().unzip();
+    let (base_radii, halves): (Vec<f64>, Vec<f64>) = radii(graph, &rings, gap).into_iter().unzip();
 
     // The angle of each node, in turns from the top, clockwise.
     let mut angle = vec![0.0; count];
@@ -167,65 +169,89 @@ pub fn layout(graph: &Graph) -> Layout {
             Sweep::In => (0..rings.len()).rev().collect(),
         };
         for r in order {
-            if radii[r] > 0.0 {
-                arrange(&level, &rings[r], &neighbours, &radii, sweep, &mut angle);
+            if base_radii[r] > 0.0 {
+                arrange(
+                    &level,
+                    &rings[r],
+                    &neighbours,
+                    &base_radii,
+                    sweep,
+                    &mut angle,
+                );
             }
         }
     }
 
-    let mut nodes: Vec<Rect> = graph
-        .nodes
-        .iter()
-        .zip(&angle)
-        .zip(&level)
-        .map(|((node, &t), &l)| {
-            let (cos, sin) = turn(t);
-            let radius = radii[l];
-            Rect {
-                x: radius * sin - node.width / 2.0,
-                y: -radius * cos - node.height / 2.0,
-                width: node.width,
-                height: node.height,
-            }
-        })
-        .collect();
-    let left = nodes.iter().map(|r| r.x).fold(0.0, f64::min);
-    let top = nodes.iter().map(|r| r.y).fold(0.0, f64::min);
-    for rect in &mut nodes {
-        rect.x -= left;
-        rect.y -= top;
-    }
-    // `0.0 - 0.0` is `0.0`, so an empty graph has its centre at `0, 0` and
-    // not at `-0, -0`.
-    let centre = Point {
-        x: 0.0 - left,
-        y: 0.0 - top,
+    let place = |scale: f64| {
+        let radii: Vec<f64> = base_radii.iter().map(|&r| r * scale).collect();
+        let mut nodes: Vec<Rect> = graph
+            .nodes
+            .iter()
+            .zip(&angle)
+            .zip(&level)
+            .map(|((node, &t), &l)| {
+                let (cos, sin) = turn(t);
+                let radius = radii[l];
+                Rect {
+                    x: radius * sin - node.width / 2.0,
+                    y: -radius * cos - node.height / 2.0,
+                    width: node.width,
+                    height: node.height,
+                }
+            })
+            .collect();
+        let left = nodes.iter().map(|r| r.x).fold(0.0, f64::min);
+        let top = nodes.iter().map(|r| r.y).fold(0.0, f64::min);
+        for rect in &mut nodes {
+            rect.x -= left;
+            rect.y -= top;
+        }
+        // `0.0 - 0.0` is `0.0`, so an empty graph has its centre at `0, 0` and
+        // not at `-0, -0`.
+        let centre = Point {
+            x: 0.0 - left,
+            y: 0.0 - top,
+        };
+
+        let plan = Plan {
+            centre,
+            radii: &radii,
+            // The middle of the free band outside each ring.
+            corridors: radii
+                .iter()
+                .zip(&halves)
+                .map(|(radius, half)| radius + half + gap / 2.0)
+                .collect(),
+            rings: &rings,
+            level: &level,
+            angle: &angle,
+            nodes: &nodes,
+        };
+        let paths = plan.paths(graph);
+        let (labels, crowded) = labels(graph, &nodes, &paths);
+        Layout {
+            centre,
+            radii: numbers.iter().copied().zip(radii).collect(),
+            nodes,
+            paths,
+            labels,
+            crowded,
+        }
     };
 
-    let plan = Plan {
-        centre,
-        radii: &radii,
-        // The middle of the free band outside each ring.
-        corridors: radii
-            .iter()
-            .zip(&halves)
-            .map(|(radius, half)| radius + half + gap / 2.0)
-            .collect(),
-        rings: &rings,
-        level: &level,
-        angle: &angle,
-        nodes: &nodes,
-    };
-    let paths = plan.paths(graph);
-    let (labels, crowded) = labels(graph, &nodes, &paths);
-    Layout {
-        centre,
-        radii: numbers.into_iter().zip(radii).collect(),
-        nodes,
-        paths,
-        labels,
-        crowded,
+    let mut best = place(1.0);
+    if !best.crowded.is_empty() && base_radii.iter().any(|&r| r > 0.0) {
+        for scale in [1.3, 1.7, 2.2, 3.0] {
+            let candidate = place(scale);
+            if candidate.crowded.len() < best.crowded.len() {
+                best = candidate;
+                if best.crowded.is_empty() {
+                    break;
+                }
+            }
+        }
     }
+    best
 }
 
 /// Each ring that holds a node, innermost first, and the level of each node:
@@ -1082,9 +1108,14 @@ fn along(path: &[Point], t: f64) -> Point {
 /// whose label covers one there.
 fn labels(graph: &Graph, nodes: &[Rect], paths: &[Vec<Point>]) -> (Vec<Option<Point>>, Vec<usize>) {
     let mut placed: Vec<Rect> = Vec::new();
+    let mut exact: Vec<Rect> = Vec::new();
     let mut crowded = Vec::new();
     let mut centres = Vec::with_capacity(paths.len());
     let reach: Vec<Rect> = paths.iter().map(|path| bounds(path)).collect();
+    // Finer fractions along a path, ordered from the middle outward, used only
+    // when every entry of `PLACES` is crowded.
+    let mut fine: Vec<usize> = (1..64).collect();
+    fine.sort_by_key(|&k| (k.abs_diff(32), k));
     for (link, points) in paths.iter().enumerate() {
         let size = graph.labels.get(link).copied().flatten();
         let (Some(size), true) = (size, points.len() >= 2) else {
@@ -1092,16 +1123,16 @@ fn labels(graph: &Graph, nodes: &[Rect], paths: &[Vec<Point>]) -> (Vec<Option<Po
             continue;
         };
         let at = |t: f64| along(points, t);
-        let rect = |p: Point| Rect {
-            x: p.x - size.width / 2.0 - LABEL_PAD,
-            y: p.y - size.height / 2.0 - LABEL_PAD,
-            width: size.width + 2.0 * LABEL_PAD,
-            height: size.height + 2.0 * LABEL_PAD,
+        let rect = |p: Point, pad: f64| Rect {
+            x: p.x - size.width / 2.0 - pad,
+            y: p.y - size.height / 2.0 - pad,
+            width: size.width + 2.0 * pad,
+            height: size.height + 2.0 * pad,
         };
-        let cost = |p: Point| {
-            let around = rect(p);
+        let cost = |p: Point, pad: f64, against: &[Rect]| {
+            let around = rect(p, pad);
             let boxes = nodes.iter().filter(|r| share(&around, r)).count();
-            let labels = placed.iter().filter(|r| share(&around, r)).count();
+            let labels = against.iter().filter(|r| share(&around, r)).count();
             let lines = paths
                 .iter()
                 .zip(&reach)
@@ -1114,16 +1145,37 @@ fn labels(graph: &Graph, nodes: &[Rect], paths: &[Vec<Point>]) -> (Vec<Option<Po
                 .count();
             boxes + labels + lines
         };
-        let (_, best, covers) = PLACES
+        let (_, mut best, mut covers) = PLACES
             .iter()
             .enumerate()
-            .map(|(k, &t)| (k, at(t), cost(at(t))))
+            .map(|(k, &t)| {
+                let p = at(t);
+                (k, p, cost(p, LABEL_PAD, &placed))
+            })
             .min_by_key(|&(k, _, covers)| (covers, k))
             .expect("the list of places is not empty");
         if covers > 0 {
+            for (pad, against) in [
+                (LABEL_PAD, placed.as_slice()),
+                (1.0, exact.as_slice()),
+                (0.05, exact.as_slice()),
+            ] {
+                if let Some(clean) = fine
+                    .iter()
+                    .map(|&k| at(real(k) / 64.0))
+                    .find(|&p| cost(p, pad, against) == 0)
+                {
+                    best = clean;
+                    covers = 0;
+                    break;
+                }
+            }
+        }
+        if covers > 0 {
             crowded.push(link);
         }
-        placed.push(rect(best));
+        placed.push(rect(best, LABEL_PAD));
+        exact.push(rect(best, 0.0));
         centres.push(Some(best));
     }
     (centres, crowded)
