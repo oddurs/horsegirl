@@ -10,6 +10,7 @@ export const lenses = [
   { value: "flow", label: "Flow" },
   { value: "sequence", label: "Sequence" },
   { value: "lanes", label: "Lanes" },
+  { value: "matrix", label: "Matrix" },
   { value: "rings", label: "Rings" },
   { value: "seams", label: "Seams" },
 ] as const;

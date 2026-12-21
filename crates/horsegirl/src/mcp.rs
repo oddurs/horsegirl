@@ -301,6 +301,23 @@ struct Description {
     /// The owners and the seams of a seams picture. Absent for every other lens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     seams: Option<SeamsRead>,
+    /// The rows, columns and marks of a matrix picture. Absent for every other lens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    matrix: Option<MatrixRead>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+struct MatrixRead {
+    /// The names of the rows and columns, in the order of the grid.
+    order: Vec<String>,
+    /// Each marked cell: row (`from`) to column (`to`).
+    marks: Vec<MatrixMark>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+struct MatrixMark {
+    from: String,
+    to: String,
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]

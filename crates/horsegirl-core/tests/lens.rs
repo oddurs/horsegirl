@@ -522,7 +522,7 @@ fn suggest_gives_one_state_for_each_lens_of_the_card() {
     let with_story = suggest(&model("A -> B\nstory s {\n  A -> B\n}\n"));
     assert_eq!(with_story[1].state, State::Drawn);
     assert_eq!(with_story[2].state, State::Drawn);
-    assert_eq!(with_story[3].state, State::NotDrawn);
+    assert_eq!(with_story[3].state, State::Drawn);
 }
 
 // 0073: `where field is value` selects the things that state the fact.

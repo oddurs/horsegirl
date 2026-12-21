@@ -56,8 +56,8 @@ End a line with  @ path:line  to cite evidence.
 Run check after every edit. Apply the fix it returns.
 ```
 
-This version draws the `flow`, `sequence`, `lanes`, `rings` and `seams`
-lenses. The card also names one lens that comes later.
+This version draws all six lenses on the card: `flow`, `sequence`, `lanes`,
+`matrix`, `rings` and `seams`.
 
 ## Write a file
 

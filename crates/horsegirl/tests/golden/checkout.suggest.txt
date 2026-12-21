@@ -1,6 +1,6 @@
 flow: drawn. What depends on what.
 sequence: drawn. Who calls whom, in what order.
 lanes: drawn. Where the handoffs between owners are.
-matrix: not drawn by this version. Which thing links to which.
+matrix: drawn. Every link, with no line to cross.
 rings: drawn. How far a failure spreads from one thing.
 seams: drawn. Where owners depend on each other.

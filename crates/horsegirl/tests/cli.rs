@@ -532,23 +532,23 @@ mod draw {
     }
 
     #[test]
-    fn a_lens_this_version_does_not_draw_gives_no_picture() {
-        let out = run(&[], "A -> B\nshow matrix\n");
+    fn a_lens_this_version_does_not_draw_as_text_gives_no_picture() {
+        let out = run(&["--to", "text"], "A -> B\nshow matrix\n");
         assert_eq!(out.status.code(), Some(1));
         assert_eq!(text(&out.stdout), "");
         let stderr = text(&out.stderr);
         assert!(
             stderr.contains("error[E0302]")
                 && stderr.contains("`show matrix`")
-                && stderr.contains("It draws: flow, sequence, lanes, rings, seams.")
+                && stderr.contains("draws as SVG only")
                 && stderr.contains(" --> <stdin>:2:6"),
             "{stderr}"
         );
     }
 
     #[test]
-    fn a_lens_this_version_does_not_draw_is_one_json_object_with_json() {
-        let out = run(&["--json"], "A -> B\nshow matrix\n");
+    fn a_lens_this_version_does_not_draw_as_text_is_one_json_object_with_json() {
+        let out = run(&["--to", "text", "--json"], "A -> B\nshow matrix\n");
         assert_eq!(out.status.code(), Some(1));
         assert_eq!(text(&out.stdout), "");
         let stderr = text(&out.stderr);
@@ -610,8 +610,8 @@ mod draw {
     }
 
     #[test]
-    fn a_second_show_line_of_a_lens_not_drawn_gives_e0302_and_no_picture() {
-        let out = run(&[], "A -> B\nshow flow\nshow matrix\n");
+    fn a_second_show_line_of_a_lens_not_drawn_as_text_gives_e0302_and_no_picture() {
+        let out = run(&["--to", "text"], "A -> B\nshow flow\nshow matrix\n");
         assert_eq!(out.status.code(), Some(1));
         assert_eq!(text(&out.stdout), "");
         assert!(text(&out.stderr).contains(" --> <stdin>:3:6"));
@@ -1161,7 +1161,7 @@ fn suggest_reads_the_reference_file_as_its_snapshot() {
         "checkout.suggest.txt moved; read the diff, then run HORSEGIRL_BLESS=1 cargo test -p horsegirl --test cli. It is now:\n{got}"
     );
     assert!(got.contains("flow: drawn."), "{got}");
-    assert!(got.contains("matrix: not drawn by this version."), "{got}");
+    assert!(got.contains("matrix: drawn."), "{got}");
 }
 
 #[test]

@@ -77,7 +77,7 @@ pub fn pictures_with(
 /// # Errors
 ///
 /// E0302, as [`pictures`], and for a lens that draws in px only, such as
-/// `sequence`, `lanes`, `rings` and `seams`. E0306: a picture is wider than `options.width`.
+/// `sequence`, `lanes`, `matrix`, `rings` and `seams`. E0306: a picture is wider than `options.width`.
 /// Its message names the width and the limit, and no picture is given.
 pub fn texts(
     source: &str,

@@ -32,6 +32,8 @@ pub enum Channel {
     Size,
     /// The width of a line.
     Thickness,
+    /// What sits in a cell of a grid.
+    Mark,
 }
 
 /// What a channel shows.
@@ -55,6 +57,12 @@ pub enum Field {
     /// How many links of the file run from the things of one box to the
     /// things of another.
     Crossing,
+    /// The target of a link, along the columns of a grid.
+    To,
+    /// The source of a link, down the rows of a grid.
+    From,
+    /// A link between the thing of its row and the thing of its column.
+    Link,
 }
 
 /// One binding of a field to a channel.
@@ -75,6 +83,9 @@ pub enum Solver {
     /// A ring around a centre for each value of the field on the radius, as
     /// `layout::radial` places them.
     Radial,
+    /// A row and a column for each thing and a mark in the cell of each link,
+    /// as `layout::grid` places them.
+    Grid,
 }
 
 /// A fact that a lens cannot draw without.
@@ -179,6 +190,29 @@ pub const LANES: Lens = Lens {
     budget: BUDGET,
 };
 
+/// The matrix lens: every link, with no line to cross.
+pub const MATRIX: Lens = Lens {
+    name: "matrix",
+    question: "Every link, with no line to cross.",
+    dials: &[
+        Dial {
+            channel: Channel::X,
+            field: Field::To,
+        },
+        Dial {
+            channel: Channel::Y,
+            field: Field::From,
+        },
+        Dial {
+            channel: Channel::Mark,
+            field: Field::Link,
+        },
+    ],
+    needs: &[Need::Links],
+    solver: Solver::Grid,
+    budget: BUDGET,
+};
+
 /// The rings lens: how far a failure spreads from one thing.
 pub const RINGS: Lens = Lens {
     name: "rings",
@@ -222,7 +256,7 @@ pub const SEAMS: Lens = Lens {
 };
 
 /// Every lens that this version draws.
-pub const DRAWN: &[Lens] = &[FLOW, SEQUENCE, LANES, RINGS, SEAMS];
+pub const DRAWN: &[Lens] = &[FLOW, SEQUENCE, LANES, MATRIX, RINGS, SEAMS];
 
 /// The lens that `show <name>` picks, when this version draws it.
 #[must_use]
@@ -279,6 +313,10 @@ impl Lens {
                     | (Channel::Colour | Channel::Thing, Field::Fact(_))
                     | (Channel::Size, Field::Owned)
                     | (Channel::Thickness, Field::Crossing)
+            ),
+            Solver::Grid => matches!(
+                (dial.channel, dial.field),
+                (Channel::X, Field::To) | (Channel::Y, Field::From) | (Channel::Mark, Field::Link)
             ),
         };
         self.dials.iter().find(|dial| !shown(dial)).copied()
@@ -873,6 +911,7 @@ pub fn draw_in(
             Some(key) => seams(model, key, px(unit)),
             None => rings(model, arg, px(unit)),
         },
+        (Solver::Grid, _) => matrix(model, px(unit)),
     };
     scene.colour = match colour {
         Some(Field::Fact(key)) => Some(key.to_owned()),
@@ -891,6 +930,18 @@ fn layered(model: &Model, lens: &Lens, depth: Option<usize>, unit: Unit) -> Scen
     };
     let picture = layout::layout(&bound.graph, options, None);
     scene::build_in(model, &place(model, &bound, &picture), unit)
+}
+
+/// The picture of the grid solver: a row and a column for each thing, and a
+/// mark in the cell of each link. The lens binds no `inside`, so a group is
+/// a row and a column like any other thing.
+fn matrix(model: &Model, style: Style) -> Scene {
+    let mut flat = model.clone();
+    for thing in &mut flat.things {
+        thing.parent = None;
+    }
+    let placement = layout::grid::place(&flat, style);
+    scene::build(&flat, &placement, style)
 }
 
 /// The picture of the sequence solver: the first story of `model`, with a
@@ -1287,6 +1338,7 @@ impl fmt::Display for Channel {
             Self::Thing => "thing",
             Self::Size => "size",
             Self::Thickness => "thickness",
+            Self::Mark => "mark",
         })
     }
 }
@@ -1302,6 +1354,9 @@ impl fmt::Display for Field {
             Self::Hops => "hops from focus",
             Self::Owned => "things owned",
             Self::Crossing => "crossing links",
+            Self::To => "to",
+            Self::From => "from",
+            Self::Link => "link",
         })
     }
 }
@@ -1318,6 +1373,7 @@ impl fmt::Display for Solver {
             Self::Layered => "layered",
             Self::Sequence => "sequence",
             Self::Radial => "radial",
+            Self::Grid => "grid",
         })
     }
 }

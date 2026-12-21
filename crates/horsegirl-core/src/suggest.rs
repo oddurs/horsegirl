@@ -27,7 +27,7 @@ pub struct Suggestion {
 
 /// The question and the needs of each lens on the card that this version does
 /// not draw. A drawn lens states its own, in [`lens::Lens`].
-const PLANNED: &[(&str, &str, &[Need])] = &[("matrix", "Which thing links to which.", &[])];
+const PLANNED: &[(&str, &str, &[Need])] = &[];
 
 /// Whether the lens `name` of the card draws a story, so that the name after
 /// its `of` is the name of a story. A lens that this version does not draw

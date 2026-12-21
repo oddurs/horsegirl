@@ -74,11 +74,11 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "E0301",
-        summary: "A `show` line picks a lens that needs facts the file does not state, such as `show flow` in a file with no link, or `show sequence` or `show lanes` in a file with no story or of a story with no step. The message names the missing facts.",
+        summary: "A `show` line picks a lens that needs facts the file does not state, such as `show flow` or `show matrix` in a file with no link, or `show sequence` or `show lanes` in a file with no story or of a story with no step. The message names the missing facts.",
     },
     Code {
         code: "E0302",
-        summary: "A `show` line names a lens of the language card that this version does not draw, so `draw` gives no picture. The message names the lenses this version draws. `draw --to text` gives it for `show sequence`, `show lanes`, `show rings` and `show seams` too, because they draw in pixels only.",
+        summary: "A `show` line names a lens of the language card that this version does not draw, so `draw` gives no picture. The message names the lenses this version draws. `draw --to text` gives it for `show sequence`, `show lanes`, `show matrix`, `show rings` and `show seams` too, because they draw in pixels only.",
     },
     Code {
         code: "E0303",
@@ -194,7 +194,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "W0110",
-        summary: "A link joins a group to itself or to a thing inside it, at any depth. A picture draws a group as a box around its parts, so the flow lens leaves the link out. A link between a group and a thing outside it is drawn, and meets the border of the group box. The sequence, the lanes and the rings lens draw a group as a box like any other thing and draw the link, so a file whose `show` lines all pick `sequence`, `lanes` or `rings` gets no warning for a link that its pictures draw. The seams lens draws such a link when the group and the part state different owners themselves.",
+        summary: "A link joins a group to itself or to a thing inside it, at any depth. A picture draws a group as a box around its parts, so the flow lens leaves the link out. A link between a group and a thing outside it is drawn, and meets the border of the group box. The sequence, the lanes, the matrix and the rings lens draw a group as a box or a row and a column like any other thing and draw the link, so a file whose `show` lines all pick `sequence`, `lanes`, `matrix` or `rings` gets no warning for a link that its pictures draw. The seams lens draws such a link when the group and the part state different owners themselves.",
     },
     Code {
         code: "W0111",

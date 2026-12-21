@@ -487,6 +487,21 @@ fn inward(model: &Model) -> Vec<Diagnostic> {
             // link between the boxes of two owners.
             let arg = show.arg.as_ref().map(|(_, name)| name.as_str());
             let lens = crate::lens::find(&show.lens);
+            if lens.is_some_and(|lens| lens.solver == crate::lens::Solver::Grid) {
+                // A matrix draws a group as a row and a column like any other
+                // thing, and marks every link whose ends are in its selection.
+                let shown = crate::lens::shown(model, Some(show));
+                let kept = |id: ThingId| {
+                    let name = &model.things[id].name;
+                    shown.things.iter().any(|t| &t.name == name)
+                };
+                for (index, link) in model.links.iter().enumerate() {
+                    if kept(link.from) && kept(link.to) {
+                        drawn[index] = true;
+                    }
+                }
+                continue;
+            }
             if let Some(key) = lens.and_then(|lens| lens.grouped_by(arg)) {
                 for (index, crosses) in seamed(model, show, key).into_iter().enumerate() {
                     drawn[index] |= crosses;
@@ -1061,10 +1076,16 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
                 continue;
             }
             let message = match need {
-                Need::Links => format!(
-                    "`show {}` orders things by their links, and this file has no link, so there is nothing to order. Add a link with `->`, as in `Web app -> API gateway`.",
-                    lens.name
-                ),
+                Need::Links => match lens.solver {
+                    crate::lens::Solver::Grid => format!(
+                        "`show {}` marks each link in the cell of its pair, and this file has no link, so there is nothing to mark. Add a link with `->`, as in `Web app -> API gateway`.",
+                        lens.name
+                    ),
+                    _ => format!(
+                        "`show {}` orders things by their links, and this file has no link, so there is nothing to order. Add a link with `->`, as in `Web app -> API gateway`.",
+                        lens.name
+                    ),
+                },
                 Need::Story => format!(
                     "`show {}` draws a story, and this file has none. Add one with `story <name> {{ ... }}`.",
                     lens.name

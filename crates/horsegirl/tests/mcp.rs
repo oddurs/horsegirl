@@ -519,7 +519,10 @@ fn draw_of_a_file_with_an_error_returns_no_svg_and_the_diagnostics() {
 #[test]
 fn a_tool_that_cannot_run_returns_is_error_with_the_reason() {
     let answers = session(&[
-        call("draw", &json!({ "source": "A -> B\nshow matrix\n" })),
+        call(
+            "draw",
+            &json!({ "source": "A -> B\nshow matrix\n", "format": "text" }),
+        ),
         call("check", &json!({})),
         call("render", &json!({ "source": "A -> B\n" })),
     ]);
@@ -527,8 +530,8 @@ fn a_tool_that_cannot_run_returns_is_error_with_the_reason() {
     assert_eq!(lens["isError"], true, "{lens}");
     let reason = lens["content"][0]["text"].as_str().unwrap();
     assert!(
-        reason.contains("`show matrix`")
-            && reason.contains("It draws: flow, sequence, lanes, rings, seams.")
+        reason.contains("`show matrix`") && reason.contains("draws as SVG only"),
+        "{reason}"
     );
     let missing = &answers[1]["result"];
     assert_eq!(missing["isError"], true, "{missing}");

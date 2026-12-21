@@ -235,10 +235,9 @@ WebAssembly package read no file, so there each `load` line gives `E0800`.
 
 ### The `show` line
 
-`show` and a lens name pick the lens. This version draws `flow`, `sequence`,
-`lanes`, `rings` and `seams`. The card names `matrix` for a later
-version. `draw` refuses a lens that it cannot draw with `E0302`, and names the
-lenses that it can. `show flow` needs at least one link, and `show sequence`
+`show` and a lens name pick the lens. This version draws all six lenses on
+the card: `flow`, `sequence`, `lanes`, `matrix`, `rings` and `seams`.
+`show flow` and `show matrix` need at least one link, and `show sequence`
 and `show lanes` need a story with a step, or `check` gives `E0301`.
 `show sequence of S` draws the story `S`, and a `where` clause that keeps no
 step of it gives `E0304`. A `show sequence` or `show lanes` line with no `of`
@@ -706,7 +705,7 @@ $ horsegirl suggest shop.horse
 flow: drawn. What depends on what.
 sequence: needs a story. Add one with `story <name> { ... }`. Who calls whom, in what order.
 lanes: needs a story. Add one with `story <name> { ... }`. Where the handoffs between owners are.
-matrix: not drawn by this version. Which thing links to which.
+matrix: drawn. Every link, with no line to cross.
 rings: drawn. How far a failure spreads from one thing.
 seams: needs two values of `owner`. Add each in braces, as in `Orders { owner: Commerce }` and `Postgres { owner: Platform }`. Where owners depend on each other.
 ```
