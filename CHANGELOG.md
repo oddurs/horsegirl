@@ -38,6 +38,13 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`cargo`, `Workspace`, `Member`, `Dependency`, `DependencyKind`, `Imported`,
   `begin_marker`, `end_marker`, `splice_region`, `RegionError`,
   `first_diff_line`) is new.
+- The nested solver, `layout::nested`, places a tree of groups and weighted
+  leaves as a squarified treemap. Each group reserves room for its title and
+  padding and adjusts its outer area so every leaf area stays within 2 percent
+  (targeting 0.01 percent) of its weight proportion across the whole tree.
+  In the library, `layout::nested::Item`, `layout::nested::Options`,
+  `layout::nested::Layout` and `layout::nested::layout` are new. No lens
+  draws a treemap yet.
 - The storyline solver, `layout::storyline`, places one story as a line for
   each thing from left to right, with the two lines of each step 10 px
   apart (SPIKE-84). A beam search of width 16 chooses the order of the lines
