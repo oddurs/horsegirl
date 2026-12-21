@@ -5,6 +5,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The one-page language card (`horsegirl spec`) stays unchanged when
+  `storyline` is added; `suggest` and `docs/lenses.md` name `storyline`
+  (ADR-272).
+
 ### Added
 
 - The storyline solver, `layout::storyline`, places one story as a line for
