@@ -183,7 +183,7 @@ fn every_lens_the_check_knows_and_this_version_draws_binds() {
         assert_eq!(lens.unshown(), None, "{}", lens.name);
         // Only rings reads the focus.
         let unit = Unit::Px(STYLE);
-        let drawn = lens::draw_in(&model(CHECKOUT), lens, None, Some("Payments"), unit);
+        let (drawn, _) = lens::draw_in(&model(CHECKOUT), lens, None, Some("Payments"), unit, None);
         assert!(!drawn.shapes.is_empty(), "{}", lens.name);
         if lens.solver == Solver::Layered {
             let bound = lens::bind(&model(CHECKOUT), lens, STYLE);

@@ -1,0 +1,217 @@
+//! The named seed: what an earlier picture says about each entry of a model,
+//! keyed by name so that it survives an edit that changes graph indices.
+
+use std::collections::BTreeMap;
+
+use crate::layout;
+use crate::model::Model;
+use crate::scene::Unit;
+
+use super::{Bound, Lens};
+
+/// The unit of a [`NamedSeed`]: pixels or character cells.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SeedUnit {
+    Px,
+    Cells,
+}
+
+impl SeedUnit {
+    /// The unit as one lower-case word, as the SVG seed writes it.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Px => "px",
+            Self::Cells => "cells",
+        }
+    }
+}
+
+impl From<Unit> for SeedUnit {
+    fn from(unit: Unit) -> Self {
+        match unit {
+            Unit::Px(_) => Self::Px,
+            Unit::Cell => Self::Cells,
+        }
+    }
+}
+
+/// The key of a link in a [`NamedSeed`]: the names of its two ends, and its
+/// 1-based place among the links with those two names.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct LinkKey {
+    pub from: String,
+    pub to: String,
+    pub place: usize,
+}
+
+/// What an earlier picture says about one link.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LinkSeed {
+    /// The rank and the centre along the rank of each bend, from the start of
+    /// the link to its end.
+    pub bends: Vec<(usize, f64)>,
+    /// The centre along the rank of the port at each end that is a group: the
+    /// start of the link, then its end. An end at a node has `None`.
+    pub ports: [Option<f64>; 2],
+    /// On cells, the extra room along the rank of the label of the link.
+    pub room: f64,
+}
+
+/// What an earlier picture says about each entry of a model, keyed by name.
+///
+/// A thing that is a node is keyed by its name, a group by its name, and a
+/// link by the names of its two ends and its 1-based place among the links
+/// with those two names. A seed of another lens or unit is not used.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NamedSeed {
+    /// The name of the lens that drew the earlier picture, such as `"flow"`.
+    pub lens: String,
+    /// The unit of the earlier picture, px or cells.
+    pub unit: SeedUnit,
+    /// The rank and the centre along the rank of each node, keyed by its name.
+    pub nodes: BTreeMap<String, (usize, f64)>,
+    /// The top and the bottom edge along the rank of each group, keyed by its
+    /// name.
+    pub groups: BTreeMap<String, (f64, f64)>,
+    /// The bends, ports and label room of each link.
+    pub links: BTreeMap<LinkKey, LinkSeed>,
+}
+
+impl NamedSeed {
+    /// Keys `seed`, a [`layout::Seed`] in the indices of `bound`, by the names
+    /// of `model`.
+    #[must_use]
+    pub fn from_seed(
+        model: &Model,
+        bound: &Bound,
+        lens: &Lens,
+        unit: Unit,
+        seed: &layout::Seed,
+    ) -> Self {
+        let mut nodes = BTreeMap::new();
+        for (&thing, &entry) in bound.nodes.iter().zip(&seed.nodes) {
+            if let Some(entry) = entry {
+                nodes.insert(model.things[thing].name.clone(), entry);
+            }
+        }
+        let mut groups = BTreeMap::new();
+        for (&thing, &entry) in bound.groups.iter().zip(&seed.groups) {
+            if let Some(entry) = entry {
+                groups.insert(model.things[thing].name.clone(), entry);
+            }
+        }
+        let mut links = BTreeMap::new();
+        for (i, key) in link_keys(model, bound).into_iter().enumerate() {
+            let Some(Some(bends)) = seed.bends.get(i) else {
+                continue;
+            };
+            let ports = seed.ports.get(i).copied().unwrap_or([None, None]);
+            let room = seed.rooms.get(i).copied().unwrap_or(0.0);
+            links.insert(
+                key,
+                LinkSeed {
+                    bends: bends.clone(),
+                    ports,
+                    room,
+                },
+            );
+        }
+        Self {
+            lens: lens.name.to_owned(),
+            unit: SeedUnit::from(unit),
+            nodes,
+            groups,
+            links,
+        }
+    }
+
+    /// Maps this seed onto `bound`, in the indices of its graph. Returns
+    /// `None` when this seed is for another lens or another unit.
+    ///
+    /// An entry of `bound` with no earlier entry of the same name and the same
+    /// kind gets `None`. [`layout::Seed::complete`] is set when no name of the
+    /// graph is new and no name of this seed is gone.
+    #[must_use]
+    pub fn map(
+        &self,
+        model: &Model,
+        bound: &Bound,
+        lens: &Lens,
+        unit: Unit,
+    ) -> Option<layout::Seed> {
+        if self.lens != lens.name || self.unit != SeedUnit::from(unit) {
+            return None;
+        }
+        let nodes: Vec<Option<(usize, f64)>> = bound
+            .nodes
+            .iter()
+            .map(|&thing| self.nodes.get(&model.things[thing].name).copied())
+            .collect();
+        let groups: Vec<Option<(f64, f64)>> = bound
+            .groups
+            .iter()
+            .map(|&thing| self.groups.get(&model.things[thing].name).copied())
+            .collect();
+        let keys = link_keys(model, bound);
+        let mut bends = Vec::with_capacity(keys.len());
+        let mut ports = Vec::with_capacity(keys.len());
+        let mut rooms = if self.unit == SeedUnit::Cells {
+            Vec::with_capacity(keys.len())
+        } else {
+            Vec::new()
+        };
+        let mut all_links = true;
+        for key in &keys {
+            if let Some(entry) = self.links.get(key) {
+                bends.push(Some(entry.bends.clone()));
+                ports.push(entry.ports);
+                if self.unit == SeedUnit::Cells {
+                    rooms.push(entry.room);
+                }
+            } else {
+                all_links = false;
+                bends.push(None);
+                ports.push([None, None]);
+                if self.unit == SeedUnit::Cells {
+                    rooms.push(0.0);
+                }
+            }
+        }
+        let complete = nodes.iter().all(Option::is_some)
+            && nodes.len() == self.nodes.len()
+            && groups.iter().all(Option::is_some)
+            && groups.len() == self.groups.len()
+            && all_links
+            && keys.len() == self.links.len();
+        Some(layout::Seed {
+            nodes,
+            bends,
+            ports,
+            groups,
+            rooms,
+            complete,
+        })
+    }
+}
+
+/// The [`LinkKey`] of each link in `bound`, in the order of `bound.links`.
+pub(crate) fn link_keys(model: &Model, bound: &Bound) -> Vec<LinkKey> {
+    let mut seen: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+    bound
+        .links
+        .iter()
+        .map(|&id| {
+            let link = &model.links[id];
+            let from = model.things[link.from].name.as_str();
+            let to = model.things[link.to].name.as_str();
+            let place = seen.entry((from, to)).or_insert(0);
+            *place += 1;
+            LinkKey {
+                from: from.to_owned(),
+                to: to.to_owned(),
+                place: *place,
+            }
+        })
+        .collect()
+}

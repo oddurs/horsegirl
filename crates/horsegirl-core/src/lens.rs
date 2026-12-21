@@ -6,12 +6,16 @@
 //! layered layout reads boxes, groups and links, and nothing tells it that the
 //! picture is a flow.
 
+mod seed;
+
 use std::fmt;
 
 use crate::layout::{self, End, Graph, Group, Layout, Node, radial};
 use crate::model::{Fact, Link, Model, Rule, Show, Step, Story, Thing, ThingId};
 use crate::scene::{self, Band, Occurrence, Placement, Routed, Scene, Unit};
 use crate::text::Style;
+
+pub use seed::{LinkKey, LinkSeed, NamedSeed, SeedUnit};
 
 /// A property of a picture that a field can set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -681,6 +685,12 @@ pub fn folds(model: &Model, lens: &Lens, depth: Option<usize>) -> Folds {
 /// is the same.
 #[must_use]
 pub fn fold(model: &Model, folded: &[ThingId]) -> Model {
+    if folded.is_empty() {
+        return Model {
+            misplaced: Vec::new(),
+            ..model.clone()
+        };
+    }
     // The outermost folded group that holds a thing stands for it.
     let stand_in = |thing: ThingId| {
         std::iter::successors(Some(thing), |&p| model.things[p].parent)
@@ -864,13 +874,17 @@ pub fn draw(model: &Model, lens: &Lens, depth: Option<usize>, style: Style) -> S
         "the `{}` lens needs a focus: draw it through `draw_in`",
         lens.name
     );
-    draw_in(model, lens, depth, None, Unit::Px(style))
+    draw_in(model, lens, depth, None, Unit::Px(style), None).0
 }
 
-/// The picture of [`draw`] in `unit`. In px it reads across, for the SVG
-/// backend. In cells it reads down with whole positions, for the text
-/// backend, because a terminal is wide enough for the widest rank of a flow
-/// and not for the sum of its ranks (SPIKE-187).
+/// The picture of [`draw`] in `unit`, and its [`NamedSeed`] when the lens
+/// draws with the layered solver (without pinned steps). In px it reads
+/// across, for the SVG backend. In cells it reads down with whole positions,
+/// for the text backend, because a terminal is wide enough for the widest
+/// rank of a flow and not for the sum of its ranks (SPIKE-187).
+///
+/// When `seed` is given and matches `lens` and `unit`, the layered solver
+/// starts from it. A seed of another lens or unit is ignored.
 ///
 /// A lens of a story, such as sequence or lanes, draws the first story of
 /// `model`, which [`shown`] leaves as the story that `of` names. A model
@@ -890,7 +904,8 @@ pub fn draw_in(
     depth: Option<usize>,
     arg: Option<&str>,
     unit: Unit,
-) -> Scene {
+    seed: Option<&NamedSeed>,
+) -> (Scene, Option<NamedSeed>) {
     let px = |unit: Unit| match unit {
         Unit::Px(style) => style,
         Unit::Cell => panic!("the `{}` lens places in px only", lens.name),
@@ -901,35 +916,50 @@ pub fn draw_in(
         (Solver::Layered, true) => lens.field(Channel::Y),
         _ => lens.field(Channel::Colour),
     };
-    let mut scene = match (lens.solver, colour) {
+    let (mut scene, next) = match (lens.solver, colour) {
         (Solver::Layered, Some(Field::Fact(key))) if lens.pins_steps() => {
-            lanes(model, key, px(unit))
+            (lanes(model, key, px(unit)), None)
         }
-        (Solver::Layered, _) => layered(model, lens, depth, unit),
-        (Solver::Sequence, _) => sequence(model, px(unit)),
-        (Solver::Radial, _) => match lens.grouped_by(arg) {
-            Some(key) => seams(model, key, px(unit)),
-            None => rings(model, arg, px(unit)),
-        },
-        (Solver::Grid, _) => matrix(model, px(unit)),
+        (Solver::Layered, _) => {
+            let (scene, next) = layered(model, lens, depth, unit, seed);
+            (scene, Some(next))
+        }
+        (Solver::Sequence, _) => (sequence(model, px(unit)), None),
+        (Solver::Radial, _) => (
+            match lens.grouped_by(arg) {
+                Some(key) => seams(model, key, px(unit)),
+                None => rings(model, arg, px(unit)),
+            },
+            None,
+        ),
+        (Solver::Grid, _) => (matrix(model, px(unit)), None),
     };
     scene.colour = match colour {
         Some(Field::Fact(key)) => Some(key.to_owned()),
         _ => None,
     };
-    scene
+    (scene, next)
 }
 
 /// The picture of the layered solver: fold, bind, solve and place.
-fn layered(model: &Model, lens: &Lens, depth: Option<usize>, unit: Unit) -> Scene {
+fn layered(
+    model: &Model,
+    lens: &Lens,
+    depth: Option<usize>,
+    unit: Unit,
+    seed: Option<&NamedSeed>,
+) -> (Scene, NamedSeed) {
     let model = &fold(model, &folds(model, lens, depth).all());
     let bound = bind_in(model, lens, unit);
     let options = match unit {
         Unit::Px(_) => &layout::Options::PIXELS,
         Unit::Cell => &layout::Options::CELLS,
     };
-    let picture = layout::layout(&bound.graph, options, None);
-    scene::build_in(model, &place(model, &bound, &picture), unit)
+    let mapped = seed.and_then(|seed| seed.map(model, &bound, lens, unit));
+    let picture = layout::layout(&bound.graph, options, mapped.as_ref());
+    let next = NamedSeed::from_seed(model, &bound, lens, unit, &picture.seed);
+    let scene = scene::build_in(model, &place(model, &bound, &picture), unit);
+    (scene, next)
 }
 
 /// The picture of the grid solver: a row and a column for each thing, and a

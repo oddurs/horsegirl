@@ -112,7 +112,15 @@ const WIDE: Options = Options {
 };
 
 fn scene(source: &str) -> Scene {
-    lens::draw_in(&lower(&parse(source).tree), &FLOW, None, None, Unit::Cell)
+    lens::draw_in(
+        &lower(&parse(source).tree),
+        &FLOW,
+        None,
+        None,
+        Unit::Cell,
+        None,
+    )
+    .0
 }
 
 /// A position of the scene as a cell index.
