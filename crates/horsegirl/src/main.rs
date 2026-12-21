@@ -6,6 +6,9 @@ use horsegirl_core::add::add_with;
 use horsegirl_core::check::fix_all_with;
 use horsegirl_core::data::{self, Files};
 use horsegirl_core::diagnostic::{Diagnostic, LineIndex, Severity};
+use horsegirl_core::import::{
+    self, Dependency, DependencyKind, Member, Workspace, first_diff_line, splice_region,
+};
 use horsegirl_core::model::lower;
 use horsegirl_core::picture::{Picture, pictures_with, texts_with};
 use horsegirl_core::syntax::parse;
@@ -23,8 +26,7 @@ horsegirl: an agent-first diagram language
 
 Usage: horsegirl <command> [options] [FILE]
 
-FILE is `-` or absent for standard input. Exit codes: 0 when the file has no
-error, 1 when it has one, 2 for a mistake in the command line.
+FILE is `-` or absent for stdin. Exit codes: 0 ok, 1 error, 2 bad arguments.
 Run `horsegirl <command> --help` for the options of one command.
 
 Commands:
@@ -35,12 +37,13 @@ Commands:
   add        Append a fact to a file and change no other byte
   draw       Draw a file as SVG, Mermaid or text
   convert    Write a Mermaid flowchart or sequence diagram in horsegirl
+  import     Import cited facts from another source, such as Cargo
   describe   Print what each picture of a file shows, and its faults
   query      Answer a question about the paths and the owners of a file
   suggest    Print which lenses the facts of a file support
   verify     Report each citation that no longer holds
   theme      Check the contrast and the owner colours of a theme
-  mcp        Serve each command but convert, verify and theme over MCP
+  mcp        Serve each command but convert, import, verify and theme over MCP
   --version  Print the version
   --help     Print this help";
 
@@ -153,6 +156,23 @@ standard error. convert reads FILE as Mermaid when it ends in .mmd, or with
                   off Unix, a hard link to FILE is not found.
   --json          Print each warning as one JSON object on one line.";
 
+const IMPORT_USAGE: &str = "\
+Usage: horsegirl import cargo [--root DIR] [--into FILE] [--check] [MANIFEST]
+
+Imports the dependency graph of a Cargo workspace as cited facts in a marked
+region. MANIFEST defaults to Cargo.toml and must be inside the root. Runs
+`cargo metadata --no-deps --offline` with RUSTUP_AUTO_INSTALL=0, so import
+trusts the checkout as `cargo build` does: never run import on a checkout
+you would not build. Exits 0 on success, 1 on error or drift, 2 on bad args.
+
+  --root DIR   The repository root for citations. When absent, the nearest
+               folder above --into FILE, or above the current folder, that
+               holds .git, or else the current folder.
+  --into FILE  Replace the cargo region in FILE, or append a blank line and
+               the region when FILE has none. Creates FILE when missing.
+  --check      Verify that FILE holds the same cargo region. Needs --into.
+               Writes nothing; exits 1 with the first differing line.";
+
 const THEME_USAGE: &str = "\
 Usage: horsegirl theme check THEME
 
@@ -248,6 +268,7 @@ fn main() -> ExitCode {
             rest,
             |options| convert(&options),
         ),
+        Some("import") => import_command(&rest),
         Some("describe") => run("describe", DESCRIBE_USAGE, &["--root"], rest, |options| {
             describe(&options)
         }),
@@ -1300,6 +1321,366 @@ fn theme_file(text: &str) -> Result<Theme, String> {
         theme.set(key, light, dark)?;
     }
     Ok(theme)
+}
+
+#[derive(serde::Deserialize)]
+struct CargoMetadata {
+    packages: Vec<CargoPackage>,
+    #[serde(default)]
+    workspace_members: Vec<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct CargoPackage {
+    id: String,
+    name: String,
+    manifest_path: String,
+    dependencies: Vec<CargoDependency>,
+}
+
+#[derive(serde::Deserialize)]
+struct CargoDependency {
+    name: String,
+    rename: Option<String>,
+    kind: Option<String>,
+    path: Option<String>,
+}
+
+fn import_command(args: &[String]) -> ExitCode {
+    let usage_error = |message: &str| {
+        eprintln!("horsegirl import: {message}\n\n{IMPORT_USAGE}");
+        ExitCode::from(2)
+    };
+    let rest = match args {
+        [help, ..] if help == "--help" || help == "-h" => {
+            println!("{IMPORT_USAGE}");
+            return ExitCode::SUCCESS;
+        }
+        [sub, rest @ ..] if sub == "cargo" => rest,
+        [] => return usage_error("name a subcommand: cargo"),
+        [other, ..] => {
+            return usage_error(&format!(
+                "unknown subcommand `{other}`; the one subcommand is cargo"
+            ));
+        }
+    };
+    import_cargo(rest)
+}
+
+struct ImportCargoOptions<'a> {
+    root: Option<&'a str>,
+    into: Option<PathBuf>,
+    check: bool,
+    manifest: &'a str,
+}
+
+fn parse_import_cargo_args(args: &[String]) -> Result<ImportCargoOptions<'_>, ExitCode> {
+    let usage_error = |message: &str| {
+        eprintln!("horsegirl import cargo: {message}\n\n{IMPORT_USAGE}");
+        Err(ExitCode::from(2))
+    };
+    let mut root: Option<&str> = None;
+    let mut into: Option<PathBuf> = None;
+    let mut check = false;
+    let mut manifest: Option<&str> = None;
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "--help" | "-h" => {
+                println!("{IMPORT_USAGE}");
+                return Err(ExitCode::SUCCESS);
+            }
+            "--root" => {
+                if root.is_some() {
+                    return usage_error("`--root` is given twice");
+                }
+                let Some(value) = iter.next() else {
+                    return usage_error("`--root` needs a value");
+                };
+                root = Some(value.as_str());
+            }
+            "--into" => {
+                if into.is_some() {
+                    return usage_error("`--into` is given twice");
+                }
+                let Some(value) = iter.next() else {
+                    return usage_error("`--into` needs a value");
+                };
+                into = Some(PathBuf::from(value));
+            }
+            "--check" => check = true,
+            option if option.starts_with('-') => {
+                return usage_error(&format!("unknown option `{option}`"));
+            }
+            _ if manifest.is_some() => return usage_error("one manifest at a time"),
+            value => manifest = Some(value),
+        }
+    }
+    if check && into.is_none() {
+        return usage_error("`--check` needs `--into FILE`");
+    }
+    Ok(ImportCargoOptions {
+        root,
+        into,
+        check,
+        manifest: manifest.unwrap_or("Cargo.toml"),
+    })
+}
+
+fn import_cargo(args: &[String]) -> ExitCode {
+    let options = match parse_import_cargo_args(args) {
+        Ok(options) => options,
+        Err(code) => return code,
+    };
+    let root = match import_root(options.root, options.into.as_deref()) {
+        Ok(root) => root,
+        Err(message) => {
+            eprintln!("horsegirl import cargo: {message}");
+            return ExitCode::from(2);
+        }
+    };
+    let workspace = match load_cargo_workspace(&root, options.manifest) {
+        Ok(workspace) => workspace,
+        Err(code) => return code,
+    };
+    let imported = import::cargo(&workspace);
+    for warning in &imported.diagnostics {
+        eprintln!("horsegirl import cargo: warning: {warning}");
+    }
+    let Some(into_path) = options.into else {
+        print!("{}", imported.text);
+        return ExitCode::SUCCESS;
+    };
+    write_or_check_import(&into_path, options.check, &imported.text)
+}
+
+fn run_cargo_metadata(manifest: &str) -> Result<CargoMetadata, ExitCode> {
+    let output = match std::process::Command::new("cargo")
+        .args([
+            "metadata",
+            "--format-version",
+            "1",
+            "--no-deps",
+            "--offline",
+            "--manifest-path",
+            manifest,
+        ])
+        .env("RUSTUP_AUTO_INSTALL", "0")
+        .output()
+    {
+        Ok(output) => output,
+        Err(error) => {
+            eprintln!("horsegirl import cargo: cannot run cargo: {error}");
+            return Err(ExitCode::FAILURE);
+        }
+    };
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        if !stderr.is_empty() {
+            eprint!("{stderr}");
+        } else if !stdout.is_empty() {
+            eprint!("{stdout}");
+        }
+        eprintln!("horsegirl import cargo: `cargo metadata` failed");
+        return Err(ExitCode::FAILURE);
+    }
+    serde_json::from_slice(&output.stdout).map_err(|error| {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        if !stdout.is_empty() {
+            eprint!("{stdout}");
+        }
+        eprintln!("horsegirl import cargo: cannot parse `cargo metadata` JSON: {error}");
+        ExitCode::FAILURE
+    })
+}
+
+fn load_cargo_workspace(root: &Path, manifest: &str) -> Result<Workspace, ExitCode> {
+    let real_manifest = match std::fs::canonicalize(manifest) {
+        Ok(real) => real,
+        Err(error) => {
+            eprintln!("horsegirl import cargo: cannot read {manifest}: {error}");
+            return Err(ExitCode::FAILURE);
+        }
+    };
+    if !real_manifest.starts_with(root) {
+        eprintln!(
+            "horsegirl import cargo: `{manifest}` is outside the root `{}`",
+            root.display()
+        );
+        return Err(ExitCode::FAILURE);
+    }
+
+    let meta = run_cargo_metadata(manifest)?;
+
+    let member_ids: std::collections::HashSet<&str> =
+        meta.workspace_members.iter().map(String::as_str).collect();
+    let mut members = Vec::new();
+    for pkg in &meta.packages {
+        if !member_ids.is_empty() && !member_ids.contains(pkg.id.as_str()) {
+            continue;
+        }
+        let Some(rel) = relative_to_root(root, Path::new(&pkg.manifest_path)) else {
+            eprintln!(
+                "horsegirl import cargo: warning: skipping member `{}`: manifest `{}` is outside the root",
+                pkg.name, pkg.manifest_path
+            );
+            continue;
+        };
+        let manifest_text = match read_cited(root, &rel) {
+            Found::Text(text) => text,
+            Found::Outside => {
+                eprintln!(
+                    "horsegirl import cargo: warning: skipping member `{}`: manifest `{rel}` is outside the root",
+                    pkg.name
+                );
+                continue;
+            }
+            Found::Missing(why) => {
+                eprintln!(
+                    "horsegirl import cargo: warning: skipping member `{}`: cannot read `{rel}`: {why}",
+                    pkg.name
+                );
+                continue;
+            }
+        };
+        let dependencies = pkg
+            .dependencies
+            .iter()
+            .filter_map(|dep| {
+                let kind = match dep.kind.as_deref() {
+                    None => DependencyKind::Normal,
+                    Some("dev") => DependencyKind::Dev,
+                    Some("build") => DependencyKind::Build,
+                    Some(_) => return None,
+                };
+                Some(Dependency {
+                    name: dep.name.clone(),
+                    rename: dep.rename.clone(),
+                    kind,
+                    has_path: dep.path.is_some(),
+                })
+            })
+            .collect();
+        members.push(Member {
+            name: pkg.name.clone(),
+            manifest_path: rel,
+            manifest: manifest_text,
+            dependencies,
+        });
+    }
+    Ok(Workspace { members })
+}
+
+fn write_or_check_import(into_path: &Path, check: bool, region: &str) -> ExitCode {
+    if check {
+        let existing = match std::fs::read_to_string(into_path) {
+            Ok(text) => text,
+            Err(error) => {
+                eprintln!(
+                    "horsegirl import cargo: cannot read {}: {error}",
+                    into_path.display()
+                );
+                return ExitCode::FAILURE;
+            }
+        };
+        let expected = match splice_region(&existing, "cargo", region) {
+            Ok(text) => text,
+            Err(error) => {
+                eprintln!("horsegirl import cargo: {}: {error}", into_path.display());
+                return ExitCode::FAILURE;
+            }
+        };
+        if let Some((line, actual, want)) = first_diff_line(&existing, &expected) {
+            eprintln!(
+                "horsegirl import cargo: {} differs at line {line}",
+                into_path.display()
+            );
+            if let Some(actual) = actual {
+                eprintln!("  file:   {actual}");
+            }
+            if let Some(want) = want {
+                eprintln!("  import: {want}");
+            }
+            return ExitCode::FAILURE;
+        }
+        return ExitCode::SUCCESS;
+    }
+
+    let (existing, existed) = match std::fs::read_to_string(into_path) {
+        Ok(text) => (text, true),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => (String::new(), false),
+        Err(error) => {
+            eprintln!(
+                "horsegirl import cargo: cannot read {}: {error}",
+                into_path.display()
+            );
+            return ExitCode::FAILURE;
+        }
+    };
+    let updated = match splice_region(&existing, "cargo", region) {
+        Ok(text) => text,
+        Err(error) => {
+            eprintln!("horsegirl import cargo: {}: {error}", into_path.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    if (!existed || updated != existing)
+        && let Err(error) = std::fs::write(into_path, &updated)
+    {
+        eprintln!(
+            "horsegirl import cargo: cannot write {}: {error}",
+            into_path.display()
+        );
+        return ExitCode::from(2);
+    }
+    ExitCode::SUCCESS
+}
+
+/// The root that `import` uses for citations: `--root DIR`; else the nearest
+/// folder above `--into FILE` that holds `.git`; else the nearest such folder
+/// above the current folder; else the current folder.
+fn import_root(given: Option<&str>, into: Option<&Path>) -> Result<PathBuf, String> {
+    if let Some(root) = given {
+        return repository_root_of(Some(root), None);
+    }
+    if let Some(into) = into {
+        let start = into
+            .parent()
+            .filter(|dir| !dir.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        if let Some(existing) = start.ancestors().find(|dir| dir.exists())
+            && let Ok(real) = std::fs::canonicalize(existing)
+            && let Some(git_root) = real.ancestors().find(|dir| dir.join(".git").exists())
+        {
+            return Ok(git_root.to_path_buf());
+        }
+    }
+    repository_root_of(None, None)
+}
+
+/// Returns `path` relative to `root` with `/` separators, keeping the final
+/// component unresolved so `read_cited` catches a symbolic link out of `root`.
+fn relative_to_root(root: &Path, path: &Path) -> Option<String> {
+    if let Ok(rel) = path.strip_prefix(root) {
+        return slash_path(rel);
+    }
+    let file_name = path.file_name()?;
+    let parent = path.parent()?.canonicalize().ok()?;
+    let rel_parent = parent.strip_prefix(root).ok()?;
+    slash_path(&rel_parent.join(file_name))
+}
+
+fn slash_path(rel: &Path) -> Option<String> {
+    let mut parts = Vec::new();
+    for component in rel.components() {
+        match component {
+            std::path::Component::Normal(part) => parts.push(part.to_str()?),
+            std::path::Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    Some(parts.join("/"))
 }
 
 fn theme_command(args: &[String]) -> ExitCode {

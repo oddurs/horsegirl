@@ -1,0 +1,15 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+core-lib = { path = "../core-lib" }
+util-alias = { package = "util", path = "../util" }
+serde = "1"
+
+[dev-dependencies]
+test-kit = { path = "../test-kit" }
+
+[build-dependencies]
+build-gen = { path = "../build-gen" }

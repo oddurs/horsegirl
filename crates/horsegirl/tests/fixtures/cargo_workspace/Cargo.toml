@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/app",
+  "crates/build-gen",
+  "crates/core-lib",
+  "crates/standalone",
+  "crates/test-kit",
+  "crates/util",
+]
+
+[workspace.dependencies]
+util = { path = "crates/util" }

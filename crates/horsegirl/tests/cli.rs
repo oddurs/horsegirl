@@ -59,6 +59,8 @@ fn every_help_fits_on_one_screen() {
         &["add"],
         &["draw"],
         &["convert"],
+        &["import"],
+        &["import", "cargo"],
         &["describe"],
         &["query"],
         &["suggest"],

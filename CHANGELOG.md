@@ -26,6 +26,18 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `lens::MATRIX`, `Channel::Mark`, `Field::To`, `Field::From`,
   `Field::Link`, `Solver::Grid`, `describe::MatrixRead` and
   `describe::MatrixMark` are new.
+- `horsegirl import cargo [--root DIR] [--into FILE] [--check] [MANIFEST]`
+  imports the dependency graph of a Cargo workspace as cited facts inside a
+  marked `cargo` region (`# import cargo begin: ...` to `# import cargo end`).
+  It runs `cargo metadata --format-version 1 --no-deps --offline` with
+  `RUSTUP_AUTO_INSTALL=0`, reads each member manifest inside the root with the
+  rules of `verify`, writes normal, `dev` and `build` path dependencies
+  between members in canonical `fmt` form with line citations, and preserves
+  every byte outside the region. `--check` verifies that `--into FILE` matches
+  the import and exits 1 on drift. In the library, `horsegirl_core::import`
+  (`cargo`, `Workspace`, `Member`, `Dependency`, `DependencyKind`, `Imported`,
+  `begin_marker`, `end_marker`, `splice_region`, `RegionError`,
+  `first_diff_line`) is new.
 - The storyline solver, `layout::storyline`, places one story as a line for
   each thing from left to right, with the two lines of each step 10 px
   apart (SPIKE-84). A beam search of width 16 chooses the order of the lines
