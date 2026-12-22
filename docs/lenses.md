@@ -260,10 +260,14 @@ show matrix
 ```
 
 A group is a row and a column like any other thing: the matrix draws no group
-box, so `check` gives no `W0110` for a link between a group and a thing
-inside it when the file draws a matrix. `at depth` has no effect. A `where`
-clause selects the things first and draws a row and a column for each
-selected thing, with a mark for each link between them.
+box, so it marks a link between a group and a thing inside it. `check` gives
+no `W0110` for such a link when every `show` line of the file picks a lens
+that draws it. `at depth` has no effect. A `where` clause selects the things
+first and draws a row and a column for each selected thing, with a mark for
+each link between them.
+
+A guess has the same mark as any other link. The matrix shows no rule and no
+label of a link.
 
 `describe` reads a matrix picture back as its order of rows and columns and
 each marked cell:

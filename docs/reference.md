@@ -121,7 +121,7 @@ show flow
 A link can start or end at a group, as in `Web app -> Services`. The picture
 draws it to the border of the group box. A link between a group and a thing
 inside it gives the warning `W0110`, and the flow picture leaves it out. The
-sequence and the lanes lens draw such a link.
+sequence, the lanes, the matrix and the rings lens draw such a link.
 
 ### Stories
 
@@ -784,7 +784,7 @@ from it.
 | `E0012` | Move the story to the top level of the file, or write its links without the `story` line. |
 | `E0013` | Rename one of the stories, or write the links of both in one story. |
 | `E0300` | Write a lens that exists. The fix replaces a name that is one edit away. |
-| `E0301` | Add the facts that the lens needs: a link for `flow`, a story for `sequence` and `lanes`. Or remove the `show` line. |
+| `E0301` | Add the facts that the lens needs: a link for `flow` and `matrix`, a story for `sequence` and `lanes`. Or remove the `show` line. |
 | `E0302` | Change that `show` line to a lens that this version draws. The message names them. |
 | `E0303` | Write `of` and the name of a story that the file has. The message lists them. |
 | `E0304` | Write a field and a value that a thing in the file states. The message lists them. |
