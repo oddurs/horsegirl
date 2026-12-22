@@ -170,6 +170,7 @@ you would not build. Exits 0 on success, 1 on error or drift, 2 on bad args.
                holds .git, or else the current folder.
   --into FILE  Replace the cargo region in FILE, or append a blank line and
                the region when FILE has none. Creates FILE when missing.
+               FILE must not be a manifest of the workspace.
   --check      Verify that FILE holds the same cargo region. Needs --into.
                Writes nothing; exits 1 with the first differing line.";
 
@@ -1227,12 +1228,17 @@ fn draw(mut options: Options) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Whether `out` is the input file. Two paths such as `in.mmd` and
-/// `./in.mmd` name one file, so the test compares the files when both exist.
+/// Whether `out` is the input file.
 fn is_input(input: &Input, out: &Path) -> bool {
-    let Some(path) = input.path.as_deref() else {
-        return false;
-    };
+    input
+        .path
+        .as_deref()
+        .is_some_and(|path| names_one_file(path, out))
+}
+
+/// Whether two paths name one file. Two paths such as `in.mmd` and
+/// `./in.mmd` do, so the test compares the files when both exist.
+fn names_one_file(path: &Path, out: &Path) -> bool {
     if same_file(path, out) {
         return true;
     }
@@ -1325,6 +1331,7 @@ fn theme_file(text: &str) -> Result<Theme, String> {
 
 #[derive(serde::Deserialize)]
 struct CargoMetadata {
+    workspace_root: PathBuf,
     packages: Vec<CargoPackage>,
     #[serde(default)]
     workspace_members: Vec<String>,
@@ -1439,11 +1446,23 @@ fn import_cargo(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let workspace = match load_cargo_workspace(&root, options.manifest) {
+    let into = options.into.as_deref();
+    let workspace = match load_cargo_workspace(&root, options.manifest, into) {
         Ok(workspace) => workspace,
         Err(code) => return code,
     };
-    let imported = import::cargo(&workspace);
+    let imported = match import::cargo(&workspace) {
+        Ok(imported) => imported,
+        Err(errors) => {
+            for error in errors {
+                eprintln!(
+                    "horsegirl import cargo: cannot write the facts: {}",
+                    error.message
+                );
+            }
+            return ExitCode::FAILURE;
+        }
+    };
     for warning in &imported.diagnostics {
         eprintln!("horsegirl import cargo: warning: {warning}");
     }
@@ -1495,7 +1514,11 @@ fn run_cargo_metadata(manifest: &str) -> Result<CargoMetadata, ExitCode> {
     })
 }
 
-fn load_cargo_workspace(root: &Path, manifest: &str) -> Result<Workspace, ExitCode> {
+fn load_cargo_workspace(
+    root: &Path,
+    manifest: &str,
+    into: Option<&Path>,
+) -> Result<Workspace, ExitCode> {
     let real_manifest = match std::fs::canonicalize(manifest) {
         Ok(real) => real,
         Err(error) => {
@@ -1512,6 +1535,23 @@ fn load_cargo_workspace(root: &Path, manifest: &str) -> Result<Workspace, ExitCo
     }
 
     let meta = run_cargo_metadata(manifest)?;
+    if let Some(into) = into {
+        let workspace_manifest = meta.workspace_root.join("Cargo.toml");
+        let members = meta
+            .packages
+            .iter()
+            .map(|pkg| Path::new(&pkg.manifest_path));
+        if std::iter::once(workspace_manifest.as_path())
+            .chain(members)
+            .any(|path| names_one_file(path, into))
+        {
+            eprintln!(
+                "horsegirl import cargo: {} is a manifest of the workspace, and the region would break it; name another file with --into",
+                into.display()
+            );
+            return Err(ExitCode::from(2));
+        }
+    }
 
     let member_ids: std::collections::HashSet<&str> =
         meta.workspace_members.iter().map(String::as_str).collect();
@@ -1592,10 +1632,20 @@ fn write_or_check_import(into_path: &Path, check: bool, region: &str) -> ExitCod
             }
         };
         if let Some((line, actual, want)) = first_diff_line(&existing, &expected) {
+            // A text holds its line end only when nothing else differs.
+            let line_ends = actual.zip(want).filter(|(_, want)| want.ends_with('\n'));
             eprintln!(
                 "horsegirl import cargo: {} differs at line {line}",
                 into_path.display()
             );
+            if let Some((actual, want)) = line_ends {
+                eprintln!(
+                    "  only the line end differs: the file has {}, the import writes {}",
+                    line_end(actual),
+                    line_end(want)
+                );
+                return ExitCode::FAILURE;
+            }
             if let Some(actual) = actual {
                 eprintln!("  file:   {actual}");
             }
@@ -1635,6 +1685,17 @@ fn write_or_check_import(into_path: &Path, check: bool, region: &str) -> ExitCod
         return ExitCode::from(2);
     }
     ExitCode::SUCCESS
+}
+
+/// The line end of `line`, as a message names it.
+fn line_end(line: &str) -> &'static str {
+    if line.ends_with("\r\n") {
+        "\\r\\n"
+    } else if line.ends_with('\n') {
+        "\\n"
+    } else {
+        "no line end"
+    }
 }
 
 /// The root that `import` uses for citations: `--root DIR`; else the nearest

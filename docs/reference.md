@@ -597,7 +597,17 @@ becomes a link, with no label for a normal dependency, `dev` for a dev
 dependency, and `build` for a build dependency. Members are ordered by name in
 byte order, and each member's links by target name, then normal, `dev`,
 `build`. Each link cites the line in the member's `Cargo.toml` that declares
-the dependency, relative to the root with `/`.
+the dependency, relative to the root with `/`. For a table such as
+`[dependencies.kv]`, that line is the header, or the `package` line below it
+when the header names neither end of the link.
+
+A new import always passes `verify`. A link has no citation, and a warning
+names the member and the dependency, in two cases:
+
+- No line that declares the dependency names an end of the link. An example is
+  `db.workspace = true`, where the workspace manifest renames `store` to `db`.
+- A citation cannot hold the path of the manifest, because the path has a
+  space, an `@` or a double quote, for example.
 
 Every importer follows the same region rules:
 
@@ -607,8 +617,10 @@ Every importer follows the same region rules:
 - A file holds at most one region of each kind.
 - Regions of different kinds stand side by side in one file. Each import reads
   and writes only its own kind, and leaves every byte outside it unchanged.
-- Two regions of one kind, a begin line with no end line, or an end line with
-  no begin line is an error: the command exits 1 and writes nothing.
+- A marker is a whole line, with no white space before or after it.
+- Two regions of one kind, a begin line with no end line, an end line with no
+  begin line, or a marker with white space around it is an error: the command
+  exits 1 and writes nothing.
 - `fmt` keeps a region as it is: comment lines stay, and the facts inside the
   region are already written in canonical form.
 
@@ -621,11 +633,13 @@ horsegirl -> horsegirl-core @ crates/horsegirl/Cargo.toml:15
 Without `--into`, the command prints the region. With `--into FILE`, it
 replaces the `cargo` region of `FILE`, or appends a blank line and the region
 when `FILE` has none, and creates `FILE` when it is missing. Hand-written
-facts and `show` lines outside the region keep every byte.
+facts and `show` lines outside the region keep every byte. `FILE` must not be
+a manifest of the workspace: the command then exits 2 and writes nothing.
 
 `--check` needs `--into` (without it, the command exits 2). With `--check`,
 the command writes nothing, exits 0 when the region matches what the import
-would write, and exits 1 with the first differing line when it does not. Any
+would write, and exits 1 with the first differing line when it does not. When
+only line ends differ, the message says which line end each side has. Any
 edit that moves the lines of a member manifest, a comment included, changes
 the line numbers of the citations and makes `--check` fail; a new import fixes
 it. `import` is not an MCP tool and is not in the WebAssembly package.

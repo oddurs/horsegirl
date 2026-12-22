@@ -10,7 +10,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ops::Range;
 
+use crate::diagnostic::Diagnostic;
 use crate::format::format;
+use crate::verify::{Found, verify};
 
 /// The opening marker line of a region of `kind`.
 #[must_use]
@@ -33,6 +35,8 @@ pub enum RegionError {
     UnclosedBegin { kind: String, line: usize },
     /// An end line with no matching begin line.
     UnmatchedEnd { kind: String, line: usize },
+    /// A marker with white space before or after it on its line.
+    PaddedMarker { kind: String, line: usize },
 }
 
 impl fmt::Display for RegionError {
@@ -50,6 +54,10 @@ impl fmt::Display for RegionError {
                 f,
                 "line {line}: `# import {kind} end` has no matching begin line"
             ),
+            RegionError::PaddedMarker { kind, line } => write!(
+                f,
+                "line {line}: white space stands before or after the `{kind}` import marker; remove it, so that the marker is the whole line"
+            ),
         }
     }
 }
@@ -61,7 +69,8 @@ impl fmt::Display for RegionError {
 /// # Errors
 ///
 /// Returns [`RegionError`] when `existing` holds two regions of `kind`, a
-/// begin line with no end line, or an end line with no begin line.
+/// begin line with no end line, an end line with no begin line, or a marker
+/// with white space around it.
 pub fn splice_region(existing: &str, kind: &str, region: &str) -> Result<String, RegionError> {
     let begin = begin_marker(kind);
     let end = end_marker(kind);
@@ -99,6 +108,11 @@ pub fn splice_region(existing: &str, kind: &str, region: &str) -> Result<String,
                     line: line_no,
                 });
             }
+        } else if [begin.as_str(), end.as_str()].contains(&text.trim()) {
+            return Err(RegionError::PaddedMarker {
+                kind: kind.to_owned(),
+                line: line_no,
+            });
         }
     }
 
@@ -125,7 +139,8 @@ pub fn splice_region(existing: &str, kind: &str, region: &str) -> Result<String,
 }
 
 /// The first 1-based line number where `actual` and `expected` differ, with
-/// the text of each line (or `None` when one file ended earlier).
+/// the text of each line (or `None` when one file ended earlier). When only
+/// line ends differ, each text holds its line end.
 #[must_use]
 pub fn first_diff_line<'a>(
     actual: &'a str,
@@ -139,11 +154,12 @@ pub fn first_diff_line<'a>(
         match (a_lines.next(), e_lines.next()) {
             (Some(a), Some(e)) if a == e => {}
             (None, None) => {
-                // Lines matched, but trailing newline or line endings may differ.
-                if actual == expected {
-                    return None;
-                }
-                return Some((line_no.saturating_sub(1).max(1), None, None));
+                return actual
+                    .split_inclusive('\n')
+                    .zip(expected.split_inclusive('\n'))
+                    .zip(1..)
+                    .find(|((a, e), _)| a != e)
+                    .map(|((a, e), number)| (number, Some(a), Some(e)));
             }
             (a, e) => return Some((line_no, a, e)),
         }
@@ -222,9 +238,13 @@ pub struct Imported {
 }
 
 /// Writes the dependency graph of a Cargo workspace as a `cargo` import
-/// region in canonical horsegirl form.
-#[must_use]
-pub fn cargo(workspace: &Workspace) -> Imported {
+/// region in canonical horsegirl form. A link has a citation only when
+/// `verify` accepts it, so a fresh import always passes `verify`.
+///
+/// # Errors
+///
+/// Returns the errors of the formatter when a fact does not parse.
+pub fn cargo(workspace: &Workspace) -> Result<Imported, Vec<Diagnostic>> {
     let members: BTreeMap<&str, &Member> = workspace
         .members
         .iter()
@@ -261,12 +281,22 @@ pub fn cargo(workspace: &Workspace) -> Imported {
                 format!("{from} -> {to}: {label}")
             };
 
-            if let Some(line) = find_dependency_line(&member.manifest, dep.kind, key) {
-                fact_lines.push(format!("{base} @ {}:{line}", member.manifest_path));
+            let path = &member.manifest_path;
+            let cited = dependency_lines(&member.manifest, dep.kind, key)
+                .into_iter()
+                .map(|line| format!("{base} @ {path}:{line}"))
+                .find(|fact| citation_holds(fact, member));
+            if let Some(fact) = cited {
+                fact_lines.push(fact);
             } else {
+                let problem = if can_cite(path) {
+                    format!("could not find a line in `{path}`")
+                } else {
+                    format!("a citation cannot hold the path `{path}`")
+                };
                 diagnostics.push(format!(
-                    "could not find a line in `{}` for dependency `{}` of `{}`",
-                    member.manifest_path, dep.name, name
+                    "{problem} for dependency `{}` of `{name}`",
+                    dep.name
                 ));
                 fact_lines.push(base);
             }
@@ -284,31 +314,96 @@ pub fn cargo(workspace: &Workspace) -> Imported {
     } else {
         format!("{}\n", fact_lines.join("\n"))
     };
-    let body = format(&raw).unwrap_or(raw);
+    let body = format(&raw)?;
     let begin = begin_marker("cargo");
     let end = end_marker("cargo");
-    Imported {
+    Ok(Imported {
         text: format!("{begin}\n{body}{end}\n"),
         diagnostics,
+    })
+}
+
+/// Whether the language reads `path` back from a citation as it is written.
+fn can_cite(path: &str) -> bool {
+    let mut read = false;
+    let fact = format!("a -> b @ {path}:1");
+    let holds = verify(&fact, |cited| {
+        read = cited == path;
+        Found::Text("a".to_owned())
+    })
+    .is_empty();
+    holds && read
+}
+
+/// Whether `verify` accepts the citation of `fact` on the manifest of `member`.
+fn citation_holds(fact: &str, member: &Member) -> bool {
+    can_cite(&member.manifest_path)
+        && verify(fact, |_| Found::Text(member.manifest.clone())).is_empty()
+}
+
+/// The 1-based numbers of the lines of `manifest` that declare `key` in a
+/// `kind` dependency section: its own line, or the header of its table and
+/// the `package` line in it.
+fn dependency_lines(manifest: &str, kind: DependencyKind, key: &str) -> Vec<usize> {
+    let section = kind.section();
+    let mut found = Vec::new();
+    // The key that declares the dependency in the current table.
+    let mut wanted: Option<&str> = None;
+    let mut string = None;
+    for (line, number) in manifest.lines().zip(1..) {
+        let inside_string = string.is_some();
+        string = open_string(line, string);
+        if inside_string {
+            continue;
+        }
+        if line.trim_start().starts_with('[') {
+            wanted = None;
+            if let Some(header) = parse_table_header(line) {
+                if header_is_dependency_table(header, section, key) {
+                    found.push(number);
+                    wanted = Some("package");
+                } else if header_is_section(header, section) {
+                    wanted = Some(key);
+                }
+            }
+        } else if wanted.is_some_and(|wanted| line_declares_key(line, wanted)) {
+            found.push(number);
+        }
+    }
+    found
+}
+
+/// The delimiter of the multi-line string that is open after `line`, when
+/// `open` is the one that was open before it.
+fn open_string(line: &str, mut open: Option<&'static str>) -> Option<&'static str> {
+    let mut rest = line;
+    loop {
+        if let Some(delimiter) = open {
+            match after_string(rest, delimiter) {
+                Some(after) => rest = after,
+                None => return (delimiter.len() == 3).then_some(delimiter),
+            }
+        }
+        rest = &rest[rest.find(['"', '\'', '#'])?..];
+        let delimiter = ["\"\"\"", "'''", "\"", "'"]
+            .into_iter()
+            .find(|delimiter| rest.starts_with(delimiter))?;
+        rest = &rest[delimiter.len()..];
+        open = Some(delimiter);
     }
 }
 
-/// Finds the 1-based line number of `key` in a `kind` dependency section of
-/// `manifest`.
-fn find_dependency_line(manifest: &str, kind: DependencyKind, key: &str) -> Option<usize> {
-    let section = kind.section();
-    let mut in_section = false;
-    for (index, line) in manifest.lines().enumerate() {
-        let number = index + 1;
-        if let Some(header) = parse_table_header(line) {
-            if header_is_dependency_table(header, section, key) {
-                return Some(number);
-            }
-            in_section = header_is_section(header, section);
-            continue;
-        }
-        if in_section && line_declares_key(line, key) {
-            return Some(number);
+/// The text after the string that `delimiter` closes in `text`, if it does.
+fn after_string<'a>(text: &'a str, delimiter: &str) -> Option<&'a str> {
+    let mut escaped = false;
+    for (pos, ch) in text.char_indices() {
+        if escaped {
+            escaped = false;
+        } else if ch == '\\' && delimiter.starts_with('"') {
+            escaped = true;
+        } else if text[pos..].starts_with(delimiter) {
+            // A multi-line string can end in quotes of its own.
+            return Some(text[pos + delimiter.len()..].trim_start_matches(ch));
         }
     }
     None
@@ -350,9 +445,15 @@ fn parse_table_header(line: &str) -> Option<&str> {
     None
 }
 
-/// Whether `header` is `section` or ends in `.section`.
+/// Whether `header` is `section` or `target.<spec>.section`. The section of
+/// `[workspace.dependencies]` declares no dependency of the member.
 fn header_is_section(header: &str, section: &str) -> bool {
-    ends_with_dot_segment(header, section).is_some()
+    ends_with_dot_segment(header, section).is_some_and(|prefix| {
+        prefix.is_empty()
+            || prefix
+                .strip_prefix("target")
+                .is_some_and(|rest| rest.trim_start().starts_with('.'))
+    })
 }
 
 /// Whether `header` is `[<section>.<key>]` or `[<prefix>.<section>.<key>]`,
@@ -498,7 +599,7 @@ build-helper = { path = \"../build-helper\" }
             ],
         };
 
-        let imported = cargo(&workspace);
+        let imported = cargo(&workspace).unwrap();
         assert!(
             imported.diagnostics.is_empty(),
             "{:?}",
@@ -523,34 +624,28 @@ zeta
     fn finds_workspace_target_subtable_quoted_and_crlf_lines() {
         let manifest = "[package]\r\nname = \"a\"\r\n\r\n[target.'cfg(unix)'.dependencies]\r\nfoo.workspace = true\r\n\"bar\" = { path = \"../bar\" }\r\n\r\n[dependencies.baz]\r\npath = \"../baz\"\r\n";
         assert_eq!(
-            find_dependency_line(manifest, DependencyKind::Normal, "foo"),
-            Some(5)
+            dependency_lines(manifest, DependencyKind::Normal, "foo"),
+            [5]
         );
         assert_eq!(
-            find_dependency_line(manifest, DependencyKind::Normal, "bar"),
-            Some(6)
+            dependency_lines(manifest, DependencyKind::Normal, "bar"),
+            [6]
         );
         assert_eq!(
-            find_dependency_line(manifest, DependencyKind::Normal, "baz"),
-            Some(8)
+            dependency_lines(manifest, DependencyKind::Normal, "baz"),
+            [8]
         );
-        assert_eq!(
-            find_dependency_line(manifest, DependencyKind::Dev, "foo"),
-            None
-        );
+        assert_eq!(dependency_lines(manifest, DependencyKind::Dev, "foo"), []);
     }
 
     #[test]
     fn dev_dependencies_is_not_normal_dependencies() {
         let manifest = "[dev-dependencies]\nfoo = { path = \"../foo\" }\n";
         assert_eq!(
-            find_dependency_line(manifest, DependencyKind::Normal, "foo"),
-            None
+            dependency_lines(manifest, DependencyKind::Normal, "foo"),
+            []
         );
-        assert_eq!(
-            find_dependency_line(manifest, DependencyKind::Dev, "foo"),
-            Some(2)
-        );
+        assert_eq!(dependency_lines(manifest, DependencyKind::Dev, "foo"), [2]);
     }
 
     #[test]
@@ -571,12 +666,42 @@ zeta
                 },
             ],
         };
-        let imported = cargo(&workspace);
+        let imported = cargo(&workspace).unwrap();
         assert_eq!(imported.diagnostics.len(), 1);
         assert!(imported.diagnostics[0].contains('a'));
         assert!(imported.diagnostics[0].contains('b'));
         assert!(imported.text.contains("a -> b\n"));
         assert!(!imported.text.contains('@'));
+    }
+
+    #[test]
+    fn a_fact_that_does_not_parse_is_an_error() {
+        let member = Member {
+            name: "a\n}".to_owned(),
+            manifest_path: "Cargo.toml".to_owned(),
+            manifest: String::new(),
+            dependencies: vec![],
+        };
+        let workspace = Workspace {
+            members: vec![member],
+        };
+        assert!(cargo(&workspace).is_err());
+    }
+
+    #[test]
+    fn a_quote_in_a_string_or_a_comment_opens_no_string() {
+        for line in [
+            "a = \"\\\"\\\"\\\"\"",
+            "a = '\"\"\"'",
+            "a = 1 # \"\"\"",
+            "a = \"\"\"b\"\"\"\"\" # '''",
+            "a = \"\"",
+        ] {
+            assert_eq!(open_string(line, None), None, "{line}");
+        }
+        assert_eq!(open_string("a = \"\"\"b", None), Some("\"\"\""));
+        assert_eq!(open_string("b \\\"\"\"", Some("\"\"\"")), Some("\"\"\""));
+        assert_eq!(open_string("b'''", Some("'''")), None);
     }
 
     #[test]
