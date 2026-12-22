@@ -40,8 +40,11 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `first_diff_line`) is new.
 - The nested solver, `layout::nested`, places a tree of groups and weighted
   leaves as a squarified treemap. Each group reserves room for its title and
-  padding and adjusts its outer area so every leaf area stays within 2 percent
-  (targeting 0.01 percent) of its weight proportion across the whole tree.
+  padding, and the frame grows to hold that room. Every leaf area stays within
+  0.0001 percent of its part of the total weight while the largest weight is
+  at most 1e12 times the smallest. Beyond that ratio, a leaf still gets a box,
+  but its area can be far off. `Layout::error` states the worst error of each
+  layout.
   In the library, `layout::nested::Item`, `layout::nested::Options`,
   `layout::nested::Layout` and `layout::nested::layout` are new. No lens
   draws a treemap yet.
