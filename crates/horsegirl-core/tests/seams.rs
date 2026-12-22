@@ -754,3 +754,29 @@ fn seeded_random_seams_files_draw_with_no_overlap() {
         );
     }
 }
+
+// The label is nearer to a box than the pad of the solver, and it lies on
+// nothing. A picture with no overlap stays as it was before the solver looked
+// for finer places.
+#[test]
+fn a_label_that_lies_on_nothing_keeps_its_place() {
+    let scene = drawn(
+        "\
+T0 { owner: O0 }
+T1 { owner: O1 }
+T2 { owner: O7 }
+T3 { owner: O4 }
+T1 -> T2
+show seams by owner
+",
+    );
+    let label =
+        (scene.shapes.iter()).find(|shape| shape.role == Role::Label && shape.of.len() == 2);
+    let rect = label.expect("the seam has a label").rect;
+    let centre = (rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
+    let near = |a: f64, b: f64| (a - b).abs() < 0.01;
+    assert!(
+        near(centre.0, 108.48) && near(centre.1, 44.49),
+        "{centre:?}"
+    );
+}

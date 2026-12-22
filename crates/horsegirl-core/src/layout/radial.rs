@@ -36,10 +36,11 @@
 //! routes do not lie on each other.
 //!
 //! A label is centred on its path, at the place of a fixed list that covers
-//! the fewest boxes, earlier labels and other lines. When every place of
-//! that list is crowded, the solver searches finer fractions along the path
-//! and, if any label is still crowded, tries wider ring radii. A label whose
-//! place still covers one is in [`Layout::crowded`], so a lens can tell.
+//! the fewest boxes, earlier labels and other lines. When a label of that
+//! picture lies on one of them, the solver places the labels again with finer
+//! fractions along the paths, and then with wider rings. A picture with no
+//! such label stays as the fixed list gives it. A label whose place has less
+//! than the full pad around it is in [`Layout::crowded`], so a lens can tell.
 //!
 //! The solver promises that no two boxes overlap. It also promises that no
 //! line crosses a box while every box is at least 20 px wide and 20 px high,
@@ -75,6 +76,11 @@ use super::real;
 use crate::overlap::{cross, distance, inside, lie_on, meets, share};
 use crate::scene::{Point, Rect};
 use crate::text::Size;
+
+/// The most links of a graph whose rings are widened to clear its labels.
+/// Each width routes every link again. With 600 links that took 0.5 s and
+/// left labels covered at every width.
+const WIDENED: usize = 200;
 
 /// The least room between two boxes of one ring.
 const NODE_GAP: f64 = 24.0;
@@ -182,7 +188,7 @@ pub fn layout(graph: &Graph) -> Layout {
         }
     }
 
-    let place = |scale: f64| {
+    let place = |scale: f64, fine: bool| {
         let radii: Vec<f64> = base_radii.iter().map(|&r| r * scale).collect();
         let mut nodes: Vec<Rect> = graph
             .nodes
@@ -228,27 +234,33 @@ pub fn layout(graph: &Graph) -> Layout {
             nodes: &nodes,
         };
         let paths = plan.paths(graph);
-        let (labels, crowded) = labels(graph, &nodes, &paths);
-        Layout {
+        let (labels, crowded, covered) = labels(graph, &nodes, &paths, fine);
+        let picture = Layout {
             centre,
             radii: numbers.iter().copied().zip(radii).collect(),
             nodes,
             paths,
             labels,
             crowded,
-        }
+        };
+        (picture, covered)
     };
 
-    let mut best = place(1.0);
-    if !best.crowded.is_empty() && base_radii.iter().any(|&r| r > 0.0) {
-        for scale in [1.3, 1.7, 2.2, 3.0] {
-            let candidate = place(scale);
-            if candidate.crowded.len() < best.crowded.len() {
-                best = candidate;
-                if best.crowded.is_empty() {
-                    break;
-                }
-            }
+    clearest(graph.links.len(), place)
+}
+
+/// The picture whose labels cover the fewest things. `place` draws the graph
+/// with the rings this many times as wide, with or without the finer places
+/// of a label, and counts what the labels cover.
+fn clearest(links: usize, place: impl Fn(f64, bool) -> (Layout, usize)) -> Layout {
+    let (mut best, mut fewest) = place(1.0, false);
+    for scale in [1.0, 1.3, 1.7, 2.2, 3.0] {
+        if fewest == 0 || (scale > 1.0 && links > WIDENED) {
+            break;
+        }
+        let (picture, covered) = place(scale, true);
+        if covered < fewest {
+            (best, fewest) = (picture, covered);
         }
     }
     best
@@ -1106,16 +1118,25 @@ fn along(path: &[Point], t: f64) -> Point {
 /// The centre of the label of each link, at the first place on its line that
 /// covers the fewest boxes, earlier labels and other lines, and each link
 /// whose label covers one there.
-fn labels(graph: &Graph, nodes: &[Rect], paths: &[Vec<Point>]) -> (Vec<Option<Point>>, Vec<usize>) {
+///
+/// With `fine`, a label that every entry of `PLACES` crowds gets the first
+/// clear place of a finer list. The last number is how many boxes, labels and
+/// lines the labels cover, with no pad: 0 when no label lies on anything.
+fn labels(
+    graph: &Graph,
+    nodes: &[Rect],
+    paths: &[Vec<Point>],
+    fine: bool,
+) -> (Vec<Option<Point>>, Vec<usize>, usize) {
     let mut placed: Vec<Rect> = Vec::new();
     let mut exact: Vec<Rect> = Vec::new();
     let mut crowded = Vec::new();
     let mut centres = Vec::with_capacity(paths.len());
     let reach: Vec<Rect> = paths.iter().map(|path| bounds(path)).collect();
-    // Finer fractions along a path, ordered from the middle outward, used only
-    // when every entry of `PLACES` is crowded.
-    let mut fine: Vec<usize> = (1..64).collect();
-    fine.sort_by_key(|&k| (k.abs_diff(32), k));
+    let mut covered = 0;
+    // Finer fractions along a path, from the middle outward.
+    let mut finer: Vec<usize> = (1..64).collect();
+    finer.sort_by_key(|&k| (k.abs_diff(32), k));
     for (link, points) in paths.iter().enumerate() {
         let size = graph.labels.get(link).copied().flatten();
         let (Some(size), true) = (size, points.len() >= 2) else {
@@ -1154,13 +1175,9 @@ fn labels(graph: &Graph, nodes: &[Rect], paths: &[Vec<Point>]) -> (Vec<Option<Po
             })
             .min_by_key(|&(k, _, covers)| (covers, k))
             .expect("the list of places is not empty");
-        if covers > 0 {
-            for (pad, against) in [
-                (LABEL_PAD, placed.as_slice()),
-                (1.0, exact.as_slice()),
-                (0.05, exact.as_slice()),
-            ] {
-                if let Some(clean) = fine
+        if fine && covers > 0 {
+            for (pad, against) in [(LABEL_PAD, placed.as_slice()), (1.0, exact.as_slice())] {
+                if let Some(clean) = finer
                     .iter()
                     .map(|&k| at(real(k) / 64.0))
                     .find(|&p| cost(p, pad, against) == 0)
@@ -1174,11 +1191,12 @@ fn labels(graph: &Graph, nodes: &[Rect], paths: &[Vec<Point>]) -> (Vec<Option<Po
         if covers > 0 {
             crowded.push(link);
         }
+        covered += cost(best, 0.0, &exact);
         placed.push(rect(best, LABEL_PAD));
         exact.push(rect(best, 0.0));
         centres.push(Some(best));
     }
-    (centres, crowded)
+    (centres, crowded, covered)
 }
 
 #[cfg(test)]

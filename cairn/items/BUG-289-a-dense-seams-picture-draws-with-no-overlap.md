@@ -7,7 +7,7 @@ status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
 created: 2026-12-05
-updated: 2026-12-21
+updated: 2026-12-22
 closed_at: 2026-12-21
 priority: p2
 risk: low
@@ -65,3 +65,7 @@ Find which shapes overlap (`horsegirl draw --json` lists them), and why the radi
 ## 2026-12-21
 
 The overlap on dense.horse was LinkOnLabel (link O1 -> O5 crossing label O7 -> no owner) because all 7 coarse label positions on the dense single-ring chords collided with crossing chords or adjacent labels. Added a finer label-position fallback (1/64 fractions from the middle outward, then reduced padding) and a bounded ring-radius scaling fallback (1.3, 1.7, 2.2, 3.0) in layout::radial when any label remains crowded. Clean pictures return immediately on pass 1, so every existing seams, rings, and radial golden snapshot keeps its exact bytes.
+
+## 2026-12-22
+
+Review found that the first version moved labels of pictures with no overlap: 270 of 2962 random seams files. The solver now draws the picture of the fixed list first and looks further only when a label lies on something. Over 6000 random files (3000 seams, 3000 rings), all 5959 with no overlap on main keep their bytes and all 41 with an overlap have none. The padding step of 0.05 px is gone: it let a label sit under a thick line and no test needed it. Rings widen only up to 200 links, because wider rings cost 0.5 s at 600 links and left overlaps.
