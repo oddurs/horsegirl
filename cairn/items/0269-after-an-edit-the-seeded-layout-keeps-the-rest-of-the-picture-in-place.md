@@ -3,12 +3,14 @@ id: 269
 uid: a5eb3590-1a79-4592-b6d0-781fc391e76c
 title: After an edit, the seeded layout keeps the rest of the picture in place
 type: feature
-status: backlog
+status: doing
 milestone: v0.3
+assignee: Oddur Sigurdsson
+claimed: 2026-12-22
 depends_on:
 - 267
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-22
 priority: p2
 risk: low
 surface: none
@@ -34,10 +36,10 @@ With a `Pin`, the pinned ranks hold, and a new item in a lane goes to the mean o
 
 ## Acceptance criteria
 
-- [ ] A test seeds each version of the 20 recorded edits in `crates/horsegirl-core/tests/edits` with the kept picture before it in its chain. Every one of those pictures, seeded with its own seed, gives an equal `Layout`.
-- [ ] In that test, the edit `checkout/v1.horse` to `v2.horse` (a label 24 characters wider) changes no rank and no order in px or in cells. In px no thing's centre along its rank changes: the ranks after the wider corridor move right as one block (SPIKE-75: 6 things, 249 px each). In cells only things in the two ranks of the label's link move along their rank: SPIKE-75 found 3.
-- [ ] In that test, the edit `drizzle/v0.horse` to `v1.horse` makes the px picture at most two slots, 120 px, taller (SPIKE-75: one slot, 2032 to 2092 px; the first prototype grew it to 3072 px).
-- [ ] On the 20 recorded edits, the kept picture changes rank or order, as `layout::moved` of 0267 judges rank and order, for at most 4 of 543 shared things (SPIKE-75: 2, px and cells).
+- [x] A test seeds each version of the 20 recorded edits in `crates/horsegirl-core/tests/edits` with the kept picture before it in its chain. Every one of those pictures, seeded with its own seed, gives an equal `Layout`.
+- [x] In that test, the edit `checkout/v1.horse` to `v2.horse` (a label 24 characters wider) changes no rank and no order in px or in cells. In px no thing's centre along its rank changes: the ranks after the wider corridor move right as one block (SPIKE-75: 6 things, 249 px each). In cells only things in the two ranks of the label's link move along their rank: SPIKE-75 found 3.
+- [x] In that test, the edit `drizzle/v0.horse` to `v1.horse` makes the px picture at most two slots, 120 px, taller (SPIKE-75: one slot, 2032 to 2092 px; the first prototype grew it to 3072 px).
+- [x] On the 20 recorded edits, the kept picture changes rank or order, as `layout::moved` of 0267 judges rank and order, for at most 4 of 543 shared things (SPIKE-75: 2, px and cells).
 
 ## Proposed priority: p2 -> p0 (Oddur Sigurdsson, 2026-12-01)
 
@@ -50,3 +52,11 @@ SPIKE-75: the edit phases change rank, order and place together; the review foun
 ## 2026-12-01
 
 From the review of 0267: with any seed on cells, layout() reads Seed::rooms and the label-room rounds of down_on_cells do not run. A link that is new after an edit has no room entry, so its label gets room 0, even when the fresh layout would give it more. 0269 must decide this: run the rounds for the new links only, or take the room that the fresh rounds give them. Also from 0267: a seed that does not cover the graph now falls back to the rank phase (unless every node has an earlier rank that keeps the links in order), to order::order and to pack. Only the per-item wishes read such a seed. The marker wish inside the earlier group edges (the prototype's Within) was removed from 0267 because only a partial seed needs it; 0269 adds it back with its test.
+
+## 2026-12-22
+
+Built in rank::ways and rank::kept (ranks), seed::values and order::kept (order), and two starts in place::place. Decided for label rooms on cells: only the label of a new link gets more room rounds; an earlier label keeps the room of the seed, so a kept picture holds still. An item with no value goes to the bottom edge of the innermost earlier group around it, not past the whole picture, so that the start pushed down does not stretch the group. The marker wish inside the earlier group edges (Within in the prototype) is not added back: over 2126 pictures (one link taken out of a corpus file and put back, px and cells) it changed none. The second start changed 92 of them and the room for a new label 4; all 2126 held still when seeded with themselves.
+
+## 2026-12-22
+
+Evidence: crates/horsegirl-core/tests/edits.rs, 10 tests. Criteria 1 to 3 also pass on the solver before this change; criterion 4 does not. So each part of the change has its own test, and each of those tests fails with that part turned off.

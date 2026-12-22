@@ -87,19 +87,29 @@ impl Seed {
 
     /// The ranks of the `count` nodes of a graph with no pin, when every node
     /// has an earlier rank and those ranks keep each pair of `apart` in order.
-    /// Otherwise the rank phase must run: a link against the earlier ranks
-    /// has no path. Such a graph has at most `count` ranks.
+    /// Otherwise [`super::rank::kept`] must run: a link against the earlier
+    /// ranks has no path. Such a graph has at most `count` ranks.
     pub(super) fn ranks(&self, count: usize, apart: &[(usize, usize)]) -> Option<Vec<usize>> {
-        let ranks: Vec<usize> = (0..count)
-            .map(|node| {
-                let (rank, _) = self.nodes.get(node).copied().flatten()?;
-                (rank < count).then_some(rank)
-            })
-            .collect::<Option<_>>()?;
+        let ranks: Vec<usize> = self.known_ranks(count).into_iter().collect::<Option<_>>()?;
         apart
             .iter()
             .all(|&(a, b)| ranks[a] < ranks[b])
             .then_some(ranks)
+    }
+
+    /// The earlier rank of each of the `count` nodes of a graph with no pin.
+    pub(super) fn known_ranks(&self, count: usize) -> Vec<Option<usize>> {
+        (0..count)
+            .map(|node| {
+                let (rank, _) = self.nodes.get(node).copied().flatten()?;
+                (rank < count).then_some(rank)
+            })
+            .collect()
+    }
+
+    /// The earlier picture has this link.
+    pub(super) fn has_link(&self, link: usize) -> bool {
+        self.bends.get(link).is_some_and(Option::is_some)
     }
 
     /// The extra room of the label of each link of `graph`. `down_on_cells`
@@ -145,22 +155,30 @@ fn reach(net: &Net, graph: &Graph) -> f64 {
     2.0 * (items + groups + labels)
 }
 
-/// The seed in the terms of the net: the earlier centre of each item, and
-/// the earlier edges of each group.
+/// The seed in the terms of the net.
 pub(super) struct Earlier {
-    /// `None` for a marker, and for an item that the seed has no entry for.
+    /// The earlier centre of each item. `None` for a marker, and for an item
+    /// that the seed has no entry for.
     pub(super) items: Vec<Option<f64>>,
+    /// The earlier edges of each group.
     pub(super) groups: Vec<Option<(f64, f64)>>,
-    /// Every item but a marker has an earlier centre, and every group with
-    /// a node has earlier edges. Only then do the order phase and the start
-    /// of the place phase read the seed.
-    pub(super) covers: bool,
+    /// Where each item starts: at its earlier centre, or where [`values`]
+    /// puts a new one.
+    pub(super) values: Vec<f64>,
 }
 
 impl Earlier {
-    /// `graph` is laid out as `net`. `reversed` marks each link that the
-    /// layout turned round.
-    pub(super) fn new(seed: &Seed, net: &Net, graph: &Graph, reversed: &[bool]) -> Self {
+    /// `graph` is laid out as `net`, with its nodes at `ranks`. `forward`
+    /// holds the two nodes that stand for the ends of each link, the lower
+    /// rank first, and `reversed` marks each link that the layout turned
+    /// round. `None` when the seed gives no item a centre.
+    pub(super) fn new(
+        seed: &Seed,
+        net: &Net,
+        graph: &Graph,
+        (forward, reversed): (&[(usize, usize)], &[bool]),
+        ranks: &[usize],
+    ) -> Option<Self> {
         let bounds = Bounds {
             ranks: net.layers.len(),
             reach: reach(net, graph),
@@ -173,8 +191,17 @@ impl Earlier {
             let (Some(&first), Some(&last)) = (path.first(), path.last()) else {
                 continue;
             };
+            // The bends move across the ranks with the link: with its first
+            // node, or with its last when the first is new.
+            let (a, b) = forward[link];
+            let moved = [a, b].into_iter().find_map(|node| {
+                let (rank, _) = seed.node(node, &bounds)?;
+                Some(ranks[node].cast_signed() - rank.cast_signed())
+            });
             for &i in &path[1..path.len() - 1] {
-                items[i] = seed.bend(link, net.items[i].rank, &bounds);
+                items[i] = moved
+                    .and_then(|by| net.items[i].rank.checked_add_signed(-by))
+                    .and_then(|rank| seed.bend(link, rank, &bounds));
             }
             // A path runs from the lower rank, so a link that turned round
             // starts at the end that the graph names second.
@@ -186,35 +213,70 @@ impl Earlier {
                 items[last] = seed.port(link, end, &bounds);
             }
         }
+        if items.iter().all(Option::is_none) {
+            return None;
+        }
         let groups: Vec<Option<(f64, f64)>> = (0..net.spans.len())
             .map(|g| seed.group(g, &bounds))
             .collect();
-        let covers = items
-            .iter()
-            .zip(&net.items)
-            .all(|(at, item)| item.kind == Kind::Marker || at.is_some())
-            && net
-                .spans
-                .iter()
-                .zip(&groups)
-                .all(|(span, edges)| span.is_none() || edges.is_some());
-        Self {
+        let values = values(net, &items, &groups);
+        Some(Self {
             items,
             groups,
-            covers,
-        }
-    }
-
-    /// The earlier centre of item `i`. A marker has the middle of the
-    /// earlier edges of its group.
-    pub(super) fn value(&self, net: &Net, i: usize) -> Option<f64> {
-        self.items[i].or_else(|| {
-            let item = &net.items[i];
-            let &g = item.chain.last().filter(|_| item.kind == Kind::Marker)?;
-            let (top, bottom) = self.groups[g]?;
-            Some(f64::midpoint(top, bottom))
+            values,
         })
     }
+}
+
+/// Where each item starts. An item of the earlier picture has its centre
+/// there, and a marker has the middle of the earlier edges of its group. A
+/// new item has the mean of its neighbours in the steps, repeated until no
+/// item gets one. An item that still has none goes after everything of the
+/// earlier picture that is in its rank: to the bottom edge of the innermost
+/// earlier group around it, or past the last item.
+///
+/// Lanes stand one below the other, so a neighbour in another lane says
+/// nothing about the place inside this one.
+fn values(net: &Net, items: &[Option<f64>], groups: &[Option<(f64, f64)>]) -> Vec<f64> {
+    let mut near = vec![Vec::new(); items.len()];
+    for &(a, b) in &net.steps {
+        if !net.lanes || net.items[a].chain.first() == net.items[b].chain.first() {
+            near[a].push(b);
+            near[b].push(a);
+        }
+    }
+    let mut value = items.to_vec();
+    for (at, item) in value.iter_mut().zip(&net.items) {
+        if item.kind == Kind::Marker
+            && let Some(&g) = item.chain.last()
+        {
+            *at = groups[g].map(|(top, bottom)| f64::midpoint(top, bottom));
+        }
+    }
+    let mut missing: Vec<usize> = (0..items.len()).filter(|&i| value[i].is_none()).collect();
+    loop {
+        let waiting = missing.len();
+        missing.retain(|&i| {
+            let known: Vec<f64> = near[i].iter().filter_map(|&j| value[j]).collect();
+            if known.is_empty() {
+                return true;
+            }
+            value[i] = Some(known.iter().sum::<f64>() / real(known.len()));
+            false
+        });
+        if missing.len() == waiting {
+            break;
+        }
+    }
+    let known = value.iter().flatten().copied();
+    let last = known.fold(f64::NEG_INFINITY, f64::max) + 1.0;
+    (value.into_iter().zip(&net.items))
+        .map(|(at, item)| {
+            let around = || item.chain.iter().rev().find_map(|&g| groups[g]);
+            at.or_else(|| around().map(|(_, bottom)| bottom))
+                .unwrap_or(last)
+        })
+        .collect()
 }
 
 /// The seed of a picture of the net itself: `centres` and `edges` as the

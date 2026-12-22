@@ -1,0 +1,477 @@
+//! The layout after an edit: each file of `tests/edits` seeded with the
+//! picture of the version before it. SPIKE-75 measured the same chains.
+
+use std::collections::BTreeMap;
+
+use horsegirl_core::layout::{Direction, End, Graph, Layout, Node, Options, Seed, layout};
+use horsegirl_core::lens;
+use horsegirl_core::model::lower;
+use horsegirl_core::overlap::overlaps;
+use horsegirl_core::scene::{Rect, Unit, build};
+use horsegirl_core::syntax::parse;
+use horsegirl_core::text::Style;
+
+const STYLE: Style = Style { size: 14.0 };
+
+const UNITS: [(&str, Unit, Options); 2] = [
+    ("px", Unit::Px(STYLE), Options::PIXELS),
+    ("cells", Unit::Cell, Options::CELLS),
+];
+
+macro_rules! chain {
+    ($name:literal) => {
+        (
+            $name,
+            [
+                include_str!(concat!("edits/", $name, "/v0.horse")),
+                include_str!(concat!("edits/", $name, "/v1.horse")),
+                include_str!(concat!("edits/", $name, "/v2.horse")),
+                include_str!(concat!("edits/", $name, "/v3.horse")),
+                include_str!(concat!("edits/", $name, "/v4.horse")),
+                include_str!(concat!("edits/", $name, "/v5.horse")),
+            ],
+        )
+    };
+}
+
+const CHAINS: [(&str, [&str; 6]); 4] = [
+    chain!("checkout"),
+    chain!("compiler"),
+    chain!("drizzle"),
+    chain!("platform"),
+];
+
+/// The names of the two ends of a link, and its place among the links with
+/// those names.
+type LinkKey = (String, String, usize);
+
+/// One version of a file: its graph, and a key for each entry that holds
+/// across versions.
+struct Version {
+    graph: Graph,
+    nodes: Vec<String>,
+    groups: Vec<String>,
+    links: Vec<LinkKey>,
+}
+
+fn version(source: &str, unit: Unit) -> Version {
+    let model = lower(&parse(source).tree);
+    let bound = lens::bind_in(&model, &lens::FLOW, unit);
+    let names = |ids: &[usize]| -> Vec<String> {
+        ids.iter()
+            .map(|&id| model.things[id].name.clone())
+            .collect()
+    };
+    let (nodes, groups) = (names(&bound.nodes), names(&bound.groups));
+    let name = |end: End| match end {
+        End::Node(node) => nodes[node].clone(),
+        End::Group(group) => groups[group].clone(),
+    };
+    let mut seen: BTreeMap<(String, String), usize> = BTreeMap::new();
+    let links = (bound.graph.links.iter())
+        .map(|&(from, to)| {
+            let (from, to) = (name(from), name(to));
+            let place = seen.entry((from.clone(), to.clone())).or_default();
+            *place += 1;
+            (from, to, *place)
+        })
+        .collect();
+    Version {
+        graph: bound.graph,
+        nodes,
+        groups,
+        links,
+    }
+}
+
+/// For each key of `after`, what `values` holds for the same key of `before`.
+fn carried<K: Ord, V: Clone>(before: &[K], after: &[K], values: &[V]) -> Vec<Option<V>> {
+    let at: BTreeMap<&K, &V> = before.iter().zip(values).collect();
+    after
+        .iter()
+        .map(|key| at.get(key).copied().cloned())
+        .collect()
+}
+
+/// `seed` of the version `before`, in the indices of the version `after`.
+fn mapped(seed: &Seed, before: &Version, after: &Version) -> Seed {
+    let rooms = carried(&before.links, &after.links, &seed.rooms);
+    Seed {
+        nodes: (carried(&before.nodes, &after.nodes, &seed.nodes).into_iter())
+            .map(Option::flatten)
+            .collect(),
+        bends: (carried(&before.links, &after.links, &seed.bends).into_iter())
+            .map(Option::flatten)
+            .collect(),
+        ports: (carried(&before.links, &after.links, &seed.ports).into_iter())
+            .map(Option::unwrap_or_default)
+            .collect(),
+        groups: (carried(&before.groups, &after.groups, &seed.groups).into_iter())
+            .map(Option::flatten)
+            .collect(),
+        rooms: rooms.into_iter().map(Option::unwrap_or_default).collect(),
+        complete: false,
+    }
+}
+
+/// One recorded edit: the kept picture of the version before it, and the
+/// picture of the version after it, seeded with the first.
+struct Edit {
+    name: String,
+    options: Options,
+    before: Version,
+    after: Version,
+    was: Layout,
+    now: Layout,
+    source: &'static str,
+    unit: Unit,
+}
+
+impl Edit {
+    /// Each thing of both versions, by its node in each.
+    fn shared(&self) -> Vec<(usize, usize)> {
+        let after = |name: &String| self.after.nodes.iter().position(|other| other == name);
+        (self.before.nodes.iter().enumerate())
+            .filter_map(|(i, name)| Some((i, after(name)?)))
+            .collect()
+    }
+
+    fn along(&self, r: &Rect) -> f64 {
+        match self.options.direction {
+            Direction::Across => r.y + r.height / 2.0,
+            Direction::Down => r.x + r.width / 2.0,
+        }
+    }
+
+    /// The shared things whose rank moved against the most common shift, or
+    /// that changed sides with a shared thing of their rank: the rank and
+    /// order parts of `layout::moved`.
+    fn reordered(&self) -> Vec<&str> {
+        let shared = self.shared();
+        let shift = |&(i, j): &(usize, usize)| {
+            self.now.ranks[j].cast_signed() - self.was.ranks[i].cast_signed()
+        };
+        let mut counts: BTreeMap<isize, usize> = BTreeMap::new();
+        for pair in &shared {
+            *counts.entry(shift(pair)).or_default() += 1;
+        }
+        let common = counts
+            .iter()
+            .max_by_key(|&(&by, &count)| (count, std::cmp::Reverse(by.abs())))
+            .map_or(0, |(&by, _)| by);
+        let swapped = |&(i, j): &(usize, usize)| {
+            shared.iter().any(|&(k, l)| {
+                let beside = k != i
+                    && self.was.ranks[k] == self.was.ranks[i]
+                    && self.now.ranks[l] == self.now.ranks[j];
+                let was = self.along(&self.was.nodes[k]) < self.along(&self.was.nodes[i]);
+                let now = self.along(&self.now.nodes[l]) < self.along(&self.now.nodes[j]);
+                beside && was != now
+            })
+        };
+        (shared.iter())
+            .filter(|pair| shift(pair) != common || swapped(pair))
+            .map(|&(i, _)| self.before.nodes[i].as_str())
+            .collect()
+    }
+
+    /// The shared things whose centre along the rank changed, by name.
+    fn moved_along(&self) -> Vec<&str> {
+        (self.shared().into_iter())
+            .filter(|&(i, j)| {
+                let (was, now) = (&self.was.nodes[i], &self.now.nodes[j]);
+                (self.along(was) - self.along(now)).abs() > 0.01
+            })
+            .map(|(i, _)| self.before.nodes[i].as_str())
+            .collect()
+    }
+}
+
+/// Every recorded edit in both units. Each chain starts at the fresh picture
+/// of its first version.
+fn edits() -> Vec<Edit> {
+    let mut edits = Vec::new();
+    for (chain, sources) in CHAINS {
+        for (name, unit, options) in UNITS {
+            let mut was = layout(&version(sources[0], unit).graph, &options, None);
+            for (n, pair) in sources.windows(2).enumerate() {
+                let (before, after) = (version(pair[0], unit), version(pair[1], unit));
+                let seed = mapped(&was.seed, &before, &after);
+                let now = layout(&after.graph, &options, Some(&seed));
+                edits.push(Edit {
+                    name: format!("{chain} v{} in {name}", n + 1),
+                    options,
+                    before,
+                    after,
+                    was: std::mem::replace(&mut was, now.clone()),
+                    now,
+                    source: pair[1],
+                    unit,
+                });
+            }
+        }
+    }
+    assert_eq!(edits.len(), 40);
+    edits
+}
+
+fn edit(name: &str) -> Edit {
+    let mut edits = edits();
+    let at = edits.iter().position(|edit| edit.name == name).unwrap();
+    edits.swap_remove(at)
+}
+
+fn height(picture: &Layout) -> f64 {
+    let boxes = picture.nodes.iter().chain(picture.groups.iter().flatten());
+    let (top, bottom) = boxes.fold((f64::INFINITY, f64::NEG_INFINITY), |(top, bottom), r| {
+        (top.min(r.y), bottom.max(r.y + r.height))
+    });
+    bottom - top
+}
+
+// A kept picture is the seed of the next one, so it must hold still.
+#[test]
+fn the_picture_after_each_edit_seeded_with_itself_moves_nothing() {
+    for edit in edits() {
+        let again = layout(&edit.after.graph, &edit.options, Some(&edit.now.seed));
+        assert!(again == edit.now, "{} moves", edit.name);
+    }
+}
+
+#[test]
+fn an_edit_keeps_the_rank_and_the_order_of_what_it_does_not_touch() {
+    let edits = edits();
+    for (unit, _, _) in UNITS {
+        let of_unit = || edits.iter().filter(|edit| edit.name.ends_with(unit));
+        let shared: usize = of_unit().map(|edit| edit.shared().len()).sum();
+        assert_eq!(shared, 543, "{unit}");
+        let found: Vec<String> = of_unit()
+            .flat_map(|edit| {
+                let things = edit.reordered().into_iter();
+                things.map(|thing| format!("{}: {thing}", edit.name))
+            })
+            .collect();
+        assert!(found.len() <= 4, "{unit}: {found:#?}");
+    }
+}
+
+// The label is 24 characters wider. Its corridor widens, and the ranks after
+// it move right as one block.
+#[test]
+fn a_wider_label_moves_no_thing_along_its_rank() {
+    let px = edit("checkout v2 in px");
+    assert_eq!(px.reordered(), [""; 0]);
+    assert_eq!(px.moved_along(), [""; 0]);
+
+    // Down on cells the label is as wide as it is long, so the two ranks of
+    // its link make room for it.
+    let cells = edit("checkout v2 in cells");
+    assert_eq!(cells.reordered(), [""; 0]);
+    let rank = |name: &str| {
+        let at = cells.before.nodes.iter().position(|other| other == name);
+        cells.was.ranks[at.unwrap()]
+    };
+    let ends = [rank("Orders"), rank("Postgres")];
+    for thing in cells.moved_along() {
+        assert!(ends.contains(&rank(thing)), "{thing} moved");
+    }
+}
+
+// The first prototype of SPIKE-75 started a new item at the top of the
+// picture, and this edit then grew the picture by 1040 px.
+#[test]
+fn a_new_thing_grows_the_picture_by_two_slots_at_most() {
+    let edit = edit("drizzle v1 in px");
+    let grown = height(&edit.now) - height(&edit.was);
+    assert!(grown <= 120.0, "the picture is {grown} px taller");
+}
+
+#[test]
+fn no_picture_after_an_edit_has_more_overlaps_than_a_fresh_one() {
+    for edit in edits() {
+        let model = lower(&parse(edit.source).tree);
+        let count = |picture: &Layout| {
+            let bound = lens::bind_in(&model, &lens::FLOW, edit.unit);
+            let scene = build(&model, &lens::place(&model, &bound, picture), STYLE);
+            overlaps(&scene).len()
+        };
+        if edit.name.ends_with("px") {
+            let fresh = layout(&edit.after.graph, &edit.options, None);
+            let (kept, fresh) = (count(&edit.now), count(&fresh));
+            assert!(kept <= fresh, "{}: {kept} against {fresh}", edit.name);
+        }
+    }
+}
+
+/// A fixed sequence of numbers. Each call gives a number below its argument.
+fn sequence(seed: u32) -> impl FnMut(usize) -> usize {
+    let mut state = seed;
+    move |below| {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (state >> 16) as usize % below
+    }
+}
+
+/// A file of up to `things` things, some in groups, with random links.
+fn generated(next: &mut impl FnMut(usize) -> usize, things: usize) -> Vec<String> {
+    let mut lines: Vec<String> = (0..things).map(|_| linked(next, things)).collect();
+    let groups = next(4);
+    for group in 0..groups {
+        let parts: Vec<String> = (0..things)
+            .filter(|thing| thing % 4 == group)
+            .map(|thing| format!("t{thing}"))
+            .collect();
+        lines.push(format!("G{group} {{ {} }}", parts.join(", ")));
+    }
+    lines
+}
+
+fn linked(next: &mut impl FnMut(usize) -> usize, things: usize) -> String {
+    let label = [": save the order", "", ""][next(3)];
+    format!("t{} -> t{}{label}", next(things), next(things))
+}
+
+// Edits of every kind on small generated files: a new link, often to a new
+// thing, or a line that goes. Each kept picture has every thing in its
+// group, and holds still when it is seeded with itself.
+#[test]
+fn a_chain_of_generated_edits_keeps_each_group_whole_and_holds_still() {
+    let mut next = sequence(269);
+    for round in 0..60 {
+        let mut lines = generated(&mut next, 5 + round % 8);
+        for (name, unit, options) in UNITS {
+            let mut before = version(&lines.join("\n"), unit);
+            let mut was = layout(&before.graph, &options, None);
+            for step in 0..5 {
+                if next(3) == 0 && lines.len() > 3 {
+                    lines.remove(next(lines.len()));
+                } else {
+                    lines.insert(0, linked(&mut next, 16));
+                }
+                let after = version(&lines.join("\n"), unit);
+                let seed = mapped(&was.seed, &before, &after);
+                let now = layout(&after.graph, &options, Some(&seed));
+                let at = format!("round {round}, {name}, step {step}:\n{}", lines.join("\n"));
+                for (node, r) in after.graph.nodes.iter().zip(&now.nodes) {
+                    let whole = node.group.is_none_or(|g| {
+                        let g = now.groups[g].unwrap();
+                        g.x <= r.x
+                            && g.y <= r.y
+                            && r.x + r.width <= g.x + g.width
+                            && r.y + r.height <= g.y + g.height
+                    });
+                    assert!(whole, "a thing is outside its group, {at}");
+                }
+                let again = layout(&after.graph, &options, Some(&now.seed));
+                assert!(again == now, "the kept picture moves, {at}");
+                (before, was) = (after, now);
+            }
+        }
+    }
+}
+
+/// A graph of boxes 50 by 36 with these links, and a seed with these ranks and
+/// centres along the rank. A node with `None` is new.
+fn seeded(nodes: &[Option<(usize, f64)>], links: &[(usize, usize)]) -> (Graph, Seed) {
+    let node = Node {
+        width: 50.0,
+        height: 36.0,
+        group: None,
+    };
+    let graph = Graph {
+        nodes: vec![node; nodes.len()],
+        groups: Vec::new(),
+        links: (links.iter())
+            .map(|&(a, b)| (End::Node(a), End::Node(b)))
+            .collect(),
+        labels: Vec::new(),
+        pin: None,
+    };
+    let seed = Seed {
+        nodes: nodes.to_vec(),
+        ..Seed::default()
+    };
+    (graph, seed)
+}
+
+fn centre(picture: &Layout, node: usize) -> f64 {
+    picture.nodes[node].y + picture.nodes[node].height / 2.0
+}
+
+// Seven things in rank 0, and four in rank 1 beside the last four. A new
+// thing goes between the first two of rank 1. A start pushed down alone moves
+// the three below it. There is room above, so the one above moves up.
+#[test]
+fn a_new_thing_pushes_the_side_that_moves_fewer_things() {
+    let slot = |n: usize| 80.0 * f64::from(u32::try_from(n).unwrap());
+    let mut nodes: Vec<_> = (0..7).map(|n| Some((0, slot(n)))).collect();
+    nodes.extend((3..7).map(|n| Some((1, slot(n)))));
+    nodes.push(None);
+    let links = [(3, 7), (4, 8), (5, 9), (6, 10), (3, 11), (4, 11)];
+    let (graph, seed) = seeded(&nodes, &links);
+    let picture = layout(&graph, &Options::PIXELS, Some(&seed));
+    for (above, below) in [(4, 8), (5, 9), (6, 10)] {
+        assert_eq!(
+            centre(&picture, above),
+            centre(&picture, below),
+            "{picture:?}"
+        );
+    }
+    assert!(centre(&picture, 7) < centre(&picture, 3), "{picture:?}");
+}
+
+// The same with no room above: the first thing of rank 1 is at the top of the
+// picture. A push up would move the top edge, and so every other box.
+#[test]
+fn a_new_thing_does_not_grow_the_picture_upward_to_spare_its_rank() {
+    let slot = |n: usize| 80.0 * f64::from(u32::try_from(n).unwrap());
+    let mut nodes: Vec<_> = (0..7).map(|n| Some((0, slot(n)))).collect();
+    nodes.extend((0..4).map(|n| Some((1, slot(n)))));
+    nodes.push(None);
+    let links = [(0, 7), (1, 8), (2, 9), (3, 10), (0, 11), (1, 11)];
+    let (graph, seed) = seeded(&nodes, &links);
+    let picture = layout(&graph, &Options::PIXELS, Some(&seed));
+    assert_eq!(centre(&picture, 0), centre(&picture, 7), "{picture:?}");
+    assert!(centre(&picture, 8) > centre(&picture, 1), "{picture:?}");
+}
+
+// Node 3 is new and links to node 0, so every rank moves on by one. The bend
+// of the link 0 -> 2 stays 200 below node 0.
+#[test]
+fn a_bend_stays_in_place_when_its_link_moves_across_the_ranks() {
+    let nodes = [Some((0, 0.0)), Some((1, 0.0)), Some((2, 0.0)), None];
+    let (graph, mut seed) = seeded(&nodes, &[(0, 1), (1, 2), (0, 2), (3, 0)]);
+    seed.bends = vec![Some(vec![]), Some(vec![]), Some(vec![(1, 200.0)]), None];
+    let picture = layout(&graph, &Options::PIXELS, Some(&seed));
+    assert_eq!(picture.ranks, [1, 2, 3, 0]);
+    let bend = picture.bends[2][0].y;
+    assert_eq!(bend - centre(&picture, 0), 200.0, "{picture:?}");
+}
+
+// On cells, the label of the first link of this file finds no spot off the
+// lines of the other links. When the link is new, its label gets more room,
+// and the label of no earlier link does.
+#[test]
+fn a_new_label_down_on_cells_gets_the_room_it_needs() {
+    let source = include_str!("../../../corpus/horse/0060.horse");
+    let fewer: Vec<&str> = (source.lines().enumerate())
+        .filter(|&(n, _)| n != 1)
+        .map(|(_, line)| line)
+        .collect();
+    let (before, after) = (
+        version(&fewer.join("\n"), Unit::Cell),
+        version(source, Unit::Cell),
+    );
+    let was = layout(&before.graph, &Options::CELLS, None);
+    let seed = mapped(&was.seed, &before, &after);
+    let now = layout(&after.graph, &Options::CELLS, Some(&seed));
+    let mut grown = 0;
+    for (link, key) in after.links.iter().enumerate() {
+        if before.links.contains(key) {
+            assert_eq!(now.seed.rooms[link], seed.rooms[link], "{key:?}");
+        } else {
+            grown += usize::from(now.seed.rooms[link] > 0.0);
+        }
+    }
+    assert!(grown > 0, "{:?}", now.seed.rooms);
+}
