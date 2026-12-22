@@ -180,9 +180,16 @@ out=$(cd "$wt_b" && LAND_POLL_INTERVAL=1 PATH=$tmp/landbin:$PATH scripts/agent l
 echo "$out" | grep -q "CHANGELOG.md" || fail "land did not name the conflicting file"
 echo "$out" | grep -q "git rebase --continue" || fail "land did not tell how to continue"
 
-# Resolve the conflict, finish the rebase, and run land again.
+# Resolve the conflict. land refuses while the rebase has not ended, even
+# with a clean tree, and keeps its record for the run after it.
 printf '## [Unreleased]\n\n- base entry\n- change a\n- change b\n' >"$wt_b/CHANGELOG.md"
 git -C "$wt_b" add CHANGELOG.md
+git -C "$wt_b" commit -q -m "feat: change b"
+out=$(cd "$wt_b" && LAND_POLL_INTERVAL=1 PATH=$tmp/landbin:$PATH scripts/agent land 2>&1) &&
+  fail "land ran in the middle of a rebase"
+echo "$out" | grep -q "no branch is checked out" || fail "land did not name the open rebase: $out"
+
+# Finish the rebase, and run land again.
 GIT_EDITOR=true git -C "$wt_b" rebase --continue >/dev/null 2>&1
 out=$(cd "$wt_b" && LAND_POLL_INTERVAL=1 PATH=$tmp/landbin:$PATH scripts/agent land 2>&1) ||
   fail "second land failed after resolving the rebase conflict: $out"

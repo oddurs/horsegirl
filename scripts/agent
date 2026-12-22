@@ -232,6 +232,9 @@ pr_state() {
 cmd_land() {
   def=$(default_branch)
   branch=$(current_branch)
+  # A rebase that has not ended leaves no branch checked out, and the record
+  # below would then name the wrong remote commit.
+  [ "$branch" != HEAD ] || die "no branch is checked out. Finish the rebase with 'git rebase --continue', then run this command again."
   [ "$branch" != "$def" ] || die "you are on $def; run this from the branch's worktree"
   [ -z "$(git -C "$here" status --porcelain)" ] || die "the working tree has uncommitted changes"
   land_ref=$(git -C "$here" rev-parse --absolute-git-dir)/agent-land-remote
