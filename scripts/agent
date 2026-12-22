@@ -232,36 +232,61 @@ pr_state() {
 cmd_land() {
   def=$(default_branch)
   branch=$(current_branch)
+  # A rebase that has not ended leaves no branch checked out, and the record
+  # below would then name the wrong remote commit.
+  [ "$branch" != HEAD ] || die "no branch is checked out. Finish the rebase with 'git rebase --continue', then run this command again."
   [ "$branch" != "$def" ] || die "you are on $def; run this from the branch's worktree"
   [ -z "$(git -C "$here" status --porcelain)" ] || die "the working tree has uncommitted changes"
+  land_ref=$(git -C "$here" rev-parse --absolute-git-dir)/agent-land-remote
+  poll=${LAND_POLL_INTERVAL:-10}
   attempt=0
   while :; do
     case "$(pr_state)" in
       MERGED*)
+        rm -f "$land_ref"
         say "merged"
         return 0
         ;;
-      CLOSED*) die "the pull request for $branch is closed" ;;
+      CLOSED*)
+        rm -f "$land_ref"
+        die "the pull request for $branch is closed"
+        ;;
     esac
     attempt=$((attempt + 1))
     [ "$attempt" -le 20 ] || die "the pull request did not land after 20 attempts; read 'gh pr view $branch'"
     git -C "$here" fetch --quiet origin
+    remote_head=$(git -C "$here" rev-parse --verify --quiet "origin/$branch" || true)
     # A force-push must never remove a commit this worktree has not seen.
-    if git -C "$here" rev-parse --verify --quiet "origin/$branch" >/dev/null &&
-      ! git -C "$here" merge-base --is-ancestor "origin/$branch" HEAD; then
-      die "origin/$branch has commits that this worktree lacks. Bring them in with 'git pull --rebase origin $branch', then run this command again."
+    # If an earlier run of land started a rebase that stopped on a conflict,
+    # it recorded the remote head it had already checked; accept the remote
+    # only while it still points to that commit.
+    if [ -n "$remote_head" ] &&
+      ! git -C "$here" merge-base --is-ancestor "$remote_head" HEAD; then
+      saved_remote=
+      [ -f "$land_ref" ] && saved_remote=$(cat "$land_ref")
+      if [ "$saved_remote" != "$remote_head" ]; then
+        die "origin/$branch has commits that this worktree lacks. Bring them in with 'git pull --rebase origin $branch', then run this command again."
+      fi
+    fi
+    if [ -n "$remote_head" ]; then
+      printf '%s\n' "$remote_head" >"$land_ref"
     fi
     rebase_onto_default
-    if [ "$(git -C "$here" rev-parse HEAD)" != "$(git -C "$here" rev-parse --verify --quiet "origin/$branch")" ]; then
+    if [ "$(git -C "$here" rev-parse HEAD)" != "$remote_head" ]; then
       say "pushing $branch"
-      push_branch "$branch" --force-with-lease
+      if [ -n "$remote_head" ]; then
+        push_branch "$branch" --force-with-lease="refs/heads/$branch:$remote_head"
+      else
+        push_branch "$branch" --force-with-lease
+      fi
     fi
+    rm -f "$land_ref"
     (cd "$here" && gh pr merge --auto --squash >/dev/null 2>&1) || true
     # Poll, so that a moved default branch is noticed at once and not after CI.
     waited=0
     while [ "$waited" -lt 2700 ]; do
-      sleep 10
-      waited=$((waited + 10))
+      sleep "$poll"
+      waited=$((waited + poll))
       case "$(pr_state)" in
         MERGED*)
           say "merged"

@@ -123,6 +123,123 @@ rm "$tmp/origin.git/hooks/post-receive"
 git checkout -q main
 git remote set-url origin "$tmp/origin.git"
 
+# land must finish after a rebase conflict it asked to resolve, and still
+# refuse when another clone pushed a commit to the branch between the two runs.
+mkdir "$tmp/landbin"
+cat >"$tmp/landbin/gh" <<'GH'
+#!/bin/sh
+echo "$*" >>"$LAND_GH_LOG"
+case "$1 $2" in
+  "pr view")
+    if [ -f "$LAND_MERGED" ]; then
+      echo "MERGED CLEAN"
+    else
+      echo "OPEN DIRTY"
+    fi
+    ;;
+  "pr merge")
+    : >"$LAND_MERGED"
+    ;;
+  "pr checks")
+    echo "pass"
+    ;;
+esac
+GH
+chmod +x "$tmp/landbin/gh"
+LAND_GH_LOG=$tmp/land-gh.log
+LAND_MERGED=$tmp/land-merged
+export LAND_GH_LOG LAND_MERGED
+
+printf '## [Unreleased]\n\n- base entry\n' >CHANGELOG.md
+git add CHANGELOG.md
+git commit -q -m "docs: add changelog"
+git push -q origin main
+
+# Two branches both add a line under Unreleased in CHANGELOG.md.
+scripts/agent start feat/changelog-a >/dev/null
+wt_a=$tmp/.worktrees/repo/feat/changelog-a
+printf '## [Unreleased]\n\n- base entry\n- change a\n' >"$wt_a/CHANGELOG.md"
+git -C "$wt_a" commit -q -am "feat: change a"
+git -C "$wt_a" push -q -u origin feat/changelog-a
+
+scripts/agent start feat/changelog-b >/dev/null
+wt_b=$tmp/.worktrees/repo/feat/changelog-b
+printf '## [Unreleased]\n\n- base entry\n- change b\n' >"$wt_b/CHANGELOG.md"
+git -C "$wt_b" commit -q -am "feat: change b"
+git -C "$wt_b" push -q -u origin feat/changelog-b
+
+# Merge the first branch onto main.
+git -C "$tmp/repo" merge --quiet --ff-only feat/changelog-a
+git -C "$tmp/repo" push -q origin main
+git -C "$tmp/repo" worktree remove "$wt_a"
+
+# Run land on the second branch: it stops on the CHANGELOG.md conflict.
+rm -f "$LAND_MERGED" "$LAND_GH_LOG"
+out=$(cd "$wt_b" && LAND_POLL_INTERVAL=1 PATH=$tmp/landbin:$PATH scripts/agent land 2>&1) &&
+  fail "land succeeded despite a rebase conflict"
+echo "$out" | grep -q "CHANGELOG.md" || fail "land did not name the conflicting file"
+echo "$out" | grep -q "git rebase --continue" || fail "land did not tell how to continue"
+
+# Resolve the conflict. land refuses while the rebase has not ended, even
+# with a clean tree, and keeps its record for the run after it.
+printf '## [Unreleased]\n\n- base entry\n- change a\n- change b\n' >"$wt_b/CHANGELOG.md"
+git -C "$wt_b" add CHANGELOG.md
+git -C "$wt_b" commit -q -m "feat: change b"
+out=$(cd "$wt_b" && LAND_POLL_INTERVAL=1 PATH=$tmp/landbin:$PATH scripts/agent land 2>&1) &&
+  fail "land ran in the middle of a rebase"
+echo "$out" | grep -q "no branch is checked out" || fail "land did not name the open rebase: $out"
+
+# Finish the rebase, and run land again.
+GIT_EDITOR=true git -C "$wt_b" rebase --continue >/dev/null 2>&1
+out=$(cd "$wt_b" && LAND_POLL_INTERVAL=1 PATH=$tmp/landbin:$PATH scripts/agent land 2>&1) ||
+  fail "second land failed after resolving the rebase conflict: $out"
+echo "$out" | grep -q "merged" || fail "second land did not report merged"
+grep -q "pr merge --auto --squash" "$LAND_GH_LOG" || fail "second land did not merge the pull request"
+local_b=$(git -C "$wt_b" rev-parse HEAD)
+remote_b=$(git -C "$wt_b" ls-remote origin refs/heads/feat/changelog-b | cut -f 1)
+[ "$local_b" = "$remote_b" ] || fail "second land did not push the rebased branch"
+git -C "$tmp/repo" worktree remove "$wt_b"
+
+# A third branch hits the same conflict, but another clone pushes a commit to
+# the branch between the two runs of land. The second run must refuse.
+scripts/agent start feat/changelog-c >/dev/null
+wt_c=$tmp/.worktrees/repo/feat/changelog-c
+printf '## [Unreleased]\n\n- base entry\n- change a\n- change c\n' >"$wt_c/CHANGELOG.md"
+git -C "$wt_c" commit -q -am "feat: change c"
+git -C "$wt_c" push -q -u origin feat/changelog-c
+
+# Move main so feat/changelog-c conflicts on CHANGELOG.md.
+printf '## [Unreleased]\n\n- base entry\n- change a\n- change d\n' >"$tmp/repo/CHANGELOG.md"
+git -C "$tmp/repo" commit -q -am "feat: change d"
+git -C "$tmp/repo" push -q origin main
+
+rm -f "$LAND_MERGED" "$LAND_GH_LOG"
+(cd "$wt_c" && LAND_POLL_INTERVAL=1 PATH=$tmp/landbin:$PATH scripts/agent land >/dev/null 2>&1) &&
+  fail "land succeeded despite a rebase conflict on feat/changelog-c"
+
+# Resolve the conflict and continue the rebase.
+printf '## [Unreleased]\n\n- base entry\n- change a\n- change d\n- change c\n' >"$wt_c/CHANGELOG.md"
+git -C "$wt_c" add CHANGELOG.md
+GIT_EDITOR=true git -C "$wt_c" rebase --continue >/dev/null 2>&1
+
+# Another clone pushes a new commit to origin/feat/changelog-c before the rerun.
+git clone -q -b feat/changelog-c "$tmp/origin.git" "$tmp/other-clone"
+git -C "$tmp/other-clone" config user.name other
+git -C "$tmp/other-clone" config user.email other@example.invalid
+echo extra >"$tmp/other-clone/extra.txt"
+git -C "$tmp/other-clone" add extra.txt
+git -C "$tmp/other-clone" commit -q -m "feat: commit from another clone"
+git -C "$tmp/other-clone" push -q origin feat/changelog-c
+other_head=$(git -C "$tmp/other-clone" rev-parse HEAD)
+
+out=$(cd "$wt_c" && LAND_POLL_INTERVAL=1 PATH=$tmp/landbin:$PATH scripts/agent land 2>&1) &&
+  fail "land accepted a remote branch that moved between runs"
+echo "$out" | grep -q "has commits that this worktree lacks" ||
+  fail "land did not explain that origin has unseen commits: $out"
+remote_c=$(git -C "$wt_c" ls-remote origin refs/heads/feat/changelog-c | cut -f 1)
+[ "$remote_c" = "$other_head" ] || fail "land overwrote the commit pushed by another clone"
+git -C "$tmp/repo" worktree remove "$wt_c"
+
 # take and finish need the backlog tool. CI has it; a contributor may not.
 if command -v cairn >/dev/null 2>&1; then
   cp "$src/cairn.toml" .
