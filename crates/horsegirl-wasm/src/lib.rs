@@ -306,8 +306,10 @@ mod tests {
     }
 
     #[test]
-    fn a_lens_with_no_solver_is_a_diagnostic() {
-        let answer = call(&["t", "plain", "A -> B\nshow matrix\n"], || draw(1, 5));
+    fn a_lens_not_drawn_as_text_is_a_diagnostic() {
+        let answer = call(&["ascii", "100", "A -> B\nshow matrix\n"], || {
+            text_picture(5, 3)
+        });
         assert!(answer.contains("\"code\":\"E0302\""), "{answer}");
         assert!(answer.ends_with(",\"pictures\":[]}"), "{answer}");
     }

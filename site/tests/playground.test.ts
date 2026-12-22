@@ -117,6 +117,12 @@ test("a lens replaces the lens of the first show line, or adds one", () => {
   assert.equal(withLens("show lanes of S", "seams").text, "show seams");
   assert.equal(withLens("show seams by team", "seams").text, "show seams by team");
   assert.equal(withLens("show seams by team at depth 2", "flow").text, "show flow at depth 2");
+  // Matrix takes no argument and keeps every other clause.
+  assert.equal(
+    withLens("show seams by team where owner is Apps", "matrix").text,
+    "show matrix where owner is Apps",
+  );
+  assert.equal(withLens("show matrix", "flow").text, "show flow");
   // A keyword of a clause kind that the line has had is a word of the name.
   assert.equal(
     withLens("show sequence of S where team is Pay by card", "flow").text,

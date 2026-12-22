@@ -121,7 +121,7 @@ show flow
 A link can start or end at a group, as in `Web app -> Services`. The picture
 draws it to the border of the group box. A link between a group and a thing
 inside it gives the warning `W0110`, and the flow picture leaves it out. The
-sequence and the lanes lens draw such a link.
+sequence, the lanes, the matrix and the rings lens draw such a link.
 
 ### Stories
 
@@ -235,10 +235,9 @@ WebAssembly package read no file, so there each `load` line gives `E0800`.
 
 ### The `show` line
 
-`show` and a lens name pick the lens. This version draws `flow`, `sequence`,
-`lanes`, `rings` and `seams`. The card names `matrix` for a later
-version. `draw` refuses a lens that it cannot draw with `E0302`, and names the
-lenses that it can. `show flow` needs at least one link, and `show sequence`
+`show` and a lens name pick the lens. This version draws all six lenses on
+the card: `flow`, `sequence`, `lanes`, `matrix`, `rings` and `seams`.
+`show flow` and `show matrix` need at least one link, and `show sequence`
 and `show lanes` need a story with a step, or `check` gives `E0301`.
 `show sequence of S` draws the story `S`, and a `where` clause that keeps no
 step of it gives `E0304`. A `show sequence` or `show lanes` line with no `of`
@@ -706,7 +705,7 @@ $ horsegirl suggest shop.horse
 flow: drawn. What depends on what.
 sequence: needs a story. Add one with `story <name> { ... }`. Who calls whom, in what order.
 lanes: needs a story. Add one with `story <name> { ... }`. Where the handoffs between owners are.
-matrix: not drawn by this version. Which thing links to which.
+matrix: drawn. Every link, with no line to cross.
 rings: drawn. How far a failure spreads from one thing.
 seams: needs two values of `owner`. Add each in braces, as in `Orders { owner: Commerce }` and `Postgres { owner: Platform }`. Where owners depend on each other.
 ```
@@ -785,7 +784,7 @@ from it.
 | `E0012` | Move the story to the top level of the file, or write its links without the `story` line. |
 | `E0013` | Rename one of the stories, or write the links of both in one story. |
 | `E0300` | Write a lens that exists. The fix replaces a name that is one edit away. |
-| `E0301` | Add the facts that the lens needs: a link for `flow`, a story for `sequence` and `lanes`. Or remove the `show` line. |
+| `E0301` | Add the facts that the lens needs: a link for `flow` and `matrix`, a story for `sequence` and `lanes`. Or remove the `show` line. |
 | `E0302` | Change that `show` line to a lens that this version draws. The message names them. |
 | `E0303` | Write `of` and the name of a story that the file has. The message lists them. |
 | `E0304` | Write a field and a value that a thing in the file states. The message lists them. |

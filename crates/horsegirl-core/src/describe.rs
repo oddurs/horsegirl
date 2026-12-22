@@ -41,6 +41,24 @@ pub struct Description {
     pub rings: Option<RingsRead>,
     /// What a seams picture adds: `None` for every other lens.
     pub seams: Option<SeamsRead>,
+    /// What a matrix picture adds: `None` for every other lens.
+    pub matrix: Option<MatrixRead>,
+}
+
+/// A matrix picture, read back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MatrixRead {
+    /// The names of the rows and columns, in the order of the grid.
+    pub order: Vec<String>,
+    /// Each marked cell, in the order of the scene: row (`from`) to column (`to`).
+    pub marks: Vec<MatrixMark>,
+}
+
+/// One marked cell of a matrix picture.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MatrixMark {
+    pub from: String,
+    pub to: String,
 }
 
 /// A seams picture, read back.
@@ -112,10 +130,16 @@ pub struct Handoff {
 #[must_use]
 pub fn describe(scene: &Scene) -> Description {
     let count = |role: Role| scene.shapes.iter().filter(|s| s.role == role).count();
+    let is_matrix = scene.shapes.iter().any(|s| s.role == Role::Mark)
+        || (!scene.shapes.is_empty()
+            && scene
+                .shapes
+                .iter()
+                .all(|s| s.role == Role::Label && s.of.len() == 1));
     let drawn: Vec<(&str, &str, Option<usize>)> = scene
         .shapes
         .iter()
-        .filter(|s| s.role == Role::Link)
+        .filter(|s| matches!(s.role, Role::Link | Role::Mark))
         .filter_map(|s| match s.of.as_slice() {
             [from, to] => Some((from.as_str(), to.as_str(), s.step.map(|step| step.number))),
             _ => None,
@@ -125,12 +149,15 @@ pub fn describe(scene: &Scene) -> Description {
     // A lanes picture puts a thing with no owner in a lane of its own, so a
     // step to it hands off too.
     let lanes = scene.shapes.iter().any(|s| s.role == Role::Lane);
+    let carries_owner = |role: Role| {
+        matches!(role, Role::Thing | Role::Group) || (is_matrix && role == Role::Label)
+    };
     let none = crate::lens::no_value_lane(
         "owner",
         scene
             .shapes
             .iter()
-            .filter(|s| matches!(s.role, Role::Thing | Role::Group))
+            .filter(|s| carries_owner(s.role))
             .flat_map(|s| &s.facts)
             .filter(|fact| fact.key == "owner")
             .map(|fact| fact.value.as_str()),
@@ -139,7 +166,7 @@ pub fn describe(scene: &Scene) -> Description {
         let shape = scene
             .shapes
             .iter()
-            .find(|s| matches!(s.role, Role::Thing | Role::Group) && s.of == [name]);
+            .find(|s| carries_owner(s.role) && s.of == [name]);
         let facts = shape.into_iter().flat_map(|s| &s.facts);
         let stated = facts
             .filter(|fact| fact.key == "owner")
@@ -160,18 +187,24 @@ pub fn describe(scene: &Scene) -> Description {
             _ => None,
         })
         .collect();
-    Description {
+    let matrix = is_matrix.then(|| matrix_read(scene));
+    let things = if let Some(matrix) = &matrix {
+        matrix.order.len()
+    } else {
         // A lanes picture draws a box for each step, so a thing can have
         // several boxes. Each thing counts once.
-        things: scene
+        scene
             .shapes
             .iter()
             .filter(|s| s.role == Role::Thing)
             .map(|s| &s.of)
             .collect::<std::collections::BTreeSet<_>>()
-            .len(),
+            .len()
+    };
+    Description {
+        things,
         groups: count(Role::Group),
-        links: count(Role::Link),
+        links: count(Role::Link) + count(Role::Mark),
         deepest: deepest(&links, &held(scene))
             .into_iter()
             .map(str::to_owned)
@@ -188,7 +221,31 @@ pub fn describe(scene: &Scene) -> Description {
             hops: rings(&links, focus),
         }),
         seams: scene.by.as_ref().map(|key| seams(scene, key)),
+        matrix,
     }
+}
+
+/// The rows, columns and marks of a matrix picture. Each thing has a column
+/// header and a row header in the order of the grid, so keeping the first
+/// mention of each header name gives the grid order.
+fn matrix_read(scene: &Scene) -> MatrixRead {
+    let mut order: Vec<String> = Vec::new();
+    let mut marks: Vec<MatrixMark> = Vec::new();
+    for shape in &scene.shapes {
+        match (shape.role, shape.of.as_slice()) {
+            (Role::Label, [name]) if !order.contains(name) => {
+                order.push(name.clone());
+            }
+            (Role::Mark, [from, to]) => {
+                marks.push(MatrixMark {
+                    from: from.clone(),
+                    to: to.clone(),
+                });
+            }
+            _ => {}
+        }
+    }
+    MatrixRead { order, marks }
 }
 
 /// The whole number of the fact `key` of a seams shape. The seams lens
@@ -491,6 +548,9 @@ impl Description {
         if let Some(seams) = &self.seams {
             return self.seams_text(seams);
         }
+        if let Some(matrix) = &self.matrix {
+            return self.matrix_text(matrix);
+        }
         let mut out = format!(
             "{}, {} and {}.\n",
             noun(self.things, "thing", "things"),
@@ -604,6 +664,32 @@ impl Description {
             writeln!(out, "Seams: none.").expect("a String takes any write");
         } else {
             writeln!(out, "Seams: {}.", each.join(", ")).expect("a String takes any write");
+        }
+        self.size_text(&mut out);
+        out
+    }
+
+    /// A matrix picture: the things in row and column order, then each marked
+    /// cell.
+    fn matrix_text(&self, matrix: &MatrixRead) -> String {
+        let mut out = format!(
+            "Matrix: {} and {}.\n",
+            noun(matrix.order.len(), "thing", "things"),
+            noun(matrix.marks.len(), "mark", "marks"),
+        );
+        if !matrix.order.is_empty() {
+            let names: Vec<String> = matrix.order.iter().map(|name| written(name)).collect();
+            writeln!(out, "Order: {}.", names.join(", ")).expect("a String takes any write");
+        }
+        if matrix.marks.is_empty() {
+            writeln!(out, "Marks: none.").expect("a String takes any write");
+        } else {
+            let each: Vec<String> = matrix
+                .marks
+                .iter()
+                .map(|mark| format!("{} -> {}", written(&mark.from), written(&mark.to)))
+                .collect();
+            writeln!(out, "Marks: {}.", each.join(", ")).expect("a String takes any write");
         }
         self.size_text(&mut out);
         out
@@ -768,9 +854,14 @@ impl Description {
                 each.join(",")
             )
         });
+        // Every other lens keeps the fields it had before matrix.
+        let matrix = self
+            .matrix
+            .as_ref()
+            .map_or_else(String::new, |matrix| matrix_json(matrix, strings));
         format!(
             "{{\"things\":{},\"groups\":{},\"links\":{},\"deepest_path\":{},\"busiest\":{busiest},\
-             \"handoffs\":[{}],\"width\":{},\"height\":{},\"overlaps\":{},\"crossings\":{}{story}{rings}{seams}}}",
+             \"handoffs\":[{}],\"width\":{},\"height\":{},\"overlaps\":{},\"crossings\":{}{story}{rings}{seams}{matrix}}}",
             self.things,
             self.groups,
             self.links,
@@ -782,6 +873,26 @@ impl Description {
             self.crossings,
         )
     }
+}
+
+/// The `matrix` field of [`Description::to_json`].
+fn matrix_json(matrix: &MatrixRead, strings: impl Fn(&[String]) -> String) -> String {
+    let each: Vec<String> = matrix
+        .marks
+        .iter()
+        .map(|mark| {
+            format!(
+                "{{\"from\":{},\"to\":{}}}",
+                json_string(&mark.from),
+                json_string(&mark.to),
+            )
+        })
+        .collect();
+    format!(
+        ",\"matrix\":{{\"order\":{},\"marks\":[{}]}}",
+        strings(&matrix.order),
+        each.join(",")
+    )
 }
 
 /// A JSON string.

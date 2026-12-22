@@ -127,6 +127,20 @@ export interface SeamsRead {
   seams: Seam[];
 }
 
+/** One marked cell of a matrix picture: row (`from`) to column (`to`). */
+export interface MatrixMark {
+  from: string;
+  to: string;
+}
+
+/** The rows, columns and marks of a matrix picture. */
+export interface MatrixRead {
+  /** The names of the rows and columns, in the order of the grid. */
+  order: string[];
+  /** Each marked cell, in the order of the scene. */
+  marks: MatrixMark[];
+}
+
 /** What `horsegirl describe --json` prints for one picture, without its label. */
 export interface Description {
   things: number;
@@ -146,6 +160,8 @@ export interface Description {
   rings?: RingsRead;
   /** Absent for every lens but seams. */
   seams?: SeamsRead;
+  /** Absent for every lens but matrix. */
+  matrix?: MatrixRead;
 }
 
 export interface Described {

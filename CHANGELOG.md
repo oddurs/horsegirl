@@ -13,6 +13,19 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `show matrix` draws a row and a column for each thing in model order and
+  a mark in the cell of each link, with the grid solver (`layout::grid`).
+  A group is a row and a column like any other thing, so a link between a
+  group and its part gives no `W0110` when every `show` line picks a lens
+  that draws it. A file with no link gives `E0301`. `describe` reads a matrix picture back
+  as its order of rows and columns and each marked cell: `--json` and the
+  MCP `describe` tool add `matrix`, with `order` and `marks`, and the npm
+  types add `MatrixRead` and `MatrixMark`. `suggest` lists `matrix` as
+  drawn. `draw --to text` gives `E0302` for it, and `draw --to mermaid`
+  gives `E0601`. The playground has a Matrix tab. In the library,
+  `lens::MATRIX`, `Channel::Mark`, `Field::To`, `Field::From`,
+  `Field::Link`, `Solver::Grid`, `describe::MatrixRead` and
+  `describe::MatrixMark` are new.
 - The storyline solver, `layout::storyline`, places one story as a line for
   each thing from left to right, with the two lines of each step 10 px
   apart (SPIKE-84). A beam search of width 16 chooses the order of the lines

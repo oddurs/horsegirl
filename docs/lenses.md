@@ -13,6 +13,7 @@ This page lists each lens that this version draws. A test makes the table from
 | `flow` | What depends on what. | `x: depth`, `inside: group`, `colour: owner` | links | layered |
 | `sequence` | Who calls whom, in what order. | `x: thing`, `y: step` | story | sequence |
 | `lanes` | Where the handoffs between owners are. | `x: step`, `y: owner` | story | layered |
+| `matrix` | Every link, with no line to cross. | `x: to`, `y: from`, `mark: link` | links | grid |
 | `rings` | How far a failure spreads from one thing. | `radius: hops from focus`, `colour: owner` | focus | radial |
 | `seams` | Where owners depend on each other. | `thing: owner`, `size: things owned`, `thickness: crossing links` | owner | radial |
 <!-- lenses: end -->
@@ -27,6 +28,7 @@ lens needs.
 | What depends on what? | `flow` | At least one link, as `A -> B`. |
 | Who calls whom, in what order? | `sequence` | A `story` with steps, and `show sequence of <story>`. |
 | Where are the handoffs between owners? | `lanes` | A `story` with steps, an `owner` fact on each thing, and `show lanes of <story>`. |
+| Which thing links to which, with no line to cross? | `matrix` | At least one link, as `A -> B`. |
 | How far does a failure spread from one thing? | `rings` | Links, and `show rings from <thing>`. |
 | Where do owners depend on each other? | `seams` | Links, and an `owner` fact on at least two things. |
 
@@ -47,6 +49,7 @@ A channel is a property of the picture. A field is what the facts say.
 | `thing` | What one box of the picture stands for. |
 | `size` | The size of a box. |
 | `thickness` | The width of a line. |
+| `mark` | What sits in a cell of a grid. |
 
 | Field | What it reads |
 | --- | --- |
@@ -58,6 +61,9 @@ A channel is a property of the picture. A field is what the facts say.
 | `hops from focus` | The fewest links between a thing and the thing after `from`, in either direction. |
 | `things owned` | The things that state one value of the `owner` fact, or that a group with that value holds. |
 | `crossing links` | The links from the things of one owner to the things of another. |
+| `to` | The target of a link, along the columns of a grid. |
+| `from` | The source of a link, down the rows of a grid. |
+| `link` | A link between the thing of its row and the thing of its column. |
 
 ## flow
 
@@ -234,6 +240,46 @@ sign-in story of 11 steps draws 1857 px wide, so a story of about 14 such
 steps fits. A wider picture is still drawn, and `check` gives the note
 `N0301`. The note names the story, says to split it, and names the last step
 of the longest start of the story that fits.
+
+## matrix
+
+Dials: `x: to`, `y: from`, `mark: link`. Needs: at least one link.
+
+The matrix lens answers the question "every link, with no line to cross".
+Each thing of the file gets one row and one column, in the order of first
+mention. A link `A -> B` puts a mark in the row of `A` and the column of `B`.
+No line is drawn, so no two links can cross.
+
+```horsegirl draw
+Web app, Mobile app -> API gateway
+API gateway -> Payments, Orders
+Orders -> Payments: charge
+Orders -> Postgres: save
+Payments -> Notify: paid
+show matrix
+```
+
+A group is a row and a column like any other thing: the matrix draws no group
+box, so it marks a link between a group and a thing inside it. `check` gives
+no `W0110` for such a link when every `show` line of the file picks a lens
+that draws it. `at depth` has no effect. A `where` clause selects the things
+first and draws a row and a column for each selected thing, with a mark for
+each link between them.
+
+A guess has the same mark as any other link. The matrix shows no rule and no
+label of a link.
+
+`describe` reads a matrix picture back as its order of rows and columns and
+each marked cell:
+
+```text
+Matrix: 7 things and 7 marks.
+Order: Web app, Mobile app, API gateway, Payments, Orders, Postgres, Notify.
+Marks: Web app -> API gateway, Mobile app -> API gateway, API gateway -> Payments, API gateway -> Orders, Orders -> Payments, Orders -> Postgres, Payments -> Notify.
+```
+
+A file with no link gives `E0301`. The lens draws in pixels only, so
+`draw --to text` gives `E0302` for it, and `draw --to mermaid` gives `E0601`.
 
 ## rings
 
