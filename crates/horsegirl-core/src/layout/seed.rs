@@ -59,6 +59,10 @@ impl Seed {
     pub(super) fn close_ranks(&self, graph: &Graph) -> Self {
         let mut seed = self.clone();
         seed.nodes.truncate(graph.nodes.len());
+        // An entry with no finite centre is absent, so its rank says nothing.
+        for node in &mut seed.nodes {
+            node.take_if(|(_, at)| !at.is_finite());
+        }
         let mut used: Vec<usize> = seed.nodes.iter().flatten().map(|node| node.0).collect();
         used.sort_unstable();
         used.dedup();

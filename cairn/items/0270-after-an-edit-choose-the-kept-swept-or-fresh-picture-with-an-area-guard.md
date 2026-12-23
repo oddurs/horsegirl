@@ -80,3 +80,7 @@ The measurement above came from the code with that defect. Measured again on the
 ## 2026-12-23
 
 Two limits stay. On cells the choice can count a box that changed its size as moved or not moved by half a cell, because a seed has no earlier sizes: it changed the choice in 2 of 9,292 edits. The area guard reads the boxes of things, not of groups, as SPIKE-75 did: with groups counted, the worst picture was 1.84 times the fresh one in 27,876 edits.
+
+## 2026-12-23
+
+A second review of the fix found no defect in the code. It found that the cells half of the new test read the wrong axis, that no test held the rounding down, and that the rank of an entry with no finite centre still counted when ranks close up. All three are fixed, each with a test that fails without it. The doc of layout now says that a label can move in rare cases (1 of 47,064 pictures).

@@ -63,12 +63,13 @@ pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>)
 }
 
 /// Runs the sweeps, the exchange of neighbours and the pass search from the
-/// order that the net holds. An order stays only when it has fewer crossings
-/// than the best before it. The result is that of [`order`].
+/// order that the net holds. A sweep or an exchange stays only when it leaves
+/// fewer crossings. The pass search can add crossings to remove a pass. The
+/// result is that of [`order`].
 ///
 /// `keys` are the numbers that gave the groups their order in the net. The
-/// pass search sorts with them again when no sweep finds a better order, so
-/// numbers read from the net afterwards do not do: they can give another one.
+/// pass search sorts with them again when no sweep finds a better order. Do
+/// not read them from the net again: that can give another order.
 pub(super) fn improve(
     net: &mut Net,
     groups: &[Group],

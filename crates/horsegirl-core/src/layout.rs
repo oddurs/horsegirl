@@ -259,8 +259,8 @@ pub struct Layout {
     /// between the same two ranks crosses it where its path has such a
     /// place, but a line that it shares with another link can run under it.
     pub labels: Vec<Option<Point>>,
-    /// The seed of this picture: given back to [`layout`] with the same
-    /// graph and options, it gives this picture again.
+    /// The seed of this picture, for [`layout`] with the same graph and
+    /// options. The doc of [`layout`] says when that gives this picture again.
     pub seed: Seed,
 }
 
@@ -355,28 +355,29 @@ impl Net {
 /// Places every node and every group of `graph`.
 ///
 /// A seed holds an earlier picture. The layout draws the kept picture and the
-/// fresh one, and after an edit also a swept one, and returns the one that
-/// changes little and crosses few links ([`Seed::keep`] returns the kept
-/// picture alone). A picture whose nodes take more than 1.3 times the area
-/// that they take in the fresh picture is never returned then. The boxes of
-/// groups do not count.
+/// fresh one, and a swept one too when the seed lacks an entry or the earlier
+/// picture had others. It returns the one that changes little and crosses few
+/// links, and none whose nodes take more than 1.3 times the area that they
+/// take in the fresh picture. The boxes of groups do not count. With
+/// [`Seed::keep`] it returns the kept picture, however large.
 ///
-/// The seed need not cover the graph: after an edit, new things have no
-/// entry. In the kept picture, a link between nodes of the earlier picture points the way it did, and each node
-/// keeps its earlier rank unless a new link needs a higher one. Each rank
-/// keeps its earlier order, and a new item goes to the mean of its
-/// neighbours. No sweep, exchange or pass search runs. Each item with an
-/// earlier centre wants that centre in the place phase, which starts at the
-/// earlier picture. A pin keeps its ranks, and the lanes keep their order. On
-/// cells, the layout reads the label rooms of the seed and looks for more
-/// room only for the label of a new link. [`Seed`] says which entries of a
-/// seed count as absent. A seed with no entry that counts for a node gives the fresh
-/// picture.
+/// The seed need not cover the graph: after an edit, new things have no entry.
+/// In the kept picture, a link between nodes of the earlier picture points the
+/// way it did, and each node keeps its earlier rank unless a new link needs a
+/// higher one. Each rank keeps its earlier order, and a new item goes to the
+/// mean of its neighbours. No sweep, exchange or pass search runs. Each item
+/// with an earlier centre wants that centre in the place phase, which starts
+/// at the earlier picture. A pin keeps its ranks, and the lanes keep their
+/// order. On cells, the layout reads the label rooms of the seed and looks for
+/// more room only for the label of a new link. [`Seed`] says which entries of
+/// a seed count as absent. A seed with no entry that counts for a node gives
+/// the fresh picture.
 ///
 /// A picture that this function chose for the seed of an earlier picture,
-/// seeded with its own [`Layout::seed`], has the same ranks and boxes. A
-/// point of a path can differ in its last bit. A seed that no picture gave
-/// can give a picture that moves.
+/// seeded with its own [`Layout::seed`], has the same ranks and boxes. A point
+/// of a path can differ in its last bits, and in rare cases a label moves. A
+/// seed that no picture gave, or a picture that [`Seed::keep`] kept, can give
+/// a picture that moves.
 ///
 /// # Panics
 ///
@@ -2124,8 +2125,7 @@ mod tests {
         assert_ne!(picture, drawn[0].picture);
     }
 
-    // The earlier picture has a place for every link that goes, but not for a
-    // node, a bend or a group.
+    // The seed has an entry for every link, but lacks one node, bend or group.
     #[test]
     fn a_seed_that_misses_a_place_calls_for_a_sweep() {
         let (mut graph, _) = spread();
@@ -2264,13 +2264,20 @@ mod tests {
         for (n, node) in seed.nodes.iter_mut().flatten().enumerate() {
             node.1 = 100.0 * real(n) + 1.5;
         }
-        seed.nodes[2] = Some((0, 201.5 + 0.4));
+        seed.nodes[2] = Some((0, 201.5 + 0.7));
         let known = [true; 6];
-        let cells = Options {
+        let across = Options {
             direction: Direction::Across,
             ..Options::CELLS
         };
-        assert_eq!(seed.moved(&picture, &known, &cells), 0);
+        assert_eq!(seed.moved(&picture, &known, &across), 0);
+        // Down, the rank runs along x.
+        let mut down = picture.clone();
+        for node in &mut down.nodes {
+            (node.x, node.y) = (node.y, node.x);
+            (node.width, node.height) = (node.height, node.width);
+        }
+        assert_eq!(seed.moved(&down, &known, &Options::CELLS), 0);
         assert_eq!(seed.moved(&picture, &known, &Options::PIXELS), 1);
     }
 
