@@ -9,13 +9,15 @@
 //! `lifeline`, `activation`, `lane`, `track`) and one for each of its facts, such as
 //! `owner-commerce`, so a theme can colour by meaning. A reply has the classes
 //! `link reply`, a guess has `link guess` and draws dashed, and each shape that draws a step of a story has
-//! `data-step="<n>"`. The document holds no script and loads nothing: the
+//! `data-step="<n>"`. In a picture of what changed, a shape that only one
+//! version states has the class `added` or `removed`. The document holds no script and loads nothing: the
 //! style is inline and the arrow head is a marker in the same document.
 
 use crate::sort;
 use std::fmt::Write as _;
 
 use crate::describe;
+use crate::diff::Change;
 use crate::overlap::{self, ByEnds, Meet};
 use crate::scene::{HEAD_LENGTH, LABEL_CUT, Point, Rect, Role, Scene, Shape, number};
 use crate::text::{self, Style};
@@ -117,6 +119,7 @@ fn style(theme: &Theme, scene: &Scene) -> String {
     if scene.shapes.iter().any(|s| s.role == Role::Link && s.guess) {
         css.push_str(".horsegirl .link.guess{stroke-dasharray:3 3}\n");
     }
+    change_style(&mut css, theme, scene);
     css
 }
 
@@ -151,6 +154,33 @@ fn cells(scene: &Scene, v: impl Fn(&str) -> String) -> String {
         }
     }
     css
+}
+
+/// The rules for what changed, which come after every other so that a change
+/// wins over the look of its shape. A dot is shorter than the dash of a guess.
+fn change_style(css: &mut String, theme: &Theme, scene: &Scene) {
+    let v = |name: &str| theme.var(name);
+    let has = |change: Change| scene.shapes.iter().any(|s| s.change == Some(change));
+    if has(Change::Added) {
+        writeln!(
+            css,
+            ".horsegirl .added{{stroke:{0};stroke-width:2}}\n\
+             .horsegirl .label.added{{fill:{0};stroke:none}}\n\
+             .horsegirl .mark.added{{fill:{0}}}",
+            v("accent")
+        )
+        .expect("a String takes any write");
+    }
+    if has(Change::Removed) {
+        writeln!(
+            css,
+            ".horsegirl .removed{{stroke:{0};stroke-dasharray:1 4;stroke-linecap:round}}\n\
+             .horsegirl .label.removed{{fill:{0};stroke:none}}\n\
+             .horsegirl .mark.removed{{fill:none}}",
+            v("muted")
+        )
+        .expect("a String takes any write");
+    }
 }
 
 fn is_reply(shape: &Shape) -> bool {
@@ -451,6 +481,10 @@ fn class(shape: &Shape, colour: Option<&str>, owners: &[&str]) -> String {
     }
     if shape.guess {
         class.push_str(" guess");
+    }
+    if let Some(change) = shape.change {
+        class.push(' ');
+        class.push_str(change.as_str());
     }
     if matches!(shape.role, Role::Thing | Role::Lane) {
         let owner = shape

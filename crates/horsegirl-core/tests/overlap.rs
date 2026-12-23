@@ -19,6 +19,7 @@ fn shape(role: Role, of: &[&str], rect: (f64, f64, f64, f64), points: &[(f64, f6
         facts: Vec::new(),
         step: None,
         guess: false,
+        change: None,
     }
 }
 
@@ -49,6 +50,7 @@ fn found(shapes: Vec<Shape>) -> Vec<(Kind, usize, usize)> {
         story: None,
         focus: None,
         by: None,
+        changes: None,
         shapes,
     };
     let of = |overlap: &Overlap| (overlap.kind, overlap.shapes[0], overlap.shapes[1]);
@@ -308,6 +310,7 @@ fn a_label_on_a_line_that_two_links_use_is_found() {
         story: None,
         focus: None,
         by: None,
+        changes: None,
         shapes: vec![own, joins, label(&["a", "c"], (150.0, 70.0, 40.0, 16.0))],
     };
     assert_eq!(
@@ -350,6 +353,7 @@ fn two_links_between_the_same_two_things_do_not_lie_on_each_other() {
         story: None,
         focus: None,
         by: None,
+        changes: None,
         shapes: vec![there, link("b", "a", &[(200.0, 18.0), (60.0, 18.0)])],
     };
     assert_eq!(
@@ -369,6 +373,7 @@ fn a_collision_reads_as_a_sentence_with_both_names() {
         story: None,
         focus: None,
         by: None,
+        changes: None,
         shapes: vec![
             thing("c", (100.0, 0.0, 60.0, 36.0)),
             link("a", "b", &[(60.0, 18.0), (200.0, 18.0)]),

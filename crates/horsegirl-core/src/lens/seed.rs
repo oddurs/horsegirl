@@ -76,6 +76,8 @@ pub struct NamedSeed {
     pub groups: BTreeMap<String, (f64, f64)>,
     /// The bends, ports and label room of each link.
     pub links: BTreeMap<LinkKey, LinkSeed>,
+    /// The layout keeps this picture, as [`layout::Seed::keep`] says.
+    pub keep: bool,
 }
 
 impl NamedSeed {
@@ -123,6 +125,7 @@ impl NamedSeed {
             nodes,
             groups,
             links,
+            keep: false,
         }
     }
 
@@ -191,7 +194,7 @@ impl NamedSeed {
             groups,
             rooms,
             complete,
-            keep: false,
+            keep: self.keep,
         })
     }
 }

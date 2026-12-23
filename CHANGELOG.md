@@ -19,6 +19,14 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `describe` tool add `rules` to `matrix` and `guess` to each cell. In the
   library, `Role::Rule`, `Placement::rules`, `MatrixRead::rules` and
   `MatrixMark::guess` are new.
+- `horsegirl diff BEFORE AFTER` draws one picture of what changed between two
+  versions of a file, through each lens that AFTER shows. What AFTER adds has
+  the accent colour and what it removes is dotted. A flow keeps the places
+  that BEFORE has. The read-back in the `desc` of the SVG lists what was
+  added, removed and changed, and `--read-back` prints it. In the library,
+  `picture::diffs`, `picture::Version`, `diff::union`, `diff::Union`,
+  `diff::Changes`, `diff::Named`, `diff::Change`, `Shape::change`,
+  `Scene::changes`, `Description::changes` and `NamedSeed::keep` are new.
 - `show matrix` draws a row and a column for each thing in model order and
   a mark in the cell of each link, with the grid solver (`layout::grid`).
   A group is a row and a column like any other thing, so a link between a

@@ -22,6 +22,7 @@
 //! thing at the head of its row and its column, and a mark for each link and
 //! each rule.
 
+use crate::diff::{Change, Changes};
 use crate::sort;
 use std::fmt::Write as _;
 
@@ -248,6 +249,9 @@ pub struct Shape {
     /// backend draws the line of a link dashed and the mark of a grid open, so
     /// that each reads apart from what the file states as true. `false` on every other role.
     pub guess: bool,
+    /// In a picture of what changed, the version that alone states the
+    /// shape. `None` in every other picture.
+    pub change: Option<Change>,
 }
 
 /// The whole picture.
@@ -274,6 +278,9 @@ pub struct Scene {
     /// The key of the fact that a seams picture draws a box for each value
     /// of, such as `owner`. `None` for every other lens.
     pub by: Option<String>,
+    /// What changed between the two versions that the picture draws. `None`
+    /// for a picture of one file.
+    pub changes: Option<Changes>,
     /// Every shape in the order to draw it: a later shape covers an earlier
     /// one. Lanes come first, then groups, outer before inner, then
     /// lifelines, activations, tracks, links, marks, rules, things, and then
@@ -507,6 +514,7 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
         story: story.map(|story| story.name.clone()),
         focus: None,
         by: None,
+        changes: None,
         shapes,
     })
 }
@@ -532,6 +540,7 @@ fn thing(model: &Model, id: usize, role: Role, rect: Rect, step: Option<StepOf>)
         facts: model.things[id].facts.clone(),
         step,
         guess: false,
+        change: None,
     }
 }
 
@@ -545,6 +554,7 @@ fn link(model: &Model, index: usize, points: &[Point], step: Option<StepOf>) -> 
         facts: model.links[index].facts.clone(),
         step,
         guess: model.links[index].guess,
+        change: None,
     }
 }
 
@@ -559,6 +569,7 @@ fn mark(model: &Model, index: usize, rect: Rect) -> Shape {
         facts: Vec::new(),
         step: None,
         guess: model.links[index].guess,
+        change: None,
     }
 }
 
@@ -577,6 +588,7 @@ fn cross(model: &Model, rule: &Rule, rect: Rect) -> Shape {
         guess: (model.rules.iter())
             .filter(|other| (other.from, other.to) == (rule.from, rule.to))
             .all(|other| other.guess),
+        change: None,
     }
 }
 
@@ -592,6 +604,7 @@ fn label(model: &Model, id: usize, rect: Rect) -> Shape {
         facts: thing.facts.clone(),
         step: None,
         guess: false,
+        change: None,
     }
 }
 
@@ -769,6 +782,7 @@ fn lane(band: &Band) -> Shape {
         }],
         step: None,
         guess: false,
+        change: None,
     }
 }
 
@@ -789,6 +803,7 @@ fn link_label(
         facts: Vec::new(),
         step,
         guess: false,
+        change: None,
     }
 }
 
@@ -945,6 +960,9 @@ fn shape_json(shape: &Shape) -> String {
     // Only a guess has the field, so a picture with none keeps its bytes.
     if shape.guess {
         fields.push("\"guess\": true".to_owned());
+    }
+    if let Some(change) = shape.change {
+        fields.push(format!("\"change\": {}", string(change.as_str())));
     }
     format!("    {{\n      {}\n    }}", fields.join(",\n      "))
 }

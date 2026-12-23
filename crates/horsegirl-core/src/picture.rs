@@ -8,7 +8,8 @@
 use crate::check::THICKNESS;
 use crate::data::{self, Files};
 use crate::diagnostic::Diagnostic;
-use crate::lens::{self, Lens, Solver};
+use crate::diff;
+use crate::lens::{self, Lens, NamedSeed, Solver};
 use crate::model::{Model, Show, lower};
 use crate::scene::{Scene, Unit};
 use crate::svg;
@@ -72,6 +73,74 @@ pub fn pictures_with(
         if let Some(field) = thickness(show, lens) {
             scene.thickness = Some(field);
         }
+        let svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
+        Picture { label, scene, svg }
+    });
+    Ok(pictures.collect())
+}
+
+/// One version of a file, with the tables that it loads.
+#[derive(Clone, Copy)]
+pub struct Version<'a> {
+    pub source: &'a str,
+    pub files: &'a Files,
+}
+
+impl Version<'_> {
+    fn model(self) -> Model {
+        let mut model = lower(&parse(self.source).tree);
+        // As in `pictures_with`: a host checks a file before it draws it.
+        let _ = data::join(&mut model, self.files);
+        model
+    }
+}
+
+/// The pictures of what changed from `before` to `after`, two files with no
+/// error: one for each `show` line of `after`, as [`pictures`] gives them.
+///
+/// A picture draws what either version states. What `after` adds has the
+/// accent colour and what it removes is dotted, so no other thing has a
+/// colour. A flow is laid out from the picture of `before`: a thing of it
+/// moves only where the change needs the room. When nothing changed, the
+/// pictures are those of `after`.
+///
+/// # Errors
+///
+/// As [`pictures`], with the span in `after`.
+pub fn diffs(
+    before: Version,
+    after: Version,
+    title: &str,
+    theme: &Theme,
+) -> Result<Vec<Picture>, Diagnostic> {
+    let (was, now) = (before.model(), after.model());
+    let union = diff::union(&was, &now);
+    if union.changes.is_empty() {
+        return pictures_with(after.source, title, theme, after.files);
+    }
+    let unit = Unit::Px(STYLE);
+    let pictures = shows(&union.model)?.into_iter().map(|(label, show, lens)| {
+        let draw = |model: &Model, seed: Option<&NamedSeed>| {
+            let depth = show.and_then(|show| show.depth);
+            lens::draw_in(
+                &lens::shown(model, show),
+                lens,
+                depth,
+                arg(show),
+                unit,
+                seed,
+            )
+        };
+        let (_, seed) = draw(&was, None);
+        let seed = seed.map(|seed| NamedSeed { keep: true, ..seed });
+        let (mut scene, _) = draw(&union.model, seed.as_ref());
+        if let Some(field) = thickness(show, lens) {
+            scene.thickness = Some(field);
+        }
+        union.mark(&mut scene);
+        // The first colour of a theme is the accent, which marks a change.
+        scene.colour = None;
+        scene.changes = Some(union.changes.clone());
         let svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
         Picture { label, scene, svg }
     });

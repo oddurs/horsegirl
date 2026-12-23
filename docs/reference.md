@@ -711,6 +711,43 @@ Drawn size: 1288.7 by 496 pixels.
 0 overlaps and 0 crossings.
 ```
 
+### diff
+
+`horsegirl diff BEFORE AFTER` draws one SVG picture of what changed between two
+versions of a file. BEFORE or AFTER can be `-`, for standard input, so git can
+give the earlier version:
+
+```
+$ git show main:checkout.horse | horsegirl diff - checkout.horse -o changes.svg
+```
+
+- What only AFTER states has the accent colour. What only BEFORE states is
+  dotted. No thing has the colour of its owner in this picture.
+- A thing is the same in both versions when its name is. A link is the same
+  when the names of its two ends are. A thing with a new name is one thing
+  that was removed and one that was added.
+- The `show` lines of AFTER choose the pictures. A flow keeps the places that
+  the picture of BEFORE has, and moves a thing only where the change needs the
+  room. A story has the steps of both versions, in order and numbered anew.
+- The seams picture counts the things and the links of both versions.
+- When nothing changed, the picture is the one that `draw` gives.
+
+The `desc` of the SVG is the read-back of [describe](#describe) with a line for
+what was added and one for what was removed. Two more lines come only when they
+hold something: the things and links that both versions state in a different
+way, and the stories whose steps differ. These lines come from the files, so
+they also name a change inside a folded group. A change of a rule, of a
+citation or of a `show` line is not listed.
+
+- `-o OUT` writes the picture to OUT. When it is absent, `diff` prints the
+  picture. When AFTER has several `show` lines, OUT is a directory and is
+  required.
+- `--theme THEME` is as in [draw](#draw).
+- `--read-back` prints the read-back and no picture. With `--json` it is one
+  object, with the fields of `describe` and `changes`: `added`, `removed` and
+  `changed`, each with `things` and `links`, and `stories`.
+- `--root DIR` is the folder that a `load` path of either file is read from.
+
 ### query
 
 `horsegirl query QUESTION [FILE]` answers a question about the paths and the
