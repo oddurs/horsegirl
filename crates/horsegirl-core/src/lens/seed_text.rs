@@ -6,6 +6,7 @@
 //! ```text
 //! horsegirl-seed 1 flow px
 //! no-ports
+//! no-heads-apart
 //! node <rank> <centre> <name>
 //! group <top> <bottom> <name>
 //! link <place> <room> <port> <port> <bend,bend> <name> -> <name>
@@ -15,7 +16,8 @@
 //! XML cannot hold or does not keep.
 //!
 //! A port and a bend list that are absent are `-`. A bend is `rank:centre`.
-//! `no-ports` is there only when [`NamedSeed::no_ports`] is set.
+//! `no-ports` is there only when [`NamedSeed::no_ports`] is set, and
+//! `no-heads-apart` only when [`NamedSeed::no_heads_apart`] is set.
 
 use std::fmt::Write as _;
 
@@ -39,6 +41,9 @@ impl NamedSeed {
         let mut out = format!("{FORMAT} {VERSION} {} {}\n", self.lens, self.unit.as_str());
         if self.no_ports {
             out.push_str("no-ports\n");
+        }
+        if self.no_heads_apart {
+            out.push_str("no-heads-apart\n");
         }
         // A `String` takes every write.
         for (name, &(rank, centre)) in &self.nodes {
@@ -129,6 +134,7 @@ impl NamedSeed {
             links: std::collections::BTreeMap::new(),
             keep: false,
             no_ports: false,
+            no_heads_apart: false,
         };
         let (mut dropped, mut first) = (0usize, None);
         for line in lines {
@@ -151,6 +157,10 @@ fn entry(seed: &mut NamedSeed, line: &str, things: usize) -> Result<(), String> 
     let bad = || BAD.to_owned();
     if line == "no-ports" {
         seed.no_ports = true;
+        return Ok(());
+    }
+    if line == "no-heads-apart" {
+        seed.no_heads_apart = true;
         return Ok(());
     }
     let (kind, rest) = line.split_once(' ').ok_or_else(bad)?;
@@ -347,6 +357,19 @@ fn unescape(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::exact;
+
+    #[test]
+    fn the_choices_of_a_picture_read_back() {
+        use super::{CLOSE, NamedSeed, OPEN, SeedUnit};
+
+        let text = format!("{OPEN}>\nhorsegirl-seed 1 flow px\n{CLOSE}\n");
+        let read = |text: &str| NamedSeed::read(text, "flow", SeedUnit::Px, 0).0.unwrap();
+        let mut seed = read(&text);
+        assert!(!seed.no_ports && !seed.no_heads_apart);
+        (seed.no_ports, seed.no_heads_apart) = (true, true);
+        let again = read(&seed.metadata());
+        assert!(again.no_ports && again.no_heads_apart);
+    }
 
     #[test]
     fn a_number_reads_back_to_the_same_value_and_is_short() {
