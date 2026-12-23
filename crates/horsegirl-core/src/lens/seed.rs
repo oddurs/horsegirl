@@ -191,6 +191,7 @@ impl NamedSeed {
             groups,
             rooms,
             complete,
+            keep: false,
         })
     }
 }

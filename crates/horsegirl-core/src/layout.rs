@@ -259,8 +259,8 @@ pub struct Layout {
     /// between the same two ranks crosses it where its path has such a
     /// place, but a line that it shares with another link can run under it.
     pub labels: Vec<Option<Point>>,
-    /// The seed of this picture: given back to [`layout`] with the same
-    /// graph and options, it gives this picture again.
+    /// The seed of this picture, for [`layout`] with the same graph and
+    /// options. The doc of [`layout`] says when that gives this picture again.
     pub seed: Seed,
 }
 
@@ -354,19 +354,30 @@ impl Net {
 
 /// Places every node and every group of `graph`.
 ///
-/// A seed holds an earlier picture, and the layout keeps it. The seed need
-/// not cover the graph: after an edit, new things have no entry. A link
-/// between nodes of the earlier picture points the way it did, and each node
-/// keeps its earlier rank unless a new link needs a higher one. Each rank
-/// keeps its earlier order, and a new item goes to the mean of its
-/// neighbours. No sweep, exchange or pass search runs. Each item with an
-/// earlier centre wants that centre in the place phase, which starts at the
-/// earlier picture. A pin keeps its ranks, and the lanes keep their order. On
-/// cells, the layout reads the label rooms of the seed and looks for more
-/// room only for the label of a new link. [`Seed`] says which entries of a
-/// seed count as absent. A seed with no node gives the fresh picture.
+/// A seed holds an earlier picture. The layout draws the kept picture and the
+/// fresh one, and a swept one too when the seed lacks an entry or the earlier
+/// picture had others. It returns the one that changes little and crosses few
+/// links, and none whose nodes take more than 1.3 times the area that they
+/// take in the fresh picture. The boxes of groups do not count. With
+/// [`Seed::keep`] it returns the kept picture, however large.
 ///
-/// A picture seeded with its own [`Layout::seed`] equals that picture.
+/// The seed need not cover the graph: after an edit, new things have no entry.
+/// In the kept picture, a link between nodes of the earlier picture points the
+/// way it did, and each node keeps its earlier rank unless a new link needs a
+/// higher one. Each rank keeps its earlier order, and a new item goes to the
+/// mean of its neighbours. No sweep, exchange or pass search runs. Each item
+/// with an earlier centre wants that centre in the place phase, which starts
+/// at the earlier picture. A pin keeps its ranks, and the lanes keep their
+/// order. On cells, the layout reads the label rooms of the seed and looks for
+/// more room only for the label of a new link. [`Seed`] says which entries of
+/// a seed count as absent. A seed with no entry that counts for a node gives
+/// the fresh picture.
+///
+/// A picture that this function chose for the seed of an earlier picture,
+/// seeded with its own [`Layout::seed`], has the same ranks and boxes. A point
+/// of a path can differ in its last bits, and in rare cases a label moves. A
+/// seed that no picture gave, or a picture that [`Seed::keep`] kept, can give
+/// a picture that moves.
 ///
 /// # Panics
 ///
@@ -379,27 +390,124 @@ impl Net {
 /// to itself.
 #[must_use]
 pub fn layout(graph: &Graph, options: &Options, seed: Option<&Seed>) -> Layout {
-    let whole = options.spacing.whole;
     // A seed that knows no node keeps nothing.
-    let seed = seed.filter(|seed| seed.nodes.iter().any(Option::is_some));
+    let seed = seed.filter(|seed| seed.knows_a_node(graph));
     let seed = seed.map(|seed| seed.close_ranks(graph));
-    let seed = seed.as_ref();
-    let mut picture = match options.direction {
-        Direction::Across => lay_out(graph, options, &[], seed).0,
+    match &seed {
+        None => solve(graph, options, Start::Fresh).picture,
+        Some(seed) if seed.keep => solve(graph, options, Start::Kept(seed)).picture,
+        Some(seed) => choose(candidates(graph, options, seed), seed, options),
+    }
+}
+
+/// Where the order phase and the place phase start.
+#[derive(Clone, Copy, Debug)]
+enum Start<'a> {
+    /// From the links alone.
+    Fresh,
+    /// From the earlier picture, whose order stays.
+    Kept(&'a Seed),
+    /// From the earlier picture, whose order the sweeps then improve.
+    Swept(&'a Seed),
+}
+
+impl<'a> Start<'a> {
+    fn seed(self) -> Option<&'a Seed> {
+        match self {
+            Start::Fresh => None,
+            Start::Kept(seed) | Start::Swept(seed) => Some(seed),
+        }
+    }
+}
+
+/// The most area that a picture can take after an edit, as a multiple of the
+/// area of the fresh picture. SPIKE-75 chose it with [`MOVE_COST`].
+const MOST_AREA: f64 = 1.3;
+
+/// The cost of one moved thing, in crossings.
+const MOVE_COST: f64 = 0.5;
+
+/// A picture, and what the phases read to draw it.
+struct Solved {
+    picture: Layout,
+    /// The work of the pass search, which a test bounds.
+    #[cfg_attr(not(test), expect(dead_code))]
+    work: usize,
+    /// For each node, whether the seed gave it a centre that counts.
+    known: Vec<bool>,
+    /// The seed gave a place to every node, link and group.
+    covered: bool,
+}
+
+/// The pictures to choose from when the graph has a seed: the kept one, the
+/// swept one after an edit, and the fresh one.
+///
+/// When the graph has exactly the entries of the earlier one, nothing calls
+/// for a new order, so no sweep runs.
+fn candidates(graph: &Graph, options: &Options, seed: &Seed) -> Vec<Solved> {
+    let kept = solve(graph, options, Start::Kept(seed));
+    let edited = !(seed.complete && kept.covered);
+    let swept = edited.then(|| solve(graph, options, Start::Swept(seed)));
+    let fresh = solve(graph, options, Start::Fresh);
+    [Some(kept), swept, Some(fresh)]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// The picture that changes little and crosses few links, among the
+/// [`candidates`] that are not much larger than the fresh one, which is the
+/// last. Of two with equal costs the first stays. With no swept picture the
+/// graph is that of the earlier picture, so the kept one stays whatever it
+/// crosses.
+fn choose(mut candidates: Vec<Solved>, seed: &Seed, options: &Options) -> Layout {
+    let fresh = candidates.len() - 1;
+    let most = MOST_AREA * area(&candidates[fresh].picture);
+    let known = candidates[0].known.clone();
+    let mut best: Option<(f64, usize)> = None;
+    for (index, Solved { picture, .. }) in candidates.iter().enumerate() {
+        if index != fresh && area(picture) > most {
+            continue;
+        }
+        let cost = if fresh == 1 {
+            real(index)
+        } else {
+            let moved = seed.moved(picture, &known, options);
+            real(crossings(&picture.paths)) + MOVE_COST * real(moved)
+        };
+        if best.is_none_or(|(least, _)| cost < least) {
+            best = Some((cost, index));
+        }
+    }
+    let index = best.map_or(fresh, |(_, index)| index);
+    candidates.swap_remove(index).picture
+}
+
+/// The area from the origin to the far edges of the boxes of the nodes.
+fn area(picture: &Layout) -> f64 {
+    let far = |edge: fn(&Rect) -> f64| picture.nodes.iter().map(edge).fold(0.0, f64::max);
+    far(|r| r.x + r.width) * far(|r| r.y + r.height)
+}
+
+/// One picture of `graph`.
+fn solve(graph: &Graph, options: &Options, start: Start) -> Solved {
+    let whole = options.spacing.whole;
+    let mut solved = match options.direction {
+        Direction::Across => lay_out(graph, options, &[], start),
         // The phases rank across. Down is the same layout turned over its
         // diagonal: the graph goes in with its two axes swapped, and the
         // picture comes out swapped back.
-        Direction::Down if whole => down_on_cells(graph, options, seed),
+        Direction::Down if whole => down_on_cells(graph, options, start),
         Direction::Down => {
-            let mut turned = lay_out(&transposed(graph), options, &[], seed).0;
-            transpose(&mut turned);
+            let mut turned = lay_out(&transposed(graph), options, &[], start);
+            transpose(&mut turned.picture);
             turned
         }
     };
-    if options.spacing.whole {
-        to_whole(&mut picture);
+    if whole {
+        to_whole(&mut solved.picture);
     }
-    picture
+    solved
 }
 
 /// How many times a picture down on cells is laid out again with more room
@@ -423,17 +531,19 @@ const ROOM_ROUNDS: usize = 3;
 /// With a seed, a label of the earlier picture keeps the room that the
 /// earlier picture gave it. Only the label of a new link gets more: another
 /// round for an earlier label would move a picture that the seed holds still.
-fn down_on_cells(graph: &Graph, options: &Options, seed: Option<&Seed>) -> Layout {
+fn down_on_cells(graph: &Graph, options: &Options, start: Start) -> Solved {
+    let seed = start.seed();
     let turned = transposed(graph);
     let mut more = seed.map_or_else(|| vec![0.0; graph.links.len()], |seed| seed.rooms(graph));
-    let mut best: Option<(usize, Layout)> = None;
+    let mut best: Option<(usize, Solved)> = None;
     let mut widest = f64::INFINITY;
     for _ in 0..=ROOM_ROUNDS {
-        let mut picture = lay_out(&turned, options, &more, seed).0;
-        transpose(&mut picture);
+        let mut solved = lay_out(&turned, options, &more, start);
+        let picture = &mut solved.picture;
+        transpose(picture);
         picture.seed.rooms.clone_from(&more);
-        to_whole(&mut picture);
-        let covering = covering_labels(graph, &picture);
+        to_whole(picture);
+        let covering = covering_labels(graph, picture);
         let growing: Vec<usize> = (covering.iter().copied())
             .filter(|&link| seed.is_none_or(|seed| !seed.has_link(link)))
             .collect();
@@ -443,15 +553,15 @@ fn down_on_cells(graph: &Graph, options: &Options, seed: Option<&Seed>) -> Layou
                 .filter_map(|&link| label(graph, link))
                 .map(|size| size.width)
                 .fold(0.0, f64::max);
-            widest = width(&picture) + longest;
+            widest = width(picture) + longest;
         }
-        let keep = width(&picture) <= widest
+        let keep = width(picture) <= widest
             && best
                 .as_ref()
                 .is_none_or(|(count, _)| covering.len() < *count);
         let done = growing.is_empty();
         if keep {
-            best = Some((covering.len(), picture));
+            best = Some((covering.len(), solved));
         }
         if done {
             break;
@@ -460,7 +570,7 @@ fn down_on_cells(graph: &Graph, options: &Options, seed: Option<&Seed>) -> Layou
             more[link] += label(graph, link).map_or(0.0, |size| (size.width / 2.0).ceil());
         }
     }
-    best.map(|(_, picture)| picture)
+    best.map(|(_, solved)| solved)
         .expect("the first round lays the graph out")
 }
 
@@ -560,12 +670,12 @@ fn to_whole(picture: &mut Layout) {
     }
 }
 
-/// The layout, and the work of the pass search. A graph laid out
-/// [`Direction::Down`] comes in with its axes swapped.
+/// The layout. A graph laid out [`Direction::Down`] comes in with its axes swapped.
 ///
 /// `more` holds, for each link, room along the rank that each item of the
 /// step of its label keeps besides what [`label_rooms`] gives it.
-fn lay_out(graph: &Graph, options: &Options, more: &[f64], seed: Option<&Seed>) -> (Layout, usize) {
+fn lay_out(graph: &Graph, options: &Options, more: &[f64], start: Start) -> Solved {
+    let seed = start.seed();
     let chains = chains(&graph.groups);
     let held = held(graph, &chains);
     let sets: Vec<(Vec<usize>, Vec<usize>)> = graph
@@ -585,29 +695,7 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64], seed: Option<&Seed>) 
             (from, to)
         })
         .collect();
-    let (reversed, ranks) = if let Some(pin) = &graph.pin {
-        (vec![false; sets.len()], pinned(graph, pin))
-    } else {
-        let count = graph.nodes.len();
-        let (reversed, apart) = orient(&vec![None; sets.len()], &vec![None; count], &sets);
-        match seed {
-            None => (reversed, rank::rank(count, &apart)),
-            Some(seed) => {
-                let ranks = seed.ranks(count, &apart).unwrap_or_else(|| {
-                    let earlier = seed.known_ranks(count);
-                    let ways = rank::ways(&sets, &earlier, &reversed);
-                    let (_, apart) = orient(&ways, &earlier, &sets);
-                    rank::kept(&earlier, &apart)
-                });
-                let settled: Vec<Option<usize>> = ranks.iter().copied().map(Some).collect();
-                let ways = rank::ways(&sets, &settled, &reversed);
-                let reversed = (ways.into_iter().zip(reversed))
-                    .map(|(way, fresh)| way.unwrap_or(fresh))
-                    .collect();
-                (reversed, ranks)
-            }
-        }
-    };
+    let (reversed, ranks) = ranked(graph, &sets, seed);
     let forward_ends: Vec<(End, End)> = graph
         .links
         .iter()
@@ -642,8 +730,12 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64], seed: Option<&Seed>) 
     let earlier = seed.and_then(|seed| Earlier::new(seed, &net, graph, ends, &ranks));
     let (work, swept) = match &earlier {
         Some(earlier) => {
-            order::kept(&mut net, &graph.groups, earlier);
-            (0, net.layers.clone())
+            let keys = order::kept(&mut net, &graph.groups, earlier);
+            if matches!(start, Start::Swept(_)) {
+                order::improve(&mut net, &graph.groups, keys)
+            } else {
+                (0, net.layers.clone())
+            }
         }
         None => order::order(&mut net, &graph.groups),
     };
@@ -662,8 +754,8 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64], seed: Option<&Seed>) 
     // exchange can leave more crossings in the drawing. With no group, the
     // order of the sweeps is drawn too, and the picture with fewer crossings
     // stays. With groups, a pass through a group has to be weighed against a
-    // crossing first: item 0166. A seed gives no order of the
-    // sweeps, so its kept order is the one drawing.
+    // crossing first: item 0166. A kept order has no sweeps, so
+    // it is the one drawing.
     if graph.groups.is_empty() && swept != net.layers {
         net.layers = swept;
         let other = draw(graph, &net, &parts);
@@ -671,7 +763,49 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64], seed: Option<&Seed>) 
             picture = other;
         }
     }
-    (picture, work)
+    let count = graph.nodes.len();
+    let known = earlier.as_ref().map_or_else(
+        || vec![false; count],
+        |earlier| earlier.items[..count].iter().map(Option::is_some).collect(),
+    );
+    let links = 0..graph.links.len();
+    let covered = earlier.is_some_and(|earlier| earlier.covers(&net))
+        && seed.is_some_and(|seed| links.clone().all(|link| seed.has_link(link)));
+    Solved {
+        picture,
+        work,
+        known,
+        covered,
+    }
+}
+
+/// The links that the layout turns round, and the rank of each node. `sets`
+/// holds the nodes at the two ends of each link.
+fn ranked(
+    graph: &Graph,
+    sets: &[(Vec<usize>, Vec<usize>)],
+    seed: Option<&Seed>,
+) -> (Vec<bool>, Vec<usize>) {
+    if let Some(pin) = &graph.pin {
+        return (vec![false; sets.len()], pinned(graph, pin));
+    }
+    let count = graph.nodes.len();
+    let (reversed, apart) = orient(&vec![None; sets.len()], &vec![None; count], sets);
+    let Some(seed) = seed else {
+        return (reversed, rank::rank(count, &apart));
+    };
+    let ranks = seed.ranks(count, &apart).unwrap_or_else(|| {
+        let earlier = seed.known_ranks(count);
+        let ways = rank::ways(sets, &earlier, &reversed);
+        let (_, apart) = orient(&ways, &earlier, sets);
+        rank::kept(&earlier, &apart)
+    });
+    let settled: Vec<Option<usize>> = ranks.iter().copied().map(Some).collect();
+    let ways = rank::ways(sets, &settled, &reversed);
+    let reversed = (ways.into_iter().zip(reversed))
+        .map(|(way, fresh)| way.unwrap_or(fresh))
+        .collect();
+    (reversed, ranks)
 }
 
 /// The ranks of a pinned graph, after a check of the contract of [`Pin`].
@@ -1841,7 +1975,10 @@ fn to_origin(picture: &mut Layout, sizes: &[Option<Size>], whole: bool) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{End, Graph, Group, Node, Options, lay_out, orient};
+    use super::{
+        Direction, End, Graph, Group, MOST_AREA, Node, Options, Point, Rect, Seed, Size, Solved,
+        Start, area, candidates, choose, crossings, lay_out, layout, orient, real, solve,
+    };
 
     // A net of 100 nodes in 10 groups with 390 links has hundreds of passes
     // that no order removes, so the pass search must stop at its limit. The
@@ -1874,7 +2011,7 @@ mod tests {
                 .map(|_| (End::Node(next(100)), End::Node(next(100))))
                 .collect(),
         };
-        let work = lay_out(&graph, &Options::PIXELS, &[], None).1;
+        let work = lay_out(&graph, &Options::PIXELS, &[], Start::Fresh).work;
         // The numbers are literals, so a change to `LIMIT` fails this test
         // and the person who makes it must read it. The search checks the
         // limit before each move, so it can end a little past 1 000 000.
@@ -1912,5 +2049,245 @@ mod tests {
         let (reversed, pairs) = orient(&vec![None; sets.len()], &[None; 3], &sets);
         assert_eq!(reversed, [false, false, true]);
         assert_eq!(pairs, [(1, 0), (0, 2), (1, 0)]);
+    }
+
+    /// Two chains of three boxes, and the seed of their picture with each
+    /// centre three times as far down.
+    fn spread() -> (Graph, Seed) {
+        let node = Node {
+            width: 50.0,
+            height: 36.0,
+            group: None,
+        };
+        let links = [(0, 1), (1, 2), (3, 4), (4, 5)];
+        let graph = Graph {
+            nodes: vec![node; 6],
+            links: links.map(|(a, b)| (End::Node(a), End::Node(b))).to_vec(),
+            labels: vec![None; 4],
+            ..Graph::default()
+        };
+        let mut seed = layout(&graph, &Options::PIXELS, None).seed;
+        for node in seed.nodes.iter_mut().flatten() {
+            node.1 *= 3.0;
+        }
+        (graph, seed)
+    }
+
+    // The counts are the calls of the solver: `candidates` returns every
+    // picture that it draws.
+    #[test]
+    fn a_sweep_runs_only_after_an_edit() {
+        let (graph, _) = spread();
+        let own = layout(&graph, &Options::PIXELS, None).seed;
+        assert_eq!(candidates(&graph, &Options::PIXELS, &own).len(), 2);
+        // Every entry has a place, but the earlier picture had another link.
+        let partial = Seed {
+            complete: false,
+            ..own.clone()
+        };
+        assert_eq!(candidates(&graph, &Options::PIXELS, &partial).len(), 3);
+        // A seed that calls itself complete and has no entry for a link.
+        let mut short = own;
+        short.bends[3] = None;
+        assert_eq!(candidates(&graph, &Options::PIXELS, &short).len(), 3);
+    }
+
+    #[test]
+    fn a_wider_label_does_not_keep_a_picture_that_is_much_too_large() {
+        let (mut graph, seed) = spread();
+        graph.labels[0] = Some(Size {
+            width: 120.0,
+            height: 14.0,
+        });
+        let options = &Options::PIXELS;
+        let drawn = candidates(&graph, options, &seed);
+        assert_eq!(drawn.len(), 2);
+        assert!(area(&drawn[0].picture) > MOST_AREA * area(&drawn[1].picture));
+        assert_eq!(
+            layout(&graph, options, Some(&seed)),
+            layout(&graph, options, None)
+        );
+    }
+
+    #[test]
+    fn a_link_that_goes_does_not_keep_a_picture_that_is_much_too_large() {
+        let (mut graph, mut seed) = spread();
+        graph.links.pop();
+        graph.labels.pop();
+        seed.bends.pop();
+        seed.ports.pop();
+        seed.complete = false;
+        let options = &Options::PIXELS;
+        let drawn = candidates(&graph, options, &seed);
+        assert_eq!(drawn.len(), 3);
+        assert!(area(&drawn[0].picture) > MOST_AREA * area(&drawn[2].picture));
+        let picture = layout(&graph, options, Some(&seed));
+        assert_ne!(picture, drawn[0].picture);
+    }
+
+    // The seed has an entry for every link, but lacks one node, bend or group.
+    #[test]
+    fn a_seed_that_misses_a_place_calls_for_a_sweep() {
+        let (mut graph, _) = spread();
+        graph.links.push((End::Node(0), End::Node(2)));
+        graph.labels.push(None);
+        graph.groups.push(Group {
+            parent: None,
+            width: 20.0,
+        });
+        graph.nodes[5].group = Some(0);
+        let options = &Options::PIXELS;
+        let own = layout(&graph, options, None).seed;
+        let drawn = |seed: &Seed| candidates(&graph, options, seed).len();
+        assert_eq!(drawn(&own), 2);
+        let mut lost = own.clone();
+        lost.nodes[3] = None;
+        assert_eq!(drawn(&lost), 3, "a node");
+        let mut lost = own.clone();
+        assert_ne!(lost.bends[4], Some(vec![]));
+        lost.bends[4] = Some(vec![]);
+        assert_eq!(drawn(&lost), 3, "a bend");
+        let mut lost = own;
+        lost.groups[0] = None;
+        assert_eq!(drawn(&lost), 3, "a group");
+    }
+
+    // The seed has the second chain above the first and no link crosses, so
+    // the sweeps leave that order alone. The fresh picture has the first
+    // chain on top.
+    #[test]
+    fn the_swept_picture_starts_from_the_earlier_order() {
+        let (graph, _) = spread();
+        let options = &Options::PIXELS;
+        let mut seed = layout(&graph, options, None).seed;
+        for chain in 0..3 {
+            seed.nodes.swap(chain, chain + 3);
+        }
+        seed.complete = false;
+        let drawn = candidates(&graph, options, &seed);
+        let first_on_top = |at: usize| {
+            let nodes = &drawn[at].picture.nodes;
+            nodes[0].y < nodes[3].y
+        };
+        assert_eq!([0, 1, 2].map(first_on_top), [false, false, true]);
+    }
+
+    /// Six boxes in one rank, each where [`column_seed`] has it but for the
+    /// first `moved`, with this many crossings and this many times the area.
+    fn drawn(moved: usize, crossed: usize, times: f64) -> Solved {
+        let point = |x: f64, y: f64| Point { x, y };
+        let (graph, _) = spread();
+        let mut picture = solve(&graph, &Options::PIXELS, Start::Fresh).picture;
+        picture.ranks = vec![0; 6];
+        picture.nodes = (0..6)
+            .map(|n| {
+                // Each moves by its own distance, so that no shift but 0 is
+                // the most common one.
+                let shift = if n < moved { real(n + 1) } else { 0.0 };
+                Rect {
+                    x: 0.0,
+                    y: 100.0 * real(n) + shift,
+                    width: 50.0 * times,
+                    height: 36.0,
+                }
+            })
+            .collect();
+        let end = real(crossed) + 1.0;
+        picture.paths = vec![vec![point(0.0, 0.0), point(end, 0.0)]];
+        picture.paths.extend((0..crossed).map(|n| {
+            let x = real(n) + 1.0;
+            vec![point(x, -1.0), point(x, 1.0)]
+        }));
+        assert_eq!(crossings(&picture.paths), crossed);
+        Solved {
+            picture,
+            work: 0,
+            known: vec![true; 6],
+            covered: false,
+        }
+    }
+
+    fn column_seed() -> Seed {
+        Seed {
+            nodes: (0..6).map(|n| Some((0, 100.0 * real(n) + 18.0))).collect(),
+            ..Seed::default()
+        }
+    }
+
+    /// The index of the picture that stays.
+    fn chosen(pictures: &[(usize, usize, f64)]) -> usize {
+        let make = || -> Vec<Solved> {
+            let draw = |&(moved, crossed, times)| drawn(moved, crossed, times);
+            pictures.iter().map(draw).collect()
+        };
+        let stays = choose(make(), &column_seed(), &Options::PIXELS);
+        let found = make().iter().position(|one| one.picture == stays);
+        found.expect("one of the pictures")
+    }
+
+    // A moved thing costs half a crossing.
+    #[test]
+    fn the_picture_with_the_least_cost_stays() {
+        assert_eq!(chosen(&[(0, 3, 1.0), (4, 0, 1.0), (5, 1, 1.0)]), 1);
+        assert_eq!(chosen(&[(0, 1, 1.0), (4, 0, 1.0), (5, 1, 1.0)]), 0);
+        assert_eq!(chosen(&[(0, 3, 1.0), (1, 3, 1.0), (4, 0, 1.0)]), 2);
+    }
+
+    #[test]
+    fn the_first_of_two_pictures_with_equal_costs_stays() {
+        assert_eq!(chosen(&[(0, 2, 1.0), (4, 0, 1.0), (2, 1, 1.0)]), 0);
+        assert_eq!(chosen(&[(0, 9, 1.0), (4, 0, 1.0), (2, 1, 1.0)]), 1);
+    }
+
+    #[test]
+    fn a_picture_that_is_much_too_large_does_not_stay() {
+        assert_eq!(chosen(&[(0, 0, 1.4), (1, 0, 1.0), (4, 0, 1.0)]), 1);
+        assert_eq!(chosen(&[(0, 0, 1.4), (1, 0, 1.4), (4, 9, 1.0)]), 2);
+        assert_eq!(chosen(&[(0, 0, 1.2), (1, 0, 1.0), (4, 0, 1.0)]), 0);
+    }
+
+    // With no swept picture the graph is the earlier one.
+    #[test]
+    fn the_kept_picture_of_the_same_graph_stays_whatever_it_crosses() {
+        assert_eq!(chosen(&[(0, 9, 1.0), (1, 0, 1.0)]), 0);
+        assert_eq!(chosen(&[(0, 9, 1.4), (1, 0, 1.0)]), 1);
+    }
+
+    // The seed has a centre before it is rounded, and the picture after.
+    #[test]
+    fn a_box_that_a_cell_picture_rounds_has_not_moved() {
+        let mut picture = drawn(0, 0, 1.0).picture;
+        for node in &mut picture.nodes {
+            node.height = 3.0;
+        }
+        let mut seed = column_seed();
+        for (n, node) in seed.nodes.iter_mut().flatten().enumerate() {
+            node.1 = 100.0 * real(n) + 1.5;
+        }
+        seed.nodes[2] = Some((0, 201.5 + 0.7));
+        let known = [true; 6];
+        let across = Options {
+            direction: Direction::Across,
+            ..Options::CELLS
+        };
+        assert_eq!(seed.moved(&picture, &known, &across), 0);
+        // Down, the rank runs along x.
+        let mut down = picture.clone();
+        for node in &mut down.nodes {
+            (node.x, node.y) = (node.y, node.x);
+            (node.width, node.height) = (node.height, node.width);
+        }
+        assert_eq!(seed.moved(&down, &known, &Options::CELLS), 0);
+        assert_eq!(seed.moved(&picture, &known, &Options::PIXELS), 1);
+    }
+
+    #[test]
+    fn a_seed_with_keep_gives_the_kept_picture() {
+        let (graph, mut seed) = spread();
+        let options = &Options::PIXELS;
+        let kept = solve(&graph, options, Start::Kept(&seed)).picture;
+        assert_ne!(layout(&graph, options, Some(&seed)), kept);
+        seed.keep = true;
+        assert_eq!(layout(&graph, options, Some(&seed)), kept);
     }
 }

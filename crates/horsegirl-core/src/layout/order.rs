@@ -21,16 +21,23 @@ use super::{Earlier, Group, Item, Net, real};
 
 const ROUNDS: usize = 24;
 
-/// The result is the work of the pass search, and the best order of the
-/// sweeps, before the exchange of neighbours and the pass search.
-pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>) {
-    let count = net.items.len();
-    let mut before = vec![Vec::new(); count];
-    let mut after = vec![Vec::new(); count];
+/// The items beside each item in the steps: those of the rank before it, and
+/// those of the rank after it.
+fn beside(net: &Net) -> (Vec<Vec<usize>>, Vec<Vec<usize>>) {
+    let mut before = vec![Vec::new(); net.items.len()];
+    let mut after = vec![Vec::new(); net.items.len()];
     for &(a, b) in &net.steps {
         after[a].push(b);
         before[b].push(a);
     }
+    (before, after)
+}
+
+/// The result is the work of the pass search, and the best order of the
+/// sweeps, before the exchange of neighbours and the pass search.
+pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>) {
+    let count = net.items.len();
+    let (_, after) = beside(net);
 
     // The first order: a walk along the links, so that a chain starts out
     // straight.
@@ -47,11 +54,29 @@ pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>)
         }
     }
 
-    let mut keys = group_keys(net, groups.len());
+    let keys = group_keys(net, groups.len());
     for layer in &mut net.layers {
         let value: Vec<f64> = (0..layer.len()).map(real).collect();
         arrange(layer, &value, &net.items, groups, &keys);
     }
+    improve(net, groups, keys)
+}
+
+/// Runs the sweeps, the exchange of neighbours and the pass search from the
+/// order that the net holds. A sweep or an exchange stays only when it leaves
+/// fewer crossings. The pass search can add crossings to remove a pass. The
+/// result is that of [`order`].
+///
+/// `keys` are the numbers that gave the groups their order in the net. The
+/// pass search sorts with them again when no sweep finds a better order. Do
+/// not read them from the net again: that can give another order.
+pub(super) fn improve(
+    net: &mut Net,
+    groups: &[Group],
+    mut keys: Vec<f64>,
+) -> (usize, Vec<Vec<usize>>) {
+    let count = net.items.len();
+    let (before, after) = beside(net);
     let mut best = net.layers.clone();
     let mut best_keys = keys.clone();
     let mut fewest = crossings(&net.layers, &net.steps, count);
@@ -107,8 +132,8 @@ pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>)
 /// its items. Against what is beside it in a rank, an earlier group stands
 /// where its earlier items do: a new item far away does not take the group
 /// past things that the edit does not touch. Lanes keep the order of the
-/// graph.
-pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &Earlier) {
+/// graph. The result is the number of each group that gave it its place.
+pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &Earlier) -> Vec<f64> {
     let mut sum = vec![(0.0, 0.0); groups.len()];
     for (item, value) in net.items.iter().zip(&earlier.values) {
         for &g in &item.chain {
@@ -151,6 +176,7 @@ pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &Earlier) {
             .collect();
         arrange_at(layer, (&value, &stands), &net.items, groups, &keys);
     }
+    keys
 }
 
 /// Exchanges two neighbouring entries of a rank where that leaves fewer

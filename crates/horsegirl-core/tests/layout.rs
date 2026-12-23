@@ -1767,9 +1767,13 @@ fn moves_when_seeded(source: &str) -> Vec<String> {
 }
 
 /// `seed` with every centre and every edge along the rank turned over 0, so
-/// that each rank holds its order the other way up.
+/// that each rank holds its order the other way up. It asks for the kept
+/// picture alone.
 fn mirrored(seed: &Seed) -> Seed {
-    let mut seed = seed.clone();
+    let mut seed = Seed {
+        keep: true,
+        ..seed.clone()
+    };
     for node in seed.nodes.iter_mut().flatten() {
         node.1 = -node.1;
     }
@@ -1814,7 +1818,10 @@ fn moves_when_kept(source: &str) -> Vec<String> {
         if let Some((i, j)) = upright {
             found.push(format!("{name}: nodes {i} and {j} keep their order"));
         }
-        let again = lay(Some(&kept.seed));
+        let again = lay(Some(&Seed {
+            keep: true,
+            ..kept.seed.clone()
+        }));
         if again != kept {
             found.push(format!("{name}: {}", difference(&kept, &again, &options)));
         }
