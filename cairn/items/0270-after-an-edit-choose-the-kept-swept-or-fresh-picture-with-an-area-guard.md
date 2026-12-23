@@ -3,14 +3,14 @@ id: 270
 uid: 8bd7ca48-7053-4e7e-98ff-bb785a2f098f
 title: After an edit, choose the kept, swept or fresh picture, with an area guard
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 depends_on:
 - 269
 created: 2026-12-01
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
