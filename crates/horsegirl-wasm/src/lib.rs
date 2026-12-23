@@ -13,7 +13,11 @@
 //! limit written as digits, and the source. Its arguments are the lengths of
 //! the first two.
 //!
-//! `draw` and `describe` read three strings from the input buffer, one after
+//! `redraw` reads what `draw` reads and draws from the places of its last
+//! pictures, which the module keeps until `forget`. It is the one command whose
+//! answer depends on an earlier call.
+//!
+//! `draw`, `redraw` and `describe` read three strings from the input buffer, one after
 //! the other: the title, the theme name and the source. Their arguments are
 //! the lengths of the first two.
 //!
@@ -28,13 +32,16 @@ use horsegirl_core::check::fix_all_with;
 use horsegirl_core::data;
 use horsegirl_core::describe::describe as describe_scene;
 use horsegirl_core::diagnostic::{Diagnostic, LineIndex, Severity, json_string};
-use horsegirl_core::picture::{Picture, pictures, texts};
+use horsegirl_core::lens::NamedSeed;
+use horsegirl_core::picture::{Picture, Wanted, pictures_seeded, texts};
 use horsegirl_core::terminal::{self, Charset};
 use horsegirl_core::theme::{self, Theme};
 
 thread_local! {
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<String> = const { RefCell::new(String::new()) };
+    /// The places of the last picture of `redraw` with each label.
+    static KEPT: RefCell<Vec<(String, NamedSeed)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Sizes the input buffer to `len` bytes and returns its address.
@@ -87,15 +94,59 @@ pub extern "C" fn fix() -> usize {
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn draw(title_len: usize, theme_len: usize) -> usize {
+    respond(|input| drawn(input, title_len, theme_len, |_| None, svg_json))
+}
+
+/// [`draw`], with each picture laid out from the places of the last picture of
+/// `redraw` with its label: a thing moves only where a change needs the room.
+/// The first call, and the first after [`forget`], gives the bytes of `draw`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn redraw(title_len: usize, theme_len: usize) -> usize {
     respond(|input| {
-        drawn(input, title_len, theme_len, |picture| {
-            format!(
-                "{{\"label\":{},\"svg\":{}}}",
-                json_string(&picture.label),
-                json_string(&picture.svg)
-            )
+        KEPT.with_borrow_mut(|kept| {
+            let mut next = Vec::new();
+            let earlier = |wanted: &Wanted| {
+                let found = kept.iter().find(|(label, _)| label == wanted.label);
+                // `keep` takes the kept places as they are. The choice between
+                // them and a fresh layout costs three solves, which a key
+                // press cannot pay (item 0252).
+                found.map(|(_, seed)| NamedSeed {
+                    keep: true,
+                    ..seed.clone()
+                })
+            };
+            let answer = drawn(input, title_len, theme_len, earlier, |picture| {
+                if let Some(seed) = &picture.seed {
+                    next.push((picture.label.clone(), seed.clone()));
+                }
+                svg_json(picture)
+            });
+            // A source with an error draws nothing, and the places stay.
+            for (label, seed) in next {
+                match kept.iter_mut().find(|(known, _)| *known == label) {
+                    Some(entry) => entry.1 = seed,
+                    None => kept.push((label, seed)),
+                }
+            }
+            answer
         })
     })
+}
+
+/// Drops the places that `redraw` keeps.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn forget() {
+    KEPT.with_borrow_mut(Vec::clear);
+}
+
+fn svg_json(picture: &Picture) -> String {
+    format!(
+        "{{\"label\":{},\"svg\":{}}}",
+        json_string(&picture.label),
+        json_string(&picture.svg)
+    )
 }
 
 /// Writes `{"diagnostics", "pictures"}`, each picture `{"label", "text"}`: the
@@ -159,15 +210,21 @@ pub extern "C" fn text_picture(chars_len: usize, width_len: usize) -> usize {
 #[unsafe(no_mangle)]
 pub extern "C" fn describe(title_len: usize, theme_len: usize) -> usize {
     respond(|input| {
-        drawn(input, title_len, theme_len, |picture| {
-            let read = describe_scene(&picture.scene);
-            format!(
-                "{{\"label\":{},\"description\":{},\"text\":{}}}",
-                json_string(&picture.label),
-                read.to_json(),
-                json_string(&read.text())
-            )
-        })
+        drawn(
+            input,
+            title_len,
+            theme_len,
+            |_| None,
+            |picture| {
+                let read = describe_scene(&picture.scene);
+                format!(
+                    "{{\"label\":{},\"description\":{},\"text\":{}}}",
+                    json_string(&picture.label),
+                    read.to_json(),
+                    json_string(&read.text())
+                )
+            },
+        )
     })
 }
 
@@ -207,7 +264,8 @@ fn drawn(
     input: &[u8],
     title_len: usize,
     theme_len: usize,
-    picture: impl Fn(&Picture) -> String,
+    earlier: impl FnMut(&Wanted) -> Option<NamedSeed>,
+    picture: impl FnMut(&Picture) -> String,
 ) -> String {
     let (title, rest) = input.split_at(title_len);
     let (name, source) = rest.split_at(theme_len);
@@ -222,8 +280,8 @@ fn drawn(
     let mut found = checked(source);
     let clean = !found.iter().any(|d| d.severity() == Severity::Error);
     let drawn = if clean {
-        match pictures(source, title, &theme) {
-            Ok(drawn) => drawn.iter().map(&picture).collect(),
+        match pictures_seeded(source, title, &theme, data::NONE, earlier) {
+            Ok(drawn) => drawn.iter().map(picture).collect(),
             Err(diagnostic) => {
                 found.push(diagnostic);
                 Vec::new()
@@ -242,6 +300,69 @@ fn drawn(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use horsegirl_core::lens::SeedUnit;
+    use horsegirl_core::picture::pictures;
+
+    const CHECKOUT: &str = include_str!("../../../examples/checkout.horse");
+
+    /// The answer of `redraw` for `source`.
+    fn kept(source: &str) -> String {
+        call(&["t", "plain", source], || redraw(1, 5))
+    }
+
+    /// The things of each rank in the order of the flow picture that `answer`
+    /// holds.
+    fn ranks(answer: &str) -> Vec<(usize, f64, String)> {
+        // The answer is JSON, so the line feeds of the SVG are `\n`.
+        let svg = answer.replace("\\n", "\n").replace("\\\"", "\"");
+        let (seed, note) = NamedSeed::read(&svg, "flow", SeedUnit::Px, 1000);
+        assert_eq!(note, None);
+        let nodes = seed.expect("a seed").nodes.into_iter();
+        let mut found: Vec<_> = nodes.map(|(name, (rank, at))| (rank, at, name)).collect();
+        found.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        found
+    }
+
+    /// The names of each rank of `picture`, only those in `of`.
+    fn order(
+        picture: &[(usize, f64, String)],
+        of: &[(usize, f64, String)],
+    ) -> Vec<(usize, String)> {
+        let old = picture
+            .iter()
+            .filter(|(_, _, n)| of.iter().any(|o| &o.2 == n));
+        old.map(|(rank, _, name)| (*rank, name.clone())).collect()
+    }
+
+    #[test]
+    fn redraw_keeps_every_rank_and_order_while_a_line_is_typed() {
+        forget();
+        let first = ranks(&kept(CHECKOUT));
+        let mut source = format!("{CHECKOUT}\n");
+        let mut last = String::new();
+        for key in "New thing -> Payments".chars() {
+            source.push(key);
+            let answer = kept(&source);
+            // A half-typed line can be an error, which draws no picture.
+            if !answer.ends_with("\"pictures\":[]}") {
+                last = answer;
+            }
+        }
+        let now = ranks(&last);
+        assert!(now.iter().any(|(_, _, name)| name == "New thing"));
+        assert_eq!(order(&now, &first), order(&first, &first));
+    }
+
+    #[test]
+    fn redraw_after_forget_gives_the_bytes_of_draw() {
+        forget();
+        let moved = format!("{CHECKOUT}Events -> Web app\nPayments -> Mobile app\n");
+        let fresh = call(&["t", "plain", &moved], || draw(1, 5));
+        kept(CHECKOUT);
+        assert_ne!(kept(&moved), fresh);
+        forget();
+        assert_eq!(kept(&moved), fresh);
+    }
 
     /// Runs one command on `parts`, written one after the other, as the
     /// package does, and returns the answer.

@@ -230,3 +230,13 @@ export function draw(source: string, options: TextOptions): Drawn<TextPicture>;
 
 /** What each picture of `source` shows, and its faults. */
 export function describe(source: string, options?: DrawOptions): Drawn<Described>;
+
+/**
+ * The pictures of `draw`, each laid out from the places of the last picture of
+ * `redraw` with its label, so a small edit moves few things. The module keeps
+ * the places until `forget()`.
+ */
+export function redraw(source: string, options?: DrawOptions): Drawn<Picture>;
+
+/** Drops the places that `redraw` keeps, so that the next one starts anew. */
+export function forget(): void;

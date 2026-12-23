@@ -3,13 +3,15 @@ id: 262
 uid: aaf7a9bd-8447-46d2-afba-ad7dac9a8689
 title: The playground keeps the shape of the picture while one types
 type: feature
-status: backlog
+status: doing
 milestone: v0.3
+assignee: Oddur Sigurdsson
+claimed: 2026-12-23
 depends_on:
 - 76
 - 268
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-23
 priority: p2
 risk: low
 surface: none
@@ -31,6 +33,10 @@ SPIKE-75 measured the cost: a kept draw takes 0.4 to 1.4 ms on `corpus/horse/020
 
 ## Acceptance criteria
 
-- [ ] In the playground, typing a new line `New thing -> Payments` at the end of `examples/checkout.horse` changes no rank and no order of the things already drawn.
-- [ ] The keystroke median of `site/scripts/check-playground.mjs` does not rise by more than 1 ms against the main branch.
-- [ ] The "re-layout" button gives the unseeded picture.
+- [x] In the playground, typing a new line `New thing -> Payments` at the end of `examples/checkout.horse` changes no rank and no order of the things already drawn.
+- [x] The keystroke median of `site/scripts/check-playground.mjs` does not rise by more than 1 ms against the main branch.
+- [x] The "re-layout" button gives the unseeded picture.
+
+## 2026-12-23
+
+2026-12-23: built, and blocked on the WebAssembly budget. The package is 334978 B against 327680 B (main 316856 B). The seeded layout costs about 15 KB; a build with the kept layout only is 332827 B. Criteria 1 to 3 were watched pass in a build with WASM_BUDGET=400000: check-playground, and keystroke medians of 7.3, 7.3, 7.1, 7.3 ms against 7.6, 7.8, 7.7, 7.6 ms on main. Do not merge before a decision on the budget.

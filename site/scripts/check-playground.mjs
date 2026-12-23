@@ -9,6 +9,8 @@
 //   elsewhere; the log gives the median of each step of that round;
 // - axe finds nothing, in light and dark, at a desktop and a phone width, and
 //   Tab reaches the editor, each lens, the theme menu and both panels;
+// - a line typed at the end of examples/checkout.horse changes no rank and no
+//   order of the things drawn before, and Re-layout draws the picture anew;
 // - Escape and then Tab leave the editor;
 // - the skip link changes the hash and leaves the source as it is;
 // - each lens button draws its lens.
@@ -300,6 +302,59 @@ async function checkLens(cdp, origin) {
   console.log("check-playground: each lens button drew its picture of examples/checkout.horse");
 }
 
+// The rank and the centre of each thing, from the places that the SVG holds.
+const places = `document.querySelector('[aria-label="Picture"] metadata')?.textContent`;
+
+function ranks(seed) {
+  return [...seed.matchAll(/^node (\d+) (\S+) (.+)$/gm)]
+    .map(([, rank, centre, name]) => ({ rank: Number(rank), centre: Number(centre), name }))
+    .toSorted((a, b) => a.rank - b.rank || a.centre - b.centre);
+}
+
+async function checkKeptShape(cdp, origin) {
+  await open(cdp, origin);
+  await until(cdp, drawn, "the first picture");
+  const before = ranks(await evaluate(cdp, places));
+  await evaluate(
+    cdp,
+    `${field}.focus(); ${field}.setSelectionRange(${field}.value.length, ${field}.value.length); true`,
+  );
+  for (const char of "New thing -> Payments") await type(cdp, char);
+  await until(cdp, `${places}.includes(" New thing\\n")`, "the picture of the new line");
+  const kept = await evaluate(
+    cdp,
+    `document.querySelector('[aria-label="Picture"] svg').outerHTML`,
+  );
+  const old = new Set(before.map((t) => t.name));
+  const order = (things) => things.filter((t) => old.has(t.name)).map((t) => `${t.rank} ${t.name}`);
+  const after = ranks(await evaluate(cdp, places));
+  if (old.size === 0 || order(after).join() !== order(before).join())
+    fail(`a new line changed the order: ${order(before).join()} to ${order(after).join()}`);
+  else console.log(`check-playground: a new line kept the rank and order of ${old.size} things`);
+  // A source in the address is a new file, so its picture starts from no places.
+  const source = await evaluate(cdp, `${field}.value`);
+  await evaluate(
+    cdp,
+    `[...document.querySelectorAll("button")].find((b) => b.textContent === "Re-layout").click(); true`,
+  );
+  await new Promise((done) => setTimeout(done, 300));
+  const again = await evaluate(
+    cdp,
+    `document.querySelector('[aria-label="Picture"] svg').outerHTML`,
+  );
+  await open(cdp, origin, encodeSource(source));
+  await until(cdp, drawn, "the first picture");
+  const fresh = await evaluate(
+    cdp,
+    `document.querySelector('[aria-label="Picture"] svg').outerHTML`,
+  );
+  if (again !== fresh) fail("Re-layout did not give the picture of a new page");
+  else
+    console.log(
+      `check-playground: Re-layout gave the fresh picture, which ${kept === fresh ? "was" : "was not"} the kept one`,
+    );
+}
+
 // With no picture drawn, no lens button is pressed, even after a click: the
 // pressed button names the lens of the picture on screen.
 async function checkNoPicture(cdp, origin) {
@@ -372,6 +427,7 @@ try {
   await until(cdp, drawn, "the first picture");
   await checkKeyboard(cdp, server.origin);
   await checkSkipLink(cdp, server.origin);
+  await checkKeptShape(cdp, server.origin);
   await checkLens(cdp, server.origin);
   await checkNoPicture(cdp, server.origin);
   await checkAxe(cdp, server.origin);

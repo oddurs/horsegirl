@@ -28,6 +28,9 @@ console.log(pictures[0].svg);
   cells, the same bytes as `horsegirl draw --to text`. `chars` is `ascii` (the
   default) or `boxes`. `width` is the most columns, 100 by default. A picture
   wider than `width` gives `E0306` in `diagnostics` and no picture.
+- `redraw(source, { title, theme })` is `draw` for a source that changes while
+  a person types. Each picture starts from the places of the last one, so a
+  thing moves only where the change needs the room. `forget()` drops them.
 - `describe(source, { title, theme })` gives the read-back of each picture as
   an object and as text.
 

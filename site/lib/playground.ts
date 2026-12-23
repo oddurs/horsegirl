@@ -423,3 +423,12 @@ export function summary(diagnostics: readonly Diagnostic[]): string {
     plural(count("note"), "note"),
   ].join(" · ");
 }
+
+// The read-back of a picture: the text of its <desc>, as `horsegirl describe`
+// prints it. describe() would lay the picture out again, without the places
+// that redraw() keeps, and could give another size.
+export function readBackOf(svg: string): string {
+  const desc = /<desc>([\s\S]*?)<\/desc>/.exec(svg)?.[1] ?? "";
+  const marks: Record<string, string> = { lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" };
+  return desc.replace(/&(lt|gt|quot|apos|amp);/g, (_, mark: string) => marks[mark] ?? "");
+}

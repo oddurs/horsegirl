@@ -28,6 +28,9 @@ pub struct Picture {
     pub label: String,
     pub scene: Scene,
     pub svg: String,
+    /// The places of this picture, for the next draw. `None` for a lens that
+    /// has none, and for a picture of a diff.
+    pub seed: Option<NamedSeed>,
 }
 
 /// The pictures of `source`, a file with no error: one for each `show` line,
@@ -113,10 +116,15 @@ pub fn pictures_seeded(
         let mut svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
         // A storyline has a seed too, which only `diff` passes on: the text
         // form holds none of it.
-        if let Some(next) = next.filter(|_| lens.takes_seed()) {
+        if let Some(next) = next.as_ref().filter(|_| lens.takes_seed()) {
             svg.insert_str(svg.len() - "</svg>\n".len(), &next.metadata());
         }
-        Picture { label, scene, svg }
+        Picture {
+            label,
+            scene,
+            svg,
+            seed: next,
+        }
     });
     Ok(pictures.collect())
 }
@@ -231,7 +239,12 @@ pub fn diffs_seeded(
         scene.colour = None;
         scene.changes = Some(union.changes.clone());
         let svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
-        Picture { label, scene, svg }
+        Picture {
+            label,
+            scene,
+            svg,
+            seed: None,
+        }
     });
     Ok(pictures.collect())
 }
