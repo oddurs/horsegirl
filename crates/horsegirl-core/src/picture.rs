@@ -54,30 +54,86 @@ pub fn pictures_with(
     theme: &Theme,
     files: &Files,
 ) -> Result<Vec<Picture>, Diagnostic> {
+    pictures_seeded(source, title, theme, files, |_| None)
+}
+
+/// A picture that can start from an earlier one, as [`pictures_seeded`] asks
+/// about it.
+pub struct Wanted<'a> {
+    /// The label of the [`Picture`].
+    pub label: &'a str,
+    /// The file has this one `show` line, or none.
+    pub alone: bool,
+    /// The name of the lens.
+    pub lens: &'static str,
+    /// The things of the file, as this picture shows them. Every rank of a
+    /// seed is below it.
+    pub things: usize,
+}
+
+/// [`pictures_with`], with each picture that has a seed laid out from the one
+/// that `earlier` gives. Each such SVG holds its own seed in a `<metadata>`
+/// element. The same source, theme, tables and seeds give the same bytes.
+///
+/// `earlier` gives the seed of the picture that a reader saw before, when
+/// there is one. It is generic, not a trait object, so that a build that gives
+/// no seed, such as the WebAssembly package, leaves out the seeded layout.
+///
+/// # Errors
+///
+/// As [`pictures`].
+pub fn pictures_seeded(
+    source: &str,
+    title: &str,
+    theme: &Theme,
+    files: &Files,
+    mut earlier: impl FnMut(&Wanted) -> Option<NamedSeed>,
+) -> Result<Vec<Picture>, Diagnostic> {
     let mut model = lower(&parse(source).tree);
     // The checks report the diagnostics of the tables, and a host checks a
     // file before it draws it.
     let _ = data::join(&mut model, files);
     model.inherit_owners();
-    let pictures = shows(&model)?.into_iter().map(|(label, show, lens)| {
+    let found = shows(&model)?;
+    let alone = found.len() == 1;
+    let pictures = found.into_iter().map(|(label, show, lens)| {
         let depth = show.and_then(|show| show.depth);
         let unit = Unit::Px(STYLE);
-        let (mut scene, _) = lens::draw_in(
-            &lens::shown(&model, show),
-            lens,
-            depth,
-            arg(show, lens),
-            unit,
-            None,
-        );
+        let shown = lens::shown(&model, show);
+        let seed = ask(&mut earlier, &label, alone, lens, &shown);
+        let (mut scene, next) =
+            lens::draw_in(&shown, lens, depth, arg(show, lens), unit, seed.as_ref());
         // The seams lens binds thickness itself, and its line has no braces.
         if let Some(field) = thickness(show, lens) {
             scene.thickness = Some(field);
         }
-        let svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
+        let mut svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
+        if let Some(next) = next {
+            svg.insert_str(svg.len() - "</svg>\n".len(), &next.metadata());
+        }
         Picture { label, scene, svg }
     });
     Ok(pictures.collect())
+}
+
+/// The seed that `earlier` gives for the picture of `lens`, when that lens has
+/// one.
+fn ask(
+    earlier: &mut impl FnMut(&Wanted) -> Option<NamedSeed>,
+    label: &str,
+    alone: bool,
+    lens: &Lens,
+    shown: &Model,
+) -> Option<NamedSeed> {
+    if !lens.takes_seed() {
+        return None;
+    }
+    earlier(&Wanted {
+        label,
+        alone,
+        lens: lens.name,
+        things: shown.things.len(),
+    })
 }
 
 /// One version of a file, with the tables that it loads.
@@ -116,10 +172,26 @@ pub fn diffs(
     title: &str,
     theme: &Theme,
 ) -> Result<Vec<Picture>, Diagnostic> {
+    diffs_seeded(before, after, title, theme, |_| None)
+}
+
+/// [`diffs`], with the picture of `before` laid out from the one that
+/// `earlier` gives. `things` of a [`Wanted`] counts the things of `before`.
+///
+/// # Errors
+///
+/// As [`pictures`], with the span in `after`.
+pub fn diffs_seeded(
+    before: Version,
+    after: Version,
+    title: &str,
+    theme: &Theme,
+    mut earlier: impl FnMut(&Wanted) -> Option<NamedSeed>,
+) -> Result<Vec<Picture>, Diagnostic> {
     let (was, now) = (before.model(), after.model());
     let union = diff::union(&was, &now);
     if union.changes.is_empty() {
-        let mut pictures = pictures_with(after.source, title, theme, after.files)?;
+        let mut pictures = pictures_seeded(after.source, title, theme, after.files, earlier)?;
         for picture in &mut pictures {
             // For the read-back alone: the SVG stays the plain one.
             picture.scene.changes = Some(Changes::default());
@@ -127,14 +199,17 @@ pub fn diffs(
         return Ok(pictures);
     }
     let unit = Unit::Px(STYLE);
-    let pictures = shows(&union.model)?.into_iter().map(|(label, show, lens)| {
+    let found = shows(&union.model)?;
+    let alone = found.len() == 1;
+    let pictures = found.into_iter().map(|(label, show, lens)| {
         let depth = show.and_then(|show| show.depth);
         let key =
             (lens.solver == Solver::Nested).then(|| arg(show, lens).unwrap_or(lens::weight::SIZE));
         let weighed = key.map(|key| union.weighed(key));
         let model = weighed.as_ref().unwrap_or(&union.model);
         let (was, both) = (lens::shown(&was, show), lens::shown(model, show));
-        let (_, seed) = lens::draw_in(&was, lens, depth, arg(show, lens), unit, None);
+        let start = ask(&mut earlier, &label, alone, lens, &was);
+        let (_, seed) = lens::draw_in(&was, lens, depth, arg(show, lens), unit, start.as_ref());
         let seed = seed.map(|seed| NamedSeed { keep: true, ..seed });
         let folded = union.folds(&both, &was, lens, depth);
         let both = match key {

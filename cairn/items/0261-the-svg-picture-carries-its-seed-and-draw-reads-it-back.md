@@ -3,13 +3,15 @@ id: 261
 uid: 330f99f4-1fab-4e23-a7c4-611a0dc8b90a
 title: The SVG picture carries its seed, and draw reads it back
 type: feature
-status: backlog
+status: doing
 milestone: v0.3
+assignee: Oddur Sigurdsson
+claimed: 2026-12-23
 depends_on:
 - 76
 - 268
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-23
 priority: p2
 risk: low
 surface: svg
@@ -51,13 +53,13 @@ SPIKE-75 measured the size: 523 bytes for `examples/checkout.horse` (its SVG is 
 
 ## Acceptance criteria
 
-- [ ] `horsegirl draw examples/checkout.horse -o x.svg` run twice gives the same bytes both times.
-- [ ] After the edit `crates/horsegirl-core/tests/edits/checkout/v0.horse` to `v1.horse`, `draw -o x.svg` over the picture of v0 gives the picture that the layout gives with the seed of v0. `--fresh` gives the unseeded picture.
-- [ ] `describe --seed x.svg` prints the size and the crossings of the picture in `x.svg`.
-- [ ] A seed with another lens, another unit, format 2, a NaN or a rank past the graph is ignored or dropped, and the note names the reason. An `x.svg` passed through `svgo` draws unseeded with a note.
-- [ ] `diff --seed a.svg a.horse b.horse` draws `a` with that seed.
-- [ ] `draw --text --seed x.svg` fails with a message that says text pictures take no seed.
-- [ ] The golden SVGs change only by the `<metadata>` element. The changelog states the element and the determinism contract.
+- [x] `horsegirl draw examples/checkout.horse -o x.svg` run twice gives the same bytes both times.
+- [x] After the edit `crates/horsegirl-core/tests/edits/checkout/v0.horse` to `v1.horse`, `draw -o x.svg` over the picture of v0 gives the picture that the layout gives with the seed of v0. `--fresh` gives the unseeded picture.
+- [x] `describe --seed x.svg` prints the size and the crossings of the picture in `x.svg`.
+- [x] A seed with another lens, another unit, format 2, a NaN or a rank past the graph is ignored or dropped, and the note names the reason. An `x.svg` passed through `svgo` draws unseeded with a note.
+- [x] `diff --seed a.svg a.horse b.horse` draws `a` with that seed.
+- [x] `draw --text --seed x.svg` fails with a message that says text pictures take no seed.
+- [x] The golden SVGs change only by the `<metadata>` element. The changelog states the element and the determinism contract.
 
 ## Proposed risk: low -> medium (Oddur Sigurdsson, 2026-12-01)
 
@@ -74,3 +76,7 @@ SPIKE-75: without it, the shape that 0076 keeps is lost between two CLI runs; th
 ## 2026-12-01
 
 The p1 priority proposal of the first SPIKE-75 round was not withdrawn on purpose. The body rewrite of the second round replaced the section that held it. It is proposed again with the same reason.
+
+## 2026-12-23
+
+Evidence, 2026-12-23. Criteria 1, 3, 5: tests in crates/horsegirl/tests/cli.rs, mod seed. Criterion 2: the same module; checkout v0 to v1 gives the same bytes seeded and fresh, so compiler v0 to v1 is the case where the two differ. Criterion 4: crates/horsegirl-core/tests/seed_text.rs, and a run of svgo by hand. Criterion 6: the CLI has no --text option, so the message is on draw --to text --seed. Criterion 7: 264 .horse files give the same SVG as main apart from the metadata element; no golden SVG changed. The WebAssembly package is 317758 B (main: 316856 B). A trait object for the seed closure linked the seeded layout into the package (about +14 KB), so pictures_seeded is generic.

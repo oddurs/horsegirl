@@ -11,8 +11,8 @@ use std::process::ExitCode;
 use horsegirl_core::check::fix_all_with;
 use horsegirl_core::data::{self, Files};
 use horsegirl_core::diagnostic::{self, LineIndex};
-use horsegirl_core::lens;
-use horsegirl_core::picture::Picture;
+use horsegirl_core::lens::{self, NamedSeed, SeedUnit};
+use horsegirl_core::picture::{Picture, Wanted};
 use horsegirl_core::suggest::State;
 use horsegirl_core::terminal::{self, Charset};
 use rmcp::handler::server::wrapper::{Json, Parameters};
@@ -143,6 +143,13 @@ fn answer_or_null(_: &mut SchemaGenerator) -> Schema {
     })
 }
 
+fn seed(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({
+        "anyOf": [{ "type": "string" }, { "type": "null" }],
+        "description": "The text of an SVG picture that a reader saw before. The new picture keeps its places."
+    })
+}
+
 fn formatted_or_null(_: &mut SchemaGenerator) -> Schema {
     json_schema!({
         "anyOf": [{ "type": "string" }, { "type": "null" }],
@@ -161,6 +168,17 @@ fn pixels(_: &mut SchemaGenerator) -> Schema {
 struct Source {
     /// The whole text of one horsegirl file.
     source: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+struct DescribeArguments {
+    /// The whole text of one horsegirl file.
+    source: String,
+    /// The text of an SVG picture that a reader saw before. The read-back is
+    /// of the picture that keeps its places.
+    #[serde(default)]
+    #[schemars(schema_with = "seed")]
+    seed: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -558,6 +576,11 @@ struct DrawArguments {
     /// Text only: `ascii` (the default), or `boxes` for box-drawing glyphs.
     #[serde(default)]
     chars: Option<DrawChars>,
+    /// SVG only: the earlier SVG picture of the file. A thing moves only where
+    /// a change needs the room.
+    #[serde(default)]
+    #[schemars(schema_with = "seed")]
+    seed: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize, JsonSchema, PartialEq, Eq)]
@@ -775,6 +798,7 @@ impl Horsegirl {
             format,
             width,
             chars,
+            seed,
         }): Parameters<DrawArguments>,
     ) -> Result<Json<DrawResult>, String> {
         let text = format == DrawFormat::Text;
@@ -782,6 +806,11 @@ impl Horsegirl {
             return Err(
                 "`width` and `chars` set a text picture; add `format` text, or remove them"
                     .to_owned(),
+            );
+        }
+        if text && seed.is_some() {
+            return Err(
+                "text pictures take no seed; remove `seed`, or remove `format` text".to_owned(),
             );
         }
         let (checked, drawn) = if text {
@@ -794,7 +823,7 @@ impl Horsegirl {
             };
             drawn_text(&source, options)?
         } else {
-            let (checked, pictures) = drawn(&source)?;
+            let (checked, pictures) = drawn(&source, seed.as_deref())?;
             let pictures = pictures.into_iter();
             (
                 checked,
@@ -889,9 +918,9 @@ impl Horsegirl {
     )]
     fn describe(
         &self,
-        Parameters(Source { source }): Parameters<Source>,
+        Parameters(DescribeArguments { source, seed }): Parameters<DescribeArguments>,
     ) -> Result<Json<DescribeResult>, String> {
-        let (checked, drawn) = drawn(&source)?;
+        let (checked, drawn) = drawn(&source, seed.as_deref())?;
         let mut pictures = Vec::with_capacity(drawn.len());
         for picture in drawn {
             let read = horsegirl_core::describe::describe(&picture.scene);
@@ -987,18 +1016,46 @@ fn checked(source: &str) -> Vec<diagnostic::Diagnostic> {
 /// # Errors
 ///
 /// The reason, when a clean file names a lens that this version does not draw.
-fn drawn(source: &str) -> Result<(CheckResult, Vec<Picture>), String> {
-    let checked = CheckResult::of(source, &self::checked(source));
+fn drawn(source: &str, seed: Option<&str>) -> Result<(CheckResult, Vec<Picture>), String> {
+    let mut found = self::checked(source);
+    let checked = CheckResult::of(source, &found);
     if checked.errors > 0 {
         return Ok((checked, Vec::new()));
     }
-    let pictures = horsegirl_core::picture::pictures(
+    let mut notes = Vec::new();
+    let pictures = horsegirl_core::picture::pictures_seeded(
         source,
         "diagram",
         &horsegirl_core::theme::Theme::plain(),
+        &Files::new(),
+        |wanted: &Wanted| earlier(seed?, wanted, &mut notes),
     )
     .map_err(|d| d.message)?;
-    Ok((checked, pictures))
+    found.append(&mut notes);
+    found.sort_by(|a, b| (a.span.start, a.code).cmp(&(b.span.start, b.code)));
+    Ok((CheckResult::of(source, &found), pictures))
+}
+
+/// The seed of `svg` for the picture that `wanted` asks about, with a note
+/// when it is not used in full.
+fn earlier(
+    svg: &str,
+    wanted: &Wanted,
+    notes: &mut Vec<diagnostic::Diagnostic>,
+) -> Option<NamedSeed> {
+    let (found, why) = NamedSeed::read(svg, wanted.lens, SeedUnit::Px, wanted.things);
+    if let Some(why) = why {
+        notes.push(diagnostic::Diagnostic {
+            code: "N0900",
+            span: 0..0,
+            message: format!(
+                "The `seed` of picture `{}` is not used in full: {why}.",
+                wanted.label
+            ),
+            fix: None,
+        });
+    }
+    found
 }
 
 /// One drawn picture: its label, its SVG and its text. One of the two is set.

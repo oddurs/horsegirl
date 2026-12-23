@@ -20,6 +20,17 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- An SVG picture of a flow holds the places of its things, in a `<metadata>`
+  element with the id `horsegirl-seed`. `draw` reads the seed of the file that
+  it replaces, so a small edit moves few things. `--seed SVG` on `draw`,
+  `describe` and `diff` names another picture, `--fresh` reads none, and the
+  MCP tools `draw` and `describe` take `seed`. A seed that cannot be used gives
+  `N0900`. The output of `draw` is now a function of the source, the options and
+  the seed: the same three give the same bytes, and a second `draw` with no
+  edit changes no byte. A tool that removes `<metadata>`, such as SVGO, removes
+  the seed. In the library, `picture::pictures_seeded`, `picture::diffs_seeded`,
+  `picture::Wanted`, `lens::NamedSeed::read` and
+  `lens::Lens::takes_seed` are new.
 - `show weight` draws each thing as a box whose area is in proportion to the
   number of its fact `size`, or of the fact that `show weight { area: K }`
   names, with the nested solver. A group is the sum of its parts. `check`

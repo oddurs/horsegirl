@@ -454,6 +454,18 @@
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
+        "seed": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The text of an SVG picture that a reader saw before. The read-back is\nof the picture that keeps its places."
+        },
         "source": {
           "description": "The whole text of one horsegirl file.",
           "type": "string"
@@ -1116,6 +1128,18 @@
         "format": {
           "$ref": "#/$defs/DrawFormat",
           "description": "`svg` (the default) or `text`: the flow drawn on character cells, as\n`horsegirl draw --to text` draws it."
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "SVG only: the earlier SVG picture of the file. A thing moves only where\na change needs the room."
         },
         "source": {
           "description": "The whole text of one horsegirl file.",

@@ -177,6 +177,10 @@ pub const CATALOGUE: &[Code] = &[
         summary: "A box of a `show weight` picture is too small to hold its name, because each area is in proportion to its number. The note names each such thing.",
     },
     Code {
+        code: "N0900",
+        summary: "An earlier picture gave no places, or not all of them, so `draw`, `describe` or `diff` lays the picture out without them. The note names the picture and the reason.",
+    },
+    Code {
         code: "W0010",
         summary: "No longer given. Before v0.2 it said that a story was parsed and its links were not ordered. A story now keeps its links in order.",
     },

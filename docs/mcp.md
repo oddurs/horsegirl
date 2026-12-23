@@ -134,6 +134,12 @@ picture, so `errors` is 1 and `text` is `null`. A `show` line with a lens that
 has no text form gives the same reason as `horsegirl draw --to text`: the
 tool cannot run.
 
+The argument `seed` is the text of an SVG picture that a reader saw before.
+The new picture keeps its places: a thing moves only where a change needs the
+room. The server reads no file, so the client passes the text. A seed that is
+not used in full gives the note `N0900`. `seed` with `format` `text` cannot
+run.
+
 ### `fmt`
 
 ```json
@@ -195,6 +201,9 @@ the fact after its fixes, or the file with the fact appended. `checked` is
 empty when no diagnostic caused the refusal.
 
 ### `describe`
+
+`describe` takes `seed` as `draw` does, and then reads back the picture that
+keeps the places of the seed.
 
 ```json
 {
