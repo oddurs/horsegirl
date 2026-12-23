@@ -3,12 +3,12 @@ id: 301
 uid: b40dbb5c-e3b3-43de-b651-796799158a62
 title: scripts/action-draw fails on some directory and file names
 type: bug
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 created: 2026-12-23
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
