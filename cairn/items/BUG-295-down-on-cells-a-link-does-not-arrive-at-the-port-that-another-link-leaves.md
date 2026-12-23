@@ -3,12 +3,12 @@ id: 295
 uid: e511f5ba-56c5-4705-9c41-e94c27fda0d3
 title: Down on cells, a link does not arrive at the port that another link leaves
 type: bug
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 created: 2026-12-23
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
