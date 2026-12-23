@@ -3,12 +3,12 @@ id: 297
 uid: 8900e63a-f718-4493-a04b-a98c4c60602f
 title: check and draw of a weight picture grow with the square of its things
 type: bug
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 created: 2026-12-23
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
