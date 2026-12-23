@@ -223,7 +223,12 @@ fn a_group_states_no_other_key_for_its_parts() {
         .replace("by owner", "by team");
     let found = check(&source);
     assert_eq!(codes(&found), ["E0309"]);
+    assert_eq!(&source[found[0].span.clone()], "team");
     let message = &found[0].message;
+    assert!(
+        message.contains("state only one value of `team`, `IT`"),
+        "{message}"
+    );
     assert!(
         message.contains("These things state none: `Nurse station`, `Bedside monitor`."),
         "{message}"

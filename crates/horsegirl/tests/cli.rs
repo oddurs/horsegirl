@@ -1180,6 +1180,16 @@ fn suggest_says_a_file_with_no_story_needs_one_for_sequence_and_lanes() {
     }
 }
 
+// Both owners are stated on groups, and `check` draws `show seams` for them.
+#[test]
+fn suggest_reads_the_owner_that_a_part_takes_from_its_group() {
+    let got = suggested(
+        &[],
+        "Ward { owner: Nursing }\nDesk { owner: Front }\nWard { Nurse }\nDesk { Phone }\nNurse -> Phone\n",
+    );
+    assert!(got.contains("seams: drawn"), "{got}");
+}
+
 #[test]
 fn suggest_names_the_link_that_flow_lacks() {
     let got = suggested(&[], "A, B\n");

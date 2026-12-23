@@ -1239,8 +1239,9 @@ fn query_command(mut args: Vec<String>) -> ExitCode {
 }
 
 fn suggest(options: &Options) -> ExitCode {
-    let tree = syntax::parse(&options.input.source).tree;
-    for suggestion in lenses::suggest(&model::lower(&tree)) {
+    let mut model = model::lower(&syntax::parse(&options.input.source).tree);
+    model.inherit_owners();
+    for suggestion in lenses::suggest(&model) {
         if options.json {
             println!("{}", suggestion.to_json());
         } else {
