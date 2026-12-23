@@ -401,11 +401,17 @@ struct StoryRead {
     /// The steps that answer an open call. Each gives an activation bar.
     #[schemars(schema_with = "count")]
     replies: usize,
-    /// The names of the things, from the left column to the right. Empty for lanes.
+    /// The names of the things, from the left column to the right. Empty for
+    /// lanes and for a storyline.
     columns: Vec<String>,
-    /// The owner of each lane, from top to bottom. Absent for a sequence.
+    /// The owner of each lane, from top to bottom. Absent for a sequence and
+    /// for a storyline.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     lanes: Vec<String>,
+    /// The names of the tracks of a storyline, from top to bottom at the left.
+    /// Absent for a sequence and for lanes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    tracks: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]

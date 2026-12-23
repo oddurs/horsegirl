@@ -10,6 +10,7 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The one-page language card (`horsegirl spec`) stays unchanged when
   `storyline` is added; `suggest` and `docs/lenses.md` name `storyline`
   (ADR-272).
+- `describe` counts the crossings of two tracks as crossings.
 
 ### Added
 
@@ -24,6 +25,15 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `lens::weight`, `Channel::Area`, `Solver::Nested`, `Need::Size`,
   `scene::Scene::area`, `scene::Area`, `describe::WeightRead` and `describe::WeightBox` are
   new.
+- `show storyline of S` draws a track for each thing that a step of the story
+  names, and an arrow with a numbered label for each step, with the storyline
+  solver. `describe` reads it back as its steps, its tracks from top to bottom
+  and the crossings of two tracks: `--json` and the MCP `describe` tool add
+  `tracks` to `story`, and the npm type `StoryRead` adds `tracks`. `suggest`
+  lists `storyline`. `draw --to text` gives `E0302` for it, and `draw --to
+  mermaid` gives `E0601`. The playground has a Storyline tab. In the library,
+  `lens::STORYLINE`, `Field::Closeness`, `Solver::Storyline` and
+  `describe::StoryRead::tracks` are new.
 - `show matrix` draws a cross in the cell of each `-x` rule. A guess is an open
   square or a cross with an open centre, so it reads apart from a firm link. The read-back of a
   matrix lists the rules and ends a guess in `?`: `describe --json` and the MCP

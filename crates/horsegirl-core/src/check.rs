@@ -20,7 +20,14 @@ use crate::syntax::{Element, Node, NodeKind, TokenKind, parse};
 
 /// Every lens that a `show` line can pick, as the language card lists them.
 pub const LENSES: &[&str] = &[
-    "flow", "sequence", "lanes", "matrix", "rings", "seams", "weight",
+    "flow",
+    "sequence",
+    "lanes",
+    "matrix",
+    "rings",
+    "seams",
+    "weight",
+    "storyline",
 ];
 
 /// Every diagnostic for a file: the parser's and the checks', sorted by the
@@ -476,8 +483,8 @@ fn inward_ends(model: &Model, from: ThingId, to: ThingId) -> Option<(ThingId, Th
 
 /// W0110: a link between a group and itself or a thing inside it. A picture
 /// draws a group as a box around its parts, so such a link would start and
-/// end in one box, and the flow lens leaves it out. The sequence and the
-/// lanes lens draw a group as a box like any other thing, so a step of the
+/// end in one box, and the flow lens leaves it out. The sequence, the lanes
+/// and the storyline lens draw a group as any other thing, so a step of the
 /// story that such a line names is drawn there. The rings lens draws a group
 /// as a box too, and draws such a link when a path from its focus reaches
 /// it. A file whose `show` lines all pick such a lens gets no warning for a

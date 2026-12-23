@@ -13,7 +13,7 @@ depends_on:
 - 265
 - 272
 created: 2026-11-25
-updated: 2026-12-21
+updated: 2026-12-23
 priority: p2
 risk: high
 surface: language
@@ -63,16 +63,23 @@ SPIKE-84 shows `examples/checkout.horse` and `crates/horsegirl-core/tests/storie
 
 ## Acceptance criteria
 
-- [ ] `show storyline of checkout` on `examples/checkout.horse` draws 8 tracks, 7 step links and 7 step labels, with 1 crossing of two tracks and `overlap::overlaps(&scene) == []`. A test in `crates/horsegirl-core/tests/lens.rs` holds this.
-- [ ] `crates/horsegirl-core/tests/stories/sign-in.horse` with `show storyline of sign in` draws 4 tracks and 11 steps, 10 of them drawn as links, with 1 crossing and no overlap. The step from Auth to itself draws its label over the Auth track and no link. A test holds this.
-- [ ] Each step label starts with its number, such as `1. POST /checkout`, and sits above the upper track of its pair. A test holds this.
-- [ ] `describe` of the checkout picture says `Storyline of checkout: 7 steps between 8 things.`, lists the tracks from top to bottom, and says `1 crossing`. A test in `crates/horsegirl-core/tests/describe.rs` holds the text.
-- [ ] `show storyline` in a file with no story gives E0301, and the message says to write `story <name> { ... }`. `horsegirl draw --to text` of a storyline gives E0302.
-- [ ] `show storyline` with no `of` in a file with two stories gives E0303 with a fix, and `show storyline of checkout where owner is Nobody` gives E0304. A test in `crates/horsegirl-core/tests/lens.rs` holds both.
-- [ ] The language card, `crates/horsegirl-core/src/spec.txt`, names the lens as ADR-272 decides.
-- [ ] `docs/lenses.md`, from `lens::reference_markdown`, lists `storyline` with the dials `x: step` and `y: closeness`, the need `story` and the solver `storyline`.
+- [x] `show storyline of checkout` on `examples/checkout.horse` draws 8 tracks, 7 step links and 7 step labels, with 1 crossing of two tracks and `overlap::overlaps(&scene) == []`. A test in `crates/horsegirl-core/tests/lens.rs` holds this.
+- [x] `crates/horsegirl-core/tests/stories/sign-in.horse` with `show storyline of sign in` draws 4 tracks and 11 steps, 10 of them drawn as links, with 1 crossing and no overlap. The step from Auth to itself draws its label over the Auth track and no link. A test holds this.
+- [x] Each step label starts with its number, such as `1. POST /checkout`, and sits above the upper track of its pair. A test holds this.
+- [x] `describe` of the checkout picture says `Storyline of checkout: 7 steps between 8 things.`, lists the tracks from top to bottom, and says `1 crossing`. A test in `crates/horsegirl-core/tests/describe.rs` holds the text.
+- [x] `show storyline` in a file with no story gives E0301, and the message says to write `story <name> { ... }`. `horsegirl draw --to text` of a storyline gives E0302.
+- [x] `show storyline` with no `of` in a file with two stories gives E0303 with a fix, and `show storyline of checkout where owner is Nobody` gives E0304. A test in `crates/horsegirl-core/tests/lens.rs` holds both.
+- [x] The language card, `crates/horsegirl-core/src/spec.txt`, names the lens as ADR-272 decides.
+- [x] `docs/lenses.md`, from `lens::reference_markdown`, lists `storyline` with the dials `x: step` and `y: closeness`, the need `story` and the solver `storyline`.
 - [ ] `CHANGELOG.md` has an entry under Unreleased, and the pull request gives the benchmark score on `bench/runs/story` before and after.
 
 ## 2026-12-01
 
 From 0265: the storyline solver has a work budget (layout::storyline::BUDGET, 10,000,000 lines placed by moves). A story whose one beam exceeds it, about 60 things x 200 steps and up, gets fewer beams or the greedy orders, so it can have more crossings. The solver measures step labels as the model states them: number them first (`k. label`), as lanes does. A step label sits LABEL_CUT (3) above its track.
+
+## 2026-12-23
+
+Built. Decisions: overlap::crossings now counts track-track crossings (never link-track), so describe reports them. describe counts storyline steps from labels, because a step from a thing to itself has no link. story.tracks is new in JSON, MCP and npm types. pins_steps() now requires the layered solver, so lanes-only paths skip storyline. ADR-272: spec.txt is unchanged and the card test excepts storyline.
+Evidence: tests/lens.rs (8 tracks, 7 links, 7 labels, 1 crossing, no overlap; sign-in 4 tracks, 10 links, 11 labels, self step; labels above upper track; E0301, E0302, E0303 fix, E0304), tests/describe.rs (text and JSON), webshot of checkout and sign-in looked right. cargo test -p horsegirl-core -p horsegirl and clippy pass; site tests 57/57 and tsc pass.
+Bench: horsegirl-bench gate on bench/runs/story is 98/98/93/82, equal to the last row (LENS-83) before the change; the card did not change. show-clauses 96/96/95/83, also equal. Criterion 9 stays unticked until the pull request states these.
+WebAssembly package: 304520 B of 327680.

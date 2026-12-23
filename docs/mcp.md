@@ -225,7 +225,8 @@ picture. The other fields of a picture are the fields of the line that
 `horsegirl describe --json` prints, with `label` in place of `picture`. A test
 holds them to the same values. A picture of a story also has `story`: its
 `name`, its `steps`, its `replies` and its `columns`, the names of the things
-from left to right. Its `text` reads the story in place of the paths and the
+from left to right. A storyline has empty `columns`, and its `tracks` are the
+names of its lines from top to bottom at the left. Its `text` reads the story in place of the paths and the
 handoffs of a flow. A rings picture has `rings`: its `focus`, and `hops`,
 the names on each ring from the centre out. A seams picture has `seams`: its
 key `by`, `owners`, each box with its `name` and its `things`, and `seams`,

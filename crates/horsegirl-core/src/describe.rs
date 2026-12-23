@@ -136,10 +136,15 @@ pub struct StoryRead {
     pub steps: usize,
     /// The steps that answer an open call.
     pub replies: usize,
-    /// The names of the head boxes, from left to right. Empty for lanes.
+    /// The names of the head boxes, from left to right. Empty for lanes and
+    /// for a storyline.
     pub columns: Vec<String>,
-    /// The owner of each lane, from top to bottom. Empty for a sequence.
+    /// The owner of each lane, from top to bottom. Empty for a sequence and
+    /// for a storyline.
     pub lanes: Vec<String>,
+    /// The names of the tracks of a storyline, from top to bottom at the
+    /// left. Empty for a sequence and for lanes.
+    pub tracks: Vec<String>,
 }
 
 /// A link from a thing of one owner to a thing of another.
@@ -230,7 +235,7 @@ pub fn describe(scene: &Scene) -> Description {
         scene
             .shapes
             .iter()
-            .filter(|s| s.role == Role::Thing)
+            .filter(|s| matches!(s.role, Role::Thing | Role::Track))
             .map(|s| &s.of)
             .collect::<std::collections::BTreeSet<_>>()
             .len()
@@ -426,13 +431,30 @@ fn rings(links: &[(&str, &str)], focus: &str) -> Vec<Vec<String>> {
         .collect()
 }
 
-/// The story that `scene` draws: its steps, its replies, and its columns or
-/// its lanes.
+/// The story that `scene` draws: its steps, its replies, and its columns,
+/// its lanes or its tracks.
 fn story(scene: &Scene, name: &str) -> StoryRead {
+    let mut tracks: Vec<&crate::scene::Shape> = scene
+        .shapes
+        .iter()
+        .filter(|s| s.role == Role::Track)
+        .collect();
+    sort::by(&mut tracks, |a, b| {
+        let top = |s: &crate::scene::Shape| s.points.first().map_or(0.0, |p| p.y);
+        top(a).total_cmp(&top(b))
+    });
+    // A storyline draws no link for a step from a thing to itself, so its
+    // steps are counted by their labels. Every other story picture draws a
+    // link for each step.
+    let each = if tracks.is_empty() {
+        Role::Link
+    } else {
+        Role::Label
+    };
     let steps = scene
         .shapes
         .iter()
-        .filter(|s| s.role == Role::Link)
+        .filter(|s| s.role == each)
         .filter_map(|s| s.step);
     let (steps, replies) = steps.fold((0, 0), |(n, r), step| (n + 1, r + usize::from(step.reply)));
     let mut heads: Vec<&crate::scene::Shape> = scene
@@ -459,6 +481,10 @@ fn story(scene: &Scene, name: &str) -> StoryRead {
         replies,
         columns,
         lanes,
+        tracks: tracks
+            .iter()
+            .filter_map(|s| s.of.first().cloned())
+            .collect(),
     }
 }
 
@@ -909,6 +935,9 @@ impl Description {
         if !story.lanes.is_empty() {
             return self.lanes_text(story);
         }
+        if !story.tracks.is_empty() {
+            return self.storyline_text(story);
+        }
         let columns: Vec<String> = story.columns.iter().map(|n| written(n)).collect();
         let mut out = format!(
             "Sequence of {}: {} between {}.\n",
@@ -929,6 +958,21 @@ impl Description {
             noun(story.replies, "activation bar", "activation bars")
         )
         .expect("a String takes any write");
+        self.size_text(&mut out);
+        out
+    }
+
+    /// A storyline picture: the steps, then the tracks in the order that
+    /// they start in.
+    fn storyline_text(&self, story: &StoryRead) -> String {
+        let tracks: Vec<String> = story.tracks.iter().map(|n| written(n)).collect();
+        let mut out = format!(
+            "Storyline of {}: {} between {}.\n",
+            written(&story.name),
+            noun(story.steps, "step", "steps"),
+            noun(story.tracks.len(), "thing", "things"),
+        );
+        writeln!(out, "Tracks: {}.", tracks.join(", ")).expect("a String takes any write");
         self.size_text(&mut out);
         out
     }
@@ -1016,11 +1060,14 @@ impl Description {
         // A flow keeps the fields it had before stories.
         let story = self.story.as_ref().map_or_else(String::new, |story| {
             // A sequence keeps the fields it had before lanes.
-            let lanes = if story.lanes.is_empty() {
-                String::new()
-            } else {
-                format!(",\"lanes\":{}", strings(&story.lanes))
+            let list = |key: &str, names: &[String]| {
+                if names.is_empty() {
+                    String::new()
+                } else {
+                    format!(",\"{key}\":{}", strings(names))
+                }
             };
+            let lanes = list("lanes", &story.lanes) + &list("tracks", &story.tracks);
             format!(
                 ",\"story\":{{\"name\":{},\"steps\":{},\"replies\":{},\"columns\":{}{lanes}}}",
                 json_string(&story.name),

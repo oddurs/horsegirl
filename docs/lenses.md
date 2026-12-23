@@ -17,6 +17,7 @@ This page lists each lens that this version draws. A test makes the table from
 | `rings` | How far a failure spreads from one thing. | `radius: hops from focus`, `colour: owner` | focus | radial |
 | `seams` | Where owners depend on each other. | `thing: owner`, `size: things owned`, `thickness: crossing links` | owner | radial |
 | `weight` | What is big. | `inside: group`, `area: size` | size | nested |
+| `storyline` | Who works with whom, and when. | `x: step`, `y: closeness` | story | storyline |
 <!-- lenses: end -->
 
 ## Which lens
@@ -33,6 +34,7 @@ lens needs.
 | How far does a failure spread from one thing? | `rings` | Links, and `show rings from <thing>`. |
 | Where do owners depend on each other? | `seams` | Links, and an `owner` fact on at least two things. |
 | What is big? | `weight` | A number on each thing, as `A { size: 10 }`. |
+| Who works with whom, and when? | `storyline` | A `story` with steps, and `show storyline of <story>`. |
 
 Each example below is drawn by the program when the site builds. A block that
 does not draw fails `scripts/task build`.
@@ -477,3 +479,49 @@ In Platform: Postgres 1500 (10%), Events 700 (5%).
 The read-back ends with the drawn size and the count of overlaps. The lens
 draws in pixels only, so `draw --to text` gives `E0302` for it.
 
+## storyline
+
+Dials: `x: step`, `y: closeness`. Needs: a story.
+
+The storyline lens answers the question "who works with whom, and when". It
+draws one story. Each thing that a step names has a track: a line from left to
+right, with the name of the thing at its left end. Each step is an arrow from
+the track of its source to the track of its target, and the two tracks are
+neighbours at that step. The label starts with the number of the step. A step
+from a thing to itself draws its label over the track and no arrow.
+
+```horsegirl draw
+Browser, Auth, Users db
+story sign in {
+  Browser -> Auth: POST /login
+  Auth -> Users db: find user
+  Users db -> Auth: user
+  Auth -> Auth: check password
+  Auth -> Browser: 200
+}
+show storyline of sign in
+```
+
+The storyline lens draws no group and no colour. A group that a step names has
+a track like any other thing. A thing that no step names is not drawn. A step
+between a group and a thing inside it is drawn, so `check` gives no `W0110`
+for a step of the story that a `show storyline of` line names.
+
+`show storyline` with no story in the file gives `E0301`. A `show storyline`
+line must name its story with `of`, as a `show sequence` line must. A `where`
+clause that keeps no step gives `E0304`. The lens draws in pixels only, so
+`draw --to text` gives `E0302` for it, and `draw --to mermaid` gives `E0601`.
+
+`describe` reads a storyline back as its steps, the tracks from top to bottom
+at the left, and the crossings of two tracks:
+
+```text
+Storyline of checkout: 7 steps between 8 things.
+Tracks: Web app, API gateway, Orders, Payments, Postgres, Notify, Events, Email provider.
+Drawn size: 834.59 by 236.46 pixels.
+0 overlaps and 1 crossing.
+```
+
+The order of the tracks is chosen by a search, so it is not always the order
+with the fewest crossings. Each line stays within 30 px of its packed height,
+so a picture is at most 60 px higher than the packed one.
