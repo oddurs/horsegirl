@@ -29,6 +29,10 @@
 //! 3. Geometry. Each slot is a flat run as wide as its label and a slope lies
 //!    between two runs. A line changes height only on a slope.
 //!
+//! A picture that keeps an earlier one does not search again. Each step that
+//! the earlier picture had keeps its order, and only a new step chooses one
+//! ([`order_from`]).
+//!
 //! The solver iterates no hash map, and the heights are integers, so the
 //! same story gives the same bits on every machine. The work is bounded:
 //! [`Orders::moves`] counts the moves that the beams evaluate.
@@ -141,6 +145,20 @@ pub fn lines(model: &Model, story: usize) -> Lines {
 #[must_use]
 pub fn place(model: &Model, story: usize, style: Style) -> Placement {
     let Lines { things, pairs } = lines(model, story);
+    let orders = order(things.len(), &pairs).orders;
+    place_orders(model, story, style, &orders)
+}
+
+/// [`place`], with the order of each slot given, as [`order_from`] gives it
+/// for a picture that keeps an earlier one.
+///
+/// # Panics
+///
+/// As [`place`], and when `orders` does not hold one order of every line for
+/// each step.
+#[must_use]
+pub fn place_orders(model: &Model, story: usize, style: Style, orders: &[Order]) -> Placement {
+    let Lines { things, pairs } = lines(model, story);
     let mut placement = Placement {
         story: Some(story),
         ..Placement::default()
@@ -148,8 +166,7 @@ pub fn place(model: &Model, story: usize, style: Style) -> Placement {
     if pairs.is_empty() {
         return placement;
     }
-    let orders = order(things.len(), &pairs).orders;
-    let heights = heights(&orders, &pairs);
+    let heights = heights(orders, &pairs);
     let least = heights.iter().flatten().copied().min().unwrap_or(0);
     let y = |slot: usize, line: usize| f64::from(heights[slot][line] - least) * UNIT;
 
@@ -263,6 +280,53 @@ pub fn order(lines: usize, pairs: &[(usize, usize)]) -> Orders {
     Orders {
         orders: best.1,
         moves,
+    }
+}
+
+/// The order of each slot for a story that an earlier picture drew in part.
+///
+/// `earlier` holds, for each step, the order that the step had, or `None` for
+/// a new step. An earlier order keeps every line that it names where it was,
+/// even when a new search would cross less, because a reader follows the
+/// lines that they know. A line that it does not name goes to the bottom. A
+/// new step takes the move from the order before it that crosses least,
+/// counting the crossings to the next kept order; on a tie the first move of
+/// [`moves`]. A story with no earlier order gets [`order`].
+///
+/// # Panics
+///
+/// When `earlier` does not hold one entry for each step.
+#[must_use]
+pub fn order_from(lines: usize, pairs: &[(usize, usize)], earlier: &[Option<Order>]) -> Orders {
+    assert_eq!(earlier.len(), pairs.len(), "one entry for each step");
+    let complete = |kept: &Order| {
+        let mut out = kept.clone();
+        out.extend((0..lines).filter(|line| !kept.contains(line)));
+        out
+    };
+    let kept: Vec<Option<Order>> = earlier
+        .iter()
+        .map(|order| order.as_ref().map(complete))
+        .collect();
+    let Some(mut before) = kept.iter().flatten().next().cloned() else {
+        return order(lines, pairs);
+    };
+    let mut count = 0;
+    let mut orders = Vec::with_capacity(pairs.len());
+    for (k, &pair) in pairs.iter().enumerate() {
+        before = kept[k].clone().unwrap_or_else(|| {
+            let next = kept[k + 1..].iter().flatten().next();
+            moves(&before, pair, &mut count)
+                .into_iter()
+                .min_by_key(|(order, cost)| cost + next.map_or(0, |next| inversions(order, next)))
+                .map(|(order, _)| order)
+                .expect("a slot has a move")
+        });
+        orders.push(before.clone());
+    }
+    Orders {
+        orders,
+        moves: count,
     }
 }
 

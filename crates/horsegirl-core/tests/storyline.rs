@@ -13,17 +13,23 @@
 //! The files come in with `include_str!`, so the test runs in WebAssembly
 //! too, and the digest holds there.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use horsegirl_core::data;
 use horsegirl_core::layout::storyline::{
-    BUDGET, Lines, Order, crossings, greedy, heights, lines, order, packed, place,
+    BUDGET, Lines, Order, crossings, greedy, heights, lines, order, order_from, packed, place,
 };
+use horsegirl_core::lens::{self, NamedSeed, STORYLINE, SeedUnit};
 use horsegirl_core::mermaid::convert;
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::overlap::overlaps;
-use horsegirl_core::scene::{Role, build};
+use horsegirl_core::picture::{Version, diffs};
+use horsegirl_core::scene::Unit;
+use horsegirl_core::scene::{Role, Scene, build};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::text::Style;
+use horsegirl_core::theme::Theme;
 
 const STYLE: Style = Style { size: 14.0 };
 
@@ -523,4 +529,232 @@ fn a_self_step_label_off_its_track_is_off_its_link() {
             .any(|o| o.kind == horsegirl_core::overlap::Kind::LabelOffLink),
         "{found:?}"
     );
+}
+
+/// The order of the things of `seed` in each step, without the names of
+/// `without`.
+fn slots(seed: &NamedSeed, without: &str) -> Vec<Vec<String>> {
+    let mut all: Vec<_> = seed.slots.iter().collect();
+    all.sort_by_key(|(key, _)| (*key).clone());
+    all.into_iter()
+        .map(|(_, names)| names.iter().filter(|n| *n != without).cloned().collect())
+        .collect()
+}
+
+fn drawn(source: &str, seed: Option<&NamedSeed>) -> NamedSeed {
+    let model = model(source);
+    let unit = Unit::Px(STYLE);
+    let (scene, next) = lens::draw_in(&model, &STORYLINE, None, None, unit, seed);
+    assert_eq!(overlaps(&scene), [], "{source}");
+    next.expect("a storyline gives a seed")
+}
+
+#[test]
+fn a_step_added_at_the_end_moves_no_line_of_checkout_or_sign_in() {
+    for (source, name) in [(CHECKOUT, "checkout"), (SIGN_IN, "sign in")] {
+        let before = drawn(source, None);
+        let parsed = model(source);
+        let Lines { things, .. } = lines(&parsed, 0);
+        let mut names: Vec<&str> = things
+            .iter()
+            .map(|&thing| parsed.things[thing].name.as_str())
+            .collect();
+        names.push("Audit log");
+        // Each step that a writer can add between two things of the story, or
+        // between one of them and a new thing.
+        for from in &names {
+            for to in names.iter().filter(|to| *to != from) {
+                let head = format!("story {name} {{\n");
+                let end = source[source.find(&head).expect("the story")..]
+                    .find("\n}")
+                    .expect("the story closes");
+                let end = source.find(&head).expect("the story") + end;
+                let mut edited = source.to_owned();
+                edited.insert_str(end, &format!("\n  {from} -> {to}: added"));
+                let after = drawn(&edited, Some(&before));
+                assert_eq!(after.slots.len(), before.slots.len() + 1, "{from} -> {to}");
+                let mut kept = after.clone();
+                kept.slots
+                    .retain(|(key, _)| before.slots.iter().any(|(k, _)| k == key));
+                assert_eq!(
+                    slots(&kept, "Audit log"),
+                    slots(&before, "Audit log"),
+                    "{from} -> {to}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_real_stories_keep_their_orders_and_their_59_crossings_from_their_own_orders() {
+    let mut total = 0;
+    for story in real() {
+        let fresh = order(story.lines, &story.pairs).orders;
+        let earlier: Vec<Option<Order>> = fresh.iter().cloned().map(Some).collect();
+        let kept = order_from(story.lines, &story.pairs, &earlier).orders;
+        assert_eq!(kept, fresh, "{}", story.name);
+        total += crossings(&kept);
+    }
+    assert_eq!(total, 59);
+}
+
+#[test]
+fn a_new_step_between_two_kept_ones_takes_the_move_that_crosses_least() {
+    // From the order before, two moves of (0, 2) cross once: [0, 2, 1] and
+    // [1, 0, 2]. Only the second is the next kept order.
+    let earlier = [Some(vec![0, 1, 2]), None, Some(vec![1, 0, 2])];
+    let found = order_from(3, &[(0, 1), (0, 2), (1, 0)], &earlier).orders;
+    assert_eq!(found, [vec![0, 1, 2], vec![1, 0, 2], vec![1, 0, 2]]);
+}
+
+#[test]
+fn a_story_with_no_earlier_order_gets_the_fresh_orders() {
+    let story = story("checkout", CHECKOUT);
+    let none = vec![None; story.pairs.len()];
+    assert_eq!(
+        order_from(story.lines, &story.pairs, &none),
+        order(story.lines, &story.pairs)
+    );
+}
+
+/// The things of the picture of `source` from top to bottom at each step,
+/// keyed by what the step says, without its number. Read from the scene, so
+/// it does not depend on how a seed keys a step.
+fn shown_orders(source: &str, seed: Option<&NamedSeed>) -> BTreeMap<String, Vec<String>> {
+    let model = model(source);
+    let unit = Unit::Px(STYLE);
+    let (scene, _) = lens::draw_in(&model, &STORYLINE, None, None, unit, seed);
+    orders_of(&scene)
+}
+
+fn orders_of(scene: &Scene) -> BTreeMap<String, Vec<String>> {
+    let tracks: Vec<_> = (scene.shapes.iter())
+        .filter(|s| s.role == Role::Track)
+        .collect();
+    let labels = (scene.shapes.iter()).filter(|s| s.role == Role::Label && s.step.is_some());
+    labels
+        .map(|label| {
+            let x = label.rect.x + label.rect.width / 2.0;
+            let mut at: Vec<(f64, String)> = tracks
+                .iter()
+                .map(|track| {
+                    let run = (track.points.windows(2))
+                        .find(|w| w[0].x <= x && x <= w[1].x)
+                        .expect("the track passes each step");
+                    (run[0].y, track.of[0].clone())
+                })
+                .collect();
+            at.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let said = label.text.split_once(". ").expect("a number").1;
+            (
+                said.to_owned(),
+                at.into_iter().map(|(_, name)| name).collect(),
+            )
+        })
+        .collect()
+}
+
+/// A story of repeated pairs, each step with a label of its own.
+fn repeated(steps: &[(usize, usize, usize)]) -> String {
+    let mut source = String::from("story s {\n");
+    for &(from, to, label) in steps {
+        writeln!(source, "  T{from} -> T{to}: l{label}").expect("a String takes any write");
+    }
+    source.push_str("}\n");
+    source
+}
+
+fn assert_same_steps_keep_their_order(before: &str, after: &str, what: &str) {
+    let seed = drawn(before, None);
+    let old = shown_orders(before, None);
+    let new = shown_orders(after, Some(&seed));
+    let mut shared = 0;
+    for (step, order) in &old {
+        let Some(found) = new.get(step) else {
+            continue;
+        };
+        shared += 1;
+        // A thing that only one of the stories names has no line in the other.
+        let kept: Vec<&String> = order.iter().filter(|t| found.contains(t)).collect();
+        let now: Vec<&String> = found.iter().filter(|t| order.contains(t)).collect();
+        assert_eq!(now, kept, "{what}: {step}");
+    }
+    assert!(shared + 1 >= old.len(), "{what}");
+}
+
+#[test]
+fn a_step_inserted_or_removed_in_the_middle_moves_no_line_of_another_step() {
+    for seed in 1..=4 {
+        let story = synthetic(seed, 6, 14, false);
+        let steps: Vec<(usize, usize, usize)> = (story.pairs.iter().enumerate())
+            .map(|(k, &(a, b))| (a, b, k))
+            .collect();
+        let before = repeated(&steps);
+        for at in 0..steps.len() {
+            let mut removed = steps.clone();
+            removed.remove(at);
+            assert_same_steps_keep_their_order(
+                &before,
+                &repeated(&removed),
+                &format!("story {seed}, step {at} removed"),
+            );
+            // The same two things as a later step, which a key of the two
+            // names alone would take for that step.
+            for &(a, b, _) in &steps[at..] {
+                let mut added = steps.clone();
+                added.insert(at, (a, b, 99));
+                assert_same_steps_keep_their_order(
+                    &before,
+                    &repeated(&added),
+                    &format!("story {seed}, T{a} -> T{b} inserted at {at}"),
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_new_line_goes_to_the_bottom_of_the_kept_orders() {
+    let earlier = [Some(vec![0, 1]), None];
+    let found = order_from(3, &[(0, 1), (1, 2)], &earlier).orders;
+    assert_eq!(found, [vec![0, 1, 2], vec![0, 1, 2]]);
+}
+
+#[test]
+fn a_seed_of_another_lens_or_unit_keeps_no_order_of_a_storyline() {
+    let fresh = drawn(CHECKOUT, None);
+    let mut turned = fresh.clone();
+    for (_, names) in &mut turned.slots {
+        names.reverse();
+    }
+    assert_eq!(drawn(CHECKOUT, Some(&turned)), turned);
+    let mut other = turned.clone();
+    other.lens = "flow".to_owned();
+    assert_eq!(drawn(CHECKOUT, Some(&other)), fresh);
+    let mut cells = turned;
+    cells.unit = SeedUnit::Cells;
+    assert_eq!(drawn(CHECKOUT, Some(&cells)), fresh);
+}
+
+#[test]
+fn a_diff_of_a_storyline_keeps_the_order_of_the_earlier_steps() {
+    let before = CHECKOUT.replace("show flow", "show storyline of checkout");
+    let old = shown_orders(&before, None);
+    let theme = Theme::plain();
+    for from in ["Web app", "Orders", "Email provider"] {
+        for to in ["Web app", "Postgres", "Events"] {
+            let last = "  Events -> Email provider: send\n";
+            let after = before.replace(last, &format!("{last}  {from} -> {to}: added\n"));
+            let [was, now] = [&before, &after].map(|source| Version {
+                source,
+                files: data::NONE,
+            });
+            let found = diffs(was, now, "checkout", &theme).expect("the diff draws");
+            let new = orders_of(&found[0].scene);
+            for (step, order) in &old {
+                assert_eq!(new.get(step), Some(order), "{from} -> {to}: {step}");
+            }
+        }
+    }
 }

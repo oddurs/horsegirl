@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 60 done
+`··········` 0% · 0 of 61 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -76,10 +76,11 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`BUG-290`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-290-a-failed-write-leaves-the-user-s-file-whole.md) A failed write leaves the user's file whole <sup>bug · p2 · cli</sup>
 - [ ] [`BUG-291`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-291-land-pushes-a-branch-that-sync-rebased.md) land pushes a branch that sync rebased <sup>bug · p2 · workflow</sup>
 - [ ] [`BUG-292`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-292-a-kept-picture-draws-no-overlap-that-a-fresh-one-does-not.md) A kept picture draws no overlap that a fresh one does not <sup>bug · p2 · layout</sup>
+- [ ] [`0298`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0298-a-kept-storyline-is-drawn-afresh-when-it-crosses-far-more-than-a-new-one.md) A kept storyline is drawn afresh when it crosses far more than a new one <sup>feature · p2</sup>
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 12 done · due 2027-06-15
+`··········` 0% · 0 of 11 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -88,7 +89,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0261`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0261-the-svg-picture-carries-its-seed-and-draw-reads-it-back.md) The SVG picture carries its seed, and draw reads it back <sup>feature · p2 · render</sup>
 - [ ] [`0262`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0262-the-playground-keeps-the-shape-of-the-picture-while-one-types.md) The playground keeps the shape of the picture while one types <sup>feature · p2 · site</sup>
 - [ ] [`0264`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0264-the-matrix-draws-a-guide-along-each-row-and-each-column.md) The matrix draws a guide along each row and each column <sup>feature · p2 · layout</sup>
-- [ ] [`0266`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0266-a-storyline-keeps-the-order-of-its-lines-when-a-step-is-added.md) A storyline keeps the order of its lines when a step is added <sup>feature · p2 · layout</sup>
 - [ ] [`0273`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0273-the-kept-layout-beats-a-fresh-one-on-0137-and-0235.md) The kept layout beats a fresh one on 0137 and 0235 <sup>feature · p2 · layout</sup>
 - [ ] [`ADR-288`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-288-whether-a-group-gives-its-owner-to-its-parts-in-every-lens.md) Whether a group gives its owner to its parts, in every lens <sup>decision · p2 · lens</sup>
 - [ ] [`BUG-293`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-293-a-kept-picture-sends-no-link-through-a-group-that-a-fresh-one-avoids.md) A kept picture sends no link through a group that a fresh one avoids <sup>bug · p2 · layout</sup>

@@ -738,6 +738,8 @@ $ git show main:checkout.horse | horsegirl diff - checkout.horse -o changes.svg
 - The `show` lines of AFTER choose the pictures. A flow keeps the places that
   the picture of BEFORE has, and moves a thing only where the change needs the
   room. A story has the steps of both versions, in order and numbered anew.
+  A storyline keeps the order of its lines in each step of BEFORE. A new step
+  that repeats an earlier one, placed before it, can still move lines.
 - A group that the picture of BEFORE folds to keep its budget stays folded,
   unless something inside it changed. No other group folds for the budget, so
   this picture can have more boxes than the budget. `at depth` folds as in
