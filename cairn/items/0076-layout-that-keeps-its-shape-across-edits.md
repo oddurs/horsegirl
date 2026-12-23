@@ -3,16 +3,16 @@ id: 76
 uid: aa72a1ad-8690-4af0-bf31-c7c7744317a6
 title: Layout that keeps its shape across edits
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 depends_on:
 - 75
 - 268
 - 270
 created: 2026-11-25
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p0
 risk: high
 surface: none
