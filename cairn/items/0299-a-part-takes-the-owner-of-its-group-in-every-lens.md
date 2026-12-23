@@ -43,7 +43,7 @@ The language card does not change.
 - [x] `where owner is X` and `query "owners of S"` give the same owners as the pictures.
 - [x] A table row that states the owner of a part wins over the group, and a test holds it.
 - [x] No key other than `owner` passes from a group to a part, and a test holds it.
-- [ ] `bench/gate.tsv` records the new scores, and `scripts/task check` passes.
+- [x] `bench/gate.tsv` records the new scores, and `scripts/task check` passes.
 
 ## 2026-12-23
 
