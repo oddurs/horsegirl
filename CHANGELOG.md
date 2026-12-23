@@ -26,9 +26,11 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `scene::Scene::area`, `scene::Area`, `describe::WeightRead` and `describe::WeightBox` are
   new.
 - A storyline that keeps an earlier picture keeps the order of the lines in
-  each step that the picture had, so a step added to a story moves no earlier
-  line. In the library, `lens::draw_in` returns and takes a seed for a
-  storyline, `NamedSeed::slots` is new, and `layout::storyline::order_from`
+  each step that the picture had, so a step added to or removed from a story
+  moves no line in the other steps. A step is found again by its two things
+  and its label. Of steps that are the same in all three, one added or removed
+  before the others can move their lines. In the library, `lens::draw_in` returns and takes a seed for a
+  storyline, `NamedSeed::slots` and `lens::StepKey` are new, and `layout::storyline::order_from`
   and `place_orders` are new. No command passes a seed yet.
 - `show storyline of S` draws a track for each thing that a step of the story
   names, and an arrow with a numbered label for each step, with the storyline

@@ -16,7 +16,7 @@ use crate::model::{Fact, Link, Model, Rule, Show, Step, Story, Thing, ThingId};
 use crate::scene::{self, Band, Occurrence, Placement, Routed, Scene, Unit};
 use crate::text::Style;
 
-pub use seed::{LinkKey, LinkSeed, NamedSeed, SeedUnit};
+pub use seed::{LinkKey, LinkSeed, NamedSeed, SeedUnit, StepKey};
 
 /// A property of a picture that a field can set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1118,6 +1118,7 @@ fn storyline(
     for thing in &mut flat.things {
         thing.parent = None;
     }
+    let keys = seed::step_keys(&flat);
     let mut things = Vec::new();
     let mut orders = Vec::new();
     let mut placement = Placement::default();
@@ -1125,7 +1126,7 @@ fn storyline(
         number_labels(story);
         let lines = layout::storyline::lines(&flat, 0);
         things = lines.things;
-        let earlier = seed.and_then(|seed| seed.orders(&flat, lens, unit, &things));
+        let earlier = seed.and_then(|seed| seed.orders(&flat, lens, unit, &keys, &things));
         orders = match earlier {
             Some(earlier) => {
                 layout::storyline::order_from(things.len(), &lines.pairs, &earlier).orders
@@ -1134,7 +1135,7 @@ fn storyline(
         };
         placement = layout::storyline::place_orders(&flat, 0, style, &orders);
     }
-    let next = NamedSeed::from_orders(&flat, lens, unit, &things, &orders);
+    let next = NamedSeed::from_orders(&flat, lens, unit, keys, &things, &orders);
     (scene::build(&flat, &placement, style), next)
 }
 

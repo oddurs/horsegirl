@@ -46,6 +46,18 @@ pub struct LinkKey {
     pub place: usize,
 }
 
+/// The key of a step of a story in a [`NamedSeed`]: the names of its two
+/// ends, its label as the file writes it, and its 1-based place among the
+/// steps with those three. A step added or removed moves the place only of a
+/// step that is the same in all three.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct StepKey {
+    pub from: String,
+    pub to: String,
+    pub label: Option<String>,
+    pub place: usize,
+}
+
 /// What an earlier picture says about one link.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LinkSeed {
@@ -82,9 +94,8 @@ pub struct NamedSeed {
     /// See [`layout::Seed::no_ports`].
     pub no_ports: bool,
     /// The order of the lines of a storyline in the slot of each step, from
-    /// top to bottom, as names. A step is keyed as a link is, by its place
-    /// among the steps with the same two names.
-    pub slots: BTreeMap<LinkKey, Vec<String>>,
+    /// top to bottom, as names.
+    pub slots: BTreeMap<StepKey, Vec<String>>,
 }
 
 impl NamedSeed {
@@ -138,17 +149,18 @@ impl NamedSeed {
         }
     }
 
-    /// The seed of a storyline of the first story of `model`, whose lines are
-    /// `things` and whose slots have the orders `orders`.
+    /// The seed of a storyline of `model` whose steps have the keys `keys`,
+    /// whose lines are `things` and whose slots have the orders `orders`.
     pub(super) fn from_orders(
         model: &Model,
         lens: &Lens,
         unit: Unit,
+        keys: Vec<StepKey>,
         things: &[ThingId],
         orders: &[Order],
     ) -> Self {
         let name = |&line: &usize| model.things[things[line]].name.clone();
-        let slots = step_keys(model)
+        let slots = keys
             .into_iter()
             .zip(orders)
             .map(|(key, order)| (key, order.iter().map(name).collect()))
@@ -164,7 +176,7 @@ impl NamedSeed {
         }
     }
 
-    /// The earlier order of each step of the first story of `model`, in the
+    /// The earlier order of each step with a key of `keys`, in the
     /// line numbers of `things`, as [`layout::storyline::order_from`] takes
     /// it. A name that is no line any more is left out. Returns `None` when
     /// this seed is for another lens or another unit.
@@ -173,6 +185,7 @@ impl NamedSeed {
         model: &Model,
         lens: &Lens,
         unit: Unit,
+        keys: &[StepKey],
         things: &[ThingId],
     ) -> Option<Vec<Option<Order>>> {
         if self.lens != lens.name || self.unit != SeedUnit::from(unit) {
@@ -183,7 +196,7 @@ impl NamedSeed {
                 .iter()
                 .position(|&thing| &model.things[thing].name == name)
         };
-        let earlier = step_keys(model)
+        let earlier = keys
             .iter()
             .map(|key| {
                 let names = self.slots.get(key)?;
@@ -266,19 +279,11 @@ impl NamedSeed {
 
 /// The [`LinkKey`] of each link in `bound`, in the order of `bound.links`.
 pub(crate) fn link_keys(model: &Model, bound: &Bound) -> Vec<LinkKey> {
-    keys(model, bound.links.iter().copied())
-}
-
-/// The [`LinkKey`] of each step of the first story of `model`, in step order.
-fn step_keys(model: &Model) -> Vec<LinkKey> {
-    let steps = model.stories.first().map(|story| story.steps.iter());
-    keys(model, steps.into_iter().flatten().map(|step| step.link))
-}
-
-fn keys(model: &Model, links: impl Iterator<Item = usize>) -> Vec<LinkKey> {
     let mut seen: BTreeMap<(&str, &str), usize> = BTreeMap::new();
-    links
-        .map(|id| {
+    bound
+        .links
+        .iter()
+        .map(|&id| {
             let link = &model.links[id];
             let from = model.things[link.from].name.as_str();
             let to = model.things[link.to].name.as_str();
@@ -287,6 +292,32 @@ fn keys(model: &Model, links: impl Iterator<Item = usize>) -> Vec<LinkKey> {
             LinkKey {
                 from: from.to_owned(),
                 to: to.to_owned(),
+                place: *place,
+            }
+        })
+        .collect()
+}
+
+/// The [`StepKey`] of each step of the first story of `model`, in step order.
+/// Take them before the lens numbers the labels: a number changes when a step
+/// is added before it.
+pub(super) fn step_keys(model: &Model) -> Vec<StepKey> {
+    let mut seen: BTreeMap<(&str, &str, Option<&str>), usize> = BTreeMap::new();
+    let steps = model.stories.first().map(|story| story.steps.iter());
+    steps
+        .into_iter()
+        .flatten()
+        .map(|step| {
+            let link = &model.links[step.link];
+            let from = model.things[link.from].name.as_str();
+            let to = model.things[link.to].name.as_str();
+            let label = step.label.as_deref();
+            let place = seen.entry((from, to, label)).or_insert(0);
+            *place += 1;
+            StepKey {
+                from: from.to_owned(),
+                to: to.to_owned(),
+                label: label.map(str::to_owned),
                 place: *place,
             }
         })
