@@ -132,8 +132,10 @@ pub(super) fn improve(
 /// its items. Against what is beside it in a rank, an earlier group stands
 /// where its earlier items do: a new item far away does not take the group
 /// past things that the edit does not touch. Lanes keep the order of the
-/// graph. The result is the number of each group that gave it its place.
-pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &Earlier) -> Vec<f64> {
+/// graph. With `tuck`, a new item stands before the earlier items near the
+/// place where it starts, not after them. The result is the number of each
+/// group that gave it its place.
+pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &Earlier, tuck: bool) -> Vec<f64> {
     let mut sum = vec![(0.0, 0.0); groups.len()];
     for (item, value) in net.items.iter().zip(&earlier.values) {
         for &g in &item.chain {
@@ -150,7 +152,12 @@ pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &Earlier) -> Vec<f6
         })
         .collect();
     for layer in &mut net.layers {
-        let value: Vec<f64> = layer.iter().map(|&i| earlier.values[i]).collect();
+        let value: Vec<f64> = (layer.iter())
+            .map(|&i| match earlier.items[i] {
+                None if tuck => earlier.values[i] - 2.0 * net.items[i].half(),
+                _ => earlier.values[i],
+            })
+            .collect();
         let mut known = vec![(0.0, 0.0); groups.len()];
         // An item that was outside the edges of the group has moved into it,
         // and says nothing about where the group stood.

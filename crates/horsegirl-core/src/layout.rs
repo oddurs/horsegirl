@@ -368,7 +368,9 @@ impl Net {
 ///
 /// A seed holds an earlier picture. The layout draws the kept picture and the
 /// fresh one, and a swept one too when the seed lacks an entry or the earlier
-/// picture had others. It returns the one that changes little and crosses few
+/// picture had others. When a new node makes the kept picture too large, it
+/// draws one more that keeps the order, with the new items first where they
+/// tie. It returns the one that changes little and crosses few
 /// links, and none whose nodes take more than 1.3 times the area that they
 /// take in the fresh picture. The boxes of groups do not count. With
 /// [`Seed::keep`] it returns the kept picture, however large.
@@ -419,6 +421,8 @@ enum Start<'a> {
     Fresh,
     /// From the earlier picture, whose order stays.
     Kept(&'a Seed),
+    /// As `Kept`, with each new item before the items that it ties with.
+    Tucked(&'a Seed),
     /// From the earlier picture, whose order the sweeps then improve.
     Swept(&'a Seed),
 }
@@ -427,7 +431,7 @@ impl<'a> Start<'a> {
     fn seed(self) -> Option<&'a Seed> {
         match self {
             Start::Fresh => None,
-            Start::Kept(seed) | Start::Swept(seed) => Some(seed),
+            Start::Kept(seed) | Start::Tucked(seed) | Start::Swept(seed) => Some(seed),
         }
     }
 }
@@ -452,7 +456,8 @@ struct Solved {
 }
 
 /// The pictures to choose from when the graph has a seed: the kept one, the
-/// swept one after an edit, and the fresh one.
+/// tucked one when a new node made the kept one too large, the swept one after
+/// an edit, and the fresh one.
 ///
 /// When the graph has exactly the entries of the earlier one, nothing calls
 /// for a new order, so no sweep runs.
@@ -461,7 +466,12 @@ fn candidates(graph: &Graph, options: &Options, seed: &Seed) -> Vec<Solved> {
     let edited = !(seed.complete && kept.covered);
     let swept = edited.then(|| solve(graph, options, Start::Swept(seed)));
     let fresh = solve(graph, options, Start::Fresh);
-    [Some(kept), swept, Some(fresh)]
+    // A new item that ties with an earlier one goes after it. That can start a
+    // new row past the edge of the picture while there is room before it.
+    let grown = area(&kept.picture) > MOST_AREA * area(&fresh.picture);
+    let tucked =
+        (grown && kept.known.contains(&false)).then(|| solve(graph, options, Start::Tucked(seed)));
+    [Some(kept), tucked, swept, Some(fresh)]
         .into_iter()
         .flatten()
         .collect()
@@ -807,7 +817,8 @@ fn lay_out(
     let earlier = seed.and_then(|seed| Earlier::new(seed, &net, graph, ends, &ranks));
     let (work, swept) = match &earlier {
         Some(earlier) => {
-            let keys = order::kept(&mut net, &graph.groups, earlier);
+            let tuck = matches!(start, Start::Tucked(_));
+            let keys = order::kept(&mut net, &graph.groups, earlier, tuck);
             if matches!(start, Start::Swept(_)) {
                 order::improve(&mut net, &graph.groups, keys)
             } else {
