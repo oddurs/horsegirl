@@ -58,6 +58,7 @@ pub fn pictures_with(
     // The checks report the diagnostics of the tables, and a host checks a
     // file before it draws it.
     let _ = data::join(&mut model, files);
+    model.inherit_owners();
     let pictures = shows(&model)?.into_iter().map(|(label, show, lens)| {
         let depth = show.and_then(|show| show.depth);
         let unit = Unit::Px(STYLE);
@@ -91,6 +92,7 @@ impl Version<'_> {
         let mut model = lower(&parse(self.source).tree);
         // As in `pictures_with`: a host checks a file before it draws it.
         let _ = data::join(&mut model, self.files);
+        model.inherit_owners();
         model
     }
 }
@@ -184,6 +186,7 @@ pub fn texts_with(
     // The checks report the diagnostics of the tables, and a host checks a
     // file before it draws it.
     let _ = data::join(&mut model, files);
+    model.inherit_owners();
     let mut texts = Vec::new();
     for (label, show, lens) in shows(&model)? {
         if !lens.draws_cells() {

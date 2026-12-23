@@ -276,10 +276,12 @@ show <lens> [of <name>] [at depth <n>] [where <field> is <value>] [{ <channel>: 
 - `where <field> is <value>` names a field, written as a fact key, and a value,
   written as a fact value. The picture draws only the things that state the
   fact `<field>: <value>` in their own braces, and the links among them.
-  `show flow where owner is Commerce` draws the things of Commerce. A group
-  gives its facts to no part, so a thing that states the fact stays in the
-  nearest group around it that states it too, or is at the top. A field that
-  no thing states, or a value that no thing states for that field, gives
+  `show flow where owner is Commerce` draws the things of Commerce. A part
+  that states no `owner` takes the `owner` of the nearest group around it that
+  states one, and no other fact passes from a group to its parts. A thing that
+  has the fact stays in the nearest group around it that has it too, or is at
+  the top. A field that no
+  thing states, or a value that no thing states for that field, gives
   `E0304`, and the message lists the fields or the values of the file.
 - `{ <channel>: <field> }` binds a channel of the picture to a fact. A space
   comes before the `{`, or the `{` follows the lens, as in

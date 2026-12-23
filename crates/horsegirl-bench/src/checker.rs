@@ -101,10 +101,18 @@ impl Expectation {
     }
 }
 
+/// The model of `file` as `check` and the pictures read it, each part with
+/// the owner that it takes from its group.
+fn owned(file: &str) -> Model {
+    let mut model = lower(&parse(file).tree);
+    model.inherit_owners();
+    model
+}
+
 /// Every expectation of a checker, in the order of its model.
 #[must_use]
 pub fn expectations(checker: &str) -> Vec<Expectation> {
-    let model = lower(&parse(checker).tree);
+    let model = owned(checker);
     let name = |id: usize| model.things[id].name.clone();
     let mut all = Vec::new();
     for thing in &model.things {
@@ -245,7 +253,7 @@ fn meets(answer: &Model, expectation: &Expectation) -> bool {
 /// horsegirl, in the order of the checker.
 #[must_use]
 pub fn missing(expectations: &[Expectation], answer: &str) -> Vec<String> {
-    let model = lower(&parse(answer).tree);
+    let model = owned(answer);
     expectations
         .iter()
         .filter(|expectation| !meets(&model, expectation))

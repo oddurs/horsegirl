@@ -60,7 +60,7 @@ A channel is a property of the picture. A field is what the facts say.
 | --- | --- |
 | `depth` | The longest path of links that leads to a thing. |
 | `group` | The thing that holds a thing, as braces state it. |
-| `owner` | The value of the `owner` fact. |
+| `owner` | The value of the `owner` fact. A part with no `owner` of its own takes the one of the nearest group around it that states one, in every lens. No other fact passes to a part. |
 | `thing` | Each thing that a step of the story names, in the order of the file. |
 | `step` | The place of a step in its story. |
 | `hops from focus` | The fewest links between a thing and the thing after `from`, in either direction. |
@@ -382,11 +382,11 @@ Email provider { owner: External }
 show seams by owner
 ```
 
-A thing goes in the box of the `owner` that it states itself. A group gives
-its facts to no part, so a part of a group that states no `owner` goes in the
-box `no owner`, which comes last. A group is drawn only when it has a link of
-its own: a group with no link stands for nothing that the picture shows, and
-its `owner` does not count. A link between two things of one owner is no
+A thing goes in the box of its `owner`. A part that states no `owner` takes
+the `owner` of the nearest group around it that states one. A thing with no
+`owner` goes in the box `no owner`, which comes last. A group is drawn only
+when it has a link of its own: a group with no link stands for nothing that the
+picture shows, and its own `owner` does not count. A link between two things of one owner is no
 seam, and the picture does not draw it. Links in both directions between two
 owners are two lines that bend apart. A line is dashed when each of its links
 is a guess.
@@ -397,7 +397,7 @@ read as `by` does. Every box stands on one ring, and the boxes with the most
 lines between them stand next to each other. One ring holds about 12 owners
 well; with more, the boxes and their labels crowd. The lens draws no group,
 so `check` gives no `W0110` for a link between a group and its part when the
-two state different owners themselves. `at depth` has no effect. A `where`
+two have different owners. `at depth` has no effect. A `where`
 clause selects the things first, and the boxes count the selected things. It
 changes no owner.
 

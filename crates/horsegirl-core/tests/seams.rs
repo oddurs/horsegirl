@@ -209,40 +209,43 @@ const HOSPITAL: &str = "Ward { Nurse station, Bedside monitor }\nWard { owner: N
                         Nurse station -> Records: write\nshow seams by owner\n";
 
 #[test]
-fn a_group_with_no_link_is_not_drawn_and_gives_its_owner_to_no_part() {
-    let found = check(HOSPITAL);
+fn a_group_with_no_link_is_not_drawn_and_its_parts_take_its_owner() {
+    assert_eq!(codes(&check(HOSPITAL)), [""; 0]);
+    let scene = drawn(HOSPITAL);
+    assert_eq!(boxes(&scene), [("Nursing", 2), ("IT", 1)]);
+    assert_eq!(lines(&scene), [("Nursing", "IT", 1)]);
+}
+
+#[test]
+fn a_group_states_no_other_key_for_its_parts() {
+    let source = HOSPITAL
+        .replace("owner:", "team:")
+        .replace("by owner", "by team");
+    let found = check(&source);
     assert_eq!(codes(&found), ["E0309"]);
     let message = &found[0].message;
-    assert!(
-        message.contains("state only one value of `owner`, `IT`"),
-        "{message}"
-    );
     assert!(
         message.contains("These things state none: `Nurse station`, `Bedside monitor`."),
         "{message}"
     );
     assert!(
-        message.contains("The group `Ward` states `owner` and has no link of its own"),
+        message.contains("The group `Ward` states `team` and has no link of its own"),
         "{message}"
     );
     // The example copies the value of the group, which the picture lacks.
     assert!(
-        message.contains("`Nurse station { owner: Nursing }`"),
+        message.contains("`Nurse station { team: Nursing }`"),
         "{message}"
     );
-    assert_eq!(&HOSPITAL[found[0].span.clone()], "owner");
-    let scene = drawn(HOSPITAL);
-    assert_eq!(boxes(&scene), [("IT", 1), ("no owner", 2)]);
-    assert_eq!(lines(&scene), [("no owner", "IT", 1)]);
 }
 
 #[test]
-fn a_group_with_a_link_of_its_own_is_a_box_of_its_owner_and_its_parts_are_not() {
+fn a_group_with_a_link_of_its_own_is_a_box_of_its_owner_with_its_parts() {
     let source = HOSPITAL.replace("show seams", "Ward -> Records: audit\nshow seams");
     assert_eq!(codes(&check(&source)), [""; 0]);
     let scene = drawn(&source);
-    assert_eq!(boxes(&scene), [("Nursing", 1), ("IT", 1), ("no owner", 2)]);
-    assert_eq!(lines(&scene), [("no owner", "IT", 1), ("Nursing", "IT", 1)]);
+    assert_eq!(boxes(&scene), [("Nursing", 3), ("IT", 1)]);
+    assert_eq!(lines(&scene), [("Nursing", "IT", 2)]);
     assert_eq!(overlaps(&scene), []);
 }
 
@@ -270,17 +273,17 @@ fn by_takes_any_key_and_a_value_named_no_owner_keeps_apart() {
 
 #[test]
 fn a_where_clause_changes_no_owner() {
-    // `where` drops the group, and its parts still state no owner.
+    // `where` drops the group, and its parts keep the owner that they took.
     let source = "G { A, B }\nG { owner: X }\nA, B, C, D { tier: web }\n\
                   C { owner: Y }\nD { owner: Z }\nG -> C\nA -> B\nB -> C\nC -> D\n\
                   show seams where tier is web\n";
     assert_eq!(codes(&check(source)), [""; 0]);
     let scene = drawn(source);
-    assert_eq!(boxes(&scene), [("Y", 1), ("Z", 1), ("no owner", 2)]);
-    assert_eq!(lines(&scene), [("no owner", "Y", 1), ("Y", "Z", 1)]);
-    // Without the clause the group has a link and is a box of its own.
+    assert_eq!(boxes(&scene), [("X", 2), ("Y", 1), ("Z", 1)]);
+    assert_eq!(lines(&scene), [("X", "Y", 1), ("Y", "Z", 1)]);
+    // Without the clause the group has a link and is in the box too.
     let all = drawn(&source.replace(" where tier is web", ""));
-    assert_eq!(boxes(&all), [("X", 1), ("Y", 1), ("Z", 1), ("no owner", 2)]);
+    assert_eq!(boxes(&all), [("X", 3), ("Y", 1), ("Z", 1)]);
 }
 
 #[test]
@@ -589,14 +592,17 @@ fn a_link_to_a_part_is_drawn_only_across_owners_and_warned_otherwise() {
     let crossing = "G { A }\nG -> A\nG { owner: X }\nA { owner: Y }\nshow seams\n";
     assert_eq!(codes(&check(crossing)), [""; 0]);
     assert_eq!(lines(&drawn(crossing)), [("X", "Y", 1)]);
-    // A states no owner, so it is in the box of no owner, and G -> A is a
-    // seam.
-    let unowned = "G { A }\nG -> A\nA -> B\nG { owner: X }\nB { owner: Y }\nshow seams\n";
+    // G states no owner and A states one, so G -> A is a seam.
+    let unowned = "G { A }\nG -> A\nA -> B\nA { owner: X }\nB { owner: Y }\nshow seams\n";
     assert_eq!(codes(&check(unowned)), [""; 0]);
     assert_eq!(
         lines(&drawn(unowned)),
-        [("X", "no owner", 1), ("no owner", "Y", 1)]
+        [("no owner", "X", 1), ("X", "Y", 1)]
     );
+    // A takes the owner of G, so the link is inside one box.
+    let taken = "G { A }\nG -> A\nA -> B\nG { owner: X }\nB { owner: Y }\nshow seams\n";
+    assert_eq!(codes(&check(taken)), ["W0110"]);
+    assert_eq!(lines(&drawn(taken)), [("X", "Y", 1)]);
     // G and A state one owner, so the link is inside one box and no picture
     // draws it.
     let inside = "G { A }\nG -> A\nA -> B\nG, A { owner: X }\nB { owner: Y }\nshow seams\n";

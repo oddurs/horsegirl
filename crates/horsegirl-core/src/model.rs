@@ -262,6 +262,32 @@ impl Model {
         (0..self.things.len()).filter(|&id| holding[id]).collect()
     }
 
+    /// Gives each part that states no `owner` the `owner` of the nearest
+    /// group around it that states one. No other fact passes from a group to
+    /// a part (ADR-288).
+    ///
+    /// Call it once, after the tables are joined: an owner from a table is
+    /// the own owner of a thing. [`lower`] leaves it out, because `add` has
+    /// to compare what the file states.
+    pub fn inherit_owners(&mut self) {
+        let owns = |thing: &Thing| thing.facts.iter().any(|fact| fact.key == "owner");
+        for id in 0..self.things.len() {
+            if owns(&self.things[id]) {
+                continue;
+            }
+            let mut at = self.things[id].parent;
+            while let Some(group) = at.filter(|&group| !owns(&self.things[group])) {
+                at = self.things[group].parent;
+            }
+            let Some(group) = at else { continue };
+            let facts: Vec<Fact> = (self.things[group].facts.iter())
+                .filter(|fact| fact.key == "owner")
+                .cloned()
+                .collect();
+            self.things[id].facts.extend(facts);
+        }
+    }
+
     /// Each distinct `owner` value, in the order of the things that state it.
     #[must_use]
     pub fn owners(&self) -> Vec<&str> {

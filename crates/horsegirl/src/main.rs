@@ -1224,6 +1224,7 @@ fn query_command(mut args: Vec<String>) -> ExitCode {
         let mut model = lower(&parse(&input.source).tree);
         // The check above reported the diagnostics of the tables.
         let _ = data::join(&mut model, &files);
+        model.inherit_owners();
         match query::answer(&model, &question) {
             Ok(answer) => {
                 println!("{answer}");

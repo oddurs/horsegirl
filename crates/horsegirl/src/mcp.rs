@@ -955,7 +955,9 @@ impl Horsegirl {
         let question = horsegirl_core::query::parse(&question)?;
         let checked = CheckResult::of(&source, &self::checked(&source));
         let answer = if checked.errors == 0 {
-            let model = horsegirl_core::model::lower(&horsegirl_core::syntax::parse(&source).tree);
+            let tree = horsegirl_core::syntax::parse(&source).tree;
+            let mut model = horsegirl_core::model::lower(&tree);
+            model.inherit_owners();
             Some(horsegirl_core::query::answer(&model, &question)?)
         } else {
             None

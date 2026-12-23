@@ -249,7 +249,7 @@ G { owner: x
   size: 100
 }
 G {
-  A { size: 1 }
+  A { size: 1, owner: y }
 }
 B { size: 1, owner: x }
 show weight where owner is x
