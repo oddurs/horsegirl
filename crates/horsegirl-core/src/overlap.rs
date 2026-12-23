@@ -12,6 +12,10 @@
 //! every bar. The mark of a link in a grid is held to every rule of the box
 //! of a thing.
 //!
+//! A guide of a grid is behind every shape and states nothing, so a mark or a
+//! name on a guide is no collision, and the detector does not read guides.
+//! The grid solver keeps its guides clear of both all the same.
+//!
 //! A track is the line of a thing across a storyline. Two tracks can cross,
 //! as two lines of a storyline do when the order of the things changes. No
 //! label touches a track: a step label sits above its track, and the name

@@ -254,7 +254,9 @@ Dials: `x: to`, `y: from`, `mark: link`. Needs: at least one link.
 The matrix lens answers the question "every link, with no line to cross".
 Each thing of the file gets one row and one column, in the order of first
 mention. A link `A -> B` puts a mark in the row of `A` and the column of `B`.
-No line is drawn, so no two links can cross.
+No line joins two things, so no two links can cross. A faint guide runs
+between each two rows and each two columns, and at the edges of the grid, so
+the eye can follow a mark back to its names.
 
 ```horsegirl draw
 Web app, Mobile app -> API gateway

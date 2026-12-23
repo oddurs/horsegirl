@@ -43,6 +43,10 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   mermaid` gives `E0601`. The playground has a Storyline tab. In the library,
   `lens::STORYLINE`, `Field::Closeness`, `Solver::Storyline` and
   `describe::StoryRead::tracks` are new.
+- `show matrix` draws a faint guide on both sides of each row and each column,
+  through the names too. The SVG draws each guide as a `path` with the class
+  `guide`, and the scene JSON has one shape of the role `guide` for each. In
+  the library, `Role::Guide` and `Placement::guides` are new.
 - `show matrix` draws a cross in the cell of each `-x` rule. A guess is an open
   square or a cross with an open centre, so it reads apart from a firm link. The read-back of a
   matrix lists the rules and ends a guess in `?`: `describe --json` and the MCP
