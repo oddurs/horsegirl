@@ -906,6 +906,25 @@ pub fn draw_in(
     unit: Unit,
     seed: Option<&NamedSeed>,
 ) -> (Scene, Option<NamedSeed>) {
+    draw_folded(
+        model,
+        lens,
+        &folds(model, lens, depth).all(),
+        arg,
+        unit,
+        seed,
+    )
+}
+
+/// [`draw_in`], with each group of `folded` as one box and no other fold.
+pub(crate) fn draw_folded(
+    model: &Model,
+    lens: &Lens,
+    folded: &[ThingId],
+    arg: Option<&str>,
+    unit: Unit,
+    seed: Option<&NamedSeed>,
+) -> (Scene, Option<NamedSeed>) {
     let px = |unit: Unit| match unit {
         Unit::Px(style) => style,
         Unit::Cell => panic!("the `{}` lens places in px only", lens.name),
@@ -921,7 +940,7 @@ pub fn draw_in(
             (lanes(model, key, px(unit)), None)
         }
         (Solver::Layered, _) => {
-            let (scene, next) = layered(model, lens, depth, unit, seed);
+            let (scene, next) = layered(model, lens, folded, unit, seed);
             (scene, Some(next))
         }
         (Solver::Sequence, _) => (sequence(model, px(unit)), None),
@@ -945,11 +964,11 @@ pub fn draw_in(
 fn layered(
     model: &Model,
     lens: &Lens,
-    depth: Option<usize>,
+    folded: &[ThingId],
     unit: Unit,
     seed: Option<&NamedSeed>,
 ) -> (Scene, NamedSeed) {
-    let model = &fold(model, &folds(model, lens, depth).all());
+    let model = &fold(model, folded);
     let bound = bind_in(model, lens, unit);
     let options = match unit {
         Unit::Px(_) => &layout::Options::PIXELS,

@@ -10,7 +10,7 @@ use horsegirl_core::import::{
     self, Dependency, DependencyKind, Member, Workspace, first_diff_line, splice_region,
 };
 use horsegirl_core::model::lower;
-use horsegirl_core::picture::{Picture, pictures_with, texts_with};
+use horsegirl_core::picture::{Picture, Version, diffs, pictures_with, texts_with};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::terminal::{self, Charset};
 use horsegirl_core::theme::{self, Theme};
@@ -23,7 +23,6 @@ mod mcp;
 // this text, so the block stays last.
 const USAGE: &str = "\
 horsegirl: an agent-first diagram language
-
 Usage: horsegirl <command> [options] [FILE]
 
 FILE is `-` or absent for stdin. Exit codes: 0 ok, 1 error, 2 bad arguments.
@@ -38,12 +37,13 @@ Commands:
   draw       Draw a file as SVG, Mermaid or text
   convert    Write a Mermaid flowchart or sequence diagram in horsegirl
   import     Import cited facts from another source, such as Cargo
+  diff       Draw what changed between two versions of a file
   describe   Print what each picture of a file shows, and its faults
   query      Answer a question about the paths and the owners of a file
   suggest    Print which lenses the facts of a file support
   verify     Report each citation that no longer holds
   theme      Check the contrast and the owner colours of a theme
-  mcp        Serve each command but convert, import, verify and theme over MCP
+  mcp        Serve all but convert, diff, import, verify and theme over MCP
   --version  Print the version
   --help     Print this help";
 
@@ -222,6 +222,27 @@ each error and exits 1. A question that is none of the forms, or a name that
 is no thing or story, exits 2. --root DIR is the root that a `load` table is
 read from, as for verify.";
 
+const DIFF_USAGE: &str = "\
+Usage: horsegirl diff [-o OUT] [--theme THEME] [--read-back] [--root DIR]
+                      [--json] BEFORE AFTER
+
+Draws one SVG picture of what changed from BEFORE to AFTER, two versions of a
+file: what AFTER adds in the accent colour, and what it removes dotted. A flow
+keeps the places of BEFORE. The show lines of AFTER choose the pictures. When
+nothing changed, it is the picture of draw. One file can be `-`, for stdin:
+
+  git show main:system.horse | horsegirl diff - system.horse
+
+  -o OUT         Write the SVG to OUT, or print it when absent. When AFTER has
+                 several show lines, OUT is a directory and is required.
+  --theme THEME  A theme that ships, or the path of a theme file.
+  --read-back    Print no picture, but what each one shows, as describe does,
+                 and what was added, removed and changed.
+  --root DIR     The repository root that a load path is read from. When
+                 absent, as verify finds it for each file.
+  --json         Print one JSON object on one line for each diagnostic, and
+                 for each read-back.";
+
 const VERIFY_USAGE: &str = "\
 Usage: horsegirl verify [--root DIR] [--json] [FILE]
 
@@ -270,6 +291,7 @@ fn main() -> ExitCode {
             |options| convert(&options),
         ),
         Some("import") => import_command(&rest),
+        Some("diff") => diff_command(rest),
         Some("describe") => run("describe", DESCRIBE_USAGE, &["--root"], rest, |options| {
             describe(&options)
         }),
@@ -494,6 +516,17 @@ fn report(input: &Input, diagnostics: &[Diagnostic], json: bool) -> String {
         let blocks = diagnostics.iter().map(|d| d.render(&lines, &input.label));
         blocks.collect::<Vec<_>>().join("\n")
     }
+}
+
+/// [`report`] for a command that reads two files: each JSON object names its
+/// file, as the text form does.
+fn report_in(input: &Input, diagnostics: &[Diagnostic], json: bool) -> String {
+    if !json {
+        return report(input, diagnostics, json);
+    }
+    let lines = LineIndex::new(&input.source);
+    let object = |d: &Diagnostic| d.to_json_in(&lines, Some(&input.label)) + "\n";
+    diagnostics.iter().map(object).collect()
 }
 
 fn errors(diagnostics: &[Diagnostic]) -> usize {
@@ -915,6 +948,7 @@ fn drawn(command: &str, options: &Options) -> Result<(String, Vec<Picture>), Exi
 fn checked(command: &str, options: &Options, files: &Files) -> Result<String, ExitCode> {
     let input = &options.input;
     let diagnostics = data::check(&input.source, files);
+    let report = if command == "diff" { report_in } else { report };
     eprint!("{}", report(input, &diagnostics, options.json));
     let count = errors(&diagnostics);
     // With --json the error stream holds JSON lines and nothing else.
@@ -986,10 +1020,15 @@ fn describe(options: &Options) -> ExitCode {
         Ok((_, pictures)) => pictures,
         Err(code) => return code,
     };
+    print_read_backs(&pictures, options.json);
+    ExitCode::SUCCESS
+}
+
+fn print_read_backs(pictures: &[Picture], json: bool) {
     let several = pictures.len() > 1;
     for (index, picture) in pictures.iter().enumerate() {
         let read = describe::describe(&picture.scene);
-        if options.json {
+        if json {
             // The label leads the object, so a reader with several pictures
             // knows which one each line is.
             let fields = read.to_json();
@@ -1002,6 +1041,143 @@ fn describe(options: &Options) -> ExitCode {
             println!("{gap}{}:", picture.label);
         }
         println!("{}", read.text());
+    }
+}
+
+/// The options of `diff` that take a value.
+const DIFF_VALUES: [&str; 3] = ["-o", "--theme", "--root"];
+
+/// `diff BEFORE AFTER`: `run` reads one file, so BEFORE is taken from the
+/// arguments first.
+fn diff_command(mut args: Vec<String>) -> ExitCode {
+    let bad = |message: &str| {
+        eprintln!("horsegirl diff: {message}\n\n{DIFF_USAGE}");
+        ExitCode::from(2)
+    };
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+        println!("{DIFF_USAGE}");
+        return ExitCode::SUCCESS;
+    }
+    let given = args.len();
+    args.retain(|arg| arg != "--read-back");
+    let read_back = args.len() < given;
+    let files: Vec<usize> = (0..args.len())
+        .filter(|&at| args[at] == "-" || !args[at].starts_with('-'))
+        .filter(|&at| at == 0 || !DIFF_VALUES.contains(&args[at - 1].as_str()))
+        .collect();
+    let [first, second] = files[..] else {
+        return bad("give two files, BEFORE and AFTER");
+    };
+    if args[first] == "-" && args[second] == "-" {
+        return bad("only one of the two files can be standard input");
+    }
+    let name = args.remove(first);
+    // `run` reads the options first, so a mistake in them is named before a
+    // file that cannot be read.
+    run("diff", DIFF_USAGE, &DIFF_VALUES, args, |after| {
+        let (label, path, read) = if name == "-" {
+            let mut text = String::new();
+            let read = std::io::stdin().read_to_string(&mut text).map(|_| text);
+            ("<stdin>".to_owned(), None, read)
+        } else {
+            let path = PathBuf::from(&name);
+            let read = std::fs::read_to_string(&path);
+            (name, Some(path), read)
+        };
+        match read {
+            Ok(source) => {
+                let before = Input {
+                    path,
+                    label,
+                    source,
+                };
+                diff_files(before, &after, read_back)
+            }
+            Err(error) => {
+                eprintln!("horsegirl diff: cannot read {label}: {error}");
+                ExitCode::from(2)
+            }
+        }
+    })
+}
+
+fn diff_files(before: Input, options: &Options, read_back: bool) -> ExitCode {
+    let after = &options.input;
+    let theme = match options
+        .value("--theme")
+        .map_or_else(|| Ok(Theme::plain()), load_theme)
+    {
+        Ok(theme) => theme,
+        Err(message) => {
+            eprintln!("horsegirl diff: {message}");
+            return ExitCode::from(2);
+        }
+    };
+    let root = options
+        .value("--root")
+        .map(|root| ("--root", root.to_owned()));
+    let before = Options {
+        json: options.json,
+        check: false,
+        write: false,
+        values: root.into_iter().collect(),
+        input: before,
+    };
+    let ready = |options: &Options| -> Result<(String, Files), ExitCode> {
+        let files = tables("diff", options)?;
+        Ok((checked("diff", options, &files)?, files))
+    };
+    // Both, so that one run names the errors of both files.
+    let ((_, was), (title, now)) = match (ready(&before), ready(options)) {
+        (Ok(was), Ok(now)) => (was, now),
+        (Err(code), _) | (_, Err(code)) => return code,
+    };
+    let was = Version {
+        source: &before.input.source,
+        files: &was,
+    };
+    let now = Version {
+        source: &after.source,
+        files: &now,
+    };
+    let pictures = match diffs(was, now, &title, &theme) {
+        Ok(pictures) => pictures,
+        Err(diagnostic) => {
+            eprint!("{}", report_in(after, &[diagnostic], options.json));
+            return ExitCode::FAILURE;
+        }
+    };
+    if read_back {
+        print_read_backs(&pictures, options.json);
+        return ExitCode::SUCCESS;
+    }
+    let out = options.value("-o").filter(|out| *out != "-");
+    if let ([picture], None) = (pictures.as_slice(), out) {
+        print!("{}", picture.svg);
+        return ExitCode::SUCCESS;
+    }
+    let Some(out) = out.map(PathBuf::from) else {
+        eprintln!(
+            "horsegirl diff: {} has {} `show` lines, so it has as many pictures and standard output cannot hold them. Name a directory with -o.",
+            after.label,
+            pictures.len()
+        );
+        return ExitCode::from(2);
+    };
+    let inputs = [&before.input, after];
+    if let [picture] = pictures.as_slice() {
+        return write_picture("diff", &inputs, &out, &picture.svg, options.json);
+    }
+    if let Err(error) = std::fs::create_dir_all(&out) {
+        eprintln!("horsegirl diff: cannot make {}: {error}", out.display());
+        return ExitCode::from(2);
+    }
+    for picture in &pictures {
+        let out = out.join(format!("{title}-{}.svg", picture.label));
+        let code = write_picture("diff", &inputs, &out, &picture.svg, options.json);
+        if code != ExitCode::SUCCESS {
+            return code;
+        }
     }
     ExitCode::SUCCESS
 }
@@ -1192,7 +1368,7 @@ fn draw(mut options: Options) -> ExitCode {
             print!("{picture}");
             return ExitCode::SUCCESS;
         };
-        return write_picture(input, &out, picture, options.json);
+        return write_picture("draw", &[input], &out, picture, options.json);
     }
     // Several `show` lines: -o names a directory, and each file in it is named
     // after the file and the lens.
@@ -1220,7 +1396,7 @@ fn draw(mut options: Options) -> ExitCode {
     }
     for (label, picture) in &pictures {
         let out = directory.join(format!("{title}-{label}.{extension}"));
-        let code = write_picture(input, &out, picture, options.json);
+        let code = write_picture("draw", &[input], &out, picture, options.json);
         if code != ExitCode::SUCCESS {
             return code;
         }
@@ -1266,20 +1442,29 @@ fn same_file(_: &Path, _: &Path) -> bool {
 }
 
 /// Writes one picture to `out`, and says so unless `--json` holds the stream.
-fn write_picture(input: &Input, out: &Path, picture: &str, json: bool) -> ExitCode {
-    if is_input(input, out) {
+fn write_picture(
+    command: &str,
+    inputs: &[&Input],
+    out: &Path,
+    picture: &str,
+    json: bool,
+) -> ExitCode {
+    if let Some(input) = inputs.iter().find(|input| is_input(input, out)) {
         eprintln!(
-            "horsegirl draw: the picture would overwrite {}; name another path with -o",
+            "horsegirl {command}: the picture would overwrite {}; name another path with -o",
             input.label
         );
         return ExitCode::from(2);
     }
     if let Err(error) = std::fs::write(out, picture) {
-        eprintln!("horsegirl draw: cannot write {}: {error}", out.display());
+        eprintln!(
+            "horsegirl {command}: cannot write {}: {error}",
+            out.display()
+        );
         return ExitCode::from(2);
     }
     if !json {
-        eprintln!("horsegirl draw: wrote {}", out.display());
+        eprintln!("horsegirl {command}: wrote {}", out.display());
     }
     ExitCode::SUCCESS
 }

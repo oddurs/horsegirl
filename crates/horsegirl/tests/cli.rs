@@ -61,6 +61,7 @@ fn every_help_fits_on_one_screen() {
         &["convert"],
         &["import"],
         &["import", "cargo"],
+        &["diff"],
         &["describe"],
         &["query"],
         &["suggest"],
@@ -1983,5 +1984,137 @@ mod load {
             stdout.contains("Web") && stdout.contains("Platform"),
             "{stdout}"
         );
+    }
+}
+
+mod diff {
+    use super::{run, scratch, text};
+
+    const BEFORE: &str = "a -> b\nb -> c\n";
+    const AFTER: &str = "a -> b\nb -> d\n";
+
+    /// The paths of files with these texts, in a folder of the test.
+    fn files(test: &str, texts: &[&str]) -> Vec<String> {
+        let dir = scratch(test);
+        let path = |(n, text): (usize, &&str)| {
+            let path = dir.join(format!("v{n}.horse"));
+            std::fs::write(&path, text).expect("the file is written");
+            path.to_str().expect("the path is UTF-8").to_owned()
+        };
+        texts.iter().enumerate().map(path).collect()
+    }
+
+    #[test]
+    fn prints_the_picture_of_what_changed() {
+        let files = files("diff-prints", &[BEFORE, AFTER]);
+        let out = run(&["diff", &files[0], &files[1]], "");
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        let svg = text(&out.stdout);
+        assert!(svg.starts_with("<svg "));
+        assert!(
+            svg.contains("Added: d, b -&gt; d.\nRemoved: c, b -&gt; c."),
+            "{svg}"
+        );
+        // Either file can be standard input, and the switches go anywhere.
+        let piped = run(&["diff", "-", &files[1]], BEFORE);
+        assert_eq!(text(&piped.stdout), svg);
+        let read = run(&["diff", &files[0], "--read-back", "-"], AFTER);
+        assert!(text(&read.stdout).ends_with("Added: d, b -> d.\nRemoved: c, b -> c.\n"));
+        let json = run(&["diff", "--json", "--read-back", &files[0], &files[1]], "");
+        let json = text(&json.stdout);
+        assert!(json.starts_with("{\"picture\":\"flow\","), "{json}");
+        assert!(json.contains("\"changes\":{\"added\":"), "{json}");
+    }
+
+    #[test]
+    fn of_a_file_with_itself_prints_what_draw_prints() {
+        let files = files("diff-same", &[BEFORE]);
+        let diff = run(&["diff", &files[0], &files[0]], "");
+        let draw = run(&["draw", "-o", "-", &files[0]], "");
+        assert_eq!(text(&diff.stdout), text(&draw.stdout));
+        let read = run(&["diff", "--read-back", &files[0], &files[0]], "");
+        assert!(text(&read.stdout).ends_with("Added: nothing.\nRemoved: nothing.\n"));
+        let json = run(&["diff", "--read-back", "--json", &files[0], &files[0]], "");
+        let nothing = "{\"things\":[],\"links\":[]}";
+        let expected = format!(
+            ",\"changes\":{{\"added\":{nothing},\"removed\":{nothing},\
+             \"changed\":{nothing},\"stories\":[]}}}}\n"
+        );
+        assert!(
+            text(&json.stdout).ends_with(&expected),
+            "{}",
+            text(&json.stdout)
+        );
+    }
+
+    #[test]
+    fn writes_one_file_for_each_show_line() {
+        let after = format!("{AFTER}show flow\nshow matrix\n");
+        let files = files("diff-several", &[BEFORE, &after]);
+        let out = run(&["diff", &files[0], &files[1]], "");
+        assert_eq!(out.status.code(), Some(2));
+        assert!(text(&out.stderr).contains("Name a directory with -o"));
+        let dir = scratch("diff-several-out");
+        let to = dir.to_str().expect("the path is UTF-8");
+        let out = run(&["diff", "-o", to, &files[0], &files[1]], "");
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        for name in ["v1-flow.svg", "v1-matrix.svg"] {
+            assert!(dir.join(name).is_file(), "{name}");
+        }
+    }
+
+    #[test]
+    fn overwrites_neither_file() {
+        let files = files("diff-overwrite", &[BEFORE, AFTER]);
+        for (out, text_was) in files.iter().zip([BEFORE, AFTER]) {
+            let done = run(&["diff", "-o", out, &files[0], &files[1]], "");
+            assert_eq!(done.status.code(), Some(2));
+            assert_eq!(std::fs::read_to_string(out).expect("it is there"), text_was);
+        }
+    }
+
+    #[test]
+    fn names_the_errors_of_both_files_and_draws_nothing() {
+        let files = files(
+            "diff-errors",
+            &["a -> b\nshow flwo\n", "c -> d\nshow matrx\n"],
+        );
+        let out = run(&["diff", &files[0], &files[1]], "");
+        assert_eq!(out.status.code(), Some(1));
+        assert_eq!(text(&out.stdout), "");
+        let errors = text(&out.stderr);
+        assert!(
+            errors.contains("flwo") && errors.contains("matrx"),
+            "{errors}"
+        );
+        // Each object names its file.
+        let out = run(&["diff", "--json", &files[0], &files[1]], "");
+        let errors = text(&out.stderr);
+        let of = |file: &String| {
+            let name = format!(",\"file\":\"{file}\",\"fix\":");
+            errors.lines().filter(|line| line.contains(&name)).count()
+        };
+        assert_eq!([of(&files[0]), of(&files[1])], [1, 1], "{errors}");
+    }
+
+    #[test]
+    fn exits_2_unless_it_gets_two_files() {
+        let files = files("diff-usage", &[BEFORE]);
+        let one = files[0].as_str();
+        for args in [
+            &["diff"][..],
+            &["diff", one],
+            &["diff", "-", "-"],
+            &["diff", one, one, one],
+            &["diff", one, "none.horse"],
+            &["diff", "none.horse", one],
+            &["diff", "-o"],
+            &["diff", one, one, "--nope"],
+        ] {
+            assert_eq!(run(args, "").status.code(), Some(2), "{args:?}");
+        }
+        // The option is wrong whether or not the file is there.
+        let out = run(&["diff", "none.horse", one, "--nope"], "");
+        assert!(text(&out.stderr).contains("unknown option `--nope`"));
     }
 }

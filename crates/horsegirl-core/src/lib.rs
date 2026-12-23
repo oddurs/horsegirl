@@ -21,6 +21,7 @@ pub mod codes;
 pub mod data;
 pub mod describe;
 pub mod diagnostic;
+pub mod diff;
 pub mod format;
 pub mod import;
 pub mod layout;

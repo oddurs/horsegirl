@@ -173,6 +173,16 @@ impl Diagnostic {
     /// reads this text into its value and gives the same bytes.
     #[must_use]
     pub fn to_json(&self, lines: &LineIndex<'_>) -> String {
+        self.to_json_in(lines, None)
+    }
+
+    /// [`Diagnostic::to_json`], with the name of the file as `file`, for a
+    /// command that reads more than one.
+    #[must_use]
+    pub fn to_json_in(&self, lines: &LineIndex<'_>, file: Option<&str>) -> String {
+        let file = file.map_or_else(String::new, |file| {
+            format!(",\"file\":{}", json_string(file))
+        });
         let fix = self.fix.as_ref().map_or_else(
             || "null".to_owned(),
             |fix| {
@@ -196,7 +206,7 @@ impl Diagnostic {
             },
         );
         format!(
-            "{{\"code\":{},\"fix\":{fix},\"message\":{},\"severity\":{},\"span\":{}}}",
+            "{{\"code\":{}{file},\"fix\":{fix},\"message\":{},\"severity\":{},\"span\":{}}}",
             json_string(self.code),
             json_string(&self.message),
             json_string(self.severity().word()),

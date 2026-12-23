@@ -3,11 +3,12 @@
 
 use std::collections::BTreeMap;
 
+use horsegirl_core::diff::union;
 use horsegirl_core::layout::{
     Direction, End, Graph, Group, Layout, Node, Options, Pin, Seed, layout,
 };
 use horsegirl_core::lens;
-use horsegirl_core::model::lower;
+use horsegirl_core::model::{Model, lower};
 use horsegirl_core::overlap::overlaps;
 use horsegirl_core::scene::{Rect, Unit, build};
 use horsegirl_core::syntax::parse;
@@ -57,8 +58,11 @@ struct Version {
 }
 
 fn version(source: &str, unit: Unit) -> Version {
-    let model = lower(&parse(source).tree);
-    let bound = lens::bind_in(&model, &lens::FLOW, unit);
+    version_of(&lower(&parse(source).tree), unit)
+}
+
+fn version_of(model: &Model, unit: Unit) -> Version {
+    let bound = lens::bind_in(model, &lens::FLOW, unit);
     let names = |ids: &[usize]| -> Vec<String> {
         ids.iter()
             .map(|&id| model.things[id].name.clone())
@@ -493,9 +497,23 @@ fn a_new_label_down_on_cells_gets_the_room_it_needs() {
 
 /// The fresh picture of `before`, then the picture of `after` seeded with it,
 /// in one unit.
-fn edited(before: &str, after: &str, (name, unit, options): (&str, Unit, Options)) -> Edit {
+fn edited(before: &str, after: &str, unit: (&str, Unit, Options)) -> Edit {
     let source: &'static str = String::from(after).leak();
-    let (before, after) = (version(before, unit), version(after, unit));
+    kept(
+        version(before, unit.1),
+        version(after, unit.1),
+        source,
+        unit,
+    )
+}
+
+/// The edit from the fresh picture of `before` to the kept one of `after`.
+fn kept(
+    before: Version,
+    after: Version,
+    source: &'static str,
+    (name, unit, options): (&str, Unit, Options),
+) -> Edit {
     let was = layout(&before.graph, &options, None);
     let now = layout(
         &after.graph,
@@ -961,4 +979,64 @@ fn long_chain_0204_holds_still_and_stays_small() {
 #[test]
 fn long_chain_0232_holds_still_and_stays_small() {
     a_chain_holds_still_and_stays_small(5);
+}
+
+/// How many things of the earlier versions there are, and how many of them
+/// change rank or order in the picture of what changed: the union of the two
+/// versions, seeded with the picture of the earlier one.
+fn reordered_in_diffs(sources: &[String], unit: (&str, Unit, Options)) -> (usize, usize) {
+    let (mut things, mut moved) = (0, 0);
+    for pair in sources.windows(2) {
+        let [was, now] = [0, 1].map(|n| lower(&parse(&pair[n]).tree));
+        let both = version_of(&union(&was, &now).model, unit.1);
+        let edit = kept(version_of(&was, unit.1), both, "", unit);
+        assert_eq!(edit.shared().len(), edit.before.nodes.len());
+        things += edit.before.nodes.len();
+        moved += edit.reordered().len();
+    }
+    (things, moved)
+}
+
+#[test]
+fn a_diff_keeps_the_rank_and_the_order_of_the_earlier_things() {
+    for unit in UNITS {
+        let counts =
+            CHAINS.map(|(_, sources)| reordered_in_diffs(&sources.map(str::to_owned), unit));
+        let things: usize = counts.iter().map(|count| count.0).sum();
+        let moved: usize = counts.iter().map(|count| count.1).sum();
+        println!("{}: {moved} of {things}", unit.0);
+        assert_eq!(things, 545, "{}", unit.0);
+        assert!(moved <= 4, "{}: {moved} things", unit.0);
+    }
+}
+
+/// Test set B of SPIKE-75: twelve chains of five edits, with the seed of each.
+const SET_B: [(&str, u64); 12] = [
+    (include_str!("../../../corpus/horse/0012.horse"), 21),
+    (include_str!("../../../corpus/horse/0024.horse"), 22),
+    (include_str!("../../../corpus/horse/0044.horse"), 23),
+    (include_str!("../../../corpus/horse/0054.horse"), 24),
+    (include_str!("../../../corpus/horse/0071.horse"), 25),
+    (include_str!("../../../corpus/horse/0097.horse"), 26),
+    (include_str!("../../../corpus/horse/0115.horse"), 27),
+    (include_str!("../../../corpus/horse/0130.horse"), 28),
+    (include_str!("../../../corpus/horse/0150.horse"), 29),
+    (include_str!("../../../corpus/horse/0181.horse"), 30),
+    (include_str!("../../../corpus/horse/0193.horse"), 31),
+    (include_str!("../../../corpus/horse/0213.horse"), 32),
+];
+
+// A random edit adds links against the earlier ranks, which force a change.
+#[test]
+fn a_diff_of_a_random_edit_moves_few_earlier_things() {
+    for unit in UNITS {
+        let (mut things, mut moved) = (0, 0);
+        for (source, seed) in SET_B {
+            let count = reordered_in_diffs(&random_edits(source, seed, 5), unit);
+            things += count.0;
+            moved += count.1;
+        }
+        println!("{}: {moved} of {things}", unit.0);
+        assert!(moved * 25 <= things, "{}: {moved} of {things}", unit.0);
+    }
 }

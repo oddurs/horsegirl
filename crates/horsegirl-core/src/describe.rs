@@ -9,6 +9,7 @@ use crate::sort;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use crate::diff::{Changes, Named};
 use crate::format;
 use crate::overlap;
 use crate::scene::{Rect, Role, Scene, Shape, number};
@@ -44,6 +45,9 @@ pub struct Description {
     pub seams: Option<SeamsRead>,
     /// What a matrix picture adds: `None` for every other lens.
     pub matrix: Option<MatrixRead>,
+    /// What changed between the two versions that the picture draws. `None`
+    /// for a picture of one file.
+    pub changes: Option<Changes>,
 }
 
 /// A matrix picture, read back.
@@ -227,6 +231,7 @@ pub fn describe(scene: &Scene) -> Description {
         }),
         seams: scene.by.as_ref().map(|key| seams(scene, key)),
         matrix,
+        changes: scene.changes.clone(),
     }
 }
 
@@ -546,6 +551,37 @@ fn noun(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
+/// What a picture of two versions adds: a line for what the later version
+/// adds, one for what it removes, and one for each other kind of change that
+/// there is.
+fn changes_text(out: &mut String, changes: &Changes) {
+    let list = |named: &Named| -> String {
+        let things = named.things.iter().map(|name| written(name));
+        let links =
+            (named.links.iter()).map(|(from, to)| format!("{} -> {}", written(from), written(to)));
+        let all: Vec<String> = things.chain(links).collect();
+        if all.is_empty() {
+            "nothing".to_owned()
+        } else {
+            all.join(", ")
+        }
+    };
+    let mut lines = vec![
+        format!("Added: {}.", list(&changes.added)),
+        format!("Removed: {}.", list(&changes.removed)),
+    ];
+    if !changes.changed.is_empty() {
+        lines.push(format!("Changed: {}.", list(&changes.changed)));
+    }
+    if !changes.stories.is_empty() {
+        let names: Vec<String> = changes.stories.iter().map(|name| written(name)).collect();
+        lines.push(format!("Changed stories: {}.", names.join(", ")));
+    }
+    // The text has no line break at its end.
+    out.push('\n');
+    out.push_str(&lines.join("\n"));
+}
+
 impl Description {
     /// The read-back as lines of text, with no newline after the last. Each
     /// name is written as a file writes it.
@@ -555,6 +591,14 @@ impl Description {
     /// of a flow.
     #[must_use]
     pub fn text(&self) -> String {
+        let mut out = self.picture_text();
+        if let Some(changes) = &self.changes {
+            changes_text(&mut out, changes);
+        }
+        out
+    }
+
+    fn picture_text(&self) -> String {
         if let Some(story) = &self.story {
             return self.story_text(story);
         }
@@ -888,9 +932,12 @@ impl Description {
             .matrix
             .as_ref()
             .map_or_else(String::new, |matrix| matrix_json(matrix, strings));
+        // A picture of one file keeps the fields it had before diff.
+        let changes = (self.changes.as_ref())
+            .map_or_else(String::new, |changes| changes_json(changes, strings));
         format!(
             "{{\"things\":{},\"groups\":{},\"links\":{},\"deepest_path\":{},\"busiest\":{busiest},\
-             \"handoffs\":[{}],\"width\":{},\"height\":{},\"overlaps\":{},\"crossings\":{}{story}{rings}{seams}{matrix}}}",
+             \"handoffs\":[{}],\"width\":{},\"height\":{},\"overlaps\":{},\"crossings\":{}{story}{rings}{seams}{matrix}{changes}}}",
             self.things,
             self.groups,
             self.links,
@@ -902,6 +949,26 @@ impl Description {
             self.crossings,
         )
     }
+}
+
+fn changes_json(changes: &Changes, strings: impl Fn(&[String]) -> String) -> String {
+    let named = |named: &Named| {
+        let links: Vec<String> = (named.links.iter())
+            .map(|(from, to)| {
+                let (from, to) = (json_string(from), json_string(to));
+                format!("{{\"from\":{from},\"to\":{to}}}")
+            })
+            .collect();
+        let things = strings(&named.things);
+        format!("{{\"things\":{things},\"links\":[{}]}}", links.join(","))
+    };
+    format!(
+        ",\"changes\":{{\"added\":{},\"removed\":{},\"changed\":{},\"stories\":{}}}",
+        named(&changes.added),
+        named(&changes.removed),
+        named(&changes.changed),
+        strings(&changes.stories)
+    )
 }
 
 /// The `matrix` field of [`Description::to_json`].
