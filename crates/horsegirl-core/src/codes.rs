@@ -178,7 +178,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "N0900",
-        summary: "An earlier picture gave no places, or not all of them, so `draw`, `describe` or `diff` lays the picture out without them. The note names the picture and the reason.",
+        summary: "An earlier picture gave no places, or not all of them, so `draw`, `describe` or `diff` lays the picture out without them, or the lens keeps no places. The note names the picture and the reason.",
     },
     Code {
         code: "W0010",

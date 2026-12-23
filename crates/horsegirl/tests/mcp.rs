@@ -970,3 +970,22 @@ fn draw_and_describe_keep_the_places_of_a_seed() {
     let text = &session(&[call("draw", &arguments)])[0];
     assert_eq!(text["result"]["isError"], true, "{text}");
 }
+
+#[test]
+fn each_note_of_a_seed_is_there_once() {
+    let source = format!("A -> B\n{}show matrix\n", "show flow\n".repeat(3));
+    let arguments = json!({ "source": source, "seed": "<svg></svg>" });
+    let got = structured(&session(&[call("draw", &arguments)])[0]);
+    let notes: Vec<&str> = got["diagnostics"]
+        .as_array()
+        .expect("an array")
+        .iter()
+        .filter(|d| d["code"] == "N0900")
+        .map(|d| d["message"].as_str().expect("a message"))
+        .collect();
+    assert_eq!(notes.len(), 2, "{notes:?}");
+    assert!(
+        notes[1].contains("`show matrix` has no places"),
+        "{notes:?}"
+    );
+}

@@ -69,6 +69,9 @@ pub struct Wanted<'a> {
     /// The things of the file, as this picture shows them. Every rank of a
     /// seed is below it.
     pub things: usize,
+    /// The lens has places. When it has none, a seed changes nothing, and the
+    /// answer is not used.
+    pub takes_seed: bool,
 }
 
 /// [`pictures_with`], with each picture that has a seed laid out from the one
@@ -117,7 +120,8 @@ pub fn pictures_seeded(
 }
 
 /// The seed that `earlier` gives for the picture of `lens`, when that lens has
-/// one.
+/// one. `earlier` hears of every picture, so that it can say that a seed it
+/// was given changes nothing.
 fn ask(
     earlier: &mut impl FnMut(&Wanted) -> Option<NamedSeed>,
     label: &str,
@@ -125,15 +129,14 @@ fn ask(
     lens: &Lens,
     shown: &Model,
 ) -> Option<NamedSeed> {
-    if !lens.takes_seed() {
-        return None;
-    }
-    earlier(&Wanted {
+    let seed = earlier(&Wanted {
         label,
         alone,
         lens: lens.name,
         things: shown.things.len(),
-    })
+        takes_seed: lens.takes_seed(),
+    });
+    seed.filter(|_| lens.takes_seed())
 }
 
 /// One version of a file, with the tables that it loads.

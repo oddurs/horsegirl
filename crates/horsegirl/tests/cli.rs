@@ -2287,9 +2287,12 @@ mod seed {
             (format!("{head}{tail}"), "holds no seed"),
             (
                 plain.replace("seed 1 flow px", "seed 2 flow px"),
-                "format 2",
+                "format `2`",
             ),
-            (plain.replacen("\nnode 0 ", "\nnode 99 ", 1), "the rank 99"),
+            (
+                plain.replacen("\nnode 0 ", "\nnode 99 ", 1),
+                "the rank `99`",
+            ),
         ] {
             write(&dir.join("x.svg"), &content);
             let said = draw(&file, &out, &[]);
@@ -2322,6 +2325,38 @@ mod seed {
         // A diff with no change is the picture of draw from that seed.
         let same = run(&["diff", "--seed", &seen, &before, &before], "");
         assert_eq!(text(&same.stdout), from_seed_of(MOVED[1], &read(&seen)));
+    }
+
+    #[test]
+    fn a_note_is_said_once_and_stays_short() {
+        let dir = scratch("seed_once");
+        let file = write(
+            &dir.join("s.horse"),
+            &format!("A -> B\n{}", "show flow\n".repeat(200)),
+        );
+        let header = format!("horsegirl-seed {} flow px", "9".repeat(1_000_000));
+        let seed = write(
+            &dir.join("x.svg"),
+            &format!("<metadata id=\"horsegirl-seed\">\n{header}\n</metadata>"),
+        );
+        let got = run(&["describe", "--seed", &seed, &file], "");
+        assert_eq!(got.status.code(), Some(0));
+        let said = text(&got.stderr);
+        assert_eq!(said.matches("N0900").count(), 1, "{}", said.len());
+        assert!(said.len() < 1000, "{}", said.len());
+    }
+
+    #[test]
+    fn a_seed_for_a_lens_with_no_places_is_a_note() {
+        let dir = scratch("seed_no_places");
+        let file = write(&dir.join("s.horse"), "A -> B\nshow matrix\n");
+        let seed = write(&dir.join("x.svg"), "<svg></svg>");
+        let out = dir.join("out.svg").display().to_string();
+        let said = draw(&file, &out, &["--seed", &seed]);
+        assert!(said.contains("`show matrix` has no places"), "{said}");
+        // The file that draw replaces is no seed that someone named.
+        let said = draw(&file, &out, &[]);
+        assert!(!said.contains("N0900"), "{said}");
     }
 
     #[test]

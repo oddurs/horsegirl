@@ -144,11 +144,11 @@ fn a_seed_that_cannot_be_used_gives_the_unseeded_picture_and_says_why() {
         ),
         (
             damaged(&plain, header, "horsegirl-seed 1 flow cells"),
-            "in cells",
+            "in `cells`",
         ),
         (
             damaged(&plain, header, "horsegirl-seed 2 flow px"),
-            "format 2",
+            "format `2`",
         ),
         (damaged(&plain, header, "hello"), "no header"),
         (
@@ -176,7 +176,7 @@ fn an_entry_that_fails_is_dropped_and_the_note_names_the_reason() {
         (format!("node {rank} NaN {name}"), "not finite"),
         (format!("node {rank} 1e8 {name}"), "not finite"),
         (format!("node {rank} 4px {name}"), "not a number"),
-        (format!("node 10 {centre} {name}"), "the rank 10"),
+        (format!("node 10 {centre} {name}"), "the rank `10`"),
         ("node".to_owned(), "cannot be read"),
     ] {
         let svg = damaged(&plain, line, &changed);
@@ -240,4 +240,70 @@ fn a_seed_with_wrong_places_still_draws() {
             assert!(drawn[0].svg.ends_with("</svg>\n"), "{round}");
         }
     }
+}
+
+/// A seed is a file that anything can write, so a note repeats little of it,
+/// and nothing that a terminal or a reader would act on.
+#[test]
+fn a_note_cuts_and_escapes_what_it_repeats() {
+    let plain = first(CHECKOUT);
+    let header = "horsegirl-seed 1 flow px";
+    let line = node_line(&plain);
+    let long = "9".repeat(1_000_000);
+    let hostile = "\u{1b}[2J\u{7}\u{202e}";
+    for token in [long.as_str(), hostile] {
+        for (from, to) in [
+            (header, format!("horsegirl-seed {token} flow px")),
+            (header, format!("horsegirl-seed 1 {token} px")),
+            (header, format!("horsegirl-seed 1 flow {token}")),
+            (line, format!("node 0 {token}x name")),
+            (line, format!("node 0 1{token} name")),
+            (line, format!("node {token} 0 name")),
+        ] {
+            let svg = damaged(&plain, from, &to);
+            let (_, note) = NamedSeed::read(&svg, "flow", SeedUnit::Px, 10);
+            let note = note.expect("a note");
+            assert!(note.len() < 200, "{} bytes: {from}", note.len());
+            assert!(
+                note.chars().all(|c| c.is_ascii() && !c.is_ascii_control()),
+                "{note:?}"
+            );
+        }
+    }
+}
+
+/// The names of the nodes and of the ends of the links that the seed of
+/// `source` gives back.
+fn names(source: &str) -> Vec<String> {
+    let svg = first(source);
+    let (seed, note) = NamedSeed::read(&svg, "flow", SeedUnit::Px, 100);
+    assert_eq!(note, None);
+    let seed = seed.expect("a seed");
+    let mut names: Vec<String> = seed.nodes.into_keys().collect();
+    for key in seed.links.keys() {
+        for end in [&key.from, &key.to] {
+            assert!(
+                names.contains(end) || seed.groups.contains_key(end),
+                "`{end}` of a link is no name: {names:?}"
+            );
+        }
+    }
+    names.sort();
+    names
+}
+
+#[test]
+fn a_name_that_holds_a_double_quote_reads_back() {
+    let source = "H { d, b }\nq\\\"r -> K\nK { c, e }\nsay \"hi\" x -> q\\\"r\n";
+    let found = names(source);
+    assert!(found.contains(&"q\\\"r".to_owned()), "{found:?}");
+    stays("quote", source);
+}
+
+#[test]
+fn a_name_that_holds_a_control_character_reads_back() {
+    let source = "a\u{1}b -> \"c\u{2}, d\"\n\"c\u{2}, d\" -> e\\f\n";
+    let found = names(source);
+    assert_eq!(found, ["a\u{1}b", "c\u{2}, d", "e\\f"]);
+    stays("control", source);
 }

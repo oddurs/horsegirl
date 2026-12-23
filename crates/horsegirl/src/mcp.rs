@@ -1037,21 +1037,30 @@ fn drawn(source: &str, seed: Option<&str>) -> Result<(CheckResult, Vec<Picture>)
 }
 
 /// The seed of `svg` for the picture that `wanted` asks about, with a note
-/// when it is not used in full.
+/// when it is not used in full. Each note is there once, whatever the count of
+/// `show` lines.
 fn earlier(
     svg: &str,
     wanted: &Wanted,
     notes: &mut Vec<diagnostic::Diagnostic>,
 ) -> Option<NamedSeed> {
-    let (found, why) = NamedSeed::read(svg, wanted.lens, SeedUnit::Px, wanted.things);
-    if let Some(why) = why {
+    let (found, message) = if wanted.takes_seed {
+        let (found, why) = NamedSeed::read(svg, wanted.lens, SeedUnit::Px, wanted.things);
+        let message = why.map(|why| format!("The `seed` is not used in full: {why}."));
+        (found, message)
+    } else {
+        let lens = wanted.lens;
+        let message =
+            format!("`show {lens}` has no places, so the `seed` does not change its picture.");
+        (None, Some(message))
+    };
+    if let Some(message) = message
+        && notes.iter().all(|note| note.message != message)
+    {
         notes.push(diagnostic::Diagnostic {
             code: "N0900",
             span: 0..0,
-            message: format!(
-                "The `seed` of picture `{}` is not used in full: {why}.",
-                wanted.label
-            ),
+            message,
             fix: None,
         });
     }

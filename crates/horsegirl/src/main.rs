@@ -985,6 +985,18 @@ impl Seeds {
 
     /// The seed of the picture that `wanted` asks about.
     fn read(&mut self, wanted: &Wanted) -> Option<NamedSeed> {
+        if !wanted.takes_seed {
+            // Only a seed that someone named: the file that `draw` replaces
+            // has no places for such a lens.
+            if let Some((path, _)) = &self.given {
+                let path = path.display();
+                let lens = wanted.lens;
+                self.note(format!(
+                    "{path}: `show {lens}` has no places, so this seed does not change its picture."
+                ));
+            }
+            return None;
+        }
         let (path, read) = match (&self.given, &self.out) {
             (Some((path, text)), _) => (path.clone(), Ok(text.clone())),
             (None, Some(out)) => {
@@ -1008,14 +1020,22 @@ impl Seeds {
             } else {
                 "the picture is laid out with no earlier places"
             };
+            self.note(format!("{}: {why}, so {without}.", path.display()));
+        }
+        seed
+    }
+
+    /// Adds one note. A file with many `show` lines reads one seed many times,
+    /// and says each thing once.
+    fn note(&mut self, message: String) {
+        if self.notes.iter().all(|note| note.message != message) {
             self.notes.push(Diagnostic {
                 code: "N0900",
                 span: 0..0,
-                message: format!("{}: {why}, so {without}.", path.display()),
+                message,
                 fix: None,
             });
         }
-        seed
     }
 }
 

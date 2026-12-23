@@ -137,7 +137,8 @@ tool cannot run.
 The argument `seed` is the text of an SVG picture that a reader saw before.
 The new picture keeps its places: a thing moves only where a change needs the
 room. The server reads no file, so the client passes the text. A seed that is
-not used in full gives the note `N0900`. `seed` with `format` `text` cannot
+not used in full gives the note `N0900`, and so does a lens that keeps no
+places, such as `show matrix`. `seed` with `format` `text` cannot
 run.
 
 ### `fmt`

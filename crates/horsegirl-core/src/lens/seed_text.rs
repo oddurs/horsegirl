@@ -11,6 +11,9 @@
 //! link <place> <room> <port> <port> <bend,bend> <name> -> <name>
 //! ```
 //!
+//! In a name, `\\` is a backslash and `\<hex>;` is a `"` or a character that
+//! XML cannot hold or does not keep.
+//!
 //! A port and a bend list that are absent are `-`. A bend is `rank:centre`.
 //! `no-ports` is there only when [`NamedSeed::no_ports`] is set.
 
@@ -99,17 +102,20 @@ impl NamedSeed {
         };
         if version != VERSION {
             return refuse(format!(
-                "its seed has format {version}, and this version reads format {VERSION}"
+                "its seed has format `{}`, and this version reads format {VERSION}",
+                echo(version)
             ));
         }
         if was_lens != lens {
             return refuse(format!(
-                "its seed is for `show {was_lens}`, not `show {lens}`"
+                "its seed is for `show {}`, not `show {lens}`",
+                echo(was_lens)
             ));
         }
         if was_unit != unit.as_str() {
             return refuse(format!(
-                "its seed is in {was_unit}, and the picture is in {}",
+                "its seed is in `{}`, and the picture is in {}",
+                echo(was_unit),
                 unit.as_str()
             ));
         }
@@ -153,7 +159,7 @@ fn entry(seed: &mut NamedSeed, line: &str, things: usize) -> Result<(), String> 
             else {
                 return Err(bad());
             };
-            let name = unquoted(name).to_owned();
+            let name = read_name(name);
             if kind == "node" {
                 seed.nodes.insert(name, (rank(a, things)?, number(b)?));
             } else {
@@ -189,8 +195,8 @@ fn entry(seed: &mut NamedSeed, line: &str, things: usize) -> Result<(), String> 
                 }
             }
             let key = LinkKey {
-                from: from.to_owned(),
-                to: to.to_owned(),
+                from: read_name(from),
+                to: read_name(to),
                 place: place.parse().map_err(|_| bad())?,
             };
             seed.links.insert(key, found);
@@ -204,9 +210,10 @@ fn number(text: &str) -> Result<f64, String> {
     match text.parse::<f64>() {
         Ok(n) if n.is_finite() && n.abs() <= LIMIT => Ok(n),
         Ok(_) => Err(format!(
-            "the number {text}, which is not finite or is over {LIMIT}"
+            "the number `{}`, which is not finite or is over {LIMIT}",
+            echo(text)
         )),
-        Err(_) => Err(format!("`{text}`, which is not a number")),
+        Err(_) => Err(format!("`{}`, which is not a number", echo(text))),
     }
 }
 
@@ -214,7 +221,8 @@ fn rank(text: &str, things: usize) -> Result<usize, String> {
     match text.parse::<usize>() {
         Ok(rank) if rank < things => Ok(rank),
         _ => Err(format!(
-            "the rank {text}, which is not below the {things} things of the file"
+            "the rank `{}`, which is not below the {things} things of the file",
+            echo(text)
         )),
     }
 }
@@ -238,14 +246,62 @@ fn exact(value: f64) -> String {
     format!("{value:.40}")
 }
 
-/// A name as the formatter writes it. No name of a file with no error holds a
-/// `"` and needs quotes.
-fn quoted(name: &str) -> String {
-    if bare(name) {
-        name.to_owned()
-    } else {
-        format!("\"{name}\"")
+/// The most characters of a token of a seed that a note repeats.
+const ECHO: usize = 40;
+
+/// `token` as a note can repeat it. A seed is a file that anything can write,
+/// so a note keeps it short, and writes each control character and each
+/// character outside ASCII, such as a bidirectional mark, as an escape.
+fn echo(token: &str) -> String {
+    let mut escaped = token.chars().flat_map(char::escape_default);
+    let mut out: String = escaped.by_ref().take(ECHO).collect();
+    if escaped.next().is_some() {
+        out.push_str("...");
     }
+    out
+}
+
+/// A name as the formatter writes it: in quotes when a bare text would not
+/// read as the same name.
+fn quoted(name: &str) -> String {
+    let mut out = String::with_capacity(name.len() + 2);
+    let quotes = !bare(name);
+    if quotes {
+        out.push('"');
+    }
+    for c in name.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            // XML has no form for most control characters, and turns a
+            // carriage return into a line feed. A `"` would end the quotes.
+            '\0'..='\x1f' | '"' | '\u{fffe}' | '\u{ffff}' => {
+                let _ = write!(out, "\\{:x};", u32::from(c));
+            }
+            c => out.push(c),
+        }
+    }
+    if quotes {
+        out.push('"');
+    }
+    out
+}
+
+/// The name that [`quoted`] wrote as `text`.
+fn read_name(text: &str) -> String {
+    let mut rest = unquoted(text);
+    let mut out = String::with_capacity(rest.len());
+    while let Some((before, after)) = rest.split_once('\\') {
+        out.push_str(before);
+        let coded = after.split_once(';').and_then(|(hex, after)| {
+            let c = u32::from_str_radix(hex, 16).ok().and_then(char::from_u32)?;
+            Some((c, after))
+        });
+        let (c, after) = coded.unwrap_or_else(|| ('\\', after.strip_prefix('\\').unwrap_or(after)));
+        out.push(c);
+        rest = after;
+    }
+    out.push_str(rest);
+    out
 }
 
 fn unquoted(text: &str) -> &str {
@@ -253,17 +309,16 @@ fn unquoted(text: &str) -> &str {
     inside.unwrap_or(text)
 }
 
-/// The two names of `from -> to`. A name in quotes can hold `->`.
+/// The two names of `from -> to`, as they are written. A name in quotes can
+/// hold `->`.
 fn ends(text: &str) -> Option<(&str, &str)> {
-    let quoted_from = text.strip_prefix('"').and_then(|rest| {
-        let (from, rest) = rest.split_once('"')?;
-        Some((from, rest.strip_prefix(" -> ")?))
-    });
-    let (from, to) = match quoted_from {
-        Some(found) => found,
-        None => text.split_once(" -> ")?,
-    };
-    Some((from, unquoted(to)))
+    if let Some(rest) = text.strip_prefix('"')
+        && let Some((from, rest)) = rest.split_once('"')
+        && let Some(to) = rest.strip_prefix(" -> ")
+    {
+        return Some((&text[..from.len() + 2], to));
+    }
+    text.split_once(" -> ")
 }
 
 /// The text of the element. `&amp;` is last, so that `&amp;lt;` reads as the

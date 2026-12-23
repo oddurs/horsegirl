@@ -462,6 +462,8 @@ earlier picture.
 - A tool that removes `<metadata>`, such as SVGO, removes the places.
 - A picture with no places, of another lens or with a damaged entry gives the
   note `N0900`, which names the reason.
+- A lens that keeps no places, such as `show matrix`, takes no seed. With
+  `--seed`, it gives the note `N0900`.
 - A text picture and a Mermaid block hold no places, and take neither option.
 
 `--theme` picks the colours and the font: `plain` (the default), `rosette`,
