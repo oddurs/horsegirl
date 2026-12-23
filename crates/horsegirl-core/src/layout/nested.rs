@@ -324,7 +324,9 @@ fn cut(tree: &Tree, targets: &[f64], outer: &[f64], frame: Size, margin: Size) -
 /// each remainder and each item. The new cells have estimated sizes.
 fn squarify(ids: &[usize], at: usize, targets: &[f64], outer: &[f64], cells: &mut Vec<Cell>) {
     let mut order = ids.to_vec();
-    order.sort_by(|&a, &b| outer[b].total_cmp(&outer[a]).then(a.cmp(&b)));
+    crate::sort::by(&mut order, |&a, &b| {
+        outer[b].total_cmp(&outer[a]).then(a.cmp(&b))
+    });
     // What is left from each item on, summed from the smallest so that a tiny
     // remainder keeps its digits.
     let mut left: Vec<(f64, f64)> = vec![(0.0, 0.0); order.len() + 1];
