@@ -3,14 +3,16 @@ id: 76
 uid: aa72a1ad-8690-4af0-bf31-c7c7744317a6
 title: Layout that keeps its shape across edits
 type: feature
-status: backlog
+status: doing
 milestone: v0.3
+assignee: Oddur Sigurdsson
+claimed: 2026-12-23
 depends_on:
 - 75
 - 268
 - 270
 created: 2026-11-25
-updated: 2026-12-01
+updated: 2026-12-23
 priority: p0
 risk: high
 surface: none
@@ -85,3 +87,14 @@ Second SPIKE-75 review, 2026-12-01: the gate now runs on new generator seeds (B 
 ## 2026-12-01
 
 Third SPIKE-75 review, 2026-12-01: the gate ran once at aad12b3 and four first bounds failed (GL cells area 1.07 > 1.05; large files 0137 px 0.87 and 0235 0.99/0.95 > 0.7; pooled large px 0.63 > 0.6). The additions crossings ratio passed only because both totals were negative. By the lead's decision the method was not retuned: the bounds are now large files <= 1.0x per file and pooled <= 0.7x px / 0.6x cells, GL area <= 1.10, GL crossings <= unseeded + 36, additions crossings additive against the unseeded picture of the same file (<= 0.1 per addition). The final acceptance runs on new seeds recorded here when the item is built. 0273 covers 0137 and 0235; this item does not depend on it.
+
+## 2026-12-23
+
+Seeds of the final run, chosen before any run. No earlier measurement used them: the spike used 1 to 12, 21 to 33, 41 to 46, 51 to 56, 61 to 72, 81 to 86 and 91 to 108. The files are those of the gate.
+
+- Chains, 12 of 5 edits: 0012@7601 0024@7602 0044@7603 0054@7604 0071@7605 0097@7606 0115@7607 0130@7608 0150@7609 0181@7610 0193@7611 0213@7612.
+- Long chains, 6 of 30 edits: 0003@7621 0128@7622 0155@7623 0183@7624 0204@7625 0232@7626.
+- Small additions, 100 each: 0012@7631 0024@7632 0044@7633 0054@7634 0071@7635 0097@7636 0115@7637 0130@7638 0150@7639 0181@7640 0193@7641 0213@7642.
+- Large additions, 100 each: 0142@7651 0096@7652 0137@7653 0182@7654 0235@7655 0208@7656.
+
+How the run measures, fixed with the seeds. Generators: chain and adds of the prototype, unchanged. Pictures: the flow lens, px at size 14 and cells, seeded through lens::NamedSeed and drawn by layout::layout, as lens::draw_in does. Moved: layout::moved over the names in both pictures. Raw: the centre of a thing moved more than half its earlier box in either axis. Crossings: the count of the layout over its paths. Crossings added on a chain: the sum over edits of the picture less the picture before it. Area: the right edge of the furthest box times the bottom edge of the lowest box, over things, as SPIKE-75 and the guard of 0270 read it. Unseeded: the fresh layout of the same text, and the fresh layout of the version before it on the same chain. The harness is checked on the spent seeds of the gate before it runs once on these.
