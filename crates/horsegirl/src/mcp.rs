@@ -916,7 +916,9 @@ impl Horsegirl {
         description = "List each lens on the language card and whether show <lens> draws from the facts of a horsegirl file: drawn, missing with the facts to add, or not-drawn by this version. Reads the facts that parse, so it works on a file that is not finished."
     )]
     fn suggest(&self, Parameters(Source { source }): Parameters<Source>) -> Json<SuggestResult> {
-        let model = horsegirl_core::model::lower(&horsegirl_core::syntax::parse(&source).tree);
+        let tree = horsegirl_core::syntax::parse(&source).tree;
+        let mut model = horsegirl_core::model::lower(&tree);
+        model.inherit_owners();
         let lenses = horsegirl_core::suggest::suggest(&model)
             .into_iter()
             .map(|suggestion| {
@@ -955,7 +957,9 @@ impl Horsegirl {
         let question = horsegirl_core::query::parse(&question)?;
         let checked = CheckResult::of(&source, &self::checked(&source));
         let answer = if checked.errors == 0 {
-            let model = horsegirl_core::model::lower(&horsegirl_core::syntax::parse(&source).tree);
+            let tree = horsegirl_core::syntax::parse(&source).tree;
+            let mut model = horsegirl_core::model::lower(&tree);
+            model.inherit_owners();
             Some(horsegirl_core::query::answer(&model, &question)?)
         } else {
             None

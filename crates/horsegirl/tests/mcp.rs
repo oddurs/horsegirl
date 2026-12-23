@@ -855,7 +855,15 @@ fn describe_of_a_file_with_an_error_returns_no_picture_and_the_diagnostics() {
 
 #[test]
 fn suggest_returns_what_the_command_line_prints_as_json() {
-    for source in [checkout(), "A -> B\n".to_owned(), "A\n".to_owned()] {
+    // The owners of `owned` are stated on groups alone.
+    let owned = "Ward { owner: Nursing }\nDesk { owner: Front }\nWard { Nurse }\n\
+                 Desk { Phone }\nNurse -> Phone\n";
+    for source in [
+        checkout(),
+        "A -> B\n".to_owned(),
+        "A\n".to_owned(),
+        owned.to_owned(),
+    ] {
         let result = structured(&session(&[call("suggest", &json!({ "source": source }))])[0]);
         let lines = text(&horsegirl(&["suggest", "--json"], &source).stdout);
         let want: Vec<Value> = lines

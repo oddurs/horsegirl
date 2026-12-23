@@ -47,6 +47,7 @@ pub(crate) fn checked(source: &str, files: Option<&Files>) -> Vec<Diagnostic> {
     if let Some(files) = files {
         diagnostics.extend(data::join(&mut model, files));
     }
+    model.inherit_owners();
     diagnostics.extend(of_model(source, &model));
     diagnostics.extend(paths(&parse.tree));
     diagnostics.extend(label_links(source, &parse.tree));
@@ -1851,20 +1852,20 @@ fn too_few_values(model: &Model, shown: &Model, show: &Show, key: &str) -> Diagn
         let quoted: Vec<String> = keys.iter().map(|k| format!("`{k}`")).collect();
         format!(" The keys of this file are: {}.", quoted.join(", "))
     };
-    // A group that states the key and has no link is not drawn, and gives
-    // its value to no part. Saying so spares an agent a puzzle.
+    // A group that states the key and has no link is not drawn, and only
+    // `owner` passes to its parts. Saying so spares an agent a puzzle.
     let groups: Vec<String> = (0..shown.things.len())
-        .filter(|&t| !drawn[t] && own[t].is_some())
+        .filter(|&t| key != "owner" && !drawn[t] && own[t].is_some())
         .take(LISTED)
         .map(|t| format!("`{}`", crate::describe::written(&shown.things[t].name)))
         .collect();
     let groups = match groups.as_slice() {
         [] => String::new(),
         [one] => format!(
-            " The group {one} states `{written}` and has no link of its own, so the picture does not draw it, and a group gives its facts to no part."
+            " The group {one} states `{written}` and has no link of its own, so the picture does not draw it, and of the facts of a group only `owner` passes to its parts."
         ),
         _ => format!(
-            " The groups {} state `{written}` and have no link of their own, so the picture does not draw them, and a group gives its facts to no part.",
+            " The groups {} state `{written}` and have no link of their own, so the picture does not draw them, and of the facts of a group only `owner` passes to its parts.",
             groups.join(", ")
         ),
     };

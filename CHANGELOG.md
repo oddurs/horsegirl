@@ -7,6 +7,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A part that states no `owner` takes the `owner` of the nearest group around
+  it that states one. The `owner` that a part states itself wins, and an owner
+  from a `load` table is an owner of its own. No other fact passes. Every lens,
+  `where`, `query` and `describe` read the same owner, so colours and lanes of
+  a file with an owned group can change (ADR-288). In the library,
+  `Model::inherit_owners` is new.
 - The one-page language card (`horsegirl spec`) stays unchanged when
   `storyline` is added; `suggest` and `docs/lenses.md` name `storyline`
   (ADR-272).
@@ -112,9 +118,8 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Every box stands on one ring. A box of more things is larger. A line has
   the number of its links as its label and is as wide as that number, with
   the `thickness` of `show flow`: the line of the most links is 6 px wide.
-  A thing goes in the box of the `owner` that it states itself; a group
-  gives its owner to no part, so a thing with no owner of its own goes in
-  the box `no owner`. A group is drawn only when it has a link of its own.
+  A thing goes in the box of its `owner`, its own or the one of its group,
+  and a thing with no owner goes in the box `no owner`. A group is drawn only when it has a link of its own.
   `by` names another key, as in `show seams by team`, and `show seams`
   alone groups by `owner`. A link inside one owner is not drawn.
   `describe` reads the picture back as each owner with its things and each

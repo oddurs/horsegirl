@@ -1224,6 +1224,7 @@ fn query_command(mut args: Vec<String>) -> ExitCode {
         let mut model = lower(&parse(&input.source).tree);
         // The check above reported the diagnostics of the tables.
         let _ = data::join(&mut model, &files);
+        model.inherit_owners();
         match query::answer(&model, &question) {
             Ok(answer) => {
                 println!("{answer}");
@@ -1238,8 +1239,9 @@ fn query_command(mut args: Vec<String>) -> ExitCode {
 }
 
 fn suggest(options: &Options) -> ExitCode {
-    let tree = syntax::parse(&options.input.source).tree;
-    for suggestion in lenses::suggest(&model::lower(&tree)) {
+    let mut model = model::lower(&syntax::parse(&options.input.source).tree);
+    model.inherit_owners();
+    for suggestion in lenses::suggest(&model) {
         if options.json {
             println!("{}", suggestion.to_json());
         } else {

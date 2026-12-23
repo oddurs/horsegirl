@@ -465,8 +465,8 @@ pub const LINKS: &str = "links";
 
 /// Whether a seams picture of `model` draws each thing in a box: a thing
 /// that holds no part always, and a group only when it has a link of its
-/// own. A group gives its facts to no part, so a group with no link stands
-/// for nothing that the picture shows (ADR-279).
+/// own. A group with no link stands for nothing that the picture shows
+/// (ADR-279), though its parts take its `owner` (ADR-288).
 #[must_use]
 pub fn seams_drawn(model: &Model) -> Vec<bool> {
     let mut drawn = vec![true; model.things.len()];
@@ -858,7 +858,8 @@ pub fn fold(model: &Model, folded: &[ThingId]) -> Model {
 /// `model` with only the things that state `fact`, as `where field is value`
 /// selects them, and the links and the rules among them. A thing that states
 /// the fact is in the nearest group around it that states it too, or at the
-/// top. A group gives its facts to no part, as the colour of a thing is its own.
+/// top. Of the facts of a group, only `owner` is in its parts too
+/// ([`Model::inherit_owners`]).
 #[must_use]
 pub fn select(model: &Model, fact: &Fact) -> Model {
     let kept: Vec<ThingId> = (0..model.things.len())
