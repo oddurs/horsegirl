@@ -87,3 +87,7 @@ WebAssembly package: 304520 B of 327680.
 ## 2026-12-23
 
 After review: a guessed step from a thing to itself now draws a dashed loop under its track, so the guess shows. An unguessed one still draws no link (criterion 2). A reply draws as any other step, as lanes does; docs/lenses.md says so. New tests cover the loop and the step count of describe with a self step.
+
+## 2026-12-23
+
+Rebased on the weight lens (#223). The WebAssembly package was 763 B over the budget, so the beam now keeps its orders in sorted vectors and not in BTreeMap and BTreeSet, and uses crate::sort. The orders, moves and digest tests are unchanged. Package: 322627 B of 327680 B; main alone is 315461 B.
