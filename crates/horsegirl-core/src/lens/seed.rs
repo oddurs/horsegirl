@@ -174,6 +174,7 @@ impl NamedSeed {
             links: BTreeMap::new(),
             slots,
             keep: false,
+            no_ports: false,
         }
     }
 
