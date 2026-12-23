@@ -8,7 +8,7 @@
 use crate::check::THICKNESS;
 use crate::data::{self, Files};
 use crate::diagnostic::Diagnostic;
-use crate::diff;
+use crate::diff::{self, Changes};
 use crate::lens::{self, Lens, NamedSeed, Solver};
 use crate::model::{Model, Show, lower};
 use crate::scene::{Scene, Unit};
@@ -101,7 +101,8 @@ impl Version<'_> {
 /// A picture draws what either version states. What `after` adds has the
 /// accent colour and what it removes is dotted, so no other thing has a
 /// colour. A flow is laid out from the picture of `before`: a thing of it
-/// moves only where the change needs the room. When nothing changed, the
+/// moves only where the change needs the room, and a group that its picture
+/// folds stays folded unless the change is inside. When nothing changed, the
 /// pictures are those of `after`.
 ///
 /// # Errors
@@ -116,28 +117,26 @@ pub fn diffs(
     let (was, now) = (before.model(), after.model());
     let union = diff::union(&was, &now);
     if union.changes.is_empty() {
-        return pictures_with(after.source, title, theme, after.files);
+        let mut pictures = pictures_with(after.source, title, theme, after.files)?;
+        for picture in &mut pictures {
+            // For the read-back alone: the SVG stays the plain one.
+            picture.scene.changes = Some(Changes::default());
+        }
+        return Ok(pictures);
     }
     let unit = Unit::Px(STYLE);
     let pictures = shows(&union.model)?.into_iter().map(|(label, show, lens)| {
-        let draw = |model: &Model, seed: Option<&NamedSeed>| {
-            let depth = show.and_then(|show| show.depth);
-            lens::draw_in(
-                &lens::shown(model, show),
-                lens,
-                depth,
-                arg(show),
-                unit,
-                seed,
-            )
-        };
-        let (_, seed) = draw(&was, None);
+        let depth = show.and_then(|show| show.depth);
+        let (was, both) = (lens::shown(&was, show), lens::shown(&union.model, show));
+        let (_, seed) = lens::draw_in(&was, lens, depth, arg(show), unit, None);
         let seed = seed.map(|seed| NamedSeed { keep: true, ..seed });
-        let (mut scene, _) = draw(&union.model, seed.as_ref());
+        let folded = union.folds(&both, &was, lens, depth);
+        let (mut scene, _) =
+            lens::draw_folded(&both, lens, &folded, arg(show), unit, seed.as_ref());
         if let Some(field) = thickness(show, lens) {
             scene.thickness = Some(field);
         }
-        union.mark(&mut scene);
+        union.mark(&mut scene, &both);
         // The first colour of a theme is the accent, which marks a change.
         scene.colour = None;
         scene.changes = Some(union.changes.clone());

@@ -518,6 +518,17 @@ fn report(input: &Input, diagnostics: &[Diagnostic], json: bool) -> String {
     }
 }
 
+/// [`report`] for a command that reads two files: each JSON object names its
+/// file, as the text form does.
+fn report_in(input: &Input, diagnostics: &[Diagnostic], json: bool) -> String {
+    if !json {
+        return report(input, diagnostics, json);
+    }
+    let lines = LineIndex::new(&input.source);
+    let object = |d: &Diagnostic| d.to_json_in(&lines, Some(&input.label)) + "\n";
+    diagnostics.iter().map(object).collect()
+}
+
 fn errors(diagnostics: &[Diagnostic]) -> usize {
     let errors = diagnostics
         .iter()
@@ -937,6 +948,7 @@ fn drawn(command: &str, options: &Options) -> Result<(String, Vec<Picture>), Exi
 fn checked(command: &str, options: &Options, files: &Files) -> Result<String, ExitCode> {
     let input = &options.input;
     let diagnostics = data::check(&input.source, files);
+    let report = if command == "diff" { report_in } else { report };
     eprint!("{}", report(input, &diagnostics, options.json));
     let count = errors(&diagnostics);
     // With --json the error stream holds JSON lines and nothing else.
@@ -1036,7 +1048,7 @@ fn print_read_backs(pictures: &[Picture], json: bool) {
 const DIFF_VALUES: [&str; 3] = ["-o", "--theme", "--root"];
 
 /// `diff BEFORE AFTER`: `run` reads one file, so BEFORE is taken from the
-/// arguments and read first.
+/// arguments first.
 fn diff_command(mut args: Vec<String>) -> ExitCode {
     let bad = |message: &str| {
         eprintln!("horsegirl diff: {message}\n\n{DIFF_USAGE}");
@@ -1060,29 +1072,32 @@ fn diff_command(mut args: Vec<String>) -> ExitCode {
         return bad("only one of the two files can be standard input");
     }
     let name = args.remove(first);
-    let (label, path, read) = if name == "-" {
-        let mut text = String::new();
-        let read = std::io::stdin().read_to_string(&mut text).map(|_| text);
-        ("<stdin>".to_owned(), None, read)
-    } else {
-        let path = PathBuf::from(&name);
-        let read = std::fs::read_to_string(&path);
-        (name, Some(path), read)
-    };
-    let source = match read {
-        Ok(source) => source,
-        Err(error) => {
-            eprintln!("horsegirl diff: cannot read {label}: {error}");
-            return ExitCode::from(2);
-        }
-    };
-    let before = Input {
-        path,
-        label,
-        source,
-    };
+    // `run` reads the options first, so a mistake in them is named before a
+    // file that cannot be read.
     run("diff", DIFF_USAGE, &DIFF_VALUES, args, |after| {
-        diff_files(before, &after, read_back)
+        let (label, path, read) = if name == "-" {
+            let mut text = String::new();
+            let read = std::io::stdin().read_to_string(&mut text).map(|_| text);
+            ("<stdin>".to_owned(), None, read)
+        } else {
+            let path = PathBuf::from(&name);
+            let read = std::fs::read_to_string(&path);
+            (name, Some(path), read)
+        };
+        match read {
+            Ok(source) => {
+                let before = Input {
+                    path,
+                    label,
+                    source,
+                };
+                diff_files(before, &after, read_back)
+            }
+            Err(error) => {
+                eprintln!("horsegirl diff: cannot read {label}: {error}");
+                ExitCode::from(2)
+            }
+        }
     })
 }
 
@@ -1128,7 +1143,7 @@ fn diff_files(before: Input, options: &Options, read_back: bool) -> ExitCode {
     let pictures = match diffs(was, now, &title, &theme) {
         Ok(pictures) => pictures,
         Err(diagnostic) => {
-            eprint!("{}", report(after, &[diagnostic], options.json));
+            eprint!("{}", report_in(after, &[diagnostic], options.json));
             return ExitCode::FAILURE;
         }
     };

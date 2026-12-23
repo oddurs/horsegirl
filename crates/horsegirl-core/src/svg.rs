@@ -17,7 +17,6 @@ use crate::sort;
 use std::fmt::Write as _;
 
 use crate::describe;
-use crate::diff::Change;
 use crate::overlap::{self, ByEnds, Meet};
 use crate::scene::{HEAD_LENGTH, LABEL_CUT, Point, Rect, Role, Scene, Shape, number};
 use crate::text::{self, Style};
@@ -156,31 +155,51 @@ fn cells(scene: &Scene, v: impl Fn(&str) -> String) -> String {
     css
 }
 
-/// The rules for what changed, which come after every other so that a change
-/// wins over the look of its shape. A dot is shorter than the dash of a guess.
+/// The rules for a picture of what changed. Each is stronger than every other
+/// rule of a shape, so that a removed guess is dotted, and so that a second
+/// picture on the same page, with its own rules, does not undo them. A dot is
+/// shorter than the dash of a guess.
 fn change_style(css: &mut String, theme: &Theme, scene: &Scene) {
+    if scene.changes.is_none() {
+        return;
+    }
     let v = |name: &str| theme.var(name);
-    let has = |change: Change| scene.shapes.iter().any(|s| s.change == Some(change));
-    if has(Change::Added) {
-        writeln!(
-            css,
-            ".horsegirl .added{{stroke:{0};stroke-width:2}}\n\
-             .horsegirl .label.added{{fill:{0};stroke:none}}\n\
-             .horsegirl .mark.added{{fill:{0}}}",
-            v("accent")
-        )
-        .expect("a String takes any write");
-    }
-    if has(Change::Removed) {
-        writeln!(
-            css,
-            ".horsegirl .removed{{stroke:{0};stroke-dasharray:1 4;stroke-linecap:round}}\n\
-             .horsegirl .label.removed{{fill:{0};stroke:none}}\n\
-             .horsegirl .mark.removed{{fill:none}}",
-            v("muted")
-        )
-        .expect("a String takes any write");
-    }
+    let mut rule = |selectors: &[&str], change: &str, style: String| {
+        let each: Vec<String> = (selectors.iter())
+            .map(|role| format!(".horsegirl.diff .{role}.{change}"))
+            .collect();
+        writeln!(css, "{}{{{style}}}", each.join(",")).expect("a String takes any write");
+    };
+    let boxes = ["group", "thing", "lifeline", "activation", "track", "rule"];
+    let lines = [&boxes[..], &["link"]].concat();
+    let (accent, muted) = (v("accent"), v("muted"));
+    rule(&lines, "added", format!("stroke:{accent}"));
+    // The width of a link can show a number.
+    let wide = if scene.thickness.is_some() {
+        &boxes[..]
+    } else {
+        &lines[..]
+    };
+    rule(wide, "added", "stroke-width:2".to_owned());
+    rule(
+        &lines,
+        "removed",
+        format!("stroke:{muted};stroke-dasharray:1 4;stroke-linecap:round"),
+    );
+    rule(
+        &["label", "mark", "head"],
+        "added",
+        format!("fill:{accent}"),
+    );
+    rule(&["label", "head"], "removed", format!("fill:{muted}"));
+    // A mark is a filled square, so a removed one is a dotted outline.
+    rule(
+        &["mark"],
+        "removed",
+        format!("fill:none;stroke:{muted};stroke-dasharray:1 2"),
+    );
+    // The accent marks a change alone.
+    rule(&["head"], "same", format!("fill:{}", v("ink")));
 }
 
 fn is_reply(shape: &Shape) -> bool {
@@ -212,8 +231,9 @@ pub fn draw_with(scene: &Scene, title: &str, theme: &Theme, margin: f64) -> Stri
     let width = number(scene.width + 2.0 * margin);
     let height = number(scene.height + 2.0 * margin);
     let mut out = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"horsegirl\" role=\"img\" \
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"horsegirl{}\" role=\"img\" \
          width=\"{width}\" height=\"{height}\" viewBox=\"{} {} {width} {height}\" font-size=\"{}\">\n",
+        if scene.changes.is_some() { " diff" } else { "" },
         number(-margin),
         number(-margin),
         number(scene.font_size),
@@ -227,13 +247,23 @@ pub fn draw_with(scene: &Scene, title: &str, theme: &Theme, margin: f64) -> Stri
     // is complete, so the id is a hash of the drawn bytes and of nothing else.
     let head = HEAD_PLACEHOLDER;
     let (n, half) = (number(HEAD_LENGTH), number(HEAD_LENGTH / 2.0));
-    writeln!(
-        out,
-        "<defs>\n<marker id=\"{head}\" viewBox=\"0 0 {n} {n}\" refX=\"{n}\" refY=\"{half}\" \
-         markerWidth=\"{n}\" markerHeight=\"{n}\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\
-         <path class=\"head\" d=\"M0,0 L{n},{half} L0,{n} z\"/></marker>\n</defs>"
-    )
-    .expect("a String takes any write");
+    let marker = |id: &str, class: &str| {
+        format!(
+            "<marker id=\"{head}{id}\" viewBox=\"0 0 {n} {n}\" refX=\"{n}\" refY=\"{half}\" \
+             markerWidth=\"{n}\" markerHeight=\"{n}\" markerUnits=\"userSpaceOnUse\" orient=\"auto\">\
+             <path class=\"head{class}\" d=\"M0,0 L{n},{half} L0,{n} z\"/></marker>\n"
+        )
+    };
+    let markers = if scene.changes.is_some() {
+        ["", "-added", "-removed"]
+            .into_iter()
+            .zip([" same", " added", " removed"])
+            .map(|(id, class)| marker(id, class))
+            .collect()
+    } else {
+        marker("", "")
+    };
+    writeln!(out, "<defs>\n{markers}</defs>").expect("a String takes any write");
     // The page colour is drawn, not assumed: link strokes and labels sit
     // outside every box, and on a host page of the other mode they would
     // vanish.
@@ -356,7 +386,8 @@ fn element(
             let width = scene.thickness(shape).map_or_else(String::new, |width| {
                 format!(" stroke-width=\"{}\"", number(width))
             });
-            format!("<path {attrs} d=\"{d}\"{width} marker-end=\"url(#{head})\"/>\n")
+            let of = (shape.change).map_or_else(String::new, |c| format!("-{}", c.as_str()));
+            format!("<path {attrs} d=\"{d}\"{width} marker-end=\"url(#{head}{of})\"/>\n")
         }
         // The baseline comes from the measured face, not from
         // `dominant-baseline`, which renderers treat differently.

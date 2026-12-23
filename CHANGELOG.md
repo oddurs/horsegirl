@@ -26,7 +26,8 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   added, removed and changed, and `--read-back` prints it. In the library,
   `picture::diffs`, `picture::Version`, `diff::union`, `diff::Union`,
   `diff::Changes`, `diff::Named`, `diff::Change`, `Shape::change`,
-  `Scene::changes`, `Description::changes` and `NamedSeed::keep` are new.
+  `Scene::changes`, `Description::changes`, `NamedSeed::keep` and
+  `Diagnostic::to_json_in` are new.
 - `show matrix` draws a row and a column for each thing in model order and
   a mark in the cell of each link, with the grid solver (`layout::grid`).
   A group is a row and a column like any other thing, so a link between a

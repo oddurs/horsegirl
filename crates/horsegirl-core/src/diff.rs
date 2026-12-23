@@ -6,8 +6,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::lens;
-use crate::model::{Link, Model, Step, Story, Thing, ThingId};
+use crate::lens::{self, Lens};
+use crate::model::{Fact, Link, Model, Step, Story, Thing, ThingId};
 use crate::scene::{Role, Scene};
 
 /// Whether only one of the two versions states a shape.
@@ -71,8 +71,10 @@ impl Changes {
 /// The union of two versions, and where each part of it comes from.
 pub struct Union {
     pub model: Model,
-    things: Vec<Option<Change>>,
-    links: Vec<Option<Change>>,
+    /// The change of each thing that only one version states, by its name.
+    things: BTreeMap<String, Change>,
+    /// The same for each link, by the names of its two ends.
+    links: BTreeMap<(String, String), Change>,
     /// The change of each step, by the name of its story and its number.
     steps: BTreeMap<(String, usize), Option<Change>>,
     pub changes: Changes,
@@ -127,7 +129,10 @@ pub fn union(before: &Model, after: &Model) -> Union {
         let same = |l: &Link| (l.from, l.to) == (link.from, link.to);
         if let Some(at) = links.iter().position(same) {
             let old = &links[at];
-            if (&old.labels, old.guess, &old.facts) != (&link.labels, link.guess, &link.facts) {
+            if old.guess != link.guess
+                || sorted(&old.labels) != sorted(&link.labels)
+                || facts(&old.facts) != facts(&link.facts)
+            {
                 let name = |id: ThingId| things[id].as_ref().map(|t| t.name.clone());
                 restated.links.extend(name(link.from).zip(name(link.to)));
             }
@@ -142,15 +147,7 @@ pub fn union(before: &Model, after: &Model) -> Union {
     }
     let things: Vec<Thing> = things.into_iter().flatten().collect();
 
-    let parent = |model: &Model, thing: &Thing| thing.parent.map(|p| model.things[p].name.clone());
-    for old in &before.things {
-        let new = after.things.iter().find(|new| new.name == old.name);
-        if new
-            .is_some_and(|new| old.facts != new.facts || parent(before, old) != parent(after, new))
-        {
-            restated.things.push(old.name.clone());
-        }
-    }
+    restated.things = restated_things(before, after);
     let (stories, steps, differ) = stories(before, after, &link_of);
     let ends = |link: &Link| (things[link.from].name.clone(), things[link.to].name.clone());
     let named = |change: Change| Named {
@@ -169,6 +166,12 @@ pub fn union(before: &Model, after: &Model) -> Union {
         changed: restated,
         stories: differ,
     };
+    let changed_things = (things.iter().zip(&thing_changes))
+        .filter_map(|(thing, &change)| Some((thing.name.clone(), change?)))
+        .collect();
+    let changed_links = (links.iter().zip(&link_changes))
+        .filter_map(|(link, &change)| Some((ends(link), change?)))
+        .collect();
     Union {
         model: Model {
             things,
@@ -177,11 +180,38 @@ pub fn union(before: &Model, after: &Model) -> Union {
             shows: after.shows.clone(),
             ..Model::default()
         },
-        things: thing_changes,
-        links: link_changes,
+        things: changed_things,
+        links: changed_links,
         steps,
         changes,
     }
+}
+
+/// The things of both versions with other facts or in another group.
+fn restated_things(before: &Model, after: &Model) -> Vec<String> {
+    let parent = |model: &Model, thing: &Thing| thing.parent.map(|p| model.things[p].name.clone());
+    let mut restated = Vec::new();
+    for old in &before.things {
+        let new = after.find(&old.name).map(|id| &after.things[id]);
+        if new.is_some_and(|new| {
+            facts(&old.facts) != facts(&new.facts) || parent(before, old) != parent(after, new)
+        }) {
+            restated.push(old.name.clone());
+        }
+    }
+    restated
+}
+
+/// The labels in one order, because a file can state them in any.
+fn sorted(labels: &[String]) -> BTreeSet<&str> {
+    labels.iter().map(String::as_str).collect()
+}
+
+/// The facts in one order, because a file can state them in any.
+fn facts(facts: &[Fact]) -> BTreeMap<&str, &str> {
+    (facts.iter())
+        .map(|fact| (fact.key.as_str(), fact.value.as_str()))
+        .collect()
 }
 
 type Steps = BTreeMap<(String, usize), Option<Change>>;
@@ -271,40 +301,102 @@ fn common(parts: &[Option<Change>]) -> Option<Change> {
 }
 
 impl Union {
-    /// Marks each shape of `scene`, a picture of the union, with its change.
+    /// The groups that the picture of `shown` folds, which is what a `show`
+    /// line selects of the union: those at the last level of `at depth`, and
+    /// those that `was`, the earlier picture, folds to keep its budget. A
+    /// group with a change inside it stays open, so that the picture shows
+    /// the change. The budget folds no other group, because the boxes of the
+    /// earlier picture stay.
+    pub(crate) fn folds(
+        &self,
+        shown: &Model,
+        was: &Model,
+        lens: &Lens,
+        depth: Option<usize>,
+    ) -> Vec<ThingId> {
+        let mut changed: BTreeSet<ThingId> = BTreeSet::new();
+        for (id, thing) in shown.things.iter().enumerate() {
+            if self.thing(&thing.name).is_some() {
+                changed.insert(id);
+            }
+        }
+        for link in &shown.links {
+            if self.link(shown, link).is_some() {
+                changed.extend([link.from, link.to]);
+            }
+        }
+        let mut open: BTreeSet<ThingId> = BTreeSet::new();
+        for id in changed {
+            open.extend(std::iter::successors(shown.things[id].parent, |&at| {
+                shown.things[at].parent
+            }));
+        }
+        let mut folded = lens::folds(shown, lens, depth).depth;
+        let earlier = lens::folds(was, lens, depth).budget;
+        let groups = shown.groups();
+        for (group, _) in earlier {
+            let group = shown.find(&was.things[group].name);
+            folded.extend(group.filter(|id| groups.contains(id) && !open.contains(id)));
+        }
+        folded
+    }
+
+    fn thing(&self, name: &str) -> Option<Change> {
+        self.things.get(name).copied()
+    }
+
+    /// The change of a link of `model`, which holds things of the union.
+    fn link(&self, model: &Model, link: &Link) -> Option<Change> {
+        let name = |thing: ThingId| model.things[thing].name.clone();
+        self.links.get(&(name(link.from), name(link.to))).copied()
+    }
+
+    /// Marks each shape of `scene`, the picture of `shown`, with its change.
     ///
     /// A line can stand for several links, from or to a folded group or a box
     /// of the seams lens. It has a change only when all of those have the
     /// same, and so has the box of a seams picture for its things.
-    pub(crate) fn mark(&self, scene: &mut Scene) {
+    pub(crate) fn mark(&self, scene: &mut Scene, shown: &Model) {
         // The name of the shape that stands for each thing, if any.
         let stands = match &scene.by {
-            Some(key) => self.boxes(key),
-            None => self.stand_ins(scene),
+            Some(key) => boxes(shown, key),
+            None => stand_ins(shown, scene),
         };
         let mut things: BTreeMap<&str, Vec<Option<Change>>> = BTreeMap::new();
-        for ((thing, &change), stand) in (self.model.things.iter().zip(&self.things)).zip(&stands) {
+        for (thing, stand) in shown.things.iter().zip(&stands) {
             // A folded group has a change of its own, not that of its parts.
             if let Some(name) = stand
                 && (scene.by.is_some() || *name == thing.name)
             {
+                let change = self.thing(&thing.name);
                 things.entry(name).or_default().push(change);
             }
         }
         let mut links: BTreeMap<(&str, &str), Vec<Option<Change>>> = BTreeMap::new();
-        for (link, &change) in self.model.links.iter().zip(&self.links) {
+        for link in &shown.links {
             if let (Some(from), Some(to)) = (&stands[link.from], &stands[link.to]) {
-                links.entry((from, to)).or_default().push(change);
+                // A link inside one box is not drawn, but a link from a thing
+                // to itself is.
+                if from != to || link.from == link.to {
+                    let change = self.link(shown, link);
+                    links.entry((from, to)).or_default().push(change);
+                }
             }
         }
         let story = scene.story.clone().unwrap_or_default();
+        // A lane has the name of an owner, which can be the name of a thing
+        // too. The scene has the label of each lane before those of things.
+        let mut lanes: BTreeSet<Vec<String>> = (scene.shapes.iter())
+            .filter(|shape| shape.role == Role::Lane)
+            .map(|shape| shape.of.clone())
+            .collect();
         for shape in &mut scene.shapes {
             let step = (shape.step)
                 .and_then(|step| self.steps.get(&(story.clone(), step.number)).copied());
+            let of_lane =
+                shape.role == Role::Lane || shape.role == Role::Label && lanes.remove(&shape.of);
             shape.change = match shape.of.as_slice() {
-                // A lane is named by an owner, which can be the name of a
-                // thing too.
-                _ if shape.role == Role::Lane => None,
+                _ if of_lane => None,
                 [name] => {
                     let thing = things.get(name.as_str()).and_then(|parts| common(parts));
                     thing.or(step.flatten())
@@ -317,33 +409,33 @@ impl Union {
             };
         }
     }
+}
 
-    /// The name of each thing, or of the group around it that the picture
-    /// folds into one box.
-    fn stand_ins(&self, scene: &Scene) -> Vec<Option<String>> {
-        let roles = [Role::Thing, Role::Group, Role::Lifeline, Role::Label];
-        let drawn: BTreeSet<&str> = (scene.shapes.iter())
-            .filter(|shape| roles.contains(&shape.role) && shape.of.len() == 1)
-            .map(|shape| shape.of[0].as_str())
-            .collect();
-        let things = &self.model.things;
-        (0..things.len())
-            .map(|thing| {
-                std::iter::successors(Some(thing), |&at| things[at].parent)
-                    .map(|at| &things[at].name)
-                    .find(|name| drawn.contains(name.as_str()))
-                    .cloned()
-            })
-            .collect()
-    }
+/// The name of each thing, or of the group around it that the picture
+/// folds into one box.
+fn stand_ins(model: &Model, scene: &Scene) -> Vec<Option<String>> {
+    let roles = [Role::Thing, Role::Group, Role::Lifeline, Role::Label];
+    let drawn: BTreeSet<&str> = (scene.shapes.iter())
+        .filter(|shape| roles.contains(&shape.role) && shape.of.len() == 1)
+        .map(|shape| shape.of[0].as_str())
+        .collect();
+    let things = &model.things;
+    (0..things.len())
+        .map(|thing| {
+            std::iter::successors(Some(thing), |&at| things[at].parent)
+                .map(|at| &things[at].name)
+                .find(|name| drawn.contains(name.as_str()))
+                .cloned()
+        })
+        .collect()
+}
 
-    /// The name of the box that holds each thing in the seams picture by the
-    /// fact `key`.
-    fn boxes(&self, key: &str) -> Vec<Option<String>> {
-        let values = lens::own_values(&self.model, key);
-        let none = lens::no_value_lane(key, values.iter().flatten().copied());
-        (values.iter().zip(lens::seams_drawn(&self.model)))
-            .map(|(value, drawn)| drawn.then(|| value.unwrap_or(&none).to_owned()))
-            .collect()
-    }
+/// The name of the box that holds each thing in the seams picture by the
+/// fact `key`.
+fn boxes(model: &Model, key: &str) -> Vec<Option<String>> {
+    let values = lens::own_values(model, key);
+    let none = lens::no_value_lane(key, values.iter().flatten().copied());
+    (values.iter().zip(lens::seams_drawn(model)))
+        .map(|(value, drawn)| drawn.then(|| value.unwrap_or(&none).to_owned()))
+        .collect()
 }

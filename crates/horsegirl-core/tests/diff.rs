@@ -71,7 +71,12 @@ fn each_shape_that_one_version_states_is_marked() {
     let svg = &drawn("a -> b\nb -> c\n", "a -> b\nb -> d\n")[0].svg;
     assert!(svg.contains("class=\"link added\""));
     assert!(svg.contains("class=\"link removed\""));
-    assert!(svg.contains("stroke-dasharray:1 4"));
+    // Each arrow head has the change of its link, and no other the accent.
+    let heads = |class: &str| svg.matches(&format!("class=\"head {class}\"")).count();
+    assert_eq!(["same", "added", "removed"].map(heads), [1, 1, 1]);
+    assert!(svg.contains("-added)\"") && svg.contains("-removed)\""));
+    let ink = |rules: Vec<(usize, &str)>| rules.iter().any(|(_, s)| s.contains("--hg-ink"));
+    assert!(ink(rules(svg, ".head.same")));
 }
 
 #[test]
@@ -121,8 +126,169 @@ fn a_thing_that_goes_stays_where_it_was() {
     assert_eq!(with(&now, Change::Added), [""; 0]);
 }
 
+/// The rules of the style of `svg` that end a selector with `class`, each
+/// with the number of classes in the selector.
+fn rules<'a>(svg: &'a str, class: &str) -> Vec<(usize, &'a str)> {
+    let css = svg.split("<style>").nth(1).unwrap();
+    let css = css.split("</style>").next().unwrap();
+    css.lines()
+        .filter_map(|line| line.trim_end_matches('}').split_once('{'))
+        .flat_map(|(selectors, style)| selectors.split(',').map(move |s| (s, style)))
+        .filter(|(selector, _)| selector.ends_with(class))
+        .map(|(selector, style)| (selector.matches('.').count(), style))
+        .collect()
+}
+
+// A browser takes the rule with the most classes, whatever their order.
 #[test]
-fn a_change_inside_a_folded_group_is_in_the_read_back() {
+fn a_removed_guess_or_reply_is_dotted() {
+    let story = |more: &str| format!("story s {{\na -> b: ask\n{more}}}\nshow sequence\n");
+    let guess = drawn("a -> b\nb -> c ?\n", "a -> b\n").remove(0).svg;
+    let reply = drawn(&story("b -> a: answer\n"), &story("")).remove(0).svg;
+    for (svg, look) in [(guess, ".link.guess"), (reply, ".link.reply")] {
+        let class = look[1..].replace('.', " ");
+        assert!(svg.contains(&format!("class=\"{class} removed\"")));
+        let dots = rules(&svg, ".link.removed");
+        let (strength, _) = dots.iter().find(|(_, s)| s.contains("1 4")).unwrap();
+        let dashes = rules(&svg, look);
+        assert_ne!(dashes.len(), 0, "{look}");
+        assert!(dashes.iter().all(|(other, _)| other < strength), "{look}");
+    }
+}
+
+#[test]
+fn an_added_link_keeps_the_width_of_its_number() {
+    let before = "a { owner: One }\nb { owner: Two }\nc { owner: One }\n";
+    let after = format!("{before}a -> b\nc -> b\nshow seams\n");
+    let svg = drawn(before, &after).remove(0).svg;
+    assert!(svg.contains("stroke-width=\"6\""), "{svg}");
+    let widths = |class: &str| {
+        let rules = rules(&svg, class);
+        rules
+            .iter()
+            .filter(|(_, s)| s.contains("stroke-width"))
+            .count()
+    };
+    assert_eq!([widths(".link.added"), widths(".thing.added")], [0, 1]);
+}
+
+#[test]
+fn another_order_of_facts_labels_or_lines_changes_nothing() {
+    let before = "A -> B: x\nA -> B: y\nA { owner: X, tier: 1 }\n";
+    let after = "A { tier: 1, owner: X }\nA -> B: y\nA -> B: x\n";
+    let plain = pictures(after, "t", &Theme::plain()).unwrap().remove(0);
+    assert_eq!(drawn(before, after)[0].svg, plain.svg);
+}
+
+fn plain(source: &str) -> Scene {
+    pictures(source, "t", &Theme::plain())
+        .unwrap()
+        .remove(0)
+        .scene
+}
+
+/// The names of the boxes of things.
+fn boxes(scene: &Scene) -> Vec<&str> {
+    let things = scene.shapes.iter().filter(|s| s.role == Role::Thing);
+    things.map(|s| s.of[0].as_str()).collect()
+}
+
+// The new link makes the fresh picture another one.
+#[test]
+fn most_things_stay_where_the_earlier_picture_has_them() {
+    let before = include_str!("edits/checkout/v2.horse");
+    let after = include_str!("edits/checkout/v3.horse");
+    let (was, now, fresh) = (plain(before), scene(before, after), plain(after));
+    let names = boxes(&was);
+    let stay = |scene: &Scene| {
+        let same = |name: &&&str| {
+            let at = |scene| shape(scene, Role::Thing, &[**name]).rect;
+            let (a, b) = (at(&was), at(scene));
+            (a.x - b.x).abs() + (a.y - b.y).abs() < 0.01
+        };
+        names.iter().filter(same).count()
+    };
+    println!("{} and {} of {}", stay(&now), stay(&fresh), names.len());
+    assert!(stay(&now) * 2 > names.len(), "{}", stay(&now));
+    assert!(stay(&fresh) * 2 < names.len(), "{}", stay(&fresh));
+}
+
+// The picture of v3 folds the group `actions` to keep the budget. The new
+// thing is in `integration-tests`, which a fresh picture of v4 folds.
+#[test]
+fn a_fold_of_the_earlier_picture_stays_and_hides_no_change() {
+    let before = include_str!("edits/drizzle/v3.horse");
+    let after = include_str!("edits/drizzle/v4.horse");
+    let (was, now) = (plain(before), scene(before, after));
+    assert!(
+        with(&now, Change::Added)
+            .iter()
+            .any(|s| s.starts_with("thing "))
+    );
+    let (was, now) = (boxes(&was), boxes(&now));
+    let gone: Vec<&&str> = was.iter().filter(|name| !now.contains(name)).collect();
+    assert_eq!(gone, [&""; 0]);
+    assert_eq!(now.len(), was.len() + 1);
+}
+
+// The budget folds the group of 70 things, and the change is inside it.
+#[test]
+fn a_folded_group_with_a_change_inside_opens() {
+    let parts: Vec<String> = (0..70).map(|n| format!("p{n}")).collect();
+    let before = format!("x -> p0\nG {{ {} }}\n", parts.join(", "));
+    let after = format!("{before}p1 -> p2\n");
+    assert_eq!(boxes(&plain(&before)).len(), 2);
+    assert_eq!(
+        with(&scene(&before, &after), Change::Added),
+        ["link p1 -> p2"]
+    );
+}
+
+#[test]
+fn a_mark_reads_only_what_the_show_line_selects() {
+    let before = "G { owner: X }\nG { a }\nz { owner: X }\na -> z\n";
+    let after = format!("{before}G -> z\nshow flow where owner is X\n");
+    assert_eq!(with(&scene(before, &after), Change::Added), ["link G -> z"]);
+}
+
+#[test]
+fn a_new_loop_on_a_folded_group_is_marked() {
+    let before = "G { a, b }\na -> b\nx -> a\n";
+    let after = format!("{before}G -> G\nshow rings from x\n");
+    let scene = scene(before, &after);
+    let found = scene
+        .shapes
+        .iter()
+        .any(|s| s.role == Role::Link && s.of == ["G", "G"]);
+    let expected: &[&str] = if found { &["link G -> G"] } else { &[] };
+    assert_eq!(with(&scene, Change::Added), expected);
+    let after = after.replace("rings from x", "flow at depth 1");
+    assert_eq!(
+        with(&self::scene(before, &after), Change::Added),
+        ["link G -> G"]
+    );
+}
+
+#[test]
+fn a_lane_with_the_name_of_a_new_thing_is_not_marked() {
+    let story = |more: &str| {
+        let steps = format!("story s {{\na -> b: go\n{more}}}\nshow lanes of s\n");
+        format!("b {{ owner: c }}\na {{ owner: d }}\n{steps}")
+    };
+    // The new thing can also have its own name as its owner.
+    for facts in ["", "c { owner: c }\n"] {
+        let after = format!("{facts}{}", story("b -> c: new\n"));
+        let scene = scene(&story(""), &after);
+        let labels = scene.shapes.iter().filter(|s| s.role == Role::Label);
+        let marks: Vec<Option<Change>> =
+            labels.filter(|s| s.text == "c").map(|s| s.change).collect();
+        // The lane, then the box of the thing.
+        assert_eq!(marks, [None, Some(Change::Added)], "{facts}");
+    }
+}
+
+#[test]
+fn a_change_below_the_depth_is_in_the_read_back() {
     let before = "x -> a\nG { a, b }\nshow flow at depth 1\n";
     let after = "x -> a\nx -> b\nG { a, b, c }\nshow flow at depth 1\n";
     let scene = scene(before, after);

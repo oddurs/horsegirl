@@ -722,15 +722,22 @@ $ git show main:checkout.horse | horsegirl diff - checkout.horse -o changes.svg
 ```
 
 - What only AFTER states has the accent colour. What only BEFORE states is
-  dotted. No thing has the colour of its owner in this picture.
+  dotted, with its arrow head in the muted colour. No thing has the colour of
+  its owner in this picture, and the other arrow heads have the colour of the
+  text.
 - A thing is the same in both versions when its name is. A link is the same
   when the names of its two ends are. A thing with a new name is one thing
   that was removed and one that was added.
 - The `show` lines of AFTER choose the pictures. A flow keeps the places that
   the picture of BEFORE has, and moves a thing only where the change needs the
   room. A story has the steps of both versions, in order and numbered anew.
+- A group that the picture of BEFORE folds to keep its budget stays folded,
+  unless something inside it changed. No other group folds for the budget, so
+  this picture can have more boxes than the budget. `at depth` folds as in
+  [draw](#draw), and can hide a change.
 - The seams picture counts the things and the links of both versions.
-- When nothing changed, the picture is the one that `draw` gives.
+- When nothing changed, the picture is the one that `draw` gives. The order of
+  facts, of labels and of lines outside a story is not a change.
 
 The `desc` of the SVG is the read-back of [describe](#describe) with a line for
 what was added and one for what was removed. Two more lines come only when they
@@ -745,7 +752,10 @@ citation or of a `show` line is not listed.
 - `--theme THEME` is as in [draw](#draw).
 - `--read-back` prints the read-back and no picture. With `--json` it is one
   object, with the fields of `describe` and `changes`: `added`, `removed` and
-  `changed`, each with `things` and `links`, and `stories`.
+  `changed`, each with `things` and `links`, and `stories`. Each field is
+  there when nothing changed too.
+- `--json` prints each diagnostic as one object with one more key, `file`: the
+  path of the file as given, or `<stdin>`.
 - `--root DIR` is the folder that a `load` path of either file is read from.
 
 ### query

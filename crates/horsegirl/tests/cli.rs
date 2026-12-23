@@ -2032,6 +2032,19 @@ mod diff {
         let diff = run(&["diff", &files[0], &files[0]], "");
         let draw = run(&["draw", "-o", "-", &files[0]], "");
         assert_eq!(text(&diff.stdout), text(&draw.stdout));
+        let read = run(&["diff", "--read-back", &files[0], &files[0]], "");
+        assert!(text(&read.stdout).ends_with("Added: nothing.\nRemoved: nothing.\n"));
+        let json = run(&["diff", "--read-back", "--json", &files[0], &files[0]], "");
+        let nothing = "{\"things\":[],\"links\":[]}";
+        let expected = format!(
+            ",\"changes\":{{\"added\":{nothing},\"removed\":{nothing},\
+             \"changed\":{nothing},\"stories\":[]}}}}\n"
+        );
+        assert!(
+            text(&json.stdout).ends_with(&expected),
+            "{}",
+            text(&json.stdout)
+        );
     }
 
     #[test]
@@ -2074,6 +2087,14 @@ mod diff {
             errors.contains("flwo") && errors.contains("matrx"),
             "{errors}"
         );
+        // Each object names its file.
+        let out = run(&["diff", "--json", &files[0], &files[1]], "");
+        let errors = text(&out.stderr);
+        let of = |file: &String| {
+            let name = format!(",\"file\":\"{file}\",\"fix\":");
+            errors.lines().filter(|line| line.contains(&name)).count()
+        };
+        assert_eq!([of(&files[0]), of(&files[1])], [1, 1], "{errors}");
     }
 
     #[test]
@@ -2092,5 +2113,8 @@ mod diff {
         ] {
             assert_eq!(run(args, "").status.code(), Some(2), "{args:?}");
         }
+        // The option is wrong whether or not the file is there.
+        let out = run(&["diff", "none.horse", one, "--nope"], "");
+        assert!(text(&out.stderr).contains("unknown option `--nope`"));
     }
 }

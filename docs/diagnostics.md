@@ -19,7 +19,8 @@ The keys of every object are sorted by name. The line holds no space between
 tokens and no line break, so it is the same bytes that `serde_json` prints for
 the same value.
 
-A **diagnostic** has five keys. Each key is always present.
+A **diagnostic** has five keys. Each key is always present. `horsegirl diff`
+reads two files, so its diagnostics have a sixth key, `file`, after `code`.
 
 | Key | Type | Meaning |
 | --- | --- | --- |
