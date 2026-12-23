@@ -6,10 +6,11 @@
 
 use std::fmt::Write as _;
 
+use horsegirl_core::describe::describe;
 use horsegirl_core::layout::grid;
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::overlap::overlaps;
-use horsegirl_core::scene::{self, Placement, Role, Scene};
+use horsegirl_core::scene::{self, Placement, Rect, Role, Scene};
 use horsegirl_core::svg;
 use horsegirl_core::syntax::parse;
 use horsegirl_core::text::Style;
@@ -144,6 +145,55 @@ fn two_runs_of_a_generated_grid_give_the_same_bytes() {
 }
 
 #[test]
+fn a_guide_lies_on_both_sides_of_each_row_and_each_column_and_meets_no_name_or_mark() {
+    let found = faults(|model, _, scene| {
+        let n = model.things.len();
+        let guides: Vec<_> = (scene.shapes.iter())
+            .filter(|s| s.role == Role::Guide)
+            .map(|s| s.rect)
+            .collect();
+        let expected = if n == 0 { 0 } else { 2 * (n + 1) };
+        if guides.len() != expected {
+            return Some(format!("{} guides for {n} things", guides.len()));
+        }
+        // The stroke of a guide is 1 px wide, so it needs half of that clear.
+        let meets = |guide: &Rect, shape: &Rect| {
+            guide.x - 0.5 < shape.x + shape.width
+                && shape.x < guide.x + guide.width + 0.5
+                && guide.y - 0.5 < shape.y + shape.height
+                && shape.y < guide.y + guide.height + 0.5
+        };
+        for shape in scene.shapes.iter().filter(|s| s.role != Role::Guide) {
+            if let Some(guide) = guides.iter().find(|guide| meets(guide, &shape.rect)) {
+                return Some(format!("{guide:?} meets {shape:?}"));
+            }
+        }
+        // Every row name and mark has a level guide above and below it, and
+        // every column name an upright guide left and right of it.
+        let level: Vec<f64> = (guides.iter())
+            .filter(|g| g.height == 0.0)
+            .map(|g| g.y)
+            .collect();
+        let upright: Vec<f64> = (guides.iter())
+            .filter(|g| g.width == 0.0)
+            .map(|g| g.x)
+            .collect();
+        let between = |lines: &[f64]| lines.windows(2).all(|pair| pair[0] < pair[1]);
+        let whole = level.len() == upright.len() && between(&level) && between(&upright);
+        (n > 0 && !whole).then(|| format!("level {level:?}, upright {upright:?}"))
+    });
+    assert_eq!(found, Vec::<String>::new());
+}
+
+#[test]
+fn a_matrix_of_things_with_no_link_reads_back_as_a_matrix() {
+    let (_, _, scene) = placed("A\nB\n");
+    let read = describe(&scene).matrix.expect("a matrix");
+    assert_eq!(read.order, ["A", "B"]);
+    assert_eq!(read.marks, []);
+}
+
+#[test]
 fn a_model_with_no_thing_places_nothing() {
     let (_, placement, scene) = placed("");
     assert_eq!(placement, Placement::default());
@@ -175,5 +225,12 @@ fn the_svg_draws_each_mark_as_a_square_in_the_ink_colour() {
     let (_, _, scene) = placed("A -> B\nB -> A\n");
     let drawn = svg::draw(&scene, "grid");
     assert_eq!(drawn.matches("<rect class=\"mark\"").count(), 2, "{drawn}");
+    assert_eq!(drawn.matches("<path class=\"guide\"").count(), 6, "{drawn}");
+    assert!(
+        drawn.contains(".horsegirl .guide{fill:none;stroke:"),
+        "{drawn}"
+    );
+    let first = |class: &str| drawn.find(&format!("class=\"{class}\"")).unwrap();
+    assert!(first("guide") < first("mark"), "a mark draws over a guide");
     assert!(drawn.contains(".horsegirl .mark{fill:"), "{drawn}");
 }

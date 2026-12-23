@@ -1,5 +1,6 @@
-//! The grid solver: a row and a column for each thing, and a mark in the cell
-//! of each link and of each rule.
+//! The grid solver: a row and a column for each thing, a mark in the cell
+//! of each link and of each rule, and a guide on both sides of each row and
+//! each column.
 //!
 //! Nothing is searched. Row `i` and column `i` both hold thing `i` of the
 //! model, so the rows run down and the columns run across in model order. A
@@ -15,6 +16,13 @@
 //! different reasons can have the same ends: the first has the cell. A link
 //! that breaks a rule has the cell alone. That file has the error `E0500`, so
 //! only a caller that places it all the same sees this.
+//!
+//! A guide is a line between two rows or two columns, and at the two edges
+//! of the grid. It runs through the band of names too, so it ties a name to
+//! its cells. A guide of the rows starts left of the widest row name and lies
+//! below the band of column names. A guide of the columns starts above the
+//! column names and lies right of the band of row names. A mark sits in the
+//! middle of its cell. So no guide meets a name or a mark.
 //!
 //! The no-overlap argument depends on `BOX_HEIGHT` being at least the line
 //! height at the fixed style size of 14: 36 px against about 15.6 px. A row
@@ -60,6 +68,21 @@ pub fn place(model: &Model, style: Style) -> Placement {
         x: widest - width / 2.0,
         y,
     });
+    let edges = |start: f64, size: f64| {
+        let after = widths.iter().scan(start, move |at, _| {
+            *at += size;
+            Some(*at)
+        });
+        let first = (!widths.is_empty()).then_some(start);
+        first.into_iter().chain(after).collect::<Vec<f64>>()
+    };
+    let (lefts, tops) = (edges(widest + GAP, column), edges(line + GAP, BOX_HEIGHT));
+    let right = lefts.last().copied().unwrap_or_default();
+    let bottom = tops.last().copied().unwrap_or_default();
+    let level = tops
+        .iter()
+        .map(|&y| [Point { x: 0.0, y }, Point { x: right, y }]);
+    let upright = (lefts.iter()).map(|&x| [Point { x, y: 0.0 }, Point { x, y: bottom }]);
     let cell = |from: ThingId, to: ThingId| Rect {
         x: across[to] - MARK / 2.0,
         y: down[from] - MARK / 2.0,
@@ -79,6 +102,7 @@ pub fn place(model: &Model, style: Style) -> Placement {
         rules: (model.rules.iter().enumerate())
             .map(|(index, rule)| (!taken(index, rule)).then(|| cell(rule.from, rule.to)))
             .collect(),
+        guides: level.chain(upright).collect(),
         ..Placement::default()
     }
 }

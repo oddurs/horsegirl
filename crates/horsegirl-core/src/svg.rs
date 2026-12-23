@@ -6,7 +6,7 @@
 //! plain picture where no property is set, such as in an image viewer.
 //!
 //! Each shape has a class for its role (`thing`, `group`, `link`, `label`,
-//! `lifeline`, `activation`, `lane`, `track`) and one for each of its facts, such as
+//! `lifeline`, `activation`, `lane`, `track`, `guide`) and one for each of its facts, such as
 //! `owner-commerce`, so a theme can colour by meaning. A reply has the classes
 //! `link reply`, a guess has `link guess` and draws dashed, and each shape that draws a step of a story has
 //! `data-step="<n>"`. In a picture of what changed, a shape that only one
@@ -33,8 +33,8 @@ use crate::theme::{self, Theme};
 /// and a fourth value takes slot 1 again. `color-scheme` lets `light-dark()` follow the reader's
 /// mode; a page sets `--hg-scheme` to `light` or `dark` to force one.
 ///
-/// The rules for a lane, a lifeline, an activation, a track, a reply and a guess come only
-/// with a shape that needs them, so a flow keeps the style it had before
+/// The rules for a lane, a lifeline, an activation, a track, a guide, a reply
+/// and a guess come only with a shape that needs them, so a flow keeps the style it had before
 /// stories drew.
 fn style(theme: &Theme, scene: &Scene) -> String {
     let v = |name: &str| theme.var(name);
@@ -101,6 +101,12 @@ fn style(theme: &Theme, scene: &Scene) -> String {
             v("muted")
         )
         .expect("a String takes any write");
+    }
+    if has(Role::Guide) {
+        // The stroke of a group, the faintest line of a theme: a guide leads
+        // the eye and states nothing.
+        writeln!(css, ".horsegirl .guide{{fill:none;stroke:{}}}", v("line"))
+            .expect("a String takes any write");
     }
     css.push_str(&cells(scene, v));
     if has(Role::Track) {
@@ -339,7 +345,7 @@ fn element(
                 "<path {attrs} d=\"M{left},{top} L{right},{bottom} M{left},{bottom} L{right},{top}\"/>\n"
             )
         }
-        Role::Lifeline | Role::Track => {
+        Role::Lifeline | Role::Track | Role::Guide => {
             let path: Vec<String> = shape
                 .points
                 .iter()

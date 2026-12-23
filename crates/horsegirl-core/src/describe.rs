@@ -170,10 +170,10 @@ pub struct Handoff {
 pub fn describe(scene: &Scene) -> Description {
     let count = |role: Role| scene.shapes.iter().filter(|s| s.role == role).count();
     let is_matrix = (scene.shapes.iter()).any(|s| matches!(s.role, Role::Mark | Role::Rule))
+        // A matrix of things with no link has names and guides only.
         || (!scene.shapes.is_empty()
-            && scene
-                .shapes
-                .iter()
+            && (scene.shapes.iter())
+                .filter(|s| s.role != Role::Guide)
                 .all(|s| s.role == Role::Label && s.of.len() == 1));
     let drawn: Vec<(&str, &str, Option<usize>)> = scene
         .shapes

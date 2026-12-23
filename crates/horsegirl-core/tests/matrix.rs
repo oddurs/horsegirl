@@ -212,7 +212,7 @@ Matrix: 10 things, 9 marks and 2 rules.
 Order: Web app, Mobile app, API gateway, Payments, Postgres, Services, Orders, Notify, Events, Email provider.
 Marks: Web app -> API gateway, Mobile app -> API gateway, API gateway -> Payments, API gateway -> Orders, Orders -> Payments, Orders -> Postgres, Payments -> Notify, Notify -> Events, Events -> Email provider.
 Rules: Web app -x Postgres, Mobile app -x Postgres.
-Drawn size: 1262.23 by 377.46 pixels.
+Drawn size: 1276.23 by 387.64 pixels.
 0 overlaps and 0 crossings.";
     assert_eq!(text, expected);
 

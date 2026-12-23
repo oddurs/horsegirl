@@ -19,8 +19,8 @@
 //! and adds lifelines and activation bars (a sequence), lanes and a box for
 //! each step that reaches a thing (lanes), or a track for each thing
 //! (storyline). A grid places no box and no line: it places the name of each
-//! thing at the head of its row and its column, and a mark for each link and
-//! each rule.
+//! thing at the head of its row and its column, a mark for each link and
+//! each rule, and the guides between the rows and between the columns.
 
 use crate::diff::{Change, Changes};
 use crate::sort;
@@ -61,6 +61,9 @@ pub enum Role {
     /// The line of a thing across a storyline, from left to right: a path
     /// through its points, with no arrow head. Tracks can cross each other.
     Track,
+    /// A faint line between two rows or two columns of a grid, or at its edge,
+    /// from its first point to its last. It names nothing.
+    Guide,
 }
 
 impl Role {
@@ -78,6 +81,7 @@ impl Role {
             Role::Mark => "mark",
             Role::Rule => "rule",
             Role::Track => "track",
+            Role::Guide => "guide",
         }
     }
 }
@@ -233,8 +237,8 @@ pub struct Shape {
     /// The box that holds the shape. For a link, the box around its points.
     /// For a label, the box that its text fills: the text is centred in it.
     pub rect: Rect,
-    /// The points of a link, a lifeline or a track, from the start to the
-    /// end, with each bend between. Empty for every other role.
+    /// The points of a link, a lifeline, a track or a guide, from the start to
+    /// the end, with each bend between. Empty for every other role.
     pub points: Vec<Point>,
     /// The text of a label. Empty for every other role.
     pub text: String,
@@ -296,8 +300,8 @@ pub struct Scene {
     /// What a weight picture sizes its boxes by. `None` for every other lens.
     pub area: Option<Area>,
     /// Every shape in the order to draw it: a later shape covers an earlier
-    /// one. Lanes come first, then groups, outer before inner, then
-    /// lifelines, activations, tracks, links, marks, rules, things, and then
+    /// one. Guides come first, then lanes, then groups, outer before inner,
+    /// then lifelines, activations, tracks, links, marks, rules, things, and then
     /// labels.
     pub shapes: Vec<Shape>,
 }
@@ -345,7 +349,7 @@ impl Scene {
 /// two points, is not drawn. A flow sets only the first three. A story
 /// picture leaves `links` and `labels` empty and sets `story` and `steps`; a
 /// lanes picture leaves `things` empty too and sets `occurrences`. A grid
-/// sets only `headers` and `marks`, and a storyline leaves `things` empty and
+/// sets only `headers`, `marks`, `rules` and `guides`, and a storyline leaves `things` empty and
 /// sets `tracks`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Placement {
@@ -376,6 +380,9 @@ pub struct Placement {
     /// The mark of each rule in a grid, at the index of the rule in the
     /// model. `None` when a link or an earlier rule has the cell.
     pub rules: Vec<Option<Rect>>,
+    /// The two ends of each guide of a grid, the guides of the rows from top
+    /// to bottom and then those of the columns from left to right.
+    pub guides: Vec<[Point; 2]>,
     /// The track of each thing of a storyline, from top to bottom at its
     /// start.
     pub tracks: Vec<Track>,
@@ -448,7 +455,8 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
     let steps = steps(model, placement);
     let story = placement.story.and_then(|s| model.stories.get(s));
 
-    let mut shapes: Vec<Shape> = placement.lanes.iter().map(lane).collect();
+    let mut shapes: Vec<Shape> = placement.guides.iter().map(guide).collect();
+    shapes.extend(placement.lanes.iter().map(lane));
     for &(id, rect) in &groups {
         shapes.push(thing(model, id, Role::Group, rect, None));
     }
@@ -569,6 +577,21 @@ fn link(model: &Model, index: usize, points: &[Point], step: Option<StepOf>) -> 
         facts: model.links[index].facts.clone(),
         step,
         guess: model.links[index].guess,
+        change: None,
+    }
+}
+
+/// A guide of a grid. It draws no part of the model, so it names nothing.
+fn guide(points: &[Point; 2]) -> Shape {
+    Shape {
+        role: Role::Guide,
+        of: Vec::new(),
+        rect: around(points),
+        points: points.to_vec(),
+        text: String::new(),
+        facts: Vec::new(),
+        step: None,
+        guess: false,
         change: None,
     }
 }
@@ -955,7 +978,10 @@ fn shape_json(shape: &Shape) -> String {
             number(r.height)
         ),
     ];
-    if matches!(shape.role, Role::Link | Role::Lifeline | Role::Track) {
+    if matches!(
+        shape.role,
+        Role::Link | Role::Lifeline | Role::Track | Role::Guide
+    ) {
         let points = shape
             .points
             .iter()
