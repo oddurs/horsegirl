@@ -1189,7 +1189,7 @@ fn suggest_names_the_link_that_flow_lacks() {
 #[test]
 fn suggest_json_gives_one_object_for_each_lens() {
     let got = suggested(&["--json"], "A -> B\n");
-    assert_eq!(got.lines().count(), 6, "{got}");
+    assert_eq!(got.lines().count(), 7, "{got}");
     assert_eq!(
         got.lines().nth(1),
         Some(

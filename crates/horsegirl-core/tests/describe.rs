@@ -40,6 +40,7 @@ fn scene(shapes: Vec<Shape>) -> Scene {
         focus: None,
         by: None,
         changes: None,
+        area: None,
         shapes,
     }
 }

@@ -181,9 +181,11 @@ fn every_lens_the_check_knows_and_this_version_draws_binds() {
             lens.name
         );
         assert_eq!(lens.unshown(), None, "{}", lens.name);
-        // Only rings reads the focus.
         let unit = Unit::Px(STYLE);
-        let (drawn, _) = lens::draw_in(&model(CHECKOUT), lens, None, Some("Payments"), unit, None);
+        // Only weight reads a size, and only rings reads the focus.
+        let sized = model(&format!("{CHECKOUT}Postgres {{ size: 1 }}\n"));
+        let arg = (lens.name != "weight").then_some("Payments");
+        let (drawn, _) = lens::draw_in(&sized, lens, None, arg, unit, None);
         assert!(!drawn.shapes.is_empty(), "{}", lens.name);
         if lens.solver == Solver::Layered {
             let bound = lens::bind(&model(CHECKOUT), lens, STYLE);

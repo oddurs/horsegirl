@@ -605,6 +605,17 @@
               "minimum": 0,
               "type": "integer"
             },
+            "weight": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/WeightRead"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The boxes of a weight picture. Absent for every other lens."
+            },
             "width": {
               "description": "The width of the picture in pixels, without the margin of a backend.",
               "minimum": 0,
@@ -951,6 +962,61 @@
             "steps",
             "replies",
             "columns"
+          ],
+          "type": "object"
+        },
+        "WeightBox": {
+          "properties": {
+            "inside": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The group that holds the box, or null at the top level."
+            },
+            "name": {
+              "type": "string"
+            },
+            "value": {
+              "description": "The number of the thing, or the sum of the parts of a group.",
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "name",
+            "value",
+            "inside"
+          ],
+          "type": "object"
+        },
+        "WeightRead": {
+          "properties": {
+            "boxes": {
+              "description": "Each box, the largest first.",
+              "items": {
+                "$ref": "#/$defs/WeightBox"
+              },
+              "type": "array"
+            },
+            "by": {
+              "description": "The key of the fact whose number sets each area.",
+              "type": "string"
+            },
+            "total": {
+              "description": "The sum of the numbers of the boxes that no group holds.",
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "by",
+            "total",
+            "boxes"
           ],
           "type": "object"
         }
@@ -1990,6 +2056,11 @@
             {
               "const": "owner",
               "description": "An `owner` on at least two things, as in `Orders { owner: Commerce }`.",
+              "type": "string"
+            },
+            {
+              "const": "size",
+              "description": "A number on a thing, as in `Orders { size: 120 }`.",
               "type": "string"
             }
           ]

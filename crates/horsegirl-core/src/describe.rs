@@ -11,6 +11,7 @@ use std::fmt::Write as _;
 
 use crate::diff::{Changes, Named};
 use crate::format;
+use crate::lens::weight;
 use crate::overlap;
 use crate::scene::{Rect, Role, Scene, Shape, number};
 
@@ -48,6 +49,30 @@ pub struct Description {
     /// What changed between the two versions that the picture draws. `None`
     /// for a picture of one file.
     pub changes: Option<Changes>,
+    /// What a weight picture adds: `None` for every other lens.
+    pub weight: Option<WeightRead>,
+}
+
+/// A weight picture, read back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WeightRead {
+    /// The key of the fact whose number sets each area, such as `size`.
+    pub by: String,
+    /// The sum of the numbers of the boxes that no group holds.
+    pub total: String,
+    /// Each box, the largest first, and in the order of the scene among equal
+    /// numbers.
+    pub boxes: Vec<WeightBox>,
+}
+
+/// One box of a weight picture.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WeightBox {
+    pub name: String,
+    /// The number of the box: what the thing states, or the sum of a group.
+    pub value: String,
+    /// The group that holds the box, or `None` at the top level.
+    pub inside: Option<String>,
 }
 
 /// A matrix picture, read back.
@@ -232,7 +257,72 @@ pub fn describe(scene: &Scene) -> Description {
         seams: scene.by.as_ref().map(|key| seams(scene, key)),
         matrix,
         changes: scene.changes.clone(),
+        weight: scene.area.as_ref().map(|key| weight(scene, key)),
     }
+}
+
+/// The boxes of a weight picture. A group draws round the boxes it holds, so
+/// the smallest group around a box is the one that holds it.
+fn weight(scene: &Scene, key: &str) -> WeightRead {
+    let boxes = || (scene.shapes.iter()).filter(|s| matches!(s.role, Role::Thing | Role::Group));
+    let number = |shape: &Shape| {
+        let fact = shape.facts.iter().find(|fact| fact.key == key);
+        fact.and_then(|fact| weight::amount(&fact.value))
+            .unwrap_or(0.0)
+    };
+    let inside = |shape: &Shape| {
+        let area = |s: &Shape| s.rect.width * s.rect.height;
+        boxes()
+            .filter(|group| {
+                group.role == Role::Group
+                    && group.of != shape.of
+                    && area(group) > area(shape)
+                    && overlap::holds(&group.rect, &shape.rect)
+            })
+            .min_by(|a, b| area(a).total_cmp(&area(b)))
+            .and_then(|group| group.of.first().cloned())
+    };
+    let mut found: Vec<(f64, WeightBox)> = boxes()
+        .map(|shape| {
+            let value = number(shape);
+            let read = WeightBox {
+                name: shape.of.join(", "),
+                value: weight::written(value),
+                inside: inside(shape),
+            };
+            (value, read)
+        })
+        .collect();
+    sort::by(&mut found, |a, b| b.0.total_cmp(&a.0));
+    let top = found.iter().filter(|(_, read)| read.inside.is_none());
+    WeightRead {
+        by: key.to_owned(),
+        total: weight::written(top.map(|(value, _)| value).sum()),
+        boxes: found.into_iter().map(|(_, read)| read).collect(),
+    }
+}
+
+/// The `weight` field of [`Description::to_json`].
+fn weight_json(weight: &WeightRead) -> String {
+    let each: Vec<String> = (weight.boxes.iter())
+        .map(|read| {
+            let inside = read
+                .inside
+                .as_ref()
+                .map_or_else(|| "null".to_owned(), |group| json_string(group));
+            format!(
+                "{{\"name\":{},\"value\":{},\"inside\":{inside}}}",
+                json_string(&read.name),
+                read.value
+            )
+        })
+        .collect();
+    format!(
+        ",\"weight\":{{\"by\":{},\"total\":{},\"boxes\":[{}]}}",
+        json_string(&weight.by),
+        weight.total,
+        each.join(",")
+    )
 }
 
 /// The rows, columns and marks of a matrix picture. Each thing has a column
@@ -611,6 +701,9 @@ impl Description {
         if let Some(matrix) = &self.matrix {
             return self.matrix_text(matrix);
         }
+        if let Some(weight) = &self.weight {
+            return self.weight_text(weight);
+        }
         let mut out = format!(
             "{}, {} and {}.\n",
             noun(self.things, "thing", "things"),
@@ -763,6 +856,47 @@ impl Description {
         if !matrix.rules.is_empty() {
             writeln!(out, "Rules: {}.", cells(&matrix.rules, "-x"))
                 .expect("a String takes any write");
+        }
+        self.size_text(&mut out);
+        out
+    }
+
+    /// A weight picture: the boxes that no group holds, then the parts of
+    /// each group, the largest first, each with its part of the total.
+    fn weight_text(&self, weight: &WeightRead) -> String {
+        let total = weight::amount(&weight.total).unwrap_or(0.0);
+        let each = |group: Option<&str>| {
+            let parts: Vec<String> = (weight.boxes.iter())
+                .filter(|read| read.inside.as_deref() == group)
+                .map(|read| {
+                    let value = weight::amount(&read.value).unwrap_or(0.0);
+                    let percent = (value / total * 100.0).round();
+                    let percent = if percent >= 1.0 {
+                        format!("{}%", number(percent))
+                    } else {
+                        "under 1%".to_owned()
+                    };
+                    format!("{} {} ({percent})", written(&read.name), read.value)
+                })
+                .collect();
+            parts.join(", ")
+        };
+        let mut out = format!(
+            "Weight by {}: {} in {}, total {}.\n",
+            written(&weight.by),
+            noun(self.things, "thing", "things"),
+            noun(self.groups, "group", "groups"),
+            weight.total,
+        );
+        if !weight.boxes.is_empty() {
+            writeln!(out, "Largest first: {}.", each(None)).expect("a String takes any write");
+        }
+        for group in &weight.boxes {
+            let parts = each(Some(&group.name));
+            if !parts.is_empty() {
+                writeln!(out, "In {}: {parts}.", written(&group.name))
+                    .expect("a String takes any write");
+            }
         }
         self.size_text(&mut out);
         out
@@ -935,9 +1069,10 @@ impl Description {
         // A picture of one file keeps the fields it had before diff.
         let changes = (self.changes.as_ref())
             .map_or_else(String::new, |changes| changes_json(changes, strings));
+        let weight = self.weight.as_ref().map_or_else(String::new, weight_json);
         format!(
             "{{\"things\":{},\"groups\":{},\"links\":{},\"deepest_path\":{},\"busiest\":{busiest},\
-             \"handoffs\":[{}],\"width\":{},\"height\":{},\"overlaps\":{},\"crossings\":{}{story}{rings}{seams}{matrix}{changes}}}",
+             \"handoffs\":[{}],\"width\":{},\"height\":{},\"overlaps\":{},\"crossings\":{}{story}{rings}{seams}{matrix}{changes}{weight}}}",
             self.things,
             self.groups,
             self.links,

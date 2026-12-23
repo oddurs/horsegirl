@@ -13,6 +13,17 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `show weight` draws each thing as a box whose area is in proportion to the
+  number of its fact `size`, or of the fact that `show weight { area: K }`
+  names, with the nested solver. A group is the sum of its parts. `check`
+  gives `E0301` when nothing states the number, `W0310` for each thing that
+  the picture leaves out, `N0302` for each box too small for its name and
+  `W0311` for numbers too far apart to draw in proportion. `describe` reads
+  the picture back, and `--json` and the MCP `describe` tool add `weight`. The
+  language card stays unchanged (ADR-272). In the library, `lens::WEIGHT`,
+  `lens::weight`, `Channel::Area`, `Solver::Nested`, `Need::Size`,
+  `scene::Scene::area`, `describe::WeightRead` and `describe::WeightBox` are
+  new.
 - `show matrix` draws a cross in the cell of each `-x` rule. A guess is an open
   square or a cross with an open centre, so it reads apart from a firm link. The read-back of a
   matrix lists the rules and ends a guess in `?`: `describe --json` and the MCP

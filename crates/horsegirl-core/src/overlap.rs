@@ -526,7 +526,7 @@ pub(crate) fn share(a: &Rect, b: &Rect) -> bool {
     wide > SLACK && high > SLACK
 }
 
-fn holds(outer: &Rect, inner: &Rect) -> bool {
+pub(crate) fn holds(outer: &Rect, inner: &Rect) -> bool {
     outer.x - SLACK <= inner.x
         && outer.y - SLACK <= inner.y
         && inner.x + inner.width <= outer.x + outer.width + SLACK

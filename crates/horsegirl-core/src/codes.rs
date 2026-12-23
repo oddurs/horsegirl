@@ -74,7 +74,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "E0301",
-        summary: "A `show` line picks a lens that needs facts the file does not state, such as `show flow` or `show matrix` in a file with no link, or `show sequence` or `show lanes` in a file with no story or of a story with no step. The message names the missing facts.",
+        summary: "A `show` line picks a lens that needs facts the file does not state, such as `show flow` or `show matrix` in a file with no link, or `show sequence` or `show lanes` in a file with no story or of a story with no step, or `show weight` in a file where nothing states the number. The message names the missing facts.",
     },
     Code {
         code: "E0302",
@@ -173,6 +173,10 @@ pub const CATALOGUE: &[Code] = &[
         summary: "A `show lanes` picture is wider than 2400 px, the width budget of a lanes picture, because each step of its story adds a box to the right. The note names the story and its width, and says to split the story: it names the last step of the longest start of the story that fits in one picture.",
     },
     Code {
+        code: "N0302",
+        summary: "A box of a `show weight` picture is too small to hold its name, because each area is in proportion to its number. The note names each such thing.",
+    },
+    Code {
         code: "W0010",
         summary: "No longer given. Before v0.2 it said that a story was parsed and its links were not ordered. A story now keeps its links in order.",
     },
@@ -207,6 +211,14 @@ pub const CATALOGUE: &[Code] = &[
     Code {
         code: "W0221",
         summary: "A thing in the story of a `show lanes` picture states no `owner`, so the picture puts it in the lane `no owner`. The warning lists each such thing once, at the `show` line. Add the fact in braces. The example copies an owner that the file states. When a thing states the owner `no owner`, the lane of the things with no owner is `no owner stated`.",
+    },
+    Code {
+        code: "W0310",
+        summary: "A thing of a `show weight` picture states no number for the area, or a text, or 0, so the picture leaves it out. The warning names each such thing.",
+    },
+    Code {
+        code: "W0311",
+        summary: "The numbers of a `show weight` picture lie so far apart that an area is wrong by more than 2 percent.",
     },
     Code {
         code: "W0600",

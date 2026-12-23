@@ -65,7 +65,7 @@ pub fn pictures_with(
             &lens::shown(&model, show),
             lens,
             depth,
-            arg(show),
+            arg(show, lens),
             unit,
             None,
         );
@@ -203,7 +203,7 @@ pub fn texts_with(
             &lens::shown(&model, show),
             lens,
             depth,
-            arg(show),
+            arg(show, lens),
             Unit::Cell,
             None,
         );
@@ -240,8 +240,12 @@ pub fn texts_with(
 }
 
 /// The name after `of`, `from` or `by` on a `show` line: the focus of a
-/// rings picture, or the key of a seams picture.
-fn arg(show: Option<&Show>) -> Option<&str> {
+/// rings picture, or the key of a seams picture. A weight picture takes the
+/// key that `{ area: ... }` names instead.
+fn arg<'a>(show: Option<&'a Show>, lens: &Lens) -> Option<&'a str> {
+    if lens.solver == Solver::Nested {
+        return crate::check::area(show?);
+    }
     show.and_then(|show| show.arg.as_ref())
         .map(|(_, name)| name.as_str())
 }

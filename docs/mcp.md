@@ -229,7 +229,8 @@ from left to right. Its `text` reads the story in place of the paths and the
 handoffs of a flow. A rings picture has `rings`: its `focus`, and `hops`,
 the names on each ring from the centre out. A seams picture has `seams`: its
 key `by`, `owners`, each box with its `name` and its `things`, and `seams`,
-each line with `from`, `to` and `links`. A matrix picture has `matrix`:
+each line with `from`, `to` and `links`. A weight picture has `weight`:
+the key, the total and each box with `name`, `value` and `inside`. A matrix picture has `matrix`:
 `order`, the names of the rows and columns, `marks`, each marked cell, and
 `rules`, each cell with a `-x` rule. A cell has `from`, `to` and `guess`. A good picture has 0 `overlaps`. A
 file with an error gives no picture: `pictures` is empty, and the diagnostics

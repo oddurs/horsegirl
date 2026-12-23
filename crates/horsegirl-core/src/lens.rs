@@ -7,6 +7,7 @@
 //! picture is a flow.
 
 mod seed;
+pub mod weight;
 
 use std::fmt;
 
@@ -38,6 +39,8 @@ pub enum Channel {
     Thickness,
     /// What sits in a cell of a grid.
     Mark,
+    /// The area of a box.
+    Area,
 }
 
 /// What a channel shows.
@@ -90,6 +93,9 @@ pub enum Solver {
     /// A row and a column for each thing and a mark in the cell of each link,
     /// as `layout::grid` places them.
     Grid,
+    /// A rectangle for each group, divided among its parts in proportion to
+    /// their numbers, as `layout::nested` places them.
+    Nested,
 }
 
 /// A fact that a lens cannot draw without.
@@ -103,6 +109,9 @@ pub enum Need {
     Focus,
     /// At least two things that state an `owner`, or the key after `by`.
     Owner,
+    /// A thing that states a number above 0 for the area, under the key
+    /// after `area`, or `size`.
+    Size,
 }
 
 /// A lens: the question it answers, its dials, the facts it needs and its
@@ -259,8 +268,27 @@ pub const SEAMS: Lens = Lens {
     budget: BUDGET,
 };
 
+/// The weight lens: what is big.
+pub const WEIGHT: Lens = Lens {
+    name: "weight",
+    question: "What is big.",
+    dials: &[
+        Dial {
+            channel: Channel::Inside,
+            field: Field::Group,
+        },
+        Dial {
+            channel: Channel::Area,
+            field: Field::Fact(weight::SIZE),
+        },
+    ],
+    needs: &[Need::Size],
+    solver: Solver::Nested,
+    budget: BUDGET,
+};
+
 /// Every lens that this version draws.
-pub const DRAWN: &[Lens] = &[FLOW, SEQUENCE, LANES, MATRIX, RINGS, SEAMS];
+pub const DRAWN: &[Lens] = &[FLOW, SEQUENCE, LANES, MATRIX, RINGS, SEAMS, WEIGHT];
 
 /// The lens that `show <name>` picks, when this version draws it.
 #[must_use]
@@ -322,6 +350,10 @@ impl Lens {
                 (dial.channel, dial.field),
                 (Channel::X, Field::To) | (Channel::Y, Field::From) | (Channel::Mark, Field::Link)
             ),
+            Solver::Nested => matches!(
+                (dial.channel, dial.field),
+                (Channel::Inside, Field::Group) | (Channel::Area, Field::Fact(_))
+            ),
         };
         self.dials.iter().find(|dial| !shown(dial)).copied()
     }
@@ -374,6 +406,16 @@ pub fn missing_of(needs: &[Need], model: &Model, arg: Option<&str>) -> Vec<Need>
         Need::Story => !model.stories.is_empty(),
         Need::Focus => !model.things.is_empty(),
         Need::Owner => seams_values(model, arg.unwrap_or(OWNER)).len() >= 2,
+        Need::Size => {
+            let key = arg.unwrap_or(weight::SIZE);
+            // A number on a group is not read: a group is the sum of its parts.
+            (0..model.things.len()).any(|thing| {
+                weight::stated(model, thing, key)
+                    .and_then(weight::amount)
+                    .is_some_and(|number| number > 0.0)
+                    && model.parts(thing).is_empty()
+            })
+        }
     };
     needs.iter().filter(|need| !met(need)).copied().collect()
 }
@@ -889,7 +931,8 @@ pub fn draw(model: &Model, lens: &Lens, depth: Option<usize>, style: Style) -> S
 /// A lens of a story, such as sequence or lanes, draws the first story of
 /// `model`, which [`shown`] leaves as the story that `of` names. A model
 /// with no story draws nothing. `arg` is the name after `of`, `from` or `by`.
-/// The rings lens draws around the thing of that name, and draws nothing
+/// For the weight lens, `arg` is the key that `area` names, or `None` for
+/// `size`. The rings lens draws around the thing of that name, and draws nothing
 /// when no thing has it. The seams lens groups by the fact with that key,
 /// or by `owner` when `arg` is `None`.
 ///
@@ -952,6 +995,10 @@ pub(crate) fn draw_folded(
             None,
         ),
         (Solver::Grid, _) => (matrix(model, px(unit)), None),
+        (Solver::Nested, _) => {
+            let key = arg.unwrap_or(weight::SIZE);
+            (weight::picture(model, key, depth, px(unit)).0, None)
+        }
     };
     scene.colour = match colour {
         Some(Field::Fact(key)) => Some(key.to_owned()),
@@ -1388,6 +1435,7 @@ impl fmt::Display for Channel {
             Self::Size => "size",
             Self::Thickness => "thickness",
             Self::Mark => "mark",
+            Self::Area => "area",
         })
     }
 }
@@ -1423,6 +1471,7 @@ impl fmt::Display for Solver {
             Self::Sequence => "sequence",
             Self::Radial => "radial",
             Self::Grid => "grid",
+            Self::Nested => "nested",
         })
     }
 }
@@ -1434,6 +1483,7 @@ impl fmt::Display for Need {
             Self::Story => "story",
             Self::Focus => "focus",
             Self::Owner => "owner",
+            Self::Size => "size",
         })
     }
 }

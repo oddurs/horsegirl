@@ -98,6 +98,9 @@ impl Need {
             Need::Focus => {
                 "a thing at the centre. Add a link, as in `Web app -> Payments`, and write `show rings from Payments`"
             }
+            Need::Size => {
+                "a number on a thing. Add it in braces, as in `Orders { size: 120 }`, or name another fact: `show weight { area: lines }`"
+            }
             Need::Owner => {
                 "two values of `owner`. Add each in braces, as in `Orders { owner: Commerce }` and `Postgres { owner: Platform }`"
             }

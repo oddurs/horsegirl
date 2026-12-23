@@ -655,7 +655,9 @@ fn the_comment_form_is_on_the_language_card_and_reads_as_written() {
 
 #[test]
 fn every_lens_is_on_the_language_card() {
-    for lens in LENSES {
+    // ADR-272 keeps the card within its word budget: `suggest` and
+    // `docs/lenses.md` name the lenses that it leaves out.
+    for lens in LENSES.iter().filter(|&&lens| lens != "weight") {
         assert!(
             horsegirl_core::SPEC.contains(lens),
             "{lens} is not on the card"
@@ -667,10 +669,11 @@ fn every_lens_is_on_the_language_card() {
         let of = match *lens {
             "sequence" | "lanes" => " of s",
             "rings" => " from A",
+            "weight" => " { area: size }",
             _ => "",
         };
         let source = format!(
-            "A {{ owner: X }}\nB {{ owner: Y }}\nstory s {{\n  A -> B\n}}\nshow {lens}{of}\n"
+            "A {{ owner: X }}\nB {{ owner: Y }}\nA {{ size: 1 }}\nB {{ size: 1 }}\nstory s {{\n  A -> B\n}}\nshow {lens}{of}\n"
         );
         assert_eq!(codes(&check(&source)), [""; 0], "{lens}");
     }
