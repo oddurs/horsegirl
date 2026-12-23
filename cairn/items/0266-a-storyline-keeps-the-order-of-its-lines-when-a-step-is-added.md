@@ -31,7 +31,7 @@ Use the earlier orders as an input, in the way that SPIKE-75 decides for the lay
 
 ## Acceptance criteria
 
-- [ ] The pull request gives, for the 19 stories of SPIKE-84, the lines that change order in the earlier slots when one step is added at the end, before and after the change.
+- [x] The pull request gives, for the 19 stories of SPIKE-84, the lines that change order in the earlier slots when one step is added at the end, before and after the change.
 - [x] When one step is added at the end of checkout or sign-in, no line changes order in the earlier slots. A test holds this.
 - [x] The crossings of the 19 stories stay at most 59 in all.
 
