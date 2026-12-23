@@ -177,6 +177,17 @@ impl Grid {
         self.cells.get(&(row, column)).map_or(&[], Vec::as_slice)
     }
 
+    /// Two links share a part of a line when a cell and a cell beside it
+    /// hold both. One cell alone is a crossing.
+    fn shared(&self, (column, row): (i64, i64), a: usize, b: usize) -> bool {
+        let holds = |cell: (i64, i64)| {
+            let marks = self.marks(cell);
+            marks.contains(&Mark::Line(a)) && marks.contains(&Mark::Line(b))
+        };
+        let beside = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+        holds((column, row)) && beside.iter().any(|&(x, y)| holds((column + x, row + y)))
+    }
+
     fn width(&self) -> i64 {
         let columns = || self.cells.keys().map(|&(_, column)| column);
         columns().max().unwrap_or(0) - columns().min().unwrap_or(0) + 1
@@ -273,13 +284,12 @@ fn faults(picture: &Picture) -> (Grid, Vec<String>) {
                     "the label {text:?} lies before the picture at {p:?}"
                 ));
             }
-            // A cell that the line of the label's own link holds too is on
-            // a part of the line that the two links share.
-            let own = grid.marks(p).contains(&Mark::Line(link));
             for &mark in grid.marks(p) {
                 let fault = match mark {
                     Mark::Head(_) => "an arrow head",
-                    Mark::Line(other) if other != link && other != usize::MAX && own => {
+                    Mark::Line(other)
+                        if other != link && other != usize::MAX && grid.shared(p, link, other) =>
+                    {
                         "a line that its own link shares with another link"
                     }
                     Mark::Line(other) if other != link && other != usize::MAX => {
@@ -322,6 +332,28 @@ fn no_box_covers_a_group_name_and_no_label_covers_a_head_or_a_line_down() {
     assert!(all.is_empty(), "{}", all.join("\n"));
 }
 
+// Case 62 of the generated flows: `skip over` is 9 cells long, and the split
+// at `N1` and the join at `N2` left its line 6 cells of its own.
+#[test]
+fn a_label_between_a_split_and_a_join_is_beside_its_own_line_down() {
+    let picture =
+        picture("N1 -> N2: skip over\nN1 -> N3: go\nN4 -> N3: retry\nN5 -> N4\nN0 -> N2\n");
+    let (grid, found) = faults(&picture);
+    assert!(found.is_empty(), "{}", found.join("\n"));
+    let centre = picture.layout.labels[0].expect("the link has a label");
+    let n = i64::try_from(chars(&picture.label(0))).expect("a label is short");
+    let start = cell(centre.x) - n / 2;
+    let lines: Vec<usize> = (start - 1..=start + n)
+        .flat_map(|column| grid.marks((column, cell(centre.y))))
+        .filter_map(|&mark| match mark {
+            Mark::Line(link) => Some(link),
+            _ => None,
+        })
+        .collect();
+    assert!(!lines.is_empty(), "the label is away from every line");
+    assert!(lines.iter().all(|&link| link == 0), "{lines:?}");
+}
+
 #[test]
 fn no_arrow_head_of_a_loop_lies_on_the_line_of_another_link_down() {
     let mut all = Vec::new();
@@ -356,6 +388,15 @@ fn the_reference_file_down_on_cells_is_at_most_45_columns_wide() {
     let (grid, _) = faults(&picture(DIAGRAMS[0].1));
     let width = grid.width();
     assert!(width <= 45, "{width} columns");
+}
+
+// A round with more room for a label once took this flow from 82 columns to
+// 101, and the text backend refuses a picture wider than 100.
+#[test]
+fn more_room_for_a_label_keeps_a_flow_inside_a_terminal_down() {
+    let (grid, _) = faults(&picture(include_str!("../../../corpus/horse/0092.horse")));
+    let width = grid.width();
+    assert!(width <= 100, "{width} columns");
 }
 
 #[test]
@@ -417,30 +458,26 @@ fn flow(random: &mut Random) -> String {
 }
 
 /// The count of the generated flows down on cells where a label lies on a
-/// part of its own line that another link shares, and covers no line that
-/// is not its own. Such a part is the line of a split or of a join, where
-/// the two links leave or reach a box at one port. For example, in case 62 a
-/// label 9 cells long has a line of its own only 6 cells long between the
-/// split and the join. Over 3000 flows, 90 have such a label; 8 rounds of
-/// more room along the rank, with no limit on the width, leave 52. The rest
-/// need a port of their own for a labelled link. Lower the count when a
-/// change removes some.
-const SHARED_STRETCHES: usize = 9;
+/// part of its own line that another link shares. Such a part is the line of
+/// a split or of a join, where the two links leave or reach a box at one
+/// port, and a labelled link then takes a port of its own. Over 3000 flows,
+/// 5 still have such a label, all of them flows with a group.
+const SHARED_STRETCHES: usize = 0;
 
 #[test]
 fn no_label_covers_the_line_of_another_link_in_300_generated_flows_down() {
     let mut random = Random(0x2545_F491_4F6C_DD1D);
-    let (mut foreign, mut shared) = (Vec::new(), 0);
+    let (mut other_faults, mut shared) = (Vec::new(), 0);
     for case in 0..300 {
         let source = flow(&mut random);
         let (_, found) = faults(&picture(&source));
-        let lines: Vec<&str> = found
+        let others: Vec<&str> = found
             .iter()
             .map(String::as_str)
-            .filter(|fault| fault.contains("the line of another link"))
+            .filter(|fault| !fault.contains("its own link shares"))
             .collect();
-        if !lines.is_empty() {
-            foreign.push(format!("case {case}:\n{source}{}", lines.join("\n")));
+        if !others.is_empty() {
+            other_faults.push(format!("case {case}:\n{source}{}", others.join("\n")));
         }
         shared += usize::from(
             found
@@ -448,9 +485,9 @@ fn no_label_covers_the_line_of_another_link_in_300_generated_flows_down() {
                 .any(|fault| fault.contains("its own link shares")),
         );
     }
-    assert!(foreign.is_empty(), "{}", foreign.join("\n\n"));
-    assert!(
-        shared <= SHARED_STRETCHES,
-        "{shared} flows have a label on a shared part of its own line"
+    assert!(other_faults.is_empty(), "{}", other_faults.join("\n\n"));
+    assert_eq!(
+        shared, SHARED_STRETCHES,
+        "the count of flows with a label on a shared part of its own line"
     );
 }

@@ -553,7 +553,14 @@ fn down_on_cells(graph: &Graph, options: &Options, start: Start) -> Solved {
                 .filter_map(|&link| label(graph, link))
                 .map(|size| size.width)
                 .fold(0.0, f64::max);
-            widest = width(picture) + longest;
+            let narrow = width(picture);
+            // A round also never takes a picture that fits a terminal past
+            // the width that the text backend refuses.
+            let terminal = real(crate::terminal::WIDTH);
+            widest = narrow + longest;
+            if narrow <= terminal {
+                widest = widest.min(terminal);
+            }
         }
         let keep = width(picture) <= widest
             && best

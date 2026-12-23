@@ -36,7 +36,10 @@
 //! the item at a height of its own, so the two lines stay apart up to its
 //! last bend. When the step of the label shares a trunk and no part of its
 //! path is its own, the step takes a trunk of its own just past that trunk,
-//! and the label sits on its own upright line.
+//! and the label sits on its own upright line. On cells, a label that is
+//! still on a shared line gives its step a port of its own: the step leaves
+//! its box, or arrives at the next, at a height that no other step uses, far
+//! from its other end. Its own upright line is then longer.
 
 use crate::sort;
 use std::collections::{BTreeMap, BTreeSet};
@@ -87,6 +90,11 @@ pub(super) struct Bands {
     /// label there is as bad as a label across a border.
     pub cut: Vec<(f64, f64)>,
 }
+
+/// The most steps of one corridor that try a port of their own. Each try
+/// lays the corridor again, so a limit keeps the work of a wide corridor
+/// quadratic.
+const PORT_TRIES: usize = 8;
 
 /// Routes every step. `labels` gives, for each step, the size of the label
 /// that sits on it, `bands` the heights that the label keeps out of, and
@@ -148,7 +156,7 @@ pub(super) fn route(
         // above. A step is tried off its trunk once at most, so this loop
         // ends too.
         let mut tried = BTreeSet::new();
-        let mut tried_alone = BTreeSet::new();
+        let mut own = Tried::default();
         let lay = |routes: &mut Routes, free: &[bool], alone: &[bool]| {
             corridor(
                 net,
@@ -194,14 +202,9 @@ pub(super) fn route(
                 (routes.into[step], free[step]) = (into, false);
             }
             if !kept {
-                let new: Vec<usize> = shared
-                    .into_iter()
-                    .filter(|&s| tried_alone.insert(s))
-                    .collect();
-                kept = own_trunks(&new, &mut alone, crossed, |alone| {
-                    let (_, still, after) = lay(&mut routes, &free, alone);
-                    (still, after)
-                });
+                let corridor = (net, steps.as_slice(), centres, loops);
+                let moves = (&mut free[..], &mut alone[..], &mut own);
+                kept = own_way(corridor, (&shared, crossed), &mut routes, moves, lay);
             }
             if !kept {
                 // A move that was tried and undone left its routes behind.
@@ -211,6 +214,112 @@ pub(super) fn route(
         }
     }
     routes
+}
+
+/// The heights where `step` can leave and arrive with a port of its own: a
+/// new height where it leaves its box, one where it arrives, or both. A new
+/// height is apart from the heights of every other step of the corridor, so
+/// the step shares no line there and the trunks keep their order. It is the
+/// height of the box furthest from the other end of the step, so the upright
+/// line that is the step's own gets longer, or else the furthest on the other
+/// side.
+///
+/// A step at a bend goes on to the line of another corridor, and a box with a
+/// loop keeps its side for the loop, so neither gets a new height there.
+fn ports(
+    net: &Net,
+    steps: &[usize],
+    step: usize,
+    routes: &Routes,
+    (centres, loops): (&[f64], &[usize]),
+) -> Vec<(f64, f64)> {
+    let (first, second) = net.steps[step];
+    let (from, into) = (routes.from[step], routes.into[step]);
+    let apart = |y: f64| {
+        steps.iter().all(|&other| {
+            let lines = [routes.from[other], routes.into[other]];
+            other == step
+                || lines
+                    .iter()
+                    .all(|line| (line - y).abs() >= net.spacing.close)
+        })
+    };
+    let far = |item: usize, side: f64| {
+        let reach = net.items[item].height / 2.0 - net.spacing.close;
+        [side, -side].into_iter().find_map(|side| {
+            let mut by = reach;
+            while by >= 1.0 {
+                let y = centres[item] + side * by;
+                if apart(y) {
+                    return Some(y);
+                }
+                by -= 1.0;
+            }
+            None
+        })
+    };
+    let side = if from <= into { -1.0 } else { 1.0 };
+    let out = (net.items[first].kind == Kind::Node && loops[first] == 0)
+        .then(|| far(first, side))
+        .flatten();
+    let in_ = (net.items[second].kind == Kind::Node)
+        .then(|| far(second, -side))
+        .flatten();
+    [
+        out.map(|out| (out, into)),
+        in_.map(|in_| (from, in_)),
+        out.zip(in_),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// The steps of one corridor that have tried a trunk, and a port, of their
+/// own.
+#[derive(Default)]
+struct Tried {
+    trunk: BTreeSet<usize>,
+    port: BTreeSet<usize>,
+}
+
+/// Takes the labels of the `shared` steps off the lines that other steps use:
+/// with a trunk of their own, or else, on cells, with a port of their own.
+/// A move is kept only when fewer labels than `crossed` are crossed after it.
+/// Returns whether a move is kept.
+fn own_way(
+    (net, steps, centres, loops): (&Net, &[usize], &[f64], &[usize]),
+    (shared, crossed): (&[usize], (usize, usize)),
+    routes: &mut Routes,
+    (free, alone, tried): (&mut [bool], &mut [bool], &mut Tried),
+    lay: impl Fn(&mut Routes, &[bool], &[bool]) -> (Joined, Vec<usize>, (usize, usize)),
+) -> bool {
+    let new: Vec<usize> = (shared.iter().copied())
+        .filter(|&step| tried.trunk.insert(step))
+        .collect();
+    let trunks = own_trunks(&new, alone, crossed, |alone| {
+        let (_, still, after) = lay(routes, free, alone);
+        (still, after)
+    });
+    if trunks || !net.spacing.whole {
+        return trunks;
+    }
+    for &step in shared {
+        if tried.port.len() == PORT_TRIES || !tried.port.insert(step) {
+            continue;
+        }
+        let old = (routes.from[step], routes.into[step]);
+        for new in ports(net, steps, step, routes, (centres, loops)) {
+            (routes.from[step], routes.into[step]) = new;
+            if lay(routes, free, alone).2 < crossed {
+                // An arrival off the middle orders no trunk.
+                free[step] |= new.1 - old.1 != 0.0;
+                return true;
+            }
+            (routes.from[step], routes.into[step]) = old;
+        }
+    }
+    false
 }
 
 /// Gives each step of `new` a trunk of its own where its label gets off the
