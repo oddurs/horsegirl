@@ -743,7 +743,10 @@ $ git show main:checkout.horse | horsegirl diff - checkout.horse -o changes.svg
 - A weight picture draws a removed box with its earlier number, so the areas
   are parts of both versions together, and the read-back says so. A number
   that changed shows its later value, and the `Changed:` line names the thing.
-  A group that `at depth` folds sums what it holds now.
+  A group that `at depth` folds sums what it holds now, and a removed group
+  sums what it held. A group that holds nothing now and states a number is one
+  box of that number. The picture leaves out what that group held, and the
+  `Removed:` line names it.
 - A matrix has the crosses of the rules of AFTER.
 - When nothing changed, the picture is the one that `draw` gives. The order of
   facts, of labels and of lines outside a story is not a change.

@@ -436,3 +436,44 @@ fn a_folded_group_of_a_weight_diff_sums_what_it_holds_now() {
     let text = describe(&scene).text();
     assert!(text.contains("G 2 ("), "{text}");
 }
+
+/// The number of each box of the one weight picture, by name.
+fn weights(before: &str, after: &str) -> Vec<(String, String)> {
+    let read = describe(&scene(before, after)).weight.expect("a weight");
+    let mut boxes: Vec<(String, String)> = (read.boxes.into_iter())
+        .map(|read| (read.name, read.value))
+        .collect();
+    boxes.sort();
+    boxes
+}
+
+fn pairs(of: &[(&str, &str)]) -> Vec<(String, String)> {
+    of.iter()
+        .map(|&(name, value)| (name.to_owned(), value.to_owned()))
+        .collect()
+}
+
+#[test]
+fn a_removed_group_stays_as_a_removed_box_when_folded() {
+    let before = "G {\n  a { size: 2 }\n}\nz { size: 1 }\nshow weight at depth 1\n";
+    let after = "z { size: 1 }\nshow weight at depth 1\n";
+    assert_eq!(weights(before, after), pairs(&[("G", "2"), ("z", "1")]));
+    assert_eq!(with(&scene(before, after), Change::Removed), ["thing G"]);
+}
+
+#[test]
+fn a_group_that_is_a_thing_now_shows_its_later_number() {
+    let before = "G {\n  a { size: 5 }\n}\nz { size: 1 }\n";
+    let after = "G { size: 3 }\nz { size: 1 }\n";
+    for show in ["show weight\n", "show weight at depth 1\n"] {
+        let found = weights(&format!("{before}{show}"), &format!("{after}{show}"));
+        assert_eq!(found, pairs(&[("G", "3"), ("z", "1")]), "{show}");
+    }
+    // A `where` clause that keeps the group, with its removed part or not.
+    for part in ["a { size: 5, owner: x }", "a { size: 5 }"] {
+        let show = "show weight where owner is x\n";
+        let before = format!("G {{ owner: x\n  {part}\n}}\n{show}");
+        let after = format!("G {{ owner: x, size: 3 }}\n{show}");
+        assert_eq!(weights(&before, &after), pairs(&[("G", "3")]), "{part}");
+    }
+}
