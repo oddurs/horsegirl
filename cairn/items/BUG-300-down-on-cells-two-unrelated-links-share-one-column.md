@@ -3,12 +3,12 @@ id: 300
 uid: d41bc349-ee1b-4634-884d-11d09b375f97
 title: Down on cells, two unrelated links share one column
 type: bug
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 created: 2026-12-23
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
