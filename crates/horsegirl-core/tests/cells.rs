@@ -13,8 +13,9 @@ use std::collections::BTreeMap;
 use horsegirl_core::layout::{End, Layout, Options, layout};
 use horsegirl_core::lens::{self, Bound};
 use horsegirl_core::model::{Model, lower};
-use horsegirl_core::scene::Rect;
+use horsegirl_core::scene::{Rect, Unit};
 use horsegirl_core::syntax::parse;
+use horsegirl_core::terminal;
 use horsegirl_core::text::Style;
 
 macro_rules! spike {
@@ -381,6 +382,32 @@ fn no_arrow_head_of_a_loop_lies_on_the_line_of_another_link_down() {
     assert!(all.is_empty(), "{}", all.join("\n"));
 }
 
+// A head on the line of another link is gone from the terminal picture, or
+// reads as a head of both links.
+#[test]
+fn no_arrow_head_lies_on_the_line_of_another_link_in_the_spike_diagrams_down() {
+    let mut all = Vec::new();
+    for (name, source) in DIAGRAMS {
+        let (grid, _) = faults(&picture(source));
+        for (&(row, column), marks) in &grid.cells {
+            for &mark in marks {
+                let Mark::Head(link) = mark else { continue };
+                let other = marks.iter().find_map(|&m| match m {
+                    Mark::Line(o) if o != link && o != usize::MAX => Some(o),
+                    _ => None,
+                });
+                if let Some(other) = other {
+                    all.push(format!(
+                        "{name}: the head of link {link} lies on the line of link {other} at {:?}",
+                        (column, row)
+                    ));
+                }
+            }
+        }
+    }
+    assert!(all.is_empty(), "{}", all.join("\n"));
+}
+
 // The name of a group keeps a row of its own free of lines, and that takes
 // 42 columns for the reference file. It took 37 when the name lay on lines.
 #[test]
@@ -430,6 +457,64 @@ fn a_picture_with_no_ports_for_its_width_holds_still_down() {
     );
     assert_eq!(again.paths, first.layout.paths);
     assert_eq!(again.labels, first.layout.labels);
+}
+
+// A column of their own for its arrow heads once took this flow from 75
+// columns to 101, and the text backend refused a file that it drew before.
+#[test]
+fn a_column_for_a_head_keeps_a_flow_inside_a_terminal_down() {
+    let source = "N4 -> N2\nN2 -> N0: validate the request\nN1 -> N2: a long retry label\n\
+                  N0 -> N4: an extremely long label that goes on and on\nN0 -> N4: retry\n";
+    let first = picture(source);
+    let width = faults(&first).0.width();
+    assert!(width <= 100, "{width} columns");
+    assert!(
+        first.layout.seed.no_heads_apart,
+        "the flow no longer gives up the column of its heads"
+    );
+    let again = layout(
+        &first.bound.graph,
+        &Options::CELLS,
+        Some(&first.layout.seed),
+    );
+    assert_eq!(again.paths, first.layout.paths);
+    assert_eq!(again.labels, first.layout.labels);
+}
+
+// The estimate of the width of this flow was one column over, so the layout
+// gave up no set of moves for another and drew it at 118 columns.
+#[test]
+fn a_flow_of_exactly_100_columns_stays_inside_a_terminal_down() {
+    let source = "N6 -> N1: back in\nN1 -> N9\nN2 -> N8: validate the request\nN5 -> N0: skip over\n\
+                  N6 -> N2: a long retry label\nN4 -> N4: retry\nN7 -> N6\nN5 -> N6: go\n\
+                  N0 -> N5: back in\nN9 -> N7: a long retry label\nN4 -> N2: a long retry label\n\
+                  N0 -> N7: wide 漢字 label\nN0 -> N7: go\nN4 -> N2: skip over\n\
+                  N5 -> N4: an extremely long label that goes on and on\nN2 -> N0: ok\n\
+                  N0 -> N7: fan out\nN3 -> N9: wide 漢字 label\nN5 -> N7: ok\nN8 -> N3: skip over\n";
+    let (scene, _) = lens::draw_in(
+        &lower(&parse(source).tree),
+        &lens::FLOW,
+        None,
+        None,
+        Unit::Cell,
+        None,
+    );
+    let drawn = terminal::draw(&scene, terminal::Options::default());
+    assert!(drawn.is_ok(), "{drawn:?}");
+}
+
+// The boxes of this flow alone are wider than 100 columns, so no set of
+// moves fits, and the heads keep their columns for a caller that allows more.
+#[test]
+fn a_flow_too_wide_for_a_terminal_keeps_the_columns_of_its_heads_down() {
+    let name = "a service with a long name ".repeat(2);
+    let source = format!("A -> B\nB -> A\nA -> {name}one, {name}two\n");
+    let at = picture(&source);
+    let (grid, _) = faults(&at);
+    assert!(grid.width() > 100, "{} columns", grid.width());
+    assert!(!at.layout.seed.no_heads_apart);
+    let again = layout(&at.bound.graph, &Options::CELLS, Some(&at.layout.seed));
+    assert_eq!(again.paths, at.layout.paths);
 }
 
 #[test]

@@ -320,8 +320,18 @@ struct Net {
     /// the picture swapped. The name of a group is then at the start of its
     /// first rank, and the width of the name is along the ranks.
     down: bool,
+    /// The moves off the plain routes that the route phase can make.
+    moves: Moves,
+}
+
+/// The moves that make a picture down on cells easier to read, and can make
+/// it wider.
+#[derive(Clone, Copy, Debug, Default)]
+struct Moves {
     /// A label on a shared line can give its step a port of its own.
     ports: bool,
+    /// The heads of a side of a box leave the column of the other links.
+    heads: bool,
 }
 
 impl Net {
@@ -495,13 +505,13 @@ fn area(picture: &Layout) -> f64 {
 fn solve(graph: &Graph, options: &Options, start: Start) -> Solved {
     let whole = options.spacing.whole;
     let mut solved = match options.direction {
-        Direction::Across => lay_out(graph, options, (&[], false), start),
+        Direction::Across => lay_out(graph, options, (&[], Moves::default()), start),
         // The phases rank across. Down is the same layout turned over its
         // diagonal: the graph goes in with its two axes swapped, and the
         // picture comes out swapped back.
         Direction::Down if whole => down_on_cells(graph, options, start),
         Direction::Down => {
-            let mut turned = lay_out(&transposed(graph), options, (&[], false), start);
+            let mut turned = lay_out(&transposed(graph), options, (&[], Moves::default()), start);
             transpose(&mut turned.picture);
             turned
         }
@@ -517,34 +527,63 @@ fn solve(graph: &Graph, options: &Options, start: Start) -> Solved {
 const ROOM_ROUNDS: usize = 3;
 
 /// The picture down on cells. A labelled link can take a port of its own
-/// there, which can move the picture past the width that the text backend
-/// refuses. Such a picture does not stay: the picture with no such port does,
-/// and its seed says so, which keeps it still. The layout does not know a
-/// width that a caller gives the backend, so it holds to the default.
+/// there, and arrow heads can take a column of their own. Each move can take
+/// the picture past the width that the text backend refuses. Such a picture
+/// does not stay: the layout gives up the ports, the columns of the heads or
+/// both, and the seed says so, which keeps the picture still. The layout does
+/// not know a width that a caller gives the backend, so it holds to the
+/// default.
 fn down_on_cells(graph: &Graph, options: &Options, start: Start) -> Solved {
-    if !start.seed().is_some_and(|seed| seed.no_ports) {
-        let ported = rooms_down(graph, options, start, true);
-        if drawn_width(graph, &ported.picture) <= real(crate::terminal::WIDTH) {
-            return ported;
+    let seed = start.seed();
+    let no_ports = seed.is_some_and(|seed| seed.no_ports);
+    let no_heads = seed.is_some_and(|seed| seed.no_heads_apart);
+    let lay = |moves: Moves| {
+        let mut solved = rooms_down(graph, options, start, moves);
+        solved.picture.seed.no_ports = !moves.ports;
+        solved.picture.seed.no_heads_apart = !moves.heads;
+        solved
+    };
+    // The columns of the heads come first: a picture that is too wide with
+    // and without them keeps them, for a caller that allows more width.
+    // The picture of the file itself that kept them so holds still: its own
+    // seed could give up the columns and fit.
+    let held = seed.is_some_and(|seed| seed.complete && seed.no_ports && !seed.no_heads_apart);
+    let mut widest = None;
+    for (ports, heads) in [(true, true), (false, true), (true, false), (false, false)] {
+        if (ports && no_ports) || (heads && no_heads) || (!heads && held) {
+            continue;
+        }
+        let solved = lay(Moves { ports, heads });
+        if drawn_width(graph, &solved.picture) <= real(crate::terminal::WIDTH) {
+            return solved;
+        }
+        if !ports && (heads || no_heads) {
+            widest = Some(solved);
         }
     }
-    let mut plain = rooms_down(graph, options, start, false);
-    plain.picture.seed.no_ports = true;
-    plain
+    widest.expect("one set of moves has no port")
 }
 
-/// The columns that the text backend draws of a picture in whole cells: its
-/// boxes, its lines and its labels.
+/// The columns that the text backend draws of a picture in whole cells: from
+/// the first column that a box, a line or a label takes to the last one. The
+/// scene moves a picture to its first column.
 fn drawn_width(graph: &Graph, picture: &Layout) -> f64 {
-    let lines = picture.paths.iter().flatten().map(|p| p.x + 1.0);
+    let boxes = picture.nodes.iter().chain(picture.groups.iter().flatten());
+    let boxes = boxes.map(|r| (r.x, r.x + r.width));
+    let lines = picture.paths.iter().flatten().map(|p| (p.x, p.x + 1.0));
     let labels = picture.labels.iter().enumerate().filter_map(|(link, at)| {
         let (at, size) = (at.as_ref()?, label(graph, link)?);
-        Some((at.x - size.width / 2.0 + 0.5).floor() + size.width)
+        let left = (at.x - size.width / 2.0 + 0.5).floor();
+        Some((left, left + size.width))
     });
-    lines.chain(labels).fold(width(picture), f64::max)
+    let spans = boxes.chain(lines).chain(labels);
+    let (left, right) = spans.fold((f64::INFINITY, 0.0_f64), |(left, right), span| {
+        (left.min(span.0), right.max(span.1))
+    });
+    right - left.min(right)
 }
 
-/// The picture down on cells, with ports for labels or with none. The place
+/// The picture down on cells, with the moves of `moves`. The place
 /// phase keeps room along the rank for
 /// half of each label at each side of the items of its step
 /// ([`label_rooms`]). A label that runs along a track between two items, or
@@ -562,14 +601,14 @@ fn drawn_width(graph: &Graph, picture: &Layout) -> f64 {
 /// With a seed, a label of the earlier picture keeps the room that the
 /// earlier picture gave it. Only the label of a new link gets more: another
 /// round for an earlier label would move a picture that the seed holds still.
-fn rooms_down(graph: &Graph, options: &Options, start: Start, ports: bool) -> Solved {
+fn rooms_down(graph: &Graph, options: &Options, start: Start, moves: Moves) -> Solved {
     let seed = start.seed();
     let turned = transposed(graph);
     let mut more = seed.map_or_else(|| vec![0.0; graph.links.len()], |seed| seed.rooms(graph));
     let mut best: Option<(usize, Solved)> = None;
     let mut widest = f64::INFINITY;
     for _ in 0..=ROOM_ROUNDS {
-        let mut solved = lay_out(&turned, options, (&more, ports), start);
+        let mut solved = lay_out(&turned, options, (&more, moves), start);
         let picture = &mut solved.picture;
         transpose(picture);
         picture.seed.rooms.clone_from(&more);
@@ -704,12 +743,12 @@ fn to_whole(picture: &mut Layout) {
 /// The layout. A graph laid out [`Direction::Down`] comes in with its axes swapped.
 ///
 /// `more` holds, for each link, room along the rank that each item of the
-/// step of its label keeps besides what [`label_rooms`] gives it. `own_ports`
-/// lets a labelled link take a port of its own (`route`).
+/// step of its label keeps besides what [`label_rooms`] gives it. `moves`
+/// holds the moves that the route phase can make (`route`).
 fn lay_out(
     graph: &Graph,
     options: &Options,
-    (more, own_ports): (&[f64], bool),
+    (more, moves): (&[f64], Moves),
     start: Start,
 ) -> Solved {
     let seed = start.seed();
@@ -760,7 +799,7 @@ fn lay_out(
         &ranks,
         &loops,
     );
-    net.ports = own_ports;
+    net.moves = moves;
     if net.down {
         label_rooms(graph, &mut net, more);
     }
@@ -898,7 +937,7 @@ fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
         }
     }
     let labels = label_sizes(graph, net);
-    let routes = route::route(net, &centres, &labels, &keep_out, &looped);
+    let routes = route::route(net, &centres, &labels, &keep_out, &looped, reversed);
     let columns = columns(net, &graph.groups, chains, &routes.gaps);
     let (nodes, groups) = boxes(net, &centres, &edges, &columns, loops);
     let (paths, mut labels) = paths(
@@ -1551,7 +1590,7 @@ fn build(
         lanes,
         spacing: options.spacing,
         down: options.direction == Direction::Down,
-        ports: false,
+        moves: Moves::default(),
     }
 }
 
@@ -2015,8 +2054,8 @@ fn to_origin(picture: &mut Layout, sizes: &[Option<Size>], whole: bool) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::{
-        Direction, End, Graph, Group, MOST_AREA, Node, Options, Point, Rect, Seed, Size, Solved,
-        Start, area, candidates, choose, crossings, lay_out, layout, orient, real, solve,
+        Direction, End, Graph, Group, MOST_AREA, Moves, Node, Options, Point, Rect, Seed, Size,
+        Solved, Start, area, candidates, choose, crossings, lay_out, layout, orient, real, solve,
     };
 
     // A net of 100 nodes in 10 groups with 390 links has hundreds of passes
@@ -2050,7 +2089,13 @@ mod tests {
                 .map(|_| (End::Node(next(100)), End::Node(next(100))))
                 .collect(),
         };
-        let work = lay_out(&graph, &Options::PIXELS, (&[], false), Start::Fresh).work;
+        let work = lay_out(
+            &graph,
+            &Options::PIXELS,
+            (&[], Moves::default()),
+            Start::Fresh,
+        )
+        .work;
         // The numbers are literals, so a change to `LIMIT` fails this test
         // and the person who makes it must read it. The search checks the
         // limit before each move, so it can end a little past 1 000 000.
