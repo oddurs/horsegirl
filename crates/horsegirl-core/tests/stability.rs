@@ -410,6 +410,20 @@ fn long_chains_stay_small_and_keep_their_shape() {
     assert!(failed.is_empty(), "past the bounds of 0076: {failed:#?}");
 }
 
+// In 0137 a long chain lies under two things. A new thing before a thing of
+// the chain has room above it. Put below, it makes the kept picture too large,
+// and the fresh picture moves a dozen things.
+#[test]
+fn a_new_thing_takes_the_room_above_its_neighbour() {
+    let text = source("0137");
+    let (_, unit, options) = UNITS[0];
+    let base = draw(&text, unit, &options, None);
+    let edited = format!("{text}\nNew thing -> AES-GCM Encrypt Message\n");
+    let next = draw(&edited, unit, &options, Some(&base));
+    assert!(moved(&base, &next, &options) < 3);
+    assert!(area(&next) <= area(&base));
+}
+
 #[test]
 fn additions_move_few_things() {
     let mut failed = Vec::new();
