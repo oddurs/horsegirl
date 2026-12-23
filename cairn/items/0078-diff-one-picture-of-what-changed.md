@@ -53,3 +53,7 @@ The union has the things of the earlier version first, then the new ones, and a 
 ## 2026-12-23
 
 Measured: on the 20 recorded edits 2 of 545 earlier things change rank or order, in px and on cells. On set B of SPIKE-75 21 of 844 do (2.5 %). Both are the numbers of the spike. The diff of three files with themselves, each through flow, flow at depth 1, matrix and seams, gives the bytes of draw. The tests are in tests/diff.rs, tests/edits.rs and the diff module of tests/cli.rs.
+
+## 2026-12-23
+
+An independent review found 12 defects, all fixed. The ones that a reader would see: a removed guess kept its dash, the budget could fold away the only change, an added link lost its width, and another order of facts counted as a change. After the fixes, 11,216 random pairs (39,660 pictures) gave no panic, no wrong mark and no wrong list. 10 of 10 faults put into the code were caught by the tests.
