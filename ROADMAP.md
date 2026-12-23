@@ -91,9 +91,9 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0261`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0261-the-svg-picture-carries-its-seed-and-draw-reads-it-back.md) The SVG picture carries its seed, and draw reads it back <sup>feature · p2 · render</sup>
 - [ ] [`0262`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0262-the-playground-keeps-the-shape-of-the-picture-while-one-types.md) The playground keeps the shape of the picture while one types <sup>feature · p2 · site</sup>
 - [ ] [`0273`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0273-the-kept-layout-beats-a-fresh-one-on-0137-and-0235.md) The kept layout beats a fresh one on 0137 and 0235 <sup>feature · p2 · layout</sup>
-- [ ] [`ADR-288`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-288-whether-a-group-gives-its-owner-to-its-parts-in-every-lens.md) Whether a group gives its owner to its parts, in every lens <sup>decision · p2 · lens</sup>
 - [ ] [`BUG-293`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-293-a-kept-picture-sends-no-link-through-a-group-that-a-fresh-one-avoids.md) A kept picture sends no link through a group that a fresh one avoids <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-301`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-301-scripts-action-draw-fails-on-some-directory-and-file-names.md) scripts/action-draw fails on some directory and file names <sup>bug · p2 · release</sup>
+- [ ] [`0299`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0299-a-part-takes-the-owner-of-its-group-in-every-lens.md) A part takes the owner of its group in every lens <sup>feature · p2 · lens</sup>
 
 ## v1.0 — Gallop
 
