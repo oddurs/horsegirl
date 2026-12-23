@@ -480,6 +480,18 @@ fn a_column_for_a_head_keeps_a_flow_inside_a_terminal_down() {
     assert_eq!(again.labels, first.layout.labels);
 }
 
+// The boxes of this flow alone are wider than 100 columns, so no set of
+// moves fits, and the heads keep their columns for a caller that allows more.
+#[test]
+fn a_flow_too_wide_for_a_terminal_keeps_the_columns_of_its_heads_down() {
+    let name = "a service with a long name ".repeat(2);
+    let source = format!("A -> B\nB -> A\nA -> {name}one, {name}two\n");
+    let at = picture(&source);
+    let (grid, _) = faults(&at);
+    assert!(grid.width() > 100, "{} columns", grid.width());
+    assert!(!at.layout.seed.no_heads_apart);
+}
+
 #[test]
 fn the_ranks_run_down_on_cells() {
     let at = picture(DIAGRAMS[0].1).layout;

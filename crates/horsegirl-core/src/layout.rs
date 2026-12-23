@@ -529,10 +529,10 @@ const ROOM_ROUNDS: usize = 3;
 /// The picture down on cells. A labelled link can take a port of its own
 /// there, and arrow heads can take a column of their own. Each move can take
 /// the picture past the width that the text backend refuses. Such a picture
-/// does not stay: the layout gives up the ports, then the columns of the
-/// heads, then both, and the seed says so, which keeps the picture still. The
-/// layout does not know a width that a caller gives the backend, so it holds
-/// to the default.
+/// does not stay: the layout gives up the ports, the columns of the heads or
+/// both, and the seed says so, which keeps the picture still. The layout does
+/// not know a width that a caller gives the backend, so it holds to the
+/// default.
 fn down_on_cells(graph: &Graph, options: &Options, start: Start) -> Solved {
     let seed = start.seed();
     let no_ports = seed.is_some_and(|seed| seed.no_ports);
@@ -543,7 +543,10 @@ fn down_on_cells(graph: &Graph, options: &Options, start: Start) -> Solved {
         solved.picture.seed.no_heads_apart = !moves.heads;
         solved
     };
-    for (ports, heads) in [(true, true), (false, true), (true, false)] {
+    // The columns of the heads come first: a picture that is too wide with
+    // and without them keeps them, for a caller that allows more width.
+    let mut widest = None;
+    for (ports, heads) in [(true, true), (false, true), (true, false), (false, false)] {
         if (ports && no_ports) || (heads && no_heads) {
             continue;
         }
@@ -551,8 +554,11 @@ fn down_on_cells(graph: &Graph, options: &Options, start: Start) -> Solved {
         if drawn_width(graph, &solved.picture) <= real(crate::terminal::WIDTH) {
             return solved;
         }
+        if !ports && (heads || no_heads) {
+            widest = Some(solved);
+        }
     }
-    lay(Moves::default())
+    widest.expect("one set of moves has no port")
 }
 
 /// The columns that the text backend draws of a picture in whole cells: its
