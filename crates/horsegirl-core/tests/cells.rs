@@ -443,6 +443,51 @@ fn no_arrow_head_lies_where_a_link_from_that_box_starts_in_the_spike_diagrams_do
     assert!(all.is_empty(), "{}", all.join("\n"));
 }
 
+/// Each two links with no end in common that share a part of a line, with a
+/// cell where they do.
+fn unrelated(picture: &Picture) -> Vec<(usize, usize, (i64, i64))> {
+    let (grid, _) = faults(picture);
+    let ends = &picture.bound.graph.links;
+    let mut found = Vec::new();
+    for (&(row, column), marks) in &grid.cells {
+        let lines: Vec<usize> = (marks.iter())
+            .filter_map(|&mark| match mark {
+                Mark::Line(link) if link != usize::MAX => Some(link),
+                _ => None,
+            })
+            .collect();
+        for &a in &lines {
+            for &b in lines.iter().filter(|&&b| a < b) {
+                let (x, y) = (ends[a], ends[b]);
+                let apart = x.0 != y.0 && x.1 != y.1 && x.0 != y.1 && x.1 != y.0;
+                if apart && grid.shared((column, row), a, b) {
+                    found.push((a, b, (column, row)));
+                }
+            }
+        }
+    }
+    found
+}
+
+// Two links that swap heights at a bend once lay on each other there, and the
+// reader could not tell which box each line went to.
+#[test]
+fn no_two_unrelated_links_share_a_part_of_a_line_down() {
+    let swap = "N4 -> N3\nN8 -> N5\nN7 -> N8: retry\nN4 -> N10\nN10 -> N1\nN2 -> N5: ok\n\
+                N8 -> N4: validate the request\nN5 -> N0\nN1 -> N9\nN1 -> N0: wide 漢字 label\n\
+                N4 -> N5\nN5 -> N6\nN8 -> N7\nN0 -> N8\nN0 -> N2\nN7 -> N4\nN0 -> N9\n";
+    let mut random = Random(0x2545_F491_4F6C_DD1D);
+    let generated = (0..300).map(|_| flow(&mut random));
+    let mut all = Vec::new();
+    for source in std::iter::once(swap.to_owned()).chain(generated) {
+        let found = unrelated(&picture(&source));
+        if !found.is_empty() {
+            all.push(format!("{source}{found:?}"));
+        }
+    }
+    assert!(all.is_empty(), "{}", all.join("\n\n"));
+}
+
 // The name of a group keeps a row of its own free of lines, and that takes
 // 42 columns for the reference file. It took 37 when the name lay on lines.
 #[test]

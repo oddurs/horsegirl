@@ -1615,10 +1615,12 @@ fn shift(
 ) -> Option<f64> {
     let item = &net.items[net.steps[step].1];
     // An arrival stays inside its box, and a bend stays clear of the bend
-    // beside it.
+    // beside it. On cells that leaves a bend no whole cell, and two links
+    // that swap heights there would lie on each other, so it moves one cell.
     let gap = net.spacing.bend_gap;
     let (unit, reach) = match item.kind {
         Kind::Node => (gap / 2.0, item.height / 2.0 - net.spacing.close),
+        Kind::Bend | Kind::Marker if net.spacing.whole => (1.0, 1.0),
         Kind::Bend | Kind::Marker => (gap / 2.0 - 1.0, gap / 2.0 - 1.0),
     };
     if unit <= 0.0 {
