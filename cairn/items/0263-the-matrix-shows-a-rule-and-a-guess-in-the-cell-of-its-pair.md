@@ -3,12 +3,12 @@ id: 263
 uid: 5de2096a-30d5-49a9-8cb2-7fe88f2d3476
 title: The matrix shows a rule and a guess in the cell of its pair
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 created: 2026-12-01
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: svg
