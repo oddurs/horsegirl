@@ -381,6 +381,32 @@ fn no_arrow_head_of_a_loop_lies_on_the_line_of_another_link_down() {
     assert!(all.is_empty(), "{}", all.join("\n"));
 }
 
+// A head on the line of another link is gone from the terminal picture, or
+// reads as a head of both links.
+#[test]
+fn no_arrow_head_lies_on_the_line_of_another_link_in_the_spike_diagrams_down() {
+    let mut all = Vec::new();
+    for (name, source) in DIAGRAMS {
+        let (grid, _) = faults(&picture(source));
+        for (&(row, column), marks) in &grid.cells {
+            for &mark in marks {
+                let Mark::Head(link) = mark else { continue };
+                let other = marks.iter().find_map(|&m| match m {
+                    Mark::Line(o) if o != link && o != usize::MAX => Some(o),
+                    _ => None,
+                });
+                if let Some(other) = other {
+                    all.push(format!(
+                        "{name}: the head of link {link} lies on the line of link {other} at {:?}",
+                        (column, row)
+                    ));
+                }
+            }
+        }
+    }
+    assert!(all.is_empty(), "{}", all.join("\n"));
+}
+
 // The name of a group keeps a row of its own free of lines, and that takes
 // 42 columns for the reference file. It took 37 when the name lay on lines.
 #[test]

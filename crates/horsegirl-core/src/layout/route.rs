@@ -97,14 +97,16 @@ pub(super) struct Bands {
 const PORT_TRIES: usize = 8;
 
 /// Routes every step. `labels` gives, for each step, the size of the label
-/// that sits on it, `bands` the heights that the label keeps out of, and
-/// `loops` the count of the links of each node to itself.
+/// that sits on it, `bands` the heights that the label keeps out of, `loops`
+/// the count of the links of each node to itself, and `reversed` each link
+/// that the layout turned round.
 pub(super) fn route(
     net: &Net,
     centres: &[f64],
     labels: &[Option<Size>],
     bands: &[Bands],
     loops: &[usize],
+    reversed: &[bool],
 ) -> Routes {
     let count = net.steps.len();
     let spacing = &net.spacing;
@@ -119,11 +121,14 @@ pub(super) fn route(
     for (step, &(from, _)) in net.steps.iter().enumerate() {
         by_rank[net.items[from].rank].push(step);
     }
-    let (leave, arrive, partners) = if net.lanes {
+    let (mut leave, mut arrive, partners) = if net.lanes {
         fans(net, centres, labels)
     } else {
         lanes(net, centres, labels, loops)
     };
+    if net.down && spacing.whole {
+        heads_apart(net, centres, reversed, (&mut leave, &mut arrive));
+    }
     for (into, by) in routes.into.iter_mut().zip(&arrive) {
         *into += by;
     }
@@ -499,6 +504,84 @@ fn lanes(
         }
     }
     (leave, arrive, partners)
+}
+
+/// The steps at one side of one box, by the box and by whether paths leave
+/// that side: each step, whether a head is there, and the item at its other
+/// end.
+type Sides = BTreeMap<(usize, bool), Vec<(usize, bool, usize)>>;
+
+/// Takes the arrow heads of a side of a box off the heights where other
+/// links leave that side, by moving `leave` and `arrive`.
+///
+/// A link that the layout turned round has its head where its first step
+/// leaves, so one side of a box can hold both a head and the start of a line.
+/// On cells the two then share one cell: the line draws over the head, or the
+/// head stands on a line that also goes away, and reads as a head of both.
+/// The heads move, not the other ends, so they still share one head with each
+/// other. They move toward the other ends of their links, so that they cross
+/// less, and [`Spacing::bend_gap`] far, or as far as the box has room for.
+/// The pictures in pixels keep their ports: a line there passes beside a head
+/// and draws over nothing.
+fn heads_apart(
+    net: &Net,
+    centres: &[f64],
+    reversed: &[bool],
+    (leave, arrive): (&mut [f64], &mut [f64]),
+) {
+    let mut sides: Sides = BTreeMap::new();
+    for (link, path) in net.paths.iter().enumerate() {
+        if path.len() < 2 {
+            continue;
+        }
+        let first = net.first_steps[link];
+        let last = first + path.len() - 2;
+        let ends = [
+            (true, first, reversed[link], net.steps[first].1),
+            (false, last, !reversed[link], net.steps[last].0),
+        ];
+        for (leaves, step, head, other) in ends {
+            let (from, to) = net.steps[step];
+            let item = if leaves { from } else { to };
+            if net.items[item].kind == Kind::Node {
+                let side = sides.entry((item, leaves)).or_default();
+                side.push((step, head, other));
+            }
+        }
+    }
+    for ((item, leaves), ends) in sides {
+        let by = if leaves { &mut *leave } else { &mut *arrive };
+        let taken: Vec<f64> = ends.iter().map(|&(step, ..)| by[step]).collect();
+        let tail_at = |y: f64| {
+            ends.iter()
+                .any(|&(step, head, _)| !head && (by[step] - y).abs() < net.spacing.close)
+        };
+        let meet: Vec<(usize, usize)> = (ends.iter())
+            .filter(|&&(step, head, _)| head && tail_at(by[step]))
+            .map(|&(step, _, other)| (step, other))
+            .collect();
+        if meet.is_empty() {
+            continue;
+        }
+        let toward: f64 = (meet.iter())
+            .map(|&(_, other)| centres[other] - centres[item])
+            .sum();
+        let side = if toward < 0.0 { -1.0 } else { 1.0 };
+        let reach = (net.items[item].height / 2.0 - net.spacing.close).floor();
+        let far = net.spacing.bend_gap.min(reach);
+        let free = |y: &f64| {
+            y.abs() <= reach && taken.iter().all(|at| (at - y).abs() >= net.spacing.close)
+        };
+        for (step, _) in meet {
+            let at = by[step];
+            let new = [side * far, -side * far, side, -side].map(|d| at + d);
+            // Heads that shared a height move to one height again, so the new
+            // height is checked against the heights from before the moves.
+            if let Some(y) = new.into_iter().find(free) {
+                by[step] = y;
+            }
+        }
+    }
 }
 
 /// [`lanes`] for a pinned graph. Each link of a pinned graph reaches a box

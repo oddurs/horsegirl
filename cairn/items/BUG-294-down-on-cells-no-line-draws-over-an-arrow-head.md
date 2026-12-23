@@ -3,8 +3,10 @@ id: 294
 uid: df7f061f-9e95-4974-a353-1d5d590a64b0
 title: Down on cells, no line draws over an arrow head
 type: bug
-status: backlog
+status: doing
 milestone: v0.3
+assignee: Oddur Sigurdsson
+claimed: 2026-12-23
 created: 2026-12-23
 updated: 2026-12-23
 priority: p2
@@ -33,6 +35,10 @@ The route phase keeps the cell of each head free of the lines that do not end th
 
 ## Acceptance criteria
 
-- [ ] Each place in the list above shows an arrow head in the terminal picture.
-- [ ] A test in `crates/horsegirl-core/tests/cells.rs` finds no head, of any link, on the line of a link that does not end in that cell, in the diagrams of the spike.
-- [ ] `crates/horsegirl-core/tests/layout.positions` does not change.
+- [x] Each place in the list above shows an arrow head in the terminal picture.
+- [x] A test in `crates/horsegirl-core/tests/cells.rs` finds no head, of any link, on the line of a link that does not end in that cell, in the diagrams of the spike.
+- [x] `crates/horsegirl-core/tests/layout.positions` does not change.
+
+## 2026-12-23
+
+The cause at each listed place is one: a link that the layout turns round starts on the side of a box where another link has its head, and both used the middle of the box. The route phase now moves those heads to a column of their own, on cells only. Watched: the new test in cells.rs failed with 21 faults before and passes after; `draw --to text` of 05, 07 and 09 shows a head at each listed place; layout.positions is unchanged. Over 3000 generated flows, heads on another line fall from 1420 (641 flows) to 1; one flow loses the free row for a group name.

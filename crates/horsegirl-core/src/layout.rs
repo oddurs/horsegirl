@@ -898,7 +898,7 @@ fn draw(graph: &Graph, net: &Net, parts: &Parts) -> Layout {
         }
     }
     let labels = label_sizes(graph, net);
-    let routes = route::route(net, &centres, &labels, &keep_out, &looped);
+    let routes = route::route(net, &centres, &labels, &keep_out, &looped, reversed);
     let columns = columns(net, &graph.groups, chains, &routes.gaps);
     let (nodes, groups) = boxes(net, &centres, &edges, &columns, loops);
     let (paths, mut labels) = paths(
