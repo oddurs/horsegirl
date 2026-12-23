@@ -3,12 +3,12 @@ id: 234
 uid: 26ca5e5b-67d5-49a2-9655-3aa7f6948c64
 title: Down on cells, decide whether an arrow head may lie on the line of another link
 type: spike
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 created: 2026-11-29
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
