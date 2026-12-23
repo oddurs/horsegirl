@@ -495,20 +495,20 @@ fn a_long_line_of_quoted_names_parses_in_linear_time() {
         "A @ a\"b:1 ",
         "A @ a:1 @ \"b ",
     ] {
-        linear(|scale| piece.repeat(scale * 15_000 / piece.len()));
+        linear(|scale| piece.repeat(scale * 60_000 / piece.len()));
     }
     // Past 64 levels the parser opens no block, so the braces of a line do
     // not pair the way the parser reads them. Each fact once quoted most of
     // the line in its fix: 4.7 GB for 480 KB.
     for piece in ["a@b {}{", "a@b{}{", "a@b {} {"] {
         linear(|scale| {
-            let count = scale * 15_000 / piece.len();
+            let count = scale * 60_000 / piece.len();
             format!("{}{}", piece.repeat(count), "}".repeat(count))
         });
     }
     // A name once read its whole line for each pair of braces in it.
     for piece in ["B/{x}", "B {x} {y} "] {
-        linear(|scale| format!("A -> {}", piece.repeat(scale * 15_000 / piece.len())));
+        linear(|scale| format!("A -> {}", piece.repeat(scale * 60_000 / piece.len())));
     }
     linear(|scale| {
         format!(
