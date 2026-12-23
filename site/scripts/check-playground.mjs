@@ -11,6 +11,7 @@
 //   Tab reaches the editor, each lens, the theme menu and both panels;
 // - a line typed at the end of examples/checkout.horse changes no rank and no
 //   order of the things drawn before, and Re-layout draws the picture anew;
+// - a visit to the docs and back draws the example as a new page does;
 // - Escape and then Tab leave the editor;
 // - the skip link changes the hash and leaves the source as it is;
 // - each lens button draws its lens.
@@ -355,6 +356,52 @@ async function checkKeptShape(cdp, origin) {
     );
 }
 
+// The module outlives the page on a client-side navigation, and so would the
+// places that it keeps. The playground that a visitor comes back to draws its
+// example as a new page does.
+async function checkReturn(cdp, origin) {
+  await open(cdp, origin);
+  await until(cdp, drawn, "the first picture");
+  const picture = `document.querySelector('[aria-label="Picture"] svg')?.outerHTML`;
+  const fresh = await evaluate(cdp, picture);
+  // The names of the example in another order, so that kept places would show.
+  const chain = [
+    "Email provider",
+    "Events",
+    "Notify",
+    "Payments",
+    "Postgres",
+    "Orders",
+    "API gateway",
+    "Mobile app",
+    "Web app",
+  ];
+  const source = chain
+    .slice(1)
+    .map((to, i) => `${chain[i]} -> ${to}\n`)
+    .join("");
+  await evaluate(cdp, `${field}.focus(); ${field}.select(); true`);
+  await cdp.send("Input.insertText", { text: source });
+  await until(cdp, `${picture} !== ${JSON.stringify(fresh)}`, "the picture of the chain");
+  // A mark on the window: a full page load would drop it, and test nothing.
+  await evaluate(cdp, "window.__stayed = true");
+  for (const [link, there] of [
+    ["Docs", `window.location.pathname.includes("/docs")`],
+    ["Playground", `window.location.pathname.includes("/play") && ${drawn}`],
+  ]) {
+    await evaluate(
+      cdp,
+      `[...document.querySelectorAll("header a")].find((a) => a.textContent.trim() === "${link}").click(); true`,
+    );
+    await until(cdp, there, `the ${link} page`);
+  }
+  if (!(await evaluate(cdp, "window.__stayed === true")))
+    fail("the way to the docs and back loaded the page again");
+  if ((await evaluate(cdp, picture)) !== fresh)
+    fail("after the docs and back, the example is not drawn as on a new page");
+  else console.log("check-playground: after the docs and back, the example was drawn anew");
+}
+
 // With no picture drawn, no lens button is pressed, even after a click: the
 // pressed button names the lens of the picture on screen.
 async function checkNoPicture(cdp, origin) {
@@ -428,6 +475,7 @@ try {
   await checkKeyboard(cdp, server.origin);
   await checkSkipLink(cdp, server.origin);
   await checkKeptShape(cdp, server.origin);
+  await checkReturn(cdp, server.origin);
   await checkLens(cdp, server.origin);
   await checkNoPicture(cdp, server.origin);
   await checkAxe(cdp, server.origin);

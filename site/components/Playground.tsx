@@ -119,6 +119,9 @@ export function Playground({ initial }: { initial: string }) {
   const indents = useRef(false);
 
   useEffect(() => {
+    // The module outlives the page, so a visit that comes back would draw from
+    // the places of the visit before.
+    forget();
     const load = () => {
       const decoded = decodeHash(window.location.hash);
       if (decoded === null) return;

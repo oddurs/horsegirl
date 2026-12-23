@@ -5,8 +5,8 @@
 //!
 //! 1. `input(len)` sizes the input buffer to `len` bytes and returns its
 //!    address. The caller writes UTF-8 there.
-//! 2. A command (`check`, `fix`, `draw`, `describe`) reads the input buffer,
-//!    writes one JSON value to the output buffer and returns its length.
+//! 2. A command (`check`, `fix`, `draw`, `redraw`, `describe`) reads the input
+//!    buffer, writes one JSON value to the output buffer and returns its length.
 //! 3. `output()` returns the address of the output buffer.
 //!
 //! `text` reads three strings in the same way: the character set, the width
