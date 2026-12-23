@@ -28,6 +28,7 @@
 //! pass in each round. The search has a limit on its work, so such a net can
 //! keep a pass that a longer search removes.
 
+use crate::sort;
 use std::collections::BTreeMap;
 
 use super::order::{crossed, positions};
@@ -154,7 +155,8 @@ pub(super) fn keep_out(net: &mut Net, groups: &[Group], keys: &[f64]) -> usize {
         gaps[net.items[a].rank].push((a, b));
     }
     let mut order: Vec<usize> = (0..groups.len()).collect();
-    order.sort_by(|&a, &b| keys[a].total_cmp(&keys[b]).then(a.cmp(&b)));
+    // The indices start in order, and the sort is stable.
+    sort::by(&mut order, |&a, &b| keys[a].total_cmp(&keys[b]));
     let mut places = vec![0.0; groups.len()];
     for (place, &group) in order.iter().enumerate() {
         places[group] = real(place);
@@ -392,7 +394,9 @@ impl Search<'_> {
         let parent = self.groups[group].parent;
         let member = |&g: &usize| self.groups[g].parent == parent && self.net.spans[g].is_some();
         let mut family: Vec<usize> = (0..self.groups.len()).filter(member).collect();
-        family.sort_by(|&a, &b| self.places[a].total_cmp(&self.places[b]));
+        sort::by(&mut family, |&a, &b| {
+            self.places[a].total_cmp(&self.places[b])
+        });
         family
     }
 
@@ -463,7 +467,7 @@ impl Search<'_> {
             Move::Shift { group, to } => {
                 let mut family = self.family(group);
                 let mut values: Vec<f64> = family.iter().map(|&g| self.places[g]).collect();
-                values.sort_by(f64::total_cmp);
+                sort::by(&mut values, f64::total_cmp);
                 family.retain(|&g| g != group);
                 family.insert(to, group);
                 for (g, value) in family.into_iter().zip(values) {
@@ -552,8 +556,10 @@ fn reorder(layer: &mut [usize], items: &[Item], outside: &[usize], places: &[f64
         .filter(|entry| entry.0.is_some())
         .map(|&(_, from, to)| mean(from, to))
         .collect();
-    family.sort_by(|&a, &b| places[a].total_cmp(&places[b]).then(a.cmp(&b)));
-    means.sort_by(f64::total_cmp);
+    sort::by(&mut family, |&a, &b| {
+        places[a].total_cmp(&places[b]).then(a.cmp(&b))
+    });
+    sort::by(&mut means, f64::total_cmp);
     // The second number settles equal values as `arrange` does: a group by
     // its place in the order, an item after every group.
     let key = |&(group, from, _): &(Option<usize>, usize, usize)| match group {
@@ -567,7 +573,9 @@ fn reorder(layer: &mut [usize], items: &[Item], outside: &[usize], places: &[f64
         .iter()
         .map(|entry| (key(entry), (entry.1, entry.2)))
         .collect();
-    keyed.sort_by(|(a, _), (b, _)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    sort::by(&mut keyed, |(a, _), (b, _)| {
+        a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))
+    });
     let region: Vec<usize> = keyed
         .iter()
         .flat_map(|&(_, (from, to))| layer[from..to].iter().copied())

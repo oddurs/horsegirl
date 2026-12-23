@@ -5,6 +5,7 @@
 //! the text. The SVG backend writes the same text into the `desc` of the
 //! document, so a picture carries its own read-back.
 
+use crate::sort;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
@@ -335,7 +336,7 @@ fn story(scene: &Scene, name: &str) -> StoryRead {
         .iter()
         .filter(|s| s.role == Role::Thing)
         .collect();
-    heads.sort_by(|a, b| a.rect.x.total_cmp(&b.rect.x));
+    sort::by(&mut heads, |a, b| a.rect.x.total_cmp(&b.rect.x));
     let lanes: Vec<String> = scene
         .shapes
         .iter()

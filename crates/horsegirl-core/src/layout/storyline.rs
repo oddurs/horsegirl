@@ -33,6 +33,7 @@
 //! same story gives the same bits on every machine. The work is bounded:
 //! [`Orders::moves`] counts the moves that the beams evaluate.
 
+use crate::sort;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -425,7 +426,7 @@ fn beam(start: &Order, pairs: &[(usize, usize)], count: &mut usize) -> (usize, V
                 parent,
             })
             .collect();
-        layer.sort_by_key(|state| state.cost);
+        sort::by_key(&mut layer, |state| state.cost);
         layer.truncate(WIDTH);
         layers.push(layer);
     }

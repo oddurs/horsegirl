@@ -7,6 +7,7 @@
 //! file does not state. They also report a story that is not at the top level,
 //! two stories with one name and a line in a story that is not a link.
 
+use crate::sort;
 use std::ops::Range;
 
 use crate::data::{self, Files};
@@ -110,7 +111,9 @@ fn fix_all_in(source: &str, files: Option<&Files>) -> Fixed {
 fn sort(diagnostics: &mut [Diagnostic]) {
     // A stable sort, and every check pushes in model order, so equal keys
     // keep one order on every run.
-    diagnostics.sort_by(|a, b| (a.span.start, a.code).cmp(&(b.span.start, b.code)));
+    sort::by(diagnostics, |a, b| {
+        (a.span.start, a.code).cmp(&(b.span.start, b.code))
+    });
 }
 
 /// E0412: a name written once that is one edit from a name written more

@@ -14,6 +14,7 @@
 use crate::lens::{BOX_HEIGHT, NAME_PAD};
 use crate::model::{Model, ThingId};
 use crate::scene::{Activation, HEAD_LENGTH, LABEL_CUT, Placement, Point, Rect, Routed};
+use crate::sort;
 use crate::text::{self, Style};
 
 /// The least room between two head boxes, and between a column and what the
@@ -185,7 +186,7 @@ fn bars(ends: &[(ThingId, ThingId)]) -> (Vec<bool>, Vec<Bar>) {
             _ => open.push(k),
         }
     }
-    pairs.sort_by_key(|&(_, call, _)| call);
+    sort::by_key(&mut pairs, |&(_, call, _)| call);
     // The stack nests the bars of one thing, so a bar stands half a bar
     // further right for each earlier bar of its thing that holds it.
     let mut bars: Vec<Bar> = Vec::with_capacity(pairs.len());
@@ -317,7 +318,7 @@ impl Story {
             .map(|o| (centre[o.column] + o.left, centre[o.column] + o.right))
             .filter(|&(left, right)| right > low && left < high)
             .collect();
-        blocked.sort_by(|p, q| p.0.total_cmp(&q.0));
+        sort::by(&mut blocked, |p, q| p.0.total_cmp(&q.0));
         let mut gaps = Vec::new();
         let mut from = low;
         for (left, right) in blocked {

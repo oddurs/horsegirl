@@ -21,6 +21,7 @@
 //! (storyline). A grid places no box and no line: it places the name of each
 //! thing at the head of its row and its column, and a mark for each link.
 
+use crate::sort;
 use std::fmt::Write as _;
 
 use crate::model::{Fact, Model, Story, ThingId};
@@ -651,7 +652,7 @@ fn names(
 
 fn groups(model: &Model, placement: &Placement) -> Vec<(ThingId, Rect)> {
     let mut ordered = model.groups();
-    ordered.sort_by_key(|&id| depth(model, id));
+    sort::by_key(&mut ordered, |&id| depth(model, id));
     ordered
         .into_iter()
         .filter_map(|id| placement.things.get(id).copied().flatten().map(|r| (id, r)))

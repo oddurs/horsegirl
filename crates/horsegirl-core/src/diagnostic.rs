@@ -5,6 +5,7 @@
 //! JSON object on one line for an agent. `docs/diagnostics.md` states the JSON
 //! shape, and the catalogue in `codes` lists every code.
 
+use crate::sort;
 use std::ops::Range;
 
 /// How bad a diagnostic is. The first letter of its code says the same.
@@ -126,7 +127,7 @@ pub fn apply_safe(source: &str, diagnostics: &[Diagnostic]) -> Fixed {
         .filter(|fix| fix.confidence == Confidence::Safe && !fix.edits.is_empty())
         .collect();
     // A stable sort keeps the order of the diagnostics for two equal starts.
-    fixes.sort_by_key(|fix| fix.span().start);
+    sort::by_key(&mut fixes, |fix| fix.span().start);
     let mut text = String::with_capacity(source.len());
     let mut from = 0;
     let mut applied = 0;

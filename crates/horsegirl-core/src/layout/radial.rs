@@ -69,6 +69,7 @@
 //! bits on every machine. The solver iterates no hash map and searches a
 //! fixed number of times.
 
+use crate::sort;
 use std::cmp::Reverse;
 use std::f64::consts::TAU;
 
@@ -406,7 +407,9 @@ fn arrange(
         })
         .collect();
     let mut sorted = want.clone();
-    sorted.sort_by(|(a, x), (b, y)| x.total_cmp(y).then(angle[*a].total_cmp(&angle[*b])));
+    sort::by(&mut sorted, |(a, x), (b, y)| {
+        x.total_cmp(y).then(angle[*a].total_cmp(&angle[*b]))
+    });
     let order: Vec<usize> = sorted.iter().map(|&(node, _)| node).collect();
     // The turn of the ring that puts its nodes nearest, on the mean, to where
     // they want to be.
@@ -702,7 +705,7 @@ impl Plan<'_> {
                 (length(&path), path)
             })
             .collect();
-        bends.sort_by(|x, y| x.0.total_cmp(&y.0));
+        sort::by(&mut bends, |x, y| x.0.total_cmp(&y.0));
         bends.into_iter().map(|(_, path)| path).collect()
     }
 
@@ -739,7 +742,7 @@ impl Plan<'_> {
                 (length, lanes)
             })
             .collect();
-        routes.sort_by(|x, y| x.0.total_cmp(&y.0));
+        sort::by(&mut routes, |x, y| x.0.total_cmp(&y.0));
         routes.into_iter().flat_map(|(_, lanes)| lanes).collect()
     }
 

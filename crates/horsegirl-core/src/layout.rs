@@ -47,6 +47,7 @@ pub mod sequence;
 pub mod storyline;
 mod through;
 
+use crate::sort;
 use std::collections::BTreeMap;
 
 use crate::scene::{HEAD_LENGTH, LABEL_CUT, Point, Rect};
@@ -1363,7 +1364,7 @@ fn add_markers(
     // Innermost first: the marker of a group is also an item of the groups
     // around it.
     let mut inner_first: Vec<usize> = (0..chains.len()).collect();
-    inner_first.sort_by_key(|&g| std::cmp::Reverse(chains[g].len()));
+    sort::by_key(&mut inner_first, |&g| std::cmp::Reverse(chains[g].len()));
     for g in inner_first {
         let Some((low, high)) = spans[g] else {
             continue;
@@ -1411,7 +1412,7 @@ fn columns(net: &Net, groups: &[Group], chains: &[Vec<usize>], gaps: &[f64]) -> 
     let mut start = vec![first; groups.len()];
     let mut end = vec![pad; groups.len()];
     let mut inner_first: Vec<usize> = (0..groups.len()).collect();
-    inner_first.sort_by_key(|&g| std::cmp::Reverse(chains[g].len()));
+    sort::by_key(&mut inner_first, |&g| std::cmp::Reverse(chains[g].len()));
     for &g in &inner_first {
         if let Some(parent) = groups[g].parent {
             start[parent] = f64::max(start[parent], start[g] + first);

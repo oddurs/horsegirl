@@ -23,6 +23,7 @@
 //! that states the same things. The formatter returns that file as it is, and
 //! [`unquotable_name`] gives the name.
 
+use crate::sort;
 use crate::syntax::{Diagnostic, Element, Node, NodeKind, Token, TokenKind, foreign, parse};
 
 /// Prints `source` in its canonical form.
@@ -361,7 +362,7 @@ fn facts(node: &Node<'_>) -> String {
         })
         .collect();
     // The sort is stable, so two facts with one key keep their order.
-    parts.sort_by(|a, b| a.0.cmp(&b.0));
+    sort::by(&mut parts, |a, b| a.0.cmp(&b.0));
     let parts: Vec<_> = parts.into_iter().map(|(_, text)| text).collect();
     parts.join(", ")
 }

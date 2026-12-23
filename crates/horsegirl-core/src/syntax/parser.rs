@@ -3,6 +3,7 @@
 //! Every function appends what it reads to a list of children before it can
 //! fail, so an error never drops a token and the tree stays lossless.
 
+use crate::sort;
 use std::ops::Range;
 
 use super::lexer::{Foreign, foreign, lex};
@@ -60,7 +61,7 @@ pub(super) fn parse(source: &str) -> Parse<'_> {
     keep_glued_guesses(&children, &mut parser.diagnostics);
     // An unclosed brace is reported at the end of the file. Sorting puts it
     // back where the brace is.
-    parser.diagnostics.sort_by_key(|d| (d.span.start, d.code));
+    sort::by_key(&mut parser.diagnostics, |d| (d.span.start, d.code));
     drop_overlapping_fixes(&mut parser.diagnostics);
     Parse {
         tree: Node {
@@ -2666,7 +2667,7 @@ impl<'s> Parser<'s> {
                 let fix = arrow.edit.map(|edit| {
                     let mut all = edits.to_vec();
                     all.push(edit);
-                    all.sort_by_key(|edit| edit.span.start);
+                    sort::by_key(&mut all, |edit| edit.span.start);
                     (description, all)
                 });
                 (message, fix)

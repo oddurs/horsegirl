@@ -12,6 +12,7 @@
 //! `data-step="<n>"`. The document holds no script and loads nothing: the
 //! style is inline and the arrow head is a marker in the same document.
 
+use crate::sort;
 use std::fmt::Write as _;
 
 use crate::describe;
@@ -351,7 +352,7 @@ fn cut(points: &[Point], holes: &[Rect]) -> Vec<Vec<Point>> {
             y: a.y + (b.y - a.y) * t,
         };
         let mut hidden: Vec<(f64, f64)> = holes.iter().filter_map(|h| inside(a, b, *h)).collect();
-        hidden.sort_by(|x, y| x.0.total_cmp(&y.0));
+        sort::by(&mut hidden, |x, y| x.0.total_cmp(&y.0));
         let mut shown = Vec::new();
         let mut t = 0.0;
         for (t0, t1) in hidden {

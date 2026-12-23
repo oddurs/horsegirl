@@ -11,6 +11,8 @@
 - A dependency must earn its place. Prefer the standard library.
 - Output is deterministic. The same input gives the same bytes on every
   machine, so never iterate a hash map into output and never read the clock.
+- In the core, sort by a comparison or a key with `crate::sort`. Each call of
+  `sort_by` adds about 6 KB to the WebAssembly package.
 
 ## Diagnostics
 

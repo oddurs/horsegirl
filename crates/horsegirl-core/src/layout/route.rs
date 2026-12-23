@@ -38,6 +38,7 @@
 //! path is its own, the step takes a trunk of its own just past that trunk,
 //! and the label sits on its own upright line.
 
+use crate::sort;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Kind, Net, Spacing, enters_box, fan_step, real};
@@ -420,7 +421,9 @@ fn fans(
     let mut leave = vec![0.0; count];
     for (&item, links) in by_box.iter_mut().filter(|(_, links)| links.len() > 1) {
         let onward = |link: usize| centres[net.paths[link][1]];
-        links.sort_by(|&a, &b| onward(a).total_cmp(&onward(b)).then(a.cmp(&b)));
+        sort::by(links, |&a, &b| {
+            onward(a).total_cmp(&onward(b)).then(a.cmp(&b))
+        });
         let unit = links
             .iter()
             .filter_map(|&link| labels[net.first_steps[link]])
@@ -825,7 +828,7 @@ fn split(others: &[Line], own: &[Line]) -> (Vec<Line>, Along) {
             .collect();
     }
     let mut union = along.clone();
-    union.sort_by(|a, b| {
+    sort::by(&mut union, |a, b| {
         (a.level, a.at)
             .partial_cmp(&(b.level, b.at))
             .expect("a line is at a number")
@@ -1024,7 +1027,8 @@ type Rank = ((bool, bool), (bool, bool), f64, f64);
 /// spot that no line crosses is then the best of its bands, and only when
 /// every spot of those bands is crossed must the lines of each be counted.
 fn choose(mut spots: Vec<(Point, Rank)>, obstacles: &Obstacles) -> (Point, (usize, usize)) {
-    spots.sort_by(
+    sort::by(
+        &mut spots,
         |(_, (bands_a, shared_a, grow_a, far_a)), (_, (bands_b, shared_b, grow_b, far_b))| {
             bands_a
                 .cmp(bands_b)
@@ -1085,12 +1089,12 @@ impl<'a> Obstacles<'a> {
         spacing: &'a Spacing,
     ) -> Self {
         let mut labels: Vec<&(Point, Size)> = placed.iter().collect();
-        labels.sort_by(|(a, _), (b, _)| a.y.total_cmp(&b.y));
+        sort::by(&mut labels, |(a, _), (b, _)| a.y.total_cmp(&b.y));
         let tallest = placed.iter().map(|(_, s)| s.height).fold(0.0, f64::max);
         let (mut level, mut upright): (Vec<Line>, Vec<Line>) =
             lines.iter().partition(|line| line.level);
-        level.sort_by(|a, b| a.at.total_cmp(&b.at));
-        upright.sort_by(|a, b| a.at.total_cmp(&b.at));
+        sort::by(&mut level, |a, b| a.at.total_cmp(&b.at));
+        sort::by(&mut upright, |a, b| a.at.total_cmp(&b.at));
         Self {
             size,
             spacing,
