@@ -354,15 +354,17 @@ impl Net {
 
 /// Places every node and every group of `graph`.
 ///
-/// A seed holds an earlier picture, and the layout keeps it. Each node keeps
-/// its earlier rank when the earlier ranks keep every link in order, and the
-/// rank phase does not run. When the seed covers the graph, each rank keeps
-/// its earlier order, and no sweep, exchange or pass search runs. Each item
-/// with an earlier centre wants that centre in the place phase, and when the
-/// seed covers the graph the place phase starts at the earlier picture. A
-/// pin keeps its ranks, and the lanes keep their order. On cells, the layout
-/// reads the label rooms of the seed instead of laying the graph out again
-/// for them. [`Seed`] says which entries of a seed count as absent.
+/// A seed holds an earlier picture, and the layout keeps it. The seed need
+/// not cover the graph: after an edit, new things have no entry. A link
+/// between nodes of the earlier picture points the way it did, and each node
+/// keeps its earlier rank unless a new link needs a higher one. Each rank
+/// keeps its earlier order, and a new item goes to the mean of its
+/// neighbours. No sweep, exchange or pass search runs. Each item with an
+/// earlier centre wants that centre in the place phase, which starts at the
+/// earlier picture. A pin keeps its ranks, and the lanes keep their order. On
+/// cells, the layout reads the label rooms of the seed and looks for more
+/// room only for the label of a new link. [`Seed`] says which entries of a
+/// seed count as absent. A seed with no node gives the fresh picture.
 ///
 /// A picture seeded with its own [`Layout::seed`] equals that picture.
 ///
@@ -378,20 +380,19 @@ impl Net {
 #[must_use]
 pub fn layout(graph: &Graph, options: &Options, seed: Option<&Seed>) -> Layout {
     let whole = options.spacing.whole;
+    // A seed that knows no node keeps nothing.
+    let seed = seed.filter(|seed| seed.nodes.iter().any(Option::is_some));
+    let seed = seed.map(|seed| seed.close_ranks(graph));
+    let seed = seed.as_ref();
     let mut picture = match options.direction {
         Direction::Across => lay_out(graph, options, &[], seed).0,
         // The phases rank across. Down is the same layout turned over its
         // diagonal: the graph goes in with its two axes swapped, and the
         // picture comes out swapped back.
-        Direction::Down if whole && seed.is_none() => down_on_cells(graph, options),
+        Direction::Down if whole => down_on_cells(graph, options, seed),
         Direction::Down => {
-            let rooms = match seed {
-                Some(seed) if whole => seed.rooms(graph),
-                _ => Vec::new(),
-            };
-            let mut turned = lay_out(&transposed(graph), options, &rooms, seed).0;
+            let mut turned = lay_out(&transposed(graph), options, &[], seed).0;
             transpose(&mut turned);
-            turned.seed.rooms = rooms;
             turned
         }
     };
@@ -418,19 +419,26 @@ const ROOM_ROUNDS: usize = 3;
 /// round that widens the picture more than the longest label that covered a
 /// line in the first round moved the whole layout, and it can make a flow
 /// that fits a terminal too wide for it, so such a round never stays.
-fn down_on_cells(graph: &Graph, options: &Options) -> Layout {
+///
+/// With a seed, a label of the earlier picture keeps the room that the
+/// earlier picture gave it. Only the label of a new link gets more: another
+/// round for an earlier label would move a picture that the seed holds still.
+fn down_on_cells(graph: &Graph, options: &Options, seed: Option<&Seed>) -> Layout {
     let turned = transposed(graph);
-    let mut more = vec![0.0; graph.links.len()];
+    let mut more = seed.map_or_else(|| vec![0.0; graph.links.len()], |seed| seed.rooms(graph));
     let mut best: Option<(usize, Layout)> = None;
     let mut widest = f64::INFINITY;
     for _ in 0..=ROOM_ROUNDS {
-        let mut picture = lay_out(&turned, options, &more, None).0;
+        let mut picture = lay_out(&turned, options, &more, seed).0;
         transpose(&mut picture);
         picture.seed.rooms.clone_from(&more);
         to_whole(&mut picture);
         let covering = covering_labels(graph, &picture);
+        let growing: Vec<usize> = (covering.iter().copied())
+            .filter(|&link| seed.is_none_or(|seed| !seed.has_link(link)))
+            .collect();
         if best.is_none() {
-            let longest = covering
+            let longest = growing
                 .iter()
                 .filter_map(|&link| label(graph, link))
                 .map(|size| size.width)
@@ -441,14 +449,14 @@ fn down_on_cells(graph: &Graph, options: &Options) -> Layout {
             && best
                 .as_ref()
                 .is_none_or(|(count, _)| covering.len() < *count);
-        let done = covering.is_empty();
+        let done = growing.is_empty();
         if keep {
             best = Some((covering.len(), picture));
         }
         if done {
             break;
         }
-        for link in covering {
+        for link in growing {
             more[link] += label(graph, link).map_or(0.0, |size| (size.width / 2.0).ceil());
         }
     }
@@ -581,9 +589,24 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64], seed: Option<&Seed>) 
         (vec![false; sets.len()], pinned(graph, pin))
     } else {
         let count = graph.nodes.len();
-        let (reversed, apart) = orient(count, &sets);
-        let kept = seed.and_then(|seed| seed.ranks(count, &apart));
-        (reversed, kept.unwrap_or_else(|| rank::rank(count, &apart)))
+        let (reversed, apart) = orient(&vec![None; sets.len()], &vec![None; count], &sets);
+        match seed {
+            None => (reversed, rank::rank(count, &apart)),
+            Some(seed) => {
+                let ranks = seed.ranks(count, &apart).unwrap_or_else(|| {
+                    let earlier = seed.known_ranks(count);
+                    let ways = rank::ways(&sets, &earlier, &reversed);
+                    let (_, apart) = orient(&ways, &earlier, &sets);
+                    rank::kept(&earlier, &apart)
+                });
+                let settled: Vec<Option<usize>> = ranks.iter().copied().map(Some).collect();
+                let ways = rank::ways(&sets, &settled, &reversed);
+                let reversed = (ways.into_iter().zip(reversed))
+                    .map(|(way, fresh)| way.unwrap_or(fresh))
+                    .collect();
+                (reversed, ranks)
+            }
+        }
     };
     let forward_ends: Vec<(End, End)> = graph
         .links
@@ -615,13 +638,14 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64], seed: Option<&Seed>) 
     if net.down {
         label_rooms(graph, &mut net, more);
     }
-    let earlier = seed.map(|seed| Earlier::new(seed, &net, graph, &reversed));
+    let ends = (&forward[..], &reversed[..]);
+    let earlier = seed.and_then(|seed| Earlier::new(seed, &net, graph, ends, &ranks));
     let (work, swept) = match &earlier {
-        Some(earlier) if earlier.covers => {
+        Some(earlier) => {
             order::kept(&mut net, &graph.groups, earlier);
             (0, net.layers.clone())
         }
-        _ => order::order(&mut net, &graph.groups),
+        None => order::order(&mut net, &graph.groups),
     };
     let parts = Parts {
         earlier: earlier.as_ref(),
@@ -638,8 +662,8 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64], seed: Option<&Seed>) 
     // exchange can leave more crossings in the drawing. With no group, the
     // order of the sweeps is drawn too, and the picture with fewer crossings
     // stays. With groups, a pass through a group has to be weighed against a
-    // crossing first: item 0166. A seed that covers the graph gives no
-    // order of the sweeps, so its kept order is the one drawing.
+    // crossing first: item 0166. A seed gives no order of the
+    // sweeps, so its kept order is the one drawing.
     if graph.groups.is_empty() && swept != net.layers {
         net.layers = swept;
         let other = draw(graph, &net, &parts);
@@ -1158,34 +1182,51 @@ fn real(count: usize) -> f64 {
 /// of a group. The links are read in the order of the file. A link that
 /// closes a loop with the links before it is the one that turns, so the
 /// first statements of a file decide which way the picture reads. A link
+/// with a way in `ways` points that way (`true` turns it) and is read before
+/// every link with none: see [`rank::ways`]. A link
 /// that turns can still close a loop through a group, when a node of the
 /// group is before the other end and a node is after it. Each pair of nodes
 /// that would close a loop is left out, so the group then ranks on both
 /// sides of the other end.
-fn orient(count: usize, links: &[(Vec<usize>, Vec<usize>)]) -> (Vec<bool>, Vec<(usize, usize)>) {
-    let mut out: Vec<Vec<usize>> = vec![Vec::new(); count];
+///
+/// A link that has a path in the `earlier` ranks needs no more order than
+/// they have: each pair of its nodes that they do not put in order is left
+/// out too.
+fn orient(
+    ways: &[Option<bool>],
+    earlier: &[Option<usize>],
+    links: &[(Vec<usize>, Vec<usize>)],
+) -> (Vec<bool>, Vec<(usize, usize)>) {
+    let mut out: Vec<Vec<usize>> = vec![Vec::new(); earlier.len()];
     let mut pairs = Vec::new();
-    let reversed = links
-        .iter()
-        .map(|(from, to)| {
-            if from == to {
-                return false;
-            }
-            let back = to
-                .iter()
-                .any(|&b| from.iter().any(|&a| reaches(&out, b, a)));
-            let (from, to) = if back { (to, from) } else { (from, to) };
-            for &a in from {
-                for &b in to {
-                    if !reaches(&out, b, a) {
-                        out[a].push(b);
-                        pairs.push((a, b));
-                    }
+    let mut reversed = vec![false; links.len()];
+    let (known, free): (Vec<usize>, Vec<usize>) =
+        (0..links.len()).partition(|&link| ways[link].is_some());
+    for link in known.into_iter().chain(free) {
+        let (from, to) = &links[link];
+        if from == to {
+            continue;
+        }
+        let back = ways[link].unwrap_or_else(|| {
+            to.iter()
+                .any(|&b| from.iter().any(|&a| reaches(&out, b, a)))
+        });
+        reversed[link] = back;
+        let (from, to) = if back { (to, from) } else { (from, to) };
+        let lowest = from.iter().filter_map(|&a| earlier[a]).min();
+        let highest = to.iter().filter_map(|&b| earlier[b]).max();
+        let has_path = lowest.zip(highest).is_some_and(|(a, b)| a < b);
+        let against = |a: usize, b: usize| earlier[a].zip(earlier[b]).is_some_and(|(a, b)| a >= b);
+        for &a in from {
+            for &b in to {
+                let loose = has_path && against(a, b);
+                if !loose && !reaches(&out, b, a) {
+                    out[a].push(b);
+                    pairs.push((a, b));
                 }
             }
-            back
-        })
-        .collect();
+        }
+    }
     (reversed, pairs)
 }
 
@@ -1844,7 +1885,7 @@ mod tests {
     fn turned(count: usize, links: &[(usize, usize)]) -> Vec<bool> {
         let sets: Vec<(Vec<usize>, Vec<usize>)> =
             links.iter().map(|&(a, b)| (vec![a], vec![b])).collect();
-        orient(count, &sets).0
+        orient(&vec![None; sets.len()], &vec![None; count], &sets).0
     }
 
     #[test]
@@ -1868,7 +1909,7 @@ mod tests {
             (vec![0], vec![2]),
             (vec![0], vec![1, 2]),
         ];
-        let (reversed, pairs) = orient(3, &sets);
+        let (reversed, pairs) = orient(&vec![None; sets.len()], &[None; 3], &sets);
         assert_eq!(reversed, [false, false, true]);
         assert_eq!(pairs, [(1, 0), (0, 2), (1, 0)]);
     }

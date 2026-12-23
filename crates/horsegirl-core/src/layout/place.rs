@@ -62,9 +62,11 @@ impl Vars {
 /// A group that holds no node has no constraint, and its two numbers mean
 /// nothing.
 ///
-/// With a seed, an item with an earlier centre wants that centre. When the seed covers the net, the rounds start at the earlier
-/// picture, pushed down only where a constraint needs it, and not from the
-/// packed picture.
+/// With a seed, an item with an earlier centre wants that centre, and the
+/// rounds start at the earlier picture and not at the packed one. They run
+/// twice: from the earlier picture pushed down the page where a constraint
+/// needs it, and from the same picture pushed up. The run that leaves fewer
+/// items off their earlier centre stays.
 pub(super) fn place(
     net: &Net,
     groups: &[Group],
@@ -76,38 +78,67 @@ pub(super) fn place(
     };
     let limits = limits(net, groups, labels, &vars);
     let mut wishes = wishes(net);
-    let mut at = match earlier {
-        Some(earlier) => {
-            for (wish, centre) in wishes.iter_mut().zip(&earlier.items) {
-                if let &Some(centre) = centre {
-                    *wish = Wish::At(centre);
-                }
-            }
-            if earlier.covers {
-                pack_from(&limits, start(net, earlier))
-            } else {
-                pack(&limits)
+    if let Some(earlier) = earlier {
+        for (wish, centre) in wishes.iter_mut().zip(&earlier.items) {
+            if let &Some(centre) = centre {
+                *wish = Wish::At(centre);
             }
         }
-        None => pack(&limits),
-    };
+    }
     // Groups with a node, outermost first.
     let mut outer_first: Vec<usize> = (0..groups.len())
         .filter(|&g| net.spans[g].is_some())
         .collect();
     sort::by_key(&mut outer_first, |&g| chains[g].len());
 
+    let settled = |start: Vec<f64>| {
+        let mut at = start;
+        rounds(net, &limits, &vars, (&outer_first, &wishes), &mut at);
+        at
+    };
+    let mut at = match earlier {
+        None => settled(pack(&limits)),
+        Some(earlier) => {
+            let down = settled(pack_from(&limits, start(net, earlier, f64::NEG_INFINITY)));
+            let off = strayed(net, earlier, &down);
+            if off == 0 {
+                down
+            } else {
+                let up = settled(pack_up(&limits, start(net, earlier, f64::INFINITY)));
+                if strayed(net, earlier, &up) < off {
+                    up
+                } else {
+                    down
+                }
+            }
+        }
+    };
+    let edges = (0..groups.len())
+        .map(|g| (at[vars.top(g)], at[vars.bottom(g)]))
+        .collect();
+    at.truncate(vars.items);
+    (at, edges)
+}
+
+/// Moves every item toward the place it wants, round after round.
+fn rounds(
+    net: &Net,
+    limits: &Limits,
+    vars: &Vars,
+    (outer_first, wishes): (&[usize], &[Wish]),
+    at: &mut [f64],
+) {
     for round in 0..ROUNDS {
         // Open each group as far as what is around it allows, so that its
         // items can move. The side that opens first alternates, so that two
         // groups share the room between them.
         for side in [round % 2, 1 - round % 2] {
-            for &g in &outer_first {
+            for &g in outer_first {
                 if side == 0 {
-                    let top = limits.top(vars.top(g), &at);
+                    let top = limits.top(vars.top(g), at);
                     at[vars.top(g)] = top.unwrap_or(f64::NEG_INFINITY);
                 } else {
-                    let bottom = limits.bottom(vars.bottom(g), &at);
+                    let bottom = limits.bottom(vars.bottom(g), at);
                     at[vars.bottom(g)] = bottom.unwrap_or(f64::INFINITY);
                 }
             }
@@ -132,25 +163,20 @@ pub(super) fn place(
                 Wish::Mean(of) => (of.iter().map(|&j| at[j]).sum::<f64>() / real(of.len())).round(),
                 Wish::At(centre) => *centre,
             };
-            let top = limits.top(i, &at).unwrap_or(f64::NEG_INFINITY);
-            let bottom = limits.bottom(i, &at).unwrap_or(f64::INFINITY);
+            let top = limits.top(i, at).unwrap_or(f64::NEG_INFINITY);
+            let bottom = limits.bottom(i, at).unwrap_or(f64::INFINITY);
             at[i] = wanted.max(top).min(bottom);
         }
         // Close each group around what it holds again, innermost first.
         for &g in outer_first.iter().rev() {
-            if let Some(top) = limits.bottom(vars.top(g), &at) {
+            if let Some(top) = limits.bottom(vars.top(g), at) {
                 at[vars.top(g)] = top;
             }
-            if let Some(bottom) = limits.top(vars.bottom(g), &at) {
+            if let Some(bottom) = limits.top(vars.bottom(g), at) {
                 at[vars.bottom(g)] = bottom;
             }
         }
     }
-    let edges = (0..groups.len())
-        .map(|g| (at[vars.top(g)], at[vars.bottom(g)]))
-        .collect();
-    at.truncate(vars.items);
-    (at, edges)
 }
 
 fn limits(net: &Net, groups: &[Group], labels: &[Option<Size>], vars: &Vars) -> Limits {
@@ -324,6 +350,23 @@ fn pack_from(limits: &Limits, mut at: Vec<f64>) -> Vec<f64> {
     at
 }
 
+/// [`pack_from`] the other way: each variable at its value in `at`, or
+/// higher on the page where a constraint needs it.
+fn pack_up(limits: &Limits, mut at: Vec<f64>) -> Vec<f64> {
+    let mut waiting: Vec<usize> = limits.below.iter().map(Vec::len).collect();
+    let mut ready: Vec<usize> = (0..at.len()).filter(|&v| waiting[v] == 0).collect();
+    while let Some(v) = ready.pop() {
+        for &(w, gap) in &limits.above[v] {
+            at[w] = f64::min(at[w], at[v] - gap);
+            waiting[w] -= 1;
+            if waiting[w] == 0 {
+                ready.push(w);
+            }
+        }
+    }
+    at
+}
+
 /// Where an item wants to be.
 enum Wish {
     Stay,
@@ -337,22 +380,46 @@ enum Wish {
     At(f64),
 }
 
-/// The start of the rounds from a seed that covers the net: each item at its
-/// earlier centre, and each group with a node with its top at its earlier
-/// top edge. A bottom edge starts above everything, so the constraints
-/// alone set it.
-fn start(net: &Net, earlier: &Earlier) -> Vec<f64> {
-    let items =
-        (0..net.items.len()).map(|i| earlier.value(net, i).expect("the seed covers the net"));
-    let edges = net
-        .spans
-        .iter()
-        .zip(&earlier.groups)
-        .flat_map(|(span, edges)| match (span, edges) {
-            (Some(_), Some((top, _))) => [*top, f64::NEG_INFINITY],
-            _ => [0.0, 0.0],
+/// The start of the rounds from a seed: each item near its value, and each
+/// group with a node at its earlier edges. `free` stands for an edge that the
+/// constraints alone set: above everything for a start pushed down, below
+/// everything for one pushed up. A start pushed down leaves each bottom edge
+/// free, so that a group can close up.
+fn start(net: &Net, earlier: &Earlier, free: f64) -> Vec<f64> {
+    let edges =
+        (net.spans.iter().zip(&earlier.groups)).flat_map(|(span, edges)| match (span, edges) {
+            (None, _) => [0.0, 0.0],
+            (Some(_), None) => [free, free],
+            (Some(_), &Some((top, _))) if free < 0.0 => [top, free],
+            (Some(_), &Some((top, bottom))) => [top, bottom],
         });
-    items.chain(edges).collect()
+    // The order phase can put a new item far above its value, because its
+    // group stays above things of the earlier picture. It then starts at the
+    // next earlier item, so that it pushes that item no further than its room.
+    let mut items = earlier.values.clone();
+    for layer in &net.layers {
+        let mut below = f64::INFINITY;
+        for &i in layer.iter().rev() {
+            below = earlier.items[i].unwrap_or(below);
+            items[i] = items[i].min(below);
+        }
+    }
+    items.into_iter().chain(edges).collect()
+}
+
+/// How many items are more than half a unit off their earlier centre. The
+/// top edge of the picture is where `to_origin` puts 0, so a picture that
+/// grew upward has every box further down the page by as much.
+fn strayed(net: &Net, earlier: &Earlier, at: &[f64]) -> usize {
+    let edge = |centre: &dyn Fn(usize) -> Option<f64>| {
+        (0..net.items.len())
+            .filter_map(|i| Some(centre(i)? - net.items[i].half()))
+            .fold(f64::INFINITY, f64::min)
+    };
+    let grown = (edge(&|i| Some(at[i])) - edge(&|i| earlier.items[i])).min(0.0);
+    (earlier.items.iter().zip(at))
+        .filter(|(centre, now)| centre.is_some_and(|centre| (centre + grown - *now).abs() > 0.5))
+        .count()
 }
 
 fn wishes(net: &Net) -> Vec<Wish> {

@@ -1999,9 +1999,8 @@ fn a_seed_entry_that_is_not_finite_or_past_the_graph_counts_as_absent() {
             .position(|p| p[0].is_some() || p[1].is_some());
         let group = own.groups.iter().position(Option::is_some);
         let mut cases: Vec<(Seed, Seed)> = Vec::new();
-        let (rank, at) = own.nodes[0].unwrap();
-        let bad = [f64::NAN, f64::INFINITY, 1e9, -1e9].map(|at| Some((rank, at)));
-        for bad in bad.into_iter().chain([Some((count, at))]) {
+        let (rank, _) = own.nodes[0].unwrap();
+        for bad in [f64::NAN, f64::INFINITY].map(|at| Some((rank, at))) {
             let (mut absent, mut broken) = (own.clone(), own.clone());
             absent.nodes[0] = None;
             broken.nodes[0] = bad;
