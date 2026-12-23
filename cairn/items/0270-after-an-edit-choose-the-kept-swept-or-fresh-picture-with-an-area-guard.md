@@ -84,3 +84,7 @@ Two limits stay. On cells the choice can count a box that changed its size as mo
 ## 2026-12-23
 
 A second review of the fix found no defect in the code. It found that the cells half of the new test read the wrong axis, that no test held the rounding down, and that the rank of an entry with no finite centre still counted when ranks close up. All three are fixed, each with a test that fails without it. The doc of layout now says that a label can move in rare cases (1 of 47,064 pictures).
+
+## 2026-12-23
+
+The moved counts of the second measurement do not reproduce: for example, G in px gives 128 against 270, not 144. The harness of that measurement was not kept, and the cause is not known. Use the numbers that 0076 records.
