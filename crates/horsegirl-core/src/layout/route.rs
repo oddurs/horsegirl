@@ -301,7 +301,7 @@ fn own_way(
         let (_, still, after) = lay(routes, free, alone);
         (still, after)
     });
-    if trunks || !net.spacing.whole {
+    if trunks || !net.ports {
         return trunks;
     }
     for &step in shared {

@@ -43,6 +43,9 @@ pub struct Seed {
     /// On cells, the extra room along the rank of the label of each link,
     /// as the layout settled it. Empty in px.
     pub rooms: Vec<f64>,
+    /// On cells, the earlier picture gave no label a port of its own, so the
+    /// next one gives none either and holds still.
+    pub no_ports: bool,
     /// The earlier picture had exactly the entries of this graph, no more and
     /// no fewer. The seed of a picture of the graph itself sets it.
     pub complete: bool,
@@ -402,6 +405,7 @@ pub(super) fn capture(
             .map(|(span, &(top, bottom))| span.map(|_| (top - shift, bottom - shift)))
             .collect(),
         rooms: Vec::new(),
+        no_ports: false,
         complete: true,
         keep: false,
     }

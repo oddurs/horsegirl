@@ -399,6 +399,39 @@ fn more_room_for_a_label_keeps_a_flow_inside_a_terminal_down() {
     assert!(width <= 100, "{width} columns");
 }
 
+// Ports of their own for its labels once took this flow past 100 columns,
+// by its labels and lines and not by its boxes.
+#[test]
+fn a_port_for_a_label_keeps_a_flow_inside_a_terminal_down() {
+    let (grid, _) = faults(&picture(
+        "N3 -> N6: a long retry label\nN3 -> N6: fan out\n\
+         N1 -> N6: an extremely long label that goes on and on\nN1 -> N0: send\n",
+    ));
+    let width = grid.width();
+    assert!(width <= 100, "{width} columns");
+}
+
+// The picture of this flow gives up the ports to stay narrow, and its own
+// seed must give the same picture again.
+#[test]
+fn a_picture_with_no_ports_for_its_width_holds_still_down() {
+    let source = "N1 -> N0: go\nN3 -> N3: wide 漢字 label\nN2 -> N3: validate the request\n\
+                  N1 -> N3: validate the request\n\
+                  N1 -> N3: an extremely long label that goes on and on\nN2 -> N0: retry\n";
+    let first = picture(source);
+    let again = layout(
+        &first.bound.graph,
+        &Options::CELLS,
+        Some(&first.layout.seed),
+    );
+    assert!(
+        first.layout.seed.no_ports,
+        "the flow no longer gives up its ports"
+    );
+    assert_eq!(again.paths, first.layout.paths);
+    assert_eq!(again.labels, first.layout.labels);
+}
+
 #[test]
 fn the_ranks_run_down_on_cells() {
     let at = picture(DIAGRAMS[0].1).layout;

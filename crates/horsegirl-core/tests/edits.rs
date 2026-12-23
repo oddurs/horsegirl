@@ -117,6 +117,7 @@ fn mapped(seed: &Seed, before: &Version, after: &Version) -> Seed {
             .map(Option::flatten)
             .collect(),
         rooms: rooms.into_iter().map(Option::unwrap_or_default).collect(),
+        no_ports: seed.no_ports,
         complete: false,
         keep: true,
     }

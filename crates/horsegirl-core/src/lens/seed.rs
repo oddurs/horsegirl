@@ -78,6 +78,8 @@ pub struct NamedSeed {
     pub links: BTreeMap<LinkKey, LinkSeed>,
     /// The layout keeps this picture, as [`layout::Seed::keep`] says.
     pub keep: bool,
+    /// See [`layout::Seed::no_ports`].
+    pub no_ports: bool,
 }
 
 impl NamedSeed {
@@ -126,6 +128,7 @@ impl NamedSeed {
             groups,
             links,
             keep: false,
+            no_ports: seed.no_ports,
         }
     }
 
@@ -193,6 +196,7 @@ impl NamedSeed {
             ports,
             groups,
             rooms,
+            no_ports: self.no_ports,
             complete,
             keep: self.keep,
         })

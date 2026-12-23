@@ -59,3 +59,13 @@ The new ports also let a later room round win in `corpus/horse/0092.horse`, at 1
 `a_new_label_down_on_cells_gets_the_room_it_needs` used `corpus/horse/0060.horse`, whose new label now needs no room. The test uses a flow with a group that still needs room.
 
 The two tighter checks of the review of #175 are in `faults` and the generated test.
+
+## 2026-12-23
+
+Review fixes. A picture with ports that draws past 100 columns, by its boxes, lines or labels, now gives way to the picture with no port. `Seed::no_ports` keeps that picture still when it is seeded. The 100-column cap on the room rounds is gone.
+
+The reviewer's 4256 random files, against `origin/main`: 0 newly past 100 columns, 8 newly inside it, and no layout that moves when seeded with its own seed.
+
+Limits: the layout does not read `--width`, so it holds to the default of 100. A picture past 100 columns is laid out twice. Over the reviewer's files the harness took 18.8 s against 8.4 s for `origin/main`. Two files gain a place where two unrelated links share a line (`c00378`, `c02784`).
+
+This replaces the earlier figure for `corpus/horse/0092.horse`: it now draws with no port.
