@@ -87,7 +87,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0079`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0079-comment-the-picture-diff-on-a-pull-request.md) Comment the picture diff on a pull request <sup>feature · p1 · workflow</sup>
 - [ ] [`LENS-85`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-85-storyline.md) storyline <sup>lens · p2 · lens</sup>
 - [ ] [`0092`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0092-guide-keep-diagrams-true-in-a-repository.md) Guide: keep diagrams true in a repository <sup>docs · p2 · site</sup>
-- [ ] [`BUG-248`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-248-down-on-cells-a-label-has-a-part-of-its-own-line-that-no-other-link-shares.md) Down on cells, a label has a part of its own line that no other link shares <sup>bug · p2 · layout</sup>
 - [ ] [`0261`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0261-the-svg-picture-carries-its-seed-and-draw-reads-it-back.md) The SVG picture carries its seed, and draw reads it back <sup>feature · p2 · render</sup>
 - [ ] [`0262`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0262-the-playground-keeps-the-shape-of-the-picture-while-one-types.md) The playground keeps the shape of the picture while one types <sup>feature · p2 · site</sup>
 - [ ] [`0264`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0264-the-matrix-draws-a-guide-along-each-row-and-each-column.md) The matrix draws a guide along each row and each column <sup>feature · p2 · layout</sup>
@@ -98,6 +97,7 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`BUG-294`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-294-down-on-cells-no-line-draws-over-an-arrow-head.md) Down on cells, no line draws over an arrow head <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-295`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-295-down-on-cells-a-link-does-not-arrive-at-the-port-that-another-link-leaves.md) Down on cells, a link does not arrive at the port that another link leaves <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-297`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-297-check-and-draw-of-a-weight-picture-grow-with-the-square-of-its-things.md) check and draw of a weight picture grow with the square of its things <sup>bug · p2 · lens</sup>
+- [ ] [`BUG-248`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-248-down-on-cells-a-label-has-a-part-of-its-own-line-that-no-other-link-shares.md) Down on cells, a label has a part of its own line that no other link shares <sup>bug · p2 · layout</sup>
 
 ## v1.0 — Gallop
 
