@@ -3,16 +3,16 @@ id: 78
 uid: ecc67c30-03e2-4402-86de-1260b04cdf2a
 title: 'diff: one picture of what changed'
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 depends_on:
 - 59
 - 268
 - 269
 created: 2026-11-25
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p0
 risk: medium
 surface: cli
