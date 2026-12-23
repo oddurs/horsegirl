@@ -82,7 +82,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 7 done · due 2027-06-15
+`··········` 0% · 0 of 6 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -92,7 +92,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0262`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0262-the-playground-keeps-the-shape-of-the-picture-while-one-types.md) The playground keeps the shape of the picture while one types <sup>feature · p2 · site</sup>
 - [ ] [`0273`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0273-the-kept-layout-beats-a-fresh-one-on-0137-and-0235.md) The kept layout beats a fresh one on 0137 and 0235 <sup>feature · p2 · layout</sup>
 - [ ] [`BUG-301`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-301-scripts-action-draw-fails-on-some-directory-and-file-names.md) scripts/action-draw fails on some directory and file names <sup>bug · p2 · release</sup>
-- [ ] [`BUG-293`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-293-a-kept-picture-sends-no-link-through-a-group-that-a-fresh-one-avoids.md) A kept picture sends no link through a group that a fresh one avoids <sup>bug · p2 · layout</sup>
 
 ## v1.0 — Gallop
 

@@ -3,12 +3,12 @@ id: 293
 uid: cf3ebc2c-1b9d-4727-abde-cb0626d3ab66
 title: A kept picture sends no link through a group that a fresh one avoids
 type: bug
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 created: 2026-12-23
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
