@@ -941,3 +941,51 @@ fn a_load_line_is_e0800_because_the_server_reads_no_file() {
     let formatted = structured(&answers[0]);
     assert_eq!(formatted["diagnostics"][0]["code"], "E0800", "{formatted}");
 }
+
+#[test]
+fn draw_and_describe_keep_the_places_of_a_seed() {
+    let before = include_str!("../../horsegirl-core/tests/edits/compiler/v0.horse");
+    let after = include_str!("../../horsegirl-core/tests/edits/compiler/v1.horse");
+    let svg_of = |source: &str, seed: &Value| {
+        let arguments = json!({ "source": source, "seed": seed });
+        structured(&session(&[call("draw", &arguments)])[0])
+    };
+    let seen = svg_of(before, &Value::Null)["svg"].clone();
+    let fresh = svg_of(after, &Value::Null);
+    let kept = svg_of(after, &seen);
+    assert_ne!(kept["svg"], fresh["svg"]);
+    assert_eq!(kept["diagnostics"], fresh["diagnostics"]);
+    // The picture that keeps the places reads back as its own `desc`.
+    let arguments = json!({ "source": after, "seed": seen });
+    let read = structured(&session(&[call("describe", &arguments)])[0]);
+    let words = read["pictures"][0]["text"].as_str().expect("a text");
+    let svg = kept["svg"].as_str().expect("an svg").replace("&gt;", ">");
+    assert!(svg.contains(words));
+
+    let bad = svg_of(after, &json!("<svg></svg>"));
+    assert_eq!(bad["svg"], fresh["svg"]);
+    assert_eq!(bad["diagnostics"][0]["code"], "N0900", "{bad}");
+
+    let arguments = json!({ "source": after, "format": "text", "seed": seen });
+    let text = &session(&[call("draw", &arguments)])[0];
+    assert_eq!(text["result"]["isError"], true, "{text}");
+}
+
+#[test]
+fn each_note_of_a_seed_is_there_once() {
+    let source = format!("A -> B\n{}show matrix\n", "show flow\n".repeat(3));
+    let arguments = json!({ "source": source, "seed": "<svg></svg>" });
+    let got = structured(&session(&[call("draw", &arguments)])[0]);
+    let notes: Vec<&str> = got["diagnostics"]
+        .as_array()
+        .expect("an array")
+        .iter()
+        .filter(|d| d["code"] == "N0900")
+        .map(|d| d["message"].as_str().expect("a message"))
+        .collect();
+    assert_eq!(notes.len(), 2, "{notes:?}");
+    assert!(
+        notes[1].contains("`show matrix` has no places"),
+        "{notes:?}"
+    );
+}

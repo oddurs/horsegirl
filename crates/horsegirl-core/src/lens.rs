@@ -7,6 +7,7 @@
 //! picture is a flow.
 
 mod seed;
+mod seed_text;
 pub mod weight;
 
 use std::fmt;
@@ -398,12 +399,19 @@ impl Lens {
         self.solver == Solver::Layered && self.field(Channel::X) == Some(Field::Step)
     }
 
+    /// Whether the picture file of this lens keeps a [`NamedSeed`]: the layered
+    /// solver draws it, without pinned steps.
+    #[must_use]
+    pub fn takes_seed(&self) -> bool {
+        self.solver == Solver::Layered && !self.pins_steps()
+    }
+
     /// Whether the solver of this lens places in character cells, so the text
     /// backend can draw it. The sequence solver, the lanes and the radial
     /// solver place in px only.
     #[must_use]
     pub fn draws_cells(&self) -> bool {
-        self.solver == Solver::Layered && !self.pins_steps()
+        self.takes_seed()
     }
 
     /// The key of the fact whose values are the boxes of a picture of this

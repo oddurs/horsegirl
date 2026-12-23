@@ -430,7 +430,7 @@ shop.horse:42: added Cache -> Postgres
 
 ### draw
 
-`horsegirl draw [--to svg|mermaid|text] [-o OUT] [--theme THEME] [--json] [--width N] [--chars ascii|boxes] [--from mermaid] [--root DIR] [FILE]` draws the file through the
+`horsegirl draw [--to svg|mermaid|text] [-o OUT] [--theme THEME] [--json] [--width N] [--chars ascii|boxes] [--from mermaid] [--root DIR] [--seed SVG | --fresh] [FILE]` draws the file through the
 lens of each `show` line. It reads the tables of the file as `check` does. A file with one `show` line, or none, gives one
 picture. It goes beside the file with the extension `.svg`, or to `OUT`. `-o -`,
 or standard input with no `-o`, prints the picture.
@@ -449,6 +449,24 @@ horsegirl draw: wrote shop.svg
 ```
 
 `--json` prints each diagnostic as one JSON object on one line.
+
+An SVG picture of a flow holds the places of its things, in a `<metadata>`
+element. When the file that `draw` writes is there, `draw` reads those places
+and keeps them: a thing moves only where a change needs the room. So a small
+edit gives a small change to the picture, and a second `draw` with no edit
+changes no byte. The picture is a function of the file, the options and the
+earlier picture.
+
+- `--seed SVG` reads the places from another picture.
+- `--fresh` reads no earlier picture.
+- A tool that removes `<metadata>`, such as SVGO, removes the places.
+- A picture with no places, of another lens or with a damaged entry gives the
+  note `N0900`, which names the reason.
+- A lens that keeps no places, such as `show matrix`, takes no seed. With
+  `--seed`, it gives the note `N0900`.
+- `show storyline` keeps its order in `diff` only. Its picture file holds no
+  seed.
+- A text picture and a Mermaid block hold no places, and take neither option.
 
 `--theme` picks the colours and the font: `plain` (the default), `rosette`,
 `blueprint`, `ink`, or a theme file. A theme moves no shape. [The
@@ -655,7 +673,7 @@ it. `import` is not an MCP tool and is not in the WebAssembly package.
 
 ### describe
 
-`horsegirl describe [--root DIR] [--json] [FILE]` prints what the picture
+`horsegirl describe [--root DIR] [--seed SVG] [--json] [FILE]` prints what the picture
 shows, as `draw` would draw it, with the tables of the file read as `check`
 reads them. Read it to learn whether the picture is good without seeing it.
 
@@ -674,6 +692,9 @@ A name that needs quotes in a file has them in the text. The `desc` of each
 SVG holds the same text. A file with more than one `show` line gives one block
 for each, headed by its lens. A file with an error gives no picture:
 `describe` names each error and exits 1.
+
+`--seed SVG` reads back the picture that keeps the places of that one, as
+`draw --seed` draws it. `describe` looks for no file on its own.
 
 ```text
 $ horsegirl describe shop.horse
@@ -769,6 +790,8 @@ citation or of a `show` line is not listed.
   picture. When AFTER has several `show` lines, OUT is a directory and is
   required.
 - `--theme THEME` is as in [draw](#draw).
+- `--seed SVG` is the picture of BEFORE that a reader saw, as `draw` wrote it.
+  BEFORE keeps its places.
 - `--read-back` prints the read-back and no picture. With `--json` it is one
   object, with the fields of `describe` and `changes`: `added`, `removed` and
   `changed`, each with `things` and `links`, and `stories`. Each field is
@@ -951,6 +974,7 @@ from it.
 | `N0300` | Nothing, or draw less: move a folded group and its links into a file of its own, or write `at depth`. |
 | `N0301` | Split the story at the step that the note names, and give the new story a `show lanes of` line of its own. |
 | `N0302` | Nothing, or draw the small things larger: state a fact on them and add a `show weight where` line that selects it. |
+| `N0900` | Nothing, or name an earlier picture that `draw` wrote with `--seed`. `--fresh` reads none. |
 | `W0010` | Nothing. No version since v0.2 gives it. |
 | `W0012` | Move the line outside the story. A fact belongs in the braces of a thing. |
 | `W0107` | Link the thing, or remove it. |

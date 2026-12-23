@@ -2128,3 +2128,260 @@ mod diff {
         assert!(text(&out.stderr).contains("unknown option `--nope`"));
     }
 }
+
+/// The seed that an SVG picture holds, as `draw`, `describe` and `diff` read it.
+mod seed {
+    use super::{run, scratch, text};
+    use std::path::Path;
+
+    const CHECKOUT: &str = include_str!("../../../examples/checkout.horse");
+    const BEFORE: &str = include_str!("../../horsegirl-core/tests/edits/checkout/v0.horse");
+    const AFTER: &str = include_str!("../../horsegirl-core/tests/edits/checkout/v1.horse");
+    /// An edit after which a fresh layout moves things that a seed keeps.
+    const MOVED: [&str; 2] = [
+        include_str!("../../horsegirl-core/tests/edits/compiler/v0.horse"),
+        include_str!("../../horsegirl-core/tests/edits/compiler/v1.horse"),
+    ];
+
+    fn write(path: &Path, content: &str) -> String {
+        std::fs::write(path, content).expect("the file is written");
+        path.display().to_string()
+    }
+
+    fn read(path: &str) -> String {
+        std::fs::read_to_string(path).expect("the file is read")
+    }
+
+    /// `draw` of `file` to `out` with `extra`, and its standard error.
+    fn draw(file: &str, out: &str, extra: &[&str]) -> String {
+        let got = run(&[&["draw", file, "-o", out], extra].concat(), "");
+        assert_eq!(got.status.code(), Some(0), "{}", text(&got.stderr));
+        text(&got.stderr)
+    }
+
+    #[test]
+    fn a_second_draw_writes_the_same_bytes_and_no_note() {
+        let dir = scratch("seed_twice");
+        let file = write(&dir.join("checkout.horse"), CHECKOUT);
+        let out = dir.join("x.svg").display().to_string();
+        draw(&file, &out, &[]);
+        let first = read(&out);
+        assert!(first.contains("<metadata id=\"horsegirl-seed\">"));
+        let said = draw(&file, &out, &[]);
+        assert_eq!(read(&out), first);
+        assert!(!said.contains("N0900"), "{said}");
+    }
+
+    /// Draws `before`, then `after` over it. Returns the picture of `before`,
+    /// the kept picture of `after`, and the fresh one.
+    fn redrawn(test: &str, before: &str, after: &str) -> [String; 3] {
+        let dir = scratch(test);
+        let file = write(&dir.join("s.horse"), before);
+        let out = dir.join("x.svg").display().to_string();
+        draw(&file, &out, &[]);
+        let seen = read(&out);
+        write(&dir.join("s.horse"), after);
+        draw(&file, &out, &[]);
+        let kept = read(&out);
+        let fresh = dir.join("fresh.svg").display().to_string();
+        draw(&file, &fresh, &[]);
+        // `--seed` with the earlier picture gives the same, and `--fresh` over
+        // the kept picture gives the fresh one.
+        let earlier = write(&dir.join("v0.svg"), &seen);
+        let named = dir.join("named.svg").display().to_string();
+        draw(&file, &named, &["--seed", &earlier]);
+        assert_eq!(read(&named), kept);
+        draw(&file, &out, &["--fresh"]);
+        assert_eq!(read(&out), read(&fresh));
+        [seen, kept, read(&fresh)]
+    }
+
+    /// The picture of `source` as the library lays it out from the seed of
+    /// `seen`.
+    fn from_seed_of(source: &str, seen: &str) -> String {
+        let drawn = horsegirl_core::picture::pictures_seeded(
+            source,
+            "s",
+            &horsegirl_core::theme::Theme::plain(),
+            horsegirl_core::data::NONE,
+            |wanted: &horsegirl_core::picture::Wanted| {
+                horsegirl_core::lens::NamedSeed::read(
+                    seen,
+                    wanted.lens,
+                    horsegirl_core::lens::SeedUnit::Px,
+                    wanted.things,
+                )
+                .0
+            },
+        );
+        drawn.expect("the file draws")[0].svg.clone()
+    }
+
+    #[test]
+    fn a_draw_over_an_earlier_picture_keeps_its_places() {
+        let [seen, kept, _] = redrawn("seed_edit", BEFORE, AFTER);
+        assert_eq!(kept, from_seed_of(AFTER, &seen));
+        let [seen, kept, fresh] = redrawn("seed_moved", MOVED[0], MOVED[1]);
+        assert_eq!(kept, from_seed_of(MOVED[1], &seen));
+        assert_ne!(kept, fresh);
+    }
+
+    #[test]
+    fn a_picture_beside_the_file_is_the_earlier_one() {
+        let dir = scratch("seed_beside");
+        let file = write(&dir.join("s.horse"), MOVED[0]);
+        assert_eq!(run(&["draw", &file], "").status.code(), Some(0));
+        let beside = dir.join("s.svg").display().to_string();
+        let seen = read(&beside);
+        write(&dir.join("s.horse"), MOVED[1]);
+        assert_eq!(run(&["draw", &file], "").status.code(), Some(0));
+        assert_eq!(read(&beside), from_seed_of(MOVED[1], &seen));
+    }
+
+    #[test]
+    fn describe_reads_the_picture_of_a_seed() {
+        let dir = scratch("seed_describe");
+        let file = write(&dir.join("s.horse"), MOVED[0]);
+        let out = dir.join("x.svg").display().to_string();
+        draw(&file, &out, &[]);
+        write(&dir.join("s.horse"), MOVED[1]);
+        draw(&file, &out, &[]);
+        let svg = read(&out);
+        let got = run(&["describe", "--seed", &out, &file], "");
+        assert_eq!(got.status.code(), Some(0), "{}", text(&got.stderr));
+        let said = text(&got.stdout);
+        let (_, desc) = svg.split_once("<desc>").expect("a desc");
+        let (desc, _) = desc.split_once("</desc>").expect("a desc");
+        assert_eq!(said.trim_end(), desc.replace("&gt;", ">").trim_end());
+        // With no seed, describe looks for none.
+        let plain = run(&["describe", &file], "");
+        assert_ne!(text(&plain.stdout), said);
+    }
+
+    #[test]
+    fn several_pictures_each_read_their_own_file() {
+        let dir = scratch("seed_several");
+        let source = format!("{BEFORE}show matrix\nshow flow at depth 1\n");
+        let file = write(&dir.join("s.horse"), &source);
+        let out = dir.join("out").display().to_string();
+        draw(&file, &out, &[]);
+        let names = ["s-flow.svg", "s-matrix.svg", "s-flow-2.svg"];
+        let first: Vec<String> = names.map(|n| read(&format!("{out}/{n}"))).into();
+        let said = draw(&file, &out, &[]);
+        let second: Vec<String> = names.map(|n| read(&format!("{out}/{n}"))).into();
+        assert_eq!(first, second);
+        assert!(!said.contains("N0900"), "{said}");
+    }
+
+    #[test]
+    fn a_seed_that_is_not_used_is_a_note() {
+        let dir = scratch("seed_note");
+        let file = write(&dir.join("s.horse"), CHECKOUT);
+        let out = dir.join("x.svg").display().to_string();
+        draw(&file, &out, &[]);
+        let plain = read(&out);
+        // What an optimiser such as svgo leaves: no `<metadata>`.
+        let (head, rest) = plain.split_once("<metadata").expect("a seed");
+        let (_, tail) = rest.split_once("</metadata>\n").expect("its end");
+        for (content, why) in [
+            (format!("{head}{tail}"), "holds no seed"),
+            (
+                plain.replace("seed 1 flow px", "seed 2 flow px"),
+                "format `2`",
+            ),
+            (
+                plain.replacen("\nnode 0 ", "\nnode 99 ", 1),
+                "the rank `99`",
+            ),
+        ] {
+            write(&dir.join("x.svg"), &content);
+            let said = draw(&file, &out, &[]);
+            assert!(said.contains("note[N0900]"), "{said}");
+            assert!(said.contains(why), "{said}");
+            assert_eq!(read(&out), plain, "{why}");
+        }
+        write(&dir.join("x.svg"), "not a picture");
+        let said = draw(&file, &out, &["--json"]);
+        assert!(said.starts_with("{\"code\":\"N0900\""), "{said}");
+    }
+
+    #[test]
+    fn diff_draws_the_first_version_from_the_seed() {
+        let dir = scratch("seed_diff");
+        let before = write(&dir.join("s.horse"), MOVED[1]);
+        let after = write(
+            &dir.join("b.horse"),
+            &format!("{}Extra -> Sink\n", MOVED[1]),
+        );
+        // A picture of `a` that a reader saw: drawn over the picture of v0.
+        let early = write(&dir.join("early.horse"), MOVED[0]);
+        let seen = dir.join("a.svg").display().to_string();
+        draw(&early, &seen, &[]);
+        draw(&before, &seen, &[]);
+        let plain = run(&["diff", &before, &after], "");
+        let kept = run(&["diff", "--seed", &seen, &before, &after], "");
+        assert_eq!(kept.status.code(), Some(0), "{}", text(&kept.stderr));
+        assert_ne!(text(&kept.stdout), text(&plain.stdout));
+        // A diff with no change is the picture of draw from that seed.
+        let same = run(&["diff", "--seed", &seen, &before, &before], "");
+        assert_eq!(text(&same.stdout), from_seed_of(MOVED[1], &read(&seen)));
+    }
+
+    #[test]
+    fn a_note_is_said_once_and_stays_short() {
+        let dir = scratch("seed_once");
+        let file = write(
+            &dir.join("s.horse"),
+            &format!("A -> B\n{}", "show flow\n".repeat(200)),
+        );
+        let header = format!("horsegirl-seed {} flow px", "9".repeat(1_000_000));
+        let seed = write(
+            &dir.join("x.svg"),
+            &format!("<metadata id=\"horsegirl-seed\">\n{header}\n</metadata>"),
+        );
+        let got = run(&["describe", "--seed", &seed, &file], "");
+        assert_eq!(got.status.code(), Some(0));
+        let said = text(&got.stderr);
+        assert_eq!(said.matches("N0900").count(), 1, "{}", said.len());
+        assert!(said.len() < 1000, "{}", said.len());
+    }
+
+    #[test]
+    fn a_seed_for_a_lens_with_no_places_is_a_note() {
+        let dir = scratch("seed_no_places");
+        let file = write(&dir.join("s.horse"), "A -> B\nshow matrix\n");
+        let seed = write(&dir.join("x.svg"), "<svg></svg>");
+        let out = dir.join("out.svg").display().to_string();
+        let said = draw(&file, &out, &["--seed", &seed]);
+        assert!(said.contains("`show matrix` has no places"), "{said}");
+        // The file that draw replaces is no seed that someone named.
+        let said = draw(&file, &out, &[]);
+        assert!(!said.contains("N0900"), "{said}");
+    }
+
+    #[test]
+    fn a_picture_with_no_places_takes_no_seed() {
+        let dir = scratch("seed_text");
+        let file = write(&dir.join("s.horse"), CHECKOUT);
+        let seed = write(&dir.join("x.svg"), "<svg></svg>");
+        for (args, says) in [
+            (
+                vec!["--to", "text", "--seed", &seed],
+                "text pictures take no seed",
+            ),
+            (
+                vec!["--to", "text", "--fresh"],
+                "text pictures take no seed",
+            ),
+            (vec!["--to", "mermaid", "--seed", &seed], "holds no places"),
+            (vec!["--seed", &seed, "--fresh"], "remove one"),
+        ] {
+            let got = run(&[&["draw", &file], &args[..]].concat(), "");
+            assert_eq!(got.status.code(), Some(2), "{args:?}");
+            assert!(text(&got.stderr).contains(says), "{}", text(&got.stderr));
+        }
+        let gone = run(&["draw", &file, "--seed", "no.svg"], "");
+        assert_eq!(gone.status.code(), Some(2));
+        assert!(text(&gone.stderr).contains("no file is there"));
+    }
+}

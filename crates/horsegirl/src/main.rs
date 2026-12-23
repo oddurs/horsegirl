@@ -9,8 +9,11 @@ use horsegirl_core::diagnostic::{Diagnostic, LineIndex, Severity};
 use horsegirl_core::import::{
     self, Dependency, DependencyKind, Member, Workspace, first_diff_line, splice_region,
 };
+use horsegirl_core::lens::{NamedSeed, SeedUnit};
 use horsegirl_core::model::lower;
-use horsegirl_core::picture::{Picture, Version, diffs, pictures_with, texts_with};
+use horsegirl_core::picture::{
+    Picture, Version, Wanted, diffs_seeded, pictures_seeded, texts_with,
+};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::terminal::{self, Charset};
 use horsegirl_core::theme::{self, Theme};
@@ -102,27 +105,25 @@ the tables that its `load` lines name, from the root that verify finds.";
 
 const DRAW_USAGE: &str = "\
 Usage: horsegirl draw [--to svg|mermaid|text] [-o OUT] [--theme THEME] [--json]
-         [--width N] [--chars ascii|boxes] [--from mermaid] [--root DIR] [FILE]
+         [--width N] [--chars ascii|boxes] [--from mermaid] [--root DIR]
+         [--seed SVG | --fresh] [FILE]
 
-Draws FILE through the lens of each `show` line, or through flow when it has
-none. A FILE that ends in .mmd, or any FILE with --from mermaid, is Mermaid:
-draw converts it, then draws the result. Only `show flow` draws as text; any
-other lens gives E0302 with `--to text`. Writes the picture beside FILE, or to
-OUT. `-o -`, or standard input with no -o, prints it. A file with several
-`show` lines gives one picture each, named <stem>-<lens>, and OUT is then a
-directory. A file with an error gives no picture: draw names each error and
-exits 1.
+Draws FILE through the lens of each `show` line, or through flow. Writes the
+picture beside FILE, or to OUT; `-o -`, or stdin with no -o, prints it. Several
+`show` lines give one picture each, <stem>-<lens>, in the directory OUT. A file
+with an error gives no picture. An SVG flow holds its places: draw keeps those
+of the file that it replaces, so a second draw writes the same bytes.
 
-  --to FORMAT    svg (the default, .svg); mermaid (.mmd) for a host that
-                 renders Mermaid, with a warning for each rule, fact and clause
-                 it has no form for; or text (.txt): the flow drawn from top
-                 to bottom on character cells, for a terminal or a commit.
+  --to FORMAT    svg (default); mermaid (.mmd), with a warning for each rule,
+                 fact or clause it has no form for; or text (.txt), a flow on
+                 character cells. Only `show flow` draws as text.
   -o OUT         The path to write the picture to.
-  --theme THEME  plain (the default), rosette, blueprint, ink, or a theme
-                 file. A theme changes colours and the font, never a place.
+  --theme THEME  plain (default), rosette, blueprint, ink, or a theme file.
+  --seed SVG     Keep the places of this picture instead.
+  --fresh        Keep no earlier places.
   --width N      Text: the most columns, 100 when absent. Wider gives E0306.
-  --chars SET    Text: ascii (the default), or boxes for box-drawing glyphs.
-  --from mermaid Read FILE as Mermaid.
+  --chars SET    Text: ascii (default), or boxes for box-drawing glyphs.
+  --from mermaid Read FILE as Mermaid, as a FILE that ends in .mmd is.
   --root DIR     The root that a `load` table is read from, as for verify.
   --json         Print each diagnostic as one JSON object on one line.";
 
@@ -190,7 +191,7 @@ maps a token to its light and dark colour, such as {\"ink\": [\"#1F2328\",
 keeps its plain value. docs/theme.md lists the tokens.";
 
 const DESCRIBE_USAGE: &str = "\
-Usage: horsegirl describe [--root DIR] [--json] [FILE]
+Usage: horsegirl describe [--root DIR] [--seed SVG] [--json] [FILE]
 
 Prints what the picture of FILE shows, as draw would draw it: the count of
 things, groups and links, the deepest path, the busiest thing, each handoff
@@ -200,6 +201,8 @@ block for each, headed by its lens. The SVG holds the same text in its desc.
 A file with an error gives no picture: describe names each error and exits 1.
 
   --root DIR  The root that a `load` table is read from, as for verify.
+  --seed SVG  Read back the picture that keeps the places of this one, as
+              draw --seed draws it. describe looks for no file on its own.
   --json      Print each picture as one JSON object on one line, in the order
               of the `show` lines, and each diagnostic as JSON on standard
               error.";
@@ -224,7 +227,7 @@ read from, as for verify.";
 
 const DIFF_USAGE: &str = "\
 Usage: horsegirl diff [-o OUT] [--theme THEME] [--read-back] [--root DIR]
-                      [--json] BEFORE AFTER
+                      [--seed SVG] [--json] BEFORE AFTER
 
 Draws one SVG picture of what changed from BEFORE to AFTER, two versions of a
 file: what AFTER adds in the accent colour, and what it removes dotted. A flow
@@ -236,6 +239,8 @@ nothing changed, it is the picture of draw. One file can be `-`, for stdin:
   -o OUT         Write the SVG to OUT, or print it when absent. When AFTER has
                  several show lines, OUT is a directory and is required.
   --theme THEME  A theme that ships, or the path of a theme file.
+  --seed SVG     The picture of BEFORE that a reader saw. BEFORE keeps its
+                 places.
   --read-back    Print no picture, but what each one shows, as describe does,
                  and what was added, removed and changed.
   --root DIR     The repository root that a load path is read from. When
@@ -278,7 +283,8 @@ fn main() -> ExitCode {
             "draw",
             DRAW_USAGE,
             &[
-                "--to", "-o", "--theme", "--from", "--width", "--chars", "--root",
+                "--to", "-o", "--theme", "--from", "--width", "--chars", "--root", "--seed",
+                "--fresh",
             ],
             rest,
             draw,
@@ -292,9 +298,13 @@ fn main() -> ExitCode {
         ),
         Some("import") => import_command(&rest),
         Some("diff") => diff_command(rest),
-        Some("describe") => run("describe", DESCRIBE_USAGE, &["--root"], rest, |options| {
-            describe(&options)
-        }),
+        Some("describe") => run(
+            "describe",
+            DESCRIBE_USAGE,
+            &["--root", "--seed"],
+            rest,
+            |options| describe(&options),
+        ),
         Some("query") => query_command(rest),
         Some("suggest") => run("suggest", SUGGEST_USAGE, &[], rest, |options| {
             suggest(&options)
@@ -347,7 +357,8 @@ struct Options {
     check: bool,
     /// `--write`, the other switch of `fmt`.
     write: bool,
-    /// The value of each option that takes one, such as `-o`.
+    /// The value of each option that takes one, such as `-o`. The switch
+    /// `--fresh` is here with an empty value.
     values: Vec<(&'static str, String)>,
     input: Input,
 }
@@ -397,6 +408,7 @@ fn run(
             "--json" if !["fmt", "query"].contains(&name) => json = true,
             "--check" if extra.contains(&"--check") => check = true,
             "--write" if extra.contains(&"--write") => write = true,
+            "--fresh" if extra.contains(&"--fresh") => values.push(("--fresh", String::new())),
             option if extra.contains(&option) => {
                 let key = extra.iter().find(|known| **known == option).copied();
                 let (Some(key), Some(value)) = (key, args.next()) else {
@@ -485,6 +497,23 @@ fn clash(values: &[(&'static str, String)]) -> Option<String> {
         .find(|(key, _)| *key == "--to")
         .map(|(_, value)| value.as_str());
     let given = |name: &str| values.iter().any(|(key, _)| *key == name);
+    let fresh = given("--fresh");
+    if given("--seed") && fresh {
+        return Some(
+            "`--seed` reads an earlier picture and `--fresh` reads none; remove one".to_owned(),
+        );
+    }
+    let option = if fresh { "--fresh" } else { "--seed" };
+    if to == Some("text") && (given("--seed") || fresh) {
+        return Some(format!(
+            "text pictures take no seed, so `{option}` has no effect; remove `{option}`"
+        ));
+    }
+    if to == Some("mermaid") && (given("--seed") || fresh) {
+        return Some(format!(
+            "a Mermaid block holds no places, so `{option}` has no effect; remove `{option}`"
+        ));
+    }
     if to == Some("mermaid") && given("--theme") {
         return Some(
             "`--theme` colours an SVG picture, and a Mermaid block has no theme; remove `--theme`"
@@ -916,10 +945,193 @@ fn add_command(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// The most bytes that a seed is read from. A picture is far smaller.
+const SEED_LIMIT: u64 = CITED_LIMIT;
+
+/// Where the pictures of one command find the places of the earlier ones.
+struct Seeds {
+    /// The path and the text of the picture that `--seed` names.
+    given: Option<(PathBuf, String)>,
+    /// The output of `draw`: each picture reads the file that it replaces.
+    out: Option<Output>,
+    /// Why a seed, or a part of one, is not used.
+    notes: Vec<Diagnostic>,
+    /// The last seed that is read. A file with many `show` lines of one lens
+    /// asks for one seed many times. Only one is kept, because a file can ask
+    /// for many, and each can be as large as the picture.
+    last: Option<(Asked, Option<NamedSeed>)>,
+}
+
+/// The picture file of a seed, the lens and the count of things.
+type Asked = (PathBuf, &'static str, usize);
+
+impl Seeds {
+    /// The seeds that `--seed` names, or none. A file that cannot be read
+    /// exits 2.
+    fn given(command: &str, options: &Options) -> Result<Seeds, ExitCode> {
+        let mut seeds = Seeds {
+            given: None,
+            out: None,
+            notes: Vec::new(),
+            last: None,
+        };
+        if let Some(path) = options.value("--seed") {
+            let path = PathBuf::from(path);
+            match read_picture(&path) {
+                Ok(text) => seeds.given = Some((path, text)),
+                Err(why) => {
+                    eprintln!(
+                        "horsegirl {command}: cannot read --seed {}: {why}",
+                        path.display()
+                    );
+                    return Err(ExitCode::from(2));
+                }
+            }
+        }
+        Ok(seeds)
+    }
+
+    /// The seed of the picture that `wanted` asks about.
+    fn read(&mut self, wanted: &Wanted) -> Option<NamedSeed> {
+        if !wanted.takes_seed {
+            // Only a seed that someone named: the file that `draw` replaces
+            // has no places for such a lens.
+            if let Some((path, _)) = &self.given {
+                let path = path.display();
+                let lens = wanted.lens;
+                self.note(format!(
+                    "{path}: `show {lens}` has no places, so this seed does not change its picture."
+                ));
+            }
+            return None;
+        }
+        let path = match (&self.given, &self.out) {
+            (Some((path, _)), _) => path.clone(),
+            (None, Some(out)) => out.picture(wanted.label, wanted.alone)?,
+            (None, None) => return None,
+        };
+        let asked = (path, wanted.lens, wanted.things);
+        if let Some((last, seed)) = &self.last
+            && *last == asked
+        {
+            return seed.clone();
+        }
+        let path = &asked.0;
+        let (seed, note) = match &self.given {
+            Some((_, text)) => NamedSeed::read(text, wanted.lens, SeedUnit::Px, wanted.things),
+            // A picture that is not there yet is not a fault.
+            None if std::fs::symlink_metadata(path).is_err() => return None,
+            None => match read_picture(path) {
+                Ok(text) => NamedSeed::read(&text, wanted.lens, SeedUnit::Px, wanted.things),
+                Err(why) => (None, Some(why)),
+            },
+        };
+        if let Some(why) = note {
+            let without = if seed.is_some() {
+                "the rest of its places are kept"
+            } else {
+                "the picture is laid out with no earlier places"
+            };
+            self.note(format!("{}: {why}, so {without}.", path.display()));
+        }
+        self.last = Some((asked, seed.clone()));
+        seed
+    }
+
+    /// Adds one note. A file with many `show` lines reads one seed many times,
+    /// and says each thing once.
+    fn note(&mut self, message: String) {
+        if self.notes.iter().all(|note| note.message != message) {
+            self.notes.push(Diagnostic {
+                code: "N0900",
+                span: 0..0,
+                message,
+                fix: None,
+            });
+        }
+    }
+}
+
+/// The text of the picture at `path`, or why it cannot be read.
+fn read_picture(path: &Path) -> Result<String, String> {
+    let fail = |error: std::io::Error| why(error.kind()).to_owned();
+    // Opening a FIFO waits for a writer, so the type is checked first.
+    let meta = std::fs::metadata(path).map_err(fail)?;
+    if !meta.is_file() {
+        return Err("it is not a file".to_owned());
+    }
+    if meta.len() > SEED_LIMIT {
+        return Err("it is larger than 8 MiB".to_owned());
+    }
+    std::fs::read_to_string(path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::InvalidData {
+            "it is not UTF-8 text".to_owned()
+        } else {
+            fail(error)
+        }
+    })
+}
+
+/// Where `draw` writes: one file, or a directory with a file for each `show`
+/// line.
+struct Output {
+    /// `-o`, or `None` to write beside the input.
+    given: Option<PathBuf>,
+    /// The input file, or `None` for standard input.
+    input: Option<PathBuf>,
+    title: String,
+    extension: &'static str,
+}
+
+impl Output {
+    /// The output of `draw`, or `None` when it prints the pictures.
+    fn of(options: &Options, title: &str, extension: &'static str) -> Option<Output> {
+        let given = match (options.value("-o"), &options.input.path) {
+            (Some("-"), _) | (None, None) => return None,
+            (out, _) => out.map(PathBuf::from),
+        };
+        Some(Output {
+            given,
+            input: options.input.path.clone(),
+            title: title.to_owned(),
+            extension,
+        })
+    }
+
+    /// The directory of several pictures.
+    fn directory(&self) -> PathBuf {
+        match &self.given {
+            Some(out) => out.clone(),
+            None => self
+                .input
+                .as_ref()
+                .and_then(|path| path.parent())
+                .map_or_default(Path::to_path_buf),
+        }
+    }
+
+    /// The file of the picture with `label`, where `alone` says that it is the
+    /// one picture.
+    fn picture(&self, label: &str, alone: bool) -> Option<PathBuf> {
+        if !alone {
+            let name = format!("{}-{label}.{}", self.title, self.extension);
+            return Some(self.directory().join(name));
+        }
+        match &self.given {
+            Some(out) => Some(out.clone()),
+            None => Some(self.input.as_ref()?.with_extension(self.extension)),
+        }
+    }
+}
+
 /// The pictures of the input of `command`, with its file stem as their
 /// title, or the exit code when the file has an error. Each diagnostic goes
 /// to standard error.
-fn drawn(command: &str, options: &Options) -> Result<(String, Vec<Picture>), ExitCode> {
+fn drawn(
+    command: &str,
+    options: &Options,
+    mut seeds: Seeds,
+) -> Result<(String, Vec<Picture>), ExitCode> {
     let input = &options.input;
     let theme = match options
         .value("--theme")
@@ -933,8 +1145,14 @@ fn drawn(command: &str, options: &Options) -> Result<(String, Vec<Picture>), Exi
     };
     let files = tables(command, options)?;
     let title = checked(command, options, &files)?;
-    match pictures_with(&input.source, &title, &theme, &files) {
-        Ok(pictures) => Ok((title, pictures)),
+    let drawn = pictures_seeded(&input.source, &title, &theme, &files, |wanted: &Wanted| {
+        seeds.read(wanted)
+    });
+    match drawn {
+        Ok(pictures) => {
+            eprint!("{}", report(input, &seeds.notes, options.json));
+            Ok((title, pictures))
+        }
         Err(diagnostic) => {
             eprint!("{}", report(input, &[diagnostic], options.json));
             Err(ExitCode::FAILURE)
@@ -963,10 +1181,15 @@ fn checked(command: &str, options: &Options, files: &Files) -> Result<String, Ex
         );
         return Err(ExitCode::FAILURE);
     }
-    Ok(input.path.as_deref().and_then(Path::file_stem).map_or_else(
+    Ok(stem(input))
+}
+
+/// The title of the pictures of `input`.
+fn stem(input: &Input) -> String {
+    input.path.as_deref().and_then(Path::file_stem).map_or_else(
         || "diagram".to_owned(),
         |stem| stem.to_string_lossy().into_owned(),
-    ))
+    )
 }
 
 /// The Mermaid blocks of the input, labelled as pictures are, with the
@@ -1016,7 +1239,11 @@ fn text_pictures(options: &Options) -> Result<(String, Vec<(String, String)>), E
 }
 
 fn describe(options: &Options) -> ExitCode {
-    let pictures = match drawn("describe", options) {
+    let seeds = match Seeds::given("describe", options) {
+        Ok(seeds) => seeds,
+        Err(code) => return code,
+    };
+    let pictures = match drawn("describe", options, seeds) {
         Ok((_, pictures)) => pictures,
         Err(code) => return code,
     };
@@ -1045,7 +1272,7 @@ fn print_read_backs(pictures: &[Picture], json: bool) {
 }
 
 /// The options of `diff` that take a value.
-const DIFF_VALUES: [&str; 3] = ["-o", "--theme", "--root"];
+const DIFF_VALUES: [&str; 4] = ["-o", "--theme", "--root", "--seed"];
 
 /// `diff BEFORE AFTER`: `run` reads one file, so BEFORE is taken from the
 /// arguments first.
@@ -1140,13 +1367,21 @@ fn diff_files(before: Input, options: &Options, read_back: bool) -> ExitCode {
         source: &after.source,
         files: &now,
     };
-    let pictures = match diffs(was, now, &title, &theme) {
+    let mut seeds = match Seeds::given("diff", options) {
+        Ok(seeds) => seeds,
+        Err(code) => return code,
+    };
+    let pictures = match diffs_seeded(was, now, &title, &theme, |wanted: &Wanted| {
+        seeds.read(wanted)
+    }) {
         Ok(pictures) => pictures,
         Err(diagnostic) => {
             eprint!("{}", report_in(after, &[diagnostic], options.json));
             return ExitCode::FAILURE;
         }
     };
+    // A note names the file that the seed applies to.
+    eprint!("{}", report_in(&before.input, &seeds.notes, options.json));
     if read_back {
         print_read_backs(&pictures, options.json);
         return ExitCode::SUCCESS;
@@ -1346,9 +1581,13 @@ fn draw(mut options: Options) -> ExitCode {
     } else if to == "text" {
         text_pictures(options)
     } else {
-        drawn("draw", options).map(|(title, pictures)| {
+        Seeds::given("draw", options).and_then(|mut seeds| {
+            if options.value("--fresh").is_none() {
+                seeds.out = Output::of(options, &stem(input), "svg");
+            }
+            let (title, pictures) = drawn("draw", options, seeds)?;
             let pictures = pictures.into_iter();
-            (title, pictures.map(|p| (p.label, p.svg)).collect())
+            Ok((title, pictures.map(|p| (p.label, p.svg)).collect()))
         })
     };
     let (title, pictures) = match drawn {
@@ -1360,13 +1599,9 @@ fn draw(mut options: Options) -> ExitCode {
         "text" => "txt",
         _ => "svg",
     };
-    let out = match (options.value("-o"), &input.path) {
-        (Some("-"), _) | (None, None) => None,
-        (Some(out), _) => Some(PathBuf::from(out)),
-        (None, Some(path)) => Some(path.with_extension(extension)),
-    };
-    if let [(_, picture)] = pictures.as_slice() {
-        let Some(out) = out else {
+    let out = Output::of(options, &title, extension);
+    if let [(label, picture)] = pictures.as_slice() {
+        let Some(out) = out.and_then(|out| out.picture(label, true)) else {
             print!("{picture}");
             return ExitCode::SUCCESS;
         };
@@ -1374,19 +1609,16 @@ fn draw(mut options: Options) -> ExitCode {
     }
     // Several `show` lines: -o names a directory, and each file in it is named
     // after the file and the lens.
-    let directory = match (options.value("-o"), &input.path) {
-        (Some("-"), _) | (None, None) => {
-            eprintln!(
-                "horsegirl draw: {} has {} `show` lines, so it has {} pictures and standard output cannot hold them. Name a directory with -o.",
-                input.label,
-                pictures.len(),
-                pictures.len()
-            );
-            return ExitCode::from(2);
-        }
-        (Some(out), _) => PathBuf::from(out),
-        (None, Some(path)) => path.parent().map_or_default(Path::to_path_buf),
+    let Some(out) = out else {
+        eprintln!(
+            "horsegirl draw: {} has {} `show` lines, so it has {} pictures and standard output cannot hold them. Name a directory with -o.",
+            input.label,
+            pictures.len(),
+            pictures.len()
+        );
+        return ExitCode::from(2);
     };
+    let directory = out.directory();
     if !directory.as_os_str().is_empty()
         && let Err(error) = std::fs::create_dir_all(&directory)
     {
@@ -1397,7 +1629,9 @@ fn draw(mut options: Options) -> ExitCode {
         return ExitCode::from(2);
     }
     for (label, picture) in &pictures {
-        let out = directory.join(format!("{title}-{label}.{extension}"));
+        let Some(out) = out.picture(label, false) else {
+            continue;
+        };
         let code = write_picture("draw", &[input], &out, picture, options.json);
         if code != ExitCode::SUCCESS {
             return code;

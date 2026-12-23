@@ -73,6 +73,24 @@ source -> parse -> model -> lens -> layout -> scene -> backend
 The core is one Rust library with no I/O. It compiles to a native binary and to
 WebAssembly, and gives the same bytes in each.
 
+## The seed
+
+An SVG picture of a flow holds where its things are, in a `<metadata>` element
+with the id `horsegirl-seed` (SPIKE-75). The next `draw` starts from those
+places. So the output is a function of three inputs: the source, the options
+and the seed. The same three give the same bytes, and a picture drawn from its
+own seed is that picture again.
+
+- `draw` reads the seed of the file that it replaces, or of `--seed`.
+  `--fresh` reads none. `describe` and `diff` take `--seed` and look for no
+  file.
+- A seed only sets where the solver starts, so a file still places nothing by
+  hand. A seed that cannot be used gives the note `N0900`.
+- A text picture and a Mermaid block hold no seed.
+- The GitHub Action draws each file with no seed.
+- Two branches that redraw one SVG conflict. `draw` with the merged source over
+  either side gives a picture, and `--fresh` starts again.
+
 ## What the tool gives an agent
 
 | Command | Returns |
