@@ -3,12 +3,12 @@ id: 264
 uid: 27de3faf-bf54-481a-85c5-5f52d412bf84
 title: The matrix draws a guide along each row and each column
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 created: 2026-12-01
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: svg
