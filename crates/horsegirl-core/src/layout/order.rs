@@ -59,16 +59,23 @@ pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>)
         let value: Vec<f64> = (0..layer.len()).map(real).collect();
         arrange(layer, &value, &net.items, groups, &keys);
     }
-    improve(net, groups)
+    improve(net, groups, keys)
 }
 
 /// Runs the sweeps, the exchange of neighbours and the pass search from the
 /// order that the net holds. An order stays only when it has fewer crossings
 /// than the best before it. The result is that of [`order`].
-pub(super) fn improve(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>) {
+///
+/// `keys` are the numbers that gave the groups their order in the net. The
+/// pass search sorts with them again when no sweep finds a better order, so
+/// numbers read from the net afterwards do not do: they can give another one.
+pub(super) fn improve(
+    net: &mut Net,
+    groups: &[Group],
+    mut keys: Vec<f64>,
+) -> (usize, Vec<Vec<usize>>) {
     let count = net.items.len();
     let (before, after) = beside(net);
-    let mut keys = group_keys(net, groups.len());
     let mut best = net.layers.clone();
     let mut best_keys = keys.clone();
     let mut fewest = crossings(&net.layers, &net.steps, count);
@@ -124,8 +131,8 @@ pub(super) fn improve(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>
 /// its items. Against what is beside it in a rank, an earlier group stands
 /// where its earlier items do: a new item far away does not take the group
 /// past things that the edit does not touch. Lanes keep the order of the
-/// graph.
-pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &Earlier) {
+/// graph. The result is the number of each group that gave it its place.
+pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &Earlier) -> Vec<f64> {
     let mut sum = vec![(0.0, 0.0); groups.len()];
     for (item, value) in net.items.iter().zip(&earlier.values) {
         for &g in &item.chain {
@@ -168,6 +175,7 @@ pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &Earlier) {
             .collect();
         arrange_at(layer, (&value, &stands), &net.items, groups, &keys);
     }
+    keys
 }
 
 /// Exchanges two neighbouring entries of a rank where that leaves fewer

@@ -602,6 +602,23 @@ fn a_seed_with_no_finite_centre_gives_the_fresh_picture() {
         ..Seed::default()
     };
     assert_eq!(layout(&version.graph, &Options::PIXELS, Some(&seed)), fresh);
+
+    // The ranks that a seed fills in from nothing are not the fresh ranks
+    // here. An entry past the last node says nothing either.
+    let links = [(1, 3), (4, 2), (4, 1), (0, 2), (0, 3), (3, 1)];
+    for lost in [[Some((0, f64::NAN)); 5].to_vec(), {
+        let mut past = vec![None; 5];
+        past.push(Some((0, 10.0)));
+        past
+    }] {
+        let (graph, _) = seeded(&[None; 5], &links);
+        let seed = Seed {
+            nodes: lost,
+            ..Seed::default()
+        };
+        let fresh = layout(&graph, &Options::PIXELS, None);
+        assert_eq!(layout(&graph, &Options::PIXELS, Some(&seed)), fresh);
+    }
 }
 
 // Lanes: `a`, `p` and `q` are in the first, `z` in the second. The new `n` of
@@ -748,6 +765,42 @@ fn a_new_thing_that_links_far_up_does_not_take_its_group_along() {
         let at = ["x1", "x2", "x3", "x4", "a"].map(|name| along_after(&edit, name));
         assert!(at.is_sorted(), "{}: {at:?}", unit.0);
         assert!(edit.moved_along().len() <= 2, "{:?}", edit.moved_along());
+    }
+}
+
+/// The things of each rank from the top down, in the picture with no seed.
+fn fresh_order(source: &str, (_, unit, options): (&str, Unit, Options)) -> Vec<Vec<String>> {
+    let version = version(source, unit);
+    let picture = layout(&version.graph, &options, None);
+    let ranks = picture.ranks.iter().max().unwrap() + 1;
+    let of = |rank: usize| {
+        let mut things: Vec<usize> = (0..picture.ranks.len())
+            .filter(|&n| picture.ranks[n] == rank)
+            .collect();
+        things.sort_by(|&a, &b| picture.nodes[a].y.total_cmp(&picture.nodes[b].y));
+        let name = |&n: &usize| version.nodes[n].clone();
+        things.iter().map(name).collect()
+    };
+    (0..ranks).map(of).collect()
+}
+
+// No sweep beats the first order of these files. The pass search then moves
+// groups by the keys that gave that first order.
+#[test]
+fn the_pass_search_reads_the_keys_of_the_order_that_stays() {
+    let source = "t2 -> t3\nt4 -> t6\nG0 { t1 }\nG1 { t3, t5 }\nG2 { t6 }\n";
+    let expected = [
+        [vec!["t4", "t2", "t1", "t5"], vec!["t6", "t3"]],
+        [vec!["t2", "t4", "t1", "t5"], vec!["t3", "t6"]],
+    ];
+    for (unit, expected) in UNITS.into_iter().zip(expected) {
+        assert_eq!(fresh_order(source, unit), expected, "{}", unit.0);
+    }
+    // Two ranks held two groups in a different order here, which panics.
+    let source = "t6 -> t2\nt8 -> t4\nt3 -> t2\nt5 -> t3\nt7 -> t9\nt1 -> t1\n\
+        G0 { t0, t2 }\nG1 { t8 }\nG2 { t1, t4 }\nG3 { t3, t5, t6, t7, t9 }\n";
+    for unit in UNITS {
+        fresh_order(source, unit);
     }
 }
 

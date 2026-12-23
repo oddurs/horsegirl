@@ -76,6 +76,11 @@ impl Seed {
         seed
     }
 
+    /// The seed has an entry that counts for a node of `graph`.
+    pub(super) fn knows_a_node(&self, graph: &Graph) -> bool {
+        (0..graph.nodes.len()).any(|node| self.node(node).is_some())
+    }
+
     fn node(&self, node: usize) -> Option<(usize, f64)> {
         let entry = self.nodes.get(node).copied().flatten();
         entry.filter(|(_, at)| at.is_finite())
@@ -130,7 +135,9 @@ impl Seed {
                 let r = &picture.nodes[node];
                 if options.spacing.whole {
                     // The picture has whole positions, and a seed has the
-                    // centres before the layout rounds them.
+                    // centres before the layout rounds them. A seed has no
+                    // earlier size, so a box that changed its size by an odd
+                    // number of cells can be half a cell off here.
                     let half = match options.direction {
                         Direction::Across => r.height / 2.0,
                         Direction::Down => r.width / 2.0,
