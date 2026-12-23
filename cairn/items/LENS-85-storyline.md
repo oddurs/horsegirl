@@ -71,7 +71,7 @@ SPIKE-84 shows `examples/checkout.horse` and `crates/horsegirl-core/tests/storie
 - [x] `show storyline` with no `of` in a file with two stories gives E0303 with a fix, and `show storyline of checkout where owner is Nobody` gives E0304. A test in `crates/horsegirl-core/tests/lens.rs` holds both.
 - [x] The language card, `crates/horsegirl-core/src/spec.txt`, names the lens as ADR-272 decides.
 - [x] `docs/lenses.md`, from `lens::reference_markdown`, lists `storyline` with the dials `x: step` and `y: closeness`, the need `story` and the solver `storyline`.
-- [ ] `CHANGELOG.md` has an entry under Unreleased, and the pull request gives the benchmark score on `bench/runs/story` before and after.
+- [x] `CHANGELOG.md` has an entry under Unreleased, and the pull request gives the benchmark score on `bench/runs/story` before and after.
 
 ## 2026-12-01
 
