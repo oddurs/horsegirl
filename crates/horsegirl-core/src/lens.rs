@@ -441,7 +441,7 @@ pub fn missing_of(needs: &[Need], model: &Model, arg: Option<&str>) -> Vec<Need>
         Need::Size => {
             let key = arg.unwrap_or(weight::SIZE);
             // A number on a group is not read: a group is the sum of its parts.
-            let holding = weight::holding(model);
+            let holding = model.holding();
             (0..model.things.len()).any(|thing| {
                 !holding[thing]
                     && weight::stated(model, thing, key)
@@ -684,65 +684,74 @@ pub fn folds(model: &Model, lens: &Lens, depth: Option<usize>) -> Folds {
     let groups = model.groups();
     // `check` refuses `at depth 0`, which would draw nothing.
     let folds_at = depth.map(|n| n.max(1));
-    let mut folded: Vec<ThingId> = groups
+    let depth: Vec<ThingId> = groups
         .iter()
         .copied()
         .filter(|&group| Some(ancestors[group].len() + 1) == folds_at)
         .collect();
-    let depth = folded.clone();
+    let mut folded = vec![false; count];
+    for &group in &depth {
+        folded[group] = true;
+    }
     // The things that the picture draws, and the things inside each group
     // that it draws.
-    let drawn = |folded: &[ThingId]| -> (usize, Vec<usize>) {
-        let mut inside = vec![0; count];
-        let mut boxes = 0;
-        for chain in &ancestors {
-            if chain.iter().any(|a| folded.contains(a)) {
-                continue;
-            }
-            boxes += 1;
-            for &a in chain {
-                inside[a] += 1;
-            }
+    let mut inside = vec![0; count];
+    let mut boxes = 0;
+    let hidden: Vec<bool> = ancestors
+        .iter()
+        .map(|chain| chain.iter().any(|&a| folded[a]))
+        .collect();
+    for (chain, _) in ancestors
+        .iter()
+        .zip(&hidden)
+        .filter(|(_, hidden)| !**hidden)
+    {
+        boxes += 1;
+        for &a in chain {
+            inside[a] += 1;
         }
-        (boxes, inside)
-    };
-    let (boxes, _) = drawn(&folded);
+    }
+    // A group is open when it is drawn with its parts inside. `held` counts
+    // the open groups that each group holds, so that a fold costs one walk up
+    // and one look at each group, not one look at every pair of them.
+    let mut open: Vec<bool> = (0..count).map(|id| !folded[id] && !hidden[id]).collect();
+    let mut held = vec![0; count];
+    for &group in groups.iter().filter(|&&group| open[group]) {
+        if let Some(holder) = model.things[group].parent {
+            held[holder] += 1;
+        }
+    }
     let mut budget = Vec::new();
-    loop {
-        let (now, inside) = drawn(&folded);
-        if now <= lens.budget {
-            break;
-        }
-        let open: Vec<ThingId> = groups
-            .iter()
-            .copied()
-            .filter(|&group| {
-                !folded.contains(&group) && !ancestors[group].iter().any(|a| folded.contains(a))
-            })
-            .collect();
+    let mut now = boxes;
+    while now > lens.budget {
         // A group counts the things of every group inside it, so an outer
         // group would always win and fold the picture into one box. Only the
-        // innermost open groups can fold.
-        let innermost = open
+        // innermost open groups can fold. The first of equal groups wins, so
+        // the reverse of the id breaks a tie.
+        let Some(largest) = groups
             .iter()
             .copied()
-            .filter(|&group| !open.iter().any(|&inner| ancestors[inner].contains(&group)));
-        // The first of equal groups wins, so the reverse of the id breaks a tie.
-        let Some(largest) =
-            innermost.max_by_key(|&group| (inside[group], std::cmp::Reverse(group)))
+            .filter(|&group| open[group] && held[group] == 0)
+            .max_by_key(|&group| (inside[group], std::cmp::Reverse(group)))
         else {
             break;
         };
-        folded.push(largest);
-        budget.push((largest, inside[largest]));
+        let gone = inside[largest];
+        budget.push((largest, gone));
+        open[largest] = false;
+        inside[largest] = 0;
+        now -= gone;
+        for &a in &ancestors[largest] {
+            inside[a] -= gone;
+        }
+        if let Some(holder) = model.things[largest].parent {
+            held[holder] -= 1;
+        }
     }
-    let (_, inside) = drawn(&folded);
     let open = groups
         .iter()
         .copied()
-        .filter(|&group| {
-            !folded.contains(&group) && !ancestors[group].iter().any(|a| folded.contains(a))
-        })
+        .filter(|&group| open[group])
         .map(|group| (group, inside[group]))
         .collect();
     Folds {

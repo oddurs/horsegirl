@@ -7,6 +7,7 @@ use super::fold;
 use crate::layout::nested;
 use crate::model::{Fact, Model, ThingId};
 use crate::scene::{self, Area, Placement, Rect, Role, Scene, Shape, Unit};
+use crate::sort;
 use crate::text::Style;
 
 /// The key of the fact that sizes a box when the `show` line names no other.
@@ -70,25 +71,18 @@ pub(crate) fn stated<'a>(model: &'a Model, thing: ThingId, key: &str) -> Option<
     Some(&fact.value)
 }
 
-/// Whether each thing holds a part. One pass, where [`Model::parts`] for each
-/// thing reads every thing again.
-pub(crate) fn holding(model: &Model) -> Vec<bool> {
-    let mut holding = vec![false; model.things.len()];
-    for thing in &model.things {
-        if let Some(parent) = thing.parent {
-            holding[parent] = true;
-        }
-    }
-    holding
-}
-
 /// Takes out of `selection` each group of `model` that keeps no thing with a
 /// number: a `where` clause that drops its parts leaves no sum, and the number
 /// that the group states itself is never read. A weight picture draws no link,
 /// so the links, the rules and the stories go too.
 pub(super) fn prune(selection: &mut Model, model: &Model) {
-    let holding = holding(model);
-    let group = |name: &str| model.find(name).is_some_and(|id| holding[id]);
+    // By name, because the selection numbers its things anew. A search of
+    // the model for each thing would read every thing each time.
+    let mut groups: Vec<&str> = (model.groups().into_iter())
+        .map(|group| model.things[group].name.as_str())
+        .collect();
+    sort::by(&mut groups, Ord::cmp);
+    let group = |name: &str| groups.binary_search(&name).is_ok();
     let mut keep: Vec<bool> = selection.things.iter().map(|t| !group(&t.name)).collect();
     for leaf in 0..keep.len() {
         if !keep[leaf] || group(&selection.things[leaf].name) {
@@ -121,7 +115,7 @@ pub(super) fn prune(selection: &mut Model, model: &Model) {
 /// The number of each thing: the one it states when it holds nothing, and the
 /// sum of its parts when it is a group. `None` when there is no number.
 fn areas(model: &Model, key: &str) -> Vec<Option<f64>> {
-    let group = holding(model);
+    let group = model.holding();
     let mut areas: Vec<Option<f64>> = vec![None; model.things.len()];
     for leaf in (0..model.things.len()).filter(|&thing| !group[thing]) {
         let Some(number) = stated(model, leaf, key).and_then(amount) else {
@@ -209,12 +203,14 @@ pub(crate) fn picture(model: &Model, key: &str, folded: &[ThingId], style: Style
 /// Leaves out each name that does not fit its box, and writes the number of a
 /// thing under its name where both fit.
 fn fit(scene: &mut Scene, key: &str, unit: Unit) {
-    let boxes: Vec<Shape> = scene
+    let mut boxes: Vec<Shape> = scene
         .shapes
         .iter()
         .filter(|s| matches!(s.role, Role::Thing | Role::Group))
         .cloned()
         .collect();
+    // By name, so that each label finds its box without reading every box.
+    sort::by(&mut boxes, |a, b| a.of.cmp(&b.of));
     let holds = |room: Rect, text: &str| {
         let size = unit.measure(text);
         size.width + 2.0 * SIDE <= room.width && size.height + 2.0 * EDGE <= room.height
@@ -224,7 +220,8 @@ fn fit(scene: &mut Scene, key: &str, unit: Unit) {
         if label.role != Role::Label {
             return true;
         }
-        let Some(of) = boxes.iter().find(|shape| shape.of == label.of) else {
+        let found = boxes.binary_search_by(|shape| shape.of.cmp(&label.of));
+        let Some(of) = found.ok().map(|at| &boxes[at]) else {
             return false;
         };
         let line = label.rect.height;

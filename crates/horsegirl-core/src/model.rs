@@ -227,6 +227,18 @@ impl Model {
             .collect()
     }
 
+    /// Whether each thing holds a part, by its id. One pass, where
+    /// [`Model::parts`] reads every thing for each call: ask this when the
+    /// question is about many things.
+    #[must_use]
+    pub fn holding(&self) -> Vec<bool> {
+        let mut holding = vec![false; self.things.len()];
+        for parent in self.things.iter().filter_map(|thing| thing.parent) {
+            holding[parent] = true;
+        }
+        holding
+    }
+
     /// `thing` is `group`, or `group` holds it at any depth.
     #[must_use]
     pub fn within(&self, thing: ThingId, group: ThingId) -> bool {
@@ -246,9 +258,8 @@ impl Model {
     /// The things that hold at least one thing, in order of first mention.
     #[must_use]
     pub fn groups(&self) -> Vec<ThingId> {
-        (0..self.things.len())
-            .filter(|&id| !self.parts(id).is_empty())
-            .collect()
+        let holding = self.holding();
+        (0..self.things.len()).filter(|&id| holding[id]).collect()
     }
 
     /// Each distinct `owner` value, in the order of the things that state it.

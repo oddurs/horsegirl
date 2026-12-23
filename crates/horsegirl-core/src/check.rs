@@ -140,17 +140,17 @@ fn sort(diagnostics: &mut [Diagnostic]) {
 /// knows, and `fix` applies a safe fix with no question.
 fn typos(source: &str, model: &Model) -> Vec<(ThingId, Diagnostic)> {
     let mut found = Vec::new();
+    // Picked once, because a large file has thousands of names on each side.
+    let often: Vec<&Thing> = (model.things.iter())
+        .filter(|thing| thing.mentions.len() > 1)
+        .collect();
     for (id, thing) in model.things.iter().enumerate() {
         let [mention] = thing.mentions.as_slice() else {
             continue;
         };
-        let near: Vec<&Thing> = model
-            .things
-            .iter()
+        let near: Vec<&Thing> = (often.iter().copied())
             .filter(|known| {
-                known.mentions.len() > 1
-                    && distance(&thing.name, &known.name) == 1
-                    && !siblings(&thing.name, &known.name)
+                one_edit(&thing.name, &known.name) && !siblings(&thing.name, &known.name)
             })
             .collect();
         let diagnostic = match near.as_slice() {
@@ -196,6 +196,36 @@ fn typos(source: &str, model: &Model) -> Vec<(ThingId, Diagnostic)> {
         found.push((id, diagnostic));
     }
     found
+}
+
+/// Whether [`distance`] is 1. It reads each name once and allocates nothing,
+/// where the table of `distance` for every pair of a large file takes seconds.
+fn one_edit(a: &str, b: &str) -> bool {
+    let start: usize = (a.chars().zip(b.chars()))
+        .take_while(|(a, b)| a == b)
+        .map(|(a, _)| a.len_utf8())
+        .sum();
+    let (a, b) = (&a[start..], &b[start..]);
+    let end: usize = (a.chars().rev().zip(b.chars().rev()))
+        .take_while(|(a, b)| a == b)
+        .map(|(a, _)| a.len_utf8())
+        .sum();
+    let (mut a, mut b) = (a[..a.len() - end].chars(), b[..b.len() - end].chars());
+    // What is left starts and ends with a difference.
+    match [a.next(), a.next(), a.next(), b.next(), b.next(), b.next()] {
+        [Some(_), None, _, None, _, _]
+        | [None, _, _, Some(_), None, _]
+        | [Some(_), None, _, Some(_), None, _] => true,
+        [
+            Some(first),
+            Some(second),
+            None,
+            Some(third),
+            Some(fourth),
+            None,
+        ] => first == fourth && second == third,
+        _ => false,
+    }
 }
 
 /// Two names that differ only in a final word that is a number, one letter or
@@ -306,9 +336,10 @@ fn orphans(model: &Model, typos: &[(ThingId, Diagnostic)]) -> Vec<Diagnostic> {
     // A weight picture sizes a thing by its number and draws no link, so a
     // file that draws nothing else has no thing that stands alone.
     let weighed = !model.shows.is_empty() && model.shows.iter().all(|show| show.lens == "weight");
+    let holding = model.holding();
     (0..model.things.len())
         .filter(|&id| !weighed && !named(id))
-        .filter(|&id| model.parts(id).is_empty())
+        .filter(|&id| !holding[id])
         .filter(|&id| !typos.iter().any(|(typo, _)| *typo == id))
         .map(|id| {
             let thing = &model.things[id];
@@ -470,7 +501,9 @@ fn seamed(model: &Model, show: &Show, key: &str) -> Vec<bool> {
 /// The group and the part of a link that W0110 reports, if the link is one.
 fn inward_ends(model: &Model, from: ThingId, to: ThingId) -> Option<(ThingId, ThingId)> {
     let holds = |group: ThingId, thing: ThingId| {
-        !model.parts(group).is_empty() && model.within(thing, group)
+        // `parts` reads every thing, and a link to another thing inside the
+        // group proves that the group has one.
+        model.within(thing, group) && (thing != group || !model.parts(group).is_empty())
     };
     if holds(to, from) {
         Some((to, from))
@@ -1127,7 +1160,7 @@ fn weights(model: &Model) -> Vec<Diagnostic> {
         let key = area(show).unwrap_or(weight::SIZE);
         let mut lacking = Vec::new();
         let mut sized = false;
-        let holding = weight::holding(&shown);
+        let holding = shown.holding();
         for (id, thing) in shown.things.iter().enumerate() {
             if holding[id] {
                 continue;
@@ -1191,7 +1224,7 @@ fn dial_field(key: &str) -> String {
 /// E0301: a `show weight` line with no number for any area. It names the keys
 /// of the file that do hold numbers.
 fn unsized_weight(shown: &Model, show: &Show, key: &str, lacking: &[String]) -> Diagnostic {
-    let holding = weight::holding(shown);
+    let holding = shown.holding();
     let leaves = || (0..shown.things.len()).filter(|&id| !holding[id]);
     // Only a key that sizes a box is worth writing.
     let sizes = |other: &str| {
@@ -2253,6 +2286,22 @@ pub(crate) fn distance(a: &str, b: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Every pair of words of up to four letters, one of them two bytes long.
+    #[test]
+    fn one_edit_holds_exactly_when_the_distance_is_one() {
+        let mut words = vec![String::new()];
+        for from in 0..121 {
+            for letter in ['a', 'b', 'é'] {
+                words.push(format!("{}{letter}", words[from]));
+            }
+        }
+        for a in &words {
+            for b in &words {
+                assert_eq!(one_edit(a, b), distance(a, b) == 1, "{a} {b}");
+            }
+        }
+    }
 
     #[test]
     fn distance_counts_one_edit_of_each_kind() {
