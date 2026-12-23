@@ -287,6 +287,18 @@ fn a_lane_with_the_name_of_a_new_thing_is_not_marked() {
     }
 }
 
+// The merged model has no rule unless it takes them from the later file.
+#[test]
+fn a_matrix_of_a_diff_has_the_rules_of_the_later_file() {
+    let before = "a -> b\nc -x d\nshow matrix\n";
+    let after = "a -> b\na -x c\nc -x d\nd -> e\nshow matrix\n";
+    let crosses: Vec<String> = (scene(before, after).shapes.iter())
+        .filter(|s| s.role == Role::Rule)
+        .map(|s| s.of.join(" "))
+        .collect();
+    assert_eq!(crosses, ["a c", "c d"]);
+}
+
 #[test]
 fn a_change_below_the_depth_is_in_the_read_back() {
     let before = "x -> a\nG { a, b }\nshow flow at depth 1\n";

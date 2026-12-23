@@ -736,6 +736,7 @@ $ git show main:checkout.horse | horsegirl diff - checkout.horse -o changes.svg
   this picture can have more boxes than the budget. `at depth` folds as in
   [draw](#draw), and can hide a change.
 - The seams picture counts the things and the links of both versions.
+- A matrix has the crosses of the rules of AFTER.
 - When nothing changed, the picture is the one that `draw` gives. The order of
   facts, of labels and of lines outside a story is not a change.
 

@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::lens::{self, Lens};
-use crate::model::{Fact, Link, Model, Step, Story, Thing, ThingId};
+use crate::model::{Fact, Link, Model, Rule, Step, Story, Thing, ThingId};
 use crate::scene::{Role, Scene};
 
 /// Whether only one of the two versions states a shape.
@@ -146,6 +146,14 @@ pub fn union(before: &Model, after: &Model) -> Union {
         }
     }
     let things: Vec<Thing> = things.into_iter().flatten().collect();
+    // The rules of `after` alone: a matrix shows them, and they hold now.
+    let rules: Vec<Rule> = (after.rules.iter())
+        .map(|rule| Rule {
+            from: now[rule.from],
+            to: now[rule.to],
+            ..rule.clone()
+        })
+        .collect();
 
     restated.things = restated_things(before, after);
     let (stories, steps, differ) = stories(before, after, &link_of);
@@ -177,6 +185,7 @@ pub fn union(before: &Model, after: &Model) -> Union {
             things,
             links,
             stories,
+            rules,
             shows: after.shows.clone(),
             ..Model::default()
         },
