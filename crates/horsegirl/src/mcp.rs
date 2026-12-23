@@ -1023,13 +1023,13 @@ fn drawn(source: &str, seed: Option<&str>) -> Result<(CheckResult, Vec<Picture>)
         return Ok((checked, Vec::new()));
     }
     let mut notes = Vec::new();
-    let mut known = Vec::new();
+    let mut last = None;
     let pictures = horsegirl_core::picture::pictures_seeded(
         source,
         "diagram",
         &horsegirl_core::theme::Theme::plain(),
         &Files::new(),
-        |wanted: &Wanted| earlier(seed?, wanted, &mut known, &mut notes),
+        |wanted: &Wanted| earlier(seed?, wanted, &mut last, &mut notes),
     )
     .map_err(|d| d.message)?;
     found.append(&mut notes);
@@ -1039,16 +1039,19 @@ fn drawn(source: &str, seed: Option<&str>) -> Result<(CheckResult, Vec<Picture>)
 
 /// The seed of `svg` for the picture that `wanted` asks about, with a note
 /// when it is not used in full. Each note is there once, whatever the count of
-/// `show` lines. `known` keeps each seed that is read, by lens and count of
-/// things, so that the text is parsed once for each.
+/// `show` lines. `last` keeps the last seed that is read, with its lens and
+/// count of things, so that equal `show` lines parse the text once. Only one is
+/// kept, because a file can ask for many, and each can be as large as the text.
 fn earlier(
     svg: &str,
     wanted: &Wanted,
-    known: &mut Vec<((&'static str, usize), Option<NamedSeed>)>,
+    last: &mut Option<((&'static str, usize), Option<NamedSeed>)>,
     notes: &mut Vec<diagnostic::Diagnostic>,
 ) -> Option<NamedSeed> {
     let asked = (wanted.lens, wanted.things);
-    if let Some((_, seed)) = known.iter().find(|(known, _)| *known == asked) {
+    if let Some((last, seed)) = last
+        && *last == asked
+    {
         return seed.clone();
     }
     let (found, message) = if wanted.takes_seed {
@@ -1071,7 +1074,7 @@ fn earlier(
             fix: None,
         });
     }
-    known.push((asked, found.clone()));
+    *last = Some((asked, found.clone()));
     found
 }
 

@@ -956,9 +956,10 @@ struct Seeds {
     out: Option<Output>,
     /// Why a seed, or a part of one, is not used.
     notes: Vec<Diagnostic>,
-    /// The seeds that are read. A file with many `show` lines of one lens asks
-    /// for one seed many times.
-    known: Vec<(Asked, Option<NamedSeed>)>,
+    /// The last seed that is read. A file with many `show` lines of one lens
+    /// asks for one seed many times. Only one is kept, because a file can ask
+    /// for many, and each can be as large as the picture.
+    last: Option<(Asked, Option<NamedSeed>)>,
 }
 
 /// The picture file of a seed, the lens and the count of things.
@@ -972,7 +973,7 @@ impl Seeds {
             given: None,
             out: None,
             notes: Vec::new(),
-            known: Vec::new(),
+            last: None,
         };
         if let Some(path) = options.value("--seed") {
             let path = PathBuf::from(path);
@@ -1010,7 +1011,9 @@ impl Seeds {
             (None, None) => return None,
         };
         let asked = (path, wanted.lens, wanted.things);
-        if let Some((_, seed)) = self.known.iter().find(|(known, _)| *known == asked) {
+        if let Some((last, seed)) = &self.last
+            && *last == asked
+        {
             return seed.clone();
         }
         let path = &asked.0;
@@ -1031,7 +1034,7 @@ impl Seeds {
             };
             self.note(format!("{}: {why}, so {without}.", path.display()));
         }
-        self.known.push((asked, seed.clone()));
+        self.last = Some((asked, seed.clone()));
         seed
     }
 
