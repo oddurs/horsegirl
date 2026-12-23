@@ -408,6 +408,41 @@ fn no_arrow_head_lies_on_the_line_of_another_link_in_the_spike_diagrams_down() {
     assert!(all.is_empty(), "{}", all.join("\n"));
 }
 
+// A head in the column where a link leaves the same box sits on a line that
+// goes away from that box too, and the two read as one link with two heads.
+#[test]
+fn no_arrow_head_lies_where_a_link_from_that_box_starts_in_the_spike_diagrams_down() {
+    let mut all = Vec::new();
+    for (name, source) in DIAGRAMS {
+        let picture = picture(source);
+        let (grid, _) = faults(&picture);
+        let nodes = &picture.layout.nodes;
+        for (link, path) in picture.layout.paths.iter().enumerate() {
+            let [from, next, ..] = path.as_slice() else {
+                continue;
+            };
+            // A path starts on the border of its box, so its first cell is
+            // the first one on the way that is outside the box.
+            let toward = |a: f64, b: f64| (cell(b) - cell(a)).signum();
+            let step = (toward(from.x, next.x), toward(from.y, next.y));
+            let mut at = (cell(from.x), cell(from.y));
+            while nodes.iter().any(|r| holds(r, at)) {
+                at = (at.0 + step.0, at.1 + step.1);
+            }
+            for &mark in grid.marks(at) {
+                if let Mark::Head(other) = mark
+                    && other != link
+                {
+                    all.push(format!(
+                        "{name}: the head of link {other} lies where link {link} starts, at {at:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(all.is_empty(), "{}", all.join("\n"));
+}
+
 // The name of a group keeps a row of its own free of lines, and that takes
 // 42 columns for the reference file. It took 37 when the name lay on lines.
 #[test]
