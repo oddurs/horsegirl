@@ -12,7 +12,7 @@ named for gaits: Walk, Trot, Canter, Gallop.
 
 ## later — Later
 
-`··········` 0% · 0 of 61 done
+`··········` 0% · 0 of 63 done
 
 Nothing on a date. Good ideas wait here until a release needs them.
 
@@ -77,10 +77,12 @@ Nothing on a date. Good ideas wait here until a release needs them.
 - [ ] [`BUG-291`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-291-land-pushes-a-branch-that-sync-rebased.md) land pushes a branch that sync rebased <sup>bug · p2 · workflow</sup>
 - [ ] [`BUG-292`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-292-a-kept-picture-draws-no-overlap-that-a-fresh-one-does-not.md) A kept picture draws no overlap that a fresh one does not <sup>bug · p2 · layout</sup>
 - [ ] [`0298`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0298-a-kept-storyline-is-drawn-afresh-when-it-crosses-far-more-than-a-new-one.md) A kept storyline is drawn afresh when it crosses far more than a new one <sup>feature · p2</sup>
+- [ ] [`BUG-302`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-302-down-on-cells-a-label-stays-off-other-lines-and-a-group-name-keeps-its-row.md) Down on cells, a label stays off other lines and a group name keeps its row <sup>bug · p2 · layout</sup>
+- [ ] [`BUG-303`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-303-the-long-quoted-names-parse-test-does-not-fail-on-a-loaded-machine.md) The long quoted names parse test does not fail on a loaded machine <sup>bug · p2 · language</sup>
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 8 done · due 2027-06-15
+`··········` 0% · 0 of 10 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -92,6 +94,8 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`ADR-288`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-288-whether-a-group-gives-its-owner-to-its-parts-in-every-lens.md) Whether a group gives its owner to its parts, in every lens <sup>decision · p2 · lens</sup>
 - [ ] [`BUG-293`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-293-a-kept-picture-sends-no-link-through-a-group-that-a-fresh-one-avoids.md) A kept picture sends no link through a group that a fresh one avoids <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-297`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-297-check-and-draw-of-a-weight-picture-grow-with-the-square-of-its-things.md) check and draw of a weight picture grow with the square of its things <sup>bug · p2 · lens</sup>
+- [ ] [`BUG-301`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-301-scripts-action-draw-fails-on-some-directory-and-file-names.md) scripts/action-draw fails on some directory and file names <sup>bug · p2 · release</sup>
+- [ ] [`BUG-300`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-300-down-on-cells-two-unrelated-links-share-one-column.md) Down on cells, two unrelated links share one column <sup>bug · p2 · layout</sup>
 
 ## v1.0 — Gallop
 
