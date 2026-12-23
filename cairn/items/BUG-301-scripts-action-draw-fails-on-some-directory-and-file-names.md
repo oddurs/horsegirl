@@ -25,6 +25,10 @@ effort: s
 
 ## Acceptance criteria
 
-- [ ] A run on a source directory whose name starts with `-` draws its files.
-- [ ] A run on a file with such a character in its name ends with a clear result: a picture that uploads, or an error that names the file.
-- [ ] A test covers both cases.
+- [x] A run on a source directory whose name starts with `-` draws its files.
+- [x] A run on a file with such a character in its name ends with a clear result: a picture that uploads, or an error that names the file.
+- [x] A test covers both cases.
+
+## 2026-12-23
+
+tests/action.sh passes with the change. Without the change in scripts/action-draw it fails on the directory case. A file or directory name with one of " : < > | * ? is an error that names the file; the other files still draw. No run of the Action has uploaded such a name, so the refusal rests on the documentation of actions/upload-artifact.
