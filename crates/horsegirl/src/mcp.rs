@@ -1023,12 +1023,13 @@ fn drawn(source: &str, seed: Option<&str>) -> Result<(CheckResult, Vec<Picture>)
         return Ok((checked, Vec::new()));
     }
     let mut notes = Vec::new();
+    let mut known = Vec::new();
     let pictures = horsegirl_core::picture::pictures_seeded(
         source,
         "diagram",
         &horsegirl_core::theme::Theme::plain(),
         &Files::new(),
-        |wanted: &Wanted| earlier(seed?, wanted, &mut notes),
+        |wanted: &Wanted| earlier(seed?, wanted, &mut known, &mut notes),
     )
     .map_err(|d| d.message)?;
     found.append(&mut notes);
@@ -1038,12 +1039,18 @@ fn drawn(source: &str, seed: Option<&str>) -> Result<(CheckResult, Vec<Picture>)
 
 /// The seed of `svg` for the picture that `wanted` asks about, with a note
 /// when it is not used in full. Each note is there once, whatever the count of
-/// `show` lines.
+/// `show` lines. `known` keeps each seed that is read, by lens and count of
+/// things, so that the text is parsed once for each.
 fn earlier(
     svg: &str,
     wanted: &Wanted,
+    known: &mut Vec<((&'static str, usize), Option<NamedSeed>)>,
     notes: &mut Vec<diagnostic::Diagnostic>,
 ) -> Option<NamedSeed> {
+    let asked = (wanted.lens, wanted.things);
+    if let Some((_, seed)) = known.iter().find(|(known, _)| *known == asked) {
+        return seed.clone();
+    }
     let (found, message) = if wanted.takes_seed {
         let (found, why) = NamedSeed::read(svg, wanted.lens, SeedUnit::Px, wanted.things);
         let message = why.map(|why| format!("The `seed` is not used in full: {why}."));
@@ -1064,6 +1071,7 @@ fn earlier(
             fix: None,
         });
     }
+    known.push((asked, found.clone()));
     found
 }
 

@@ -286,22 +286,33 @@ fn quoted(name: &str) -> String {
     out
 }
 
+/// The length of the longest `<hex>;`: six digits and the `;`.
+const CODE: usize = 7;
+
 /// The name that [`quoted`] wrote as `text`.
 fn read_name(text: &str) -> String {
     let mut rest = unquoted(text);
     let mut out = String::with_capacity(rest.len());
     while let Some((before, after)) = rest.split_once('\\') {
         out.push_str(before);
-        let coded = after.split_once(';').and_then(|(hex, after)| {
-            let c = u32::from_str_radix(hex, 16).ok().and_then(char::from_u32)?;
-            Some((c, after))
-        });
-        let (c, after) = coded.unwrap_or_else(|| ('\\', after.strip_prefix('\\').unwrap_or(after)));
+        let (c, after) = match after.strip_prefix('\\') {
+            Some(after) => ('\\', after),
+            None => coded(after).unwrap_or(('\\', after)),
+        };
         out.push(c);
         rest = after;
     }
     out.push_str(rest);
     out
+}
+
+/// The character of `<hex>;` at the start of `text`, and the text after it.
+/// The search for the `;` is short, so that a name takes time in proportion to
+/// its length.
+fn coded(text: &str) -> Option<(char, &str)> {
+    let end = text.bytes().take(CODE).position(|b| b == b';')?;
+    let c = u32::from_str_radix(&text[..end], 16).ok()?;
+    Some((char::from_u32(c)?, &text[end + 1..]))
 }
 
 fn unquoted(text: &str) -> &str {

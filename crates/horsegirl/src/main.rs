@@ -956,7 +956,13 @@ struct Seeds {
     out: Option<Output>,
     /// Why a seed, or a part of one, is not used.
     notes: Vec<Diagnostic>,
+    /// The seeds that are read. A file with many `show` lines of one lens asks
+    /// for one seed many times.
+    known: Vec<(Asked, Option<NamedSeed>)>,
 }
+
+/// The picture file of a seed, the lens and the count of things.
+type Asked = (PathBuf, &'static str, usize);
 
 impl Seeds {
     /// The seeds that `--seed` names, or none. A file that cannot be read
@@ -966,6 +972,7 @@ impl Seeds {
             given: None,
             out: None,
             notes: Vec::new(),
+            known: Vec::new(),
         };
         if let Some(path) = options.value("--seed") {
             let path = PathBuf::from(path);
@@ -997,22 +1004,24 @@ impl Seeds {
             }
             return None;
         }
-        let (path, read) = match (&self.given, &self.out) {
-            (Some((path, text)), _) => (path.clone(), Ok(text.clone())),
-            (None, Some(out)) => {
-                let path = out.picture(wanted.label, wanted.alone)?;
-                // A picture that is not there yet is not a fault.
-                if std::fs::symlink_metadata(&path).is_err() {
-                    return None;
-                }
-                let read = read_picture(&path);
-                (path, read)
-            }
+        let path = match (&self.given, &self.out) {
+            (Some((path, _)), _) => path.clone(),
+            (None, Some(out)) => out.picture(wanted.label, wanted.alone)?,
             (None, None) => return None,
         };
-        let (seed, note) = match read {
-            Ok(text) => NamedSeed::read(&text, wanted.lens, SeedUnit::Px, wanted.things),
-            Err(why) => (None, Some(why)),
+        let asked = (path, wanted.lens, wanted.things);
+        if let Some((_, seed)) = self.known.iter().find(|(known, _)| *known == asked) {
+            return seed.clone();
+        }
+        let path = &asked.0;
+        let (seed, note) = match &self.given {
+            Some((_, text)) => NamedSeed::read(text, wanted.lens, SeedUnit::Px, wanted.things),
+            // A picture that is not there yet is not a fault.
+            None if std::fs::symlink_metadata(path).is_err() => return None,
+            None => match read_picture(path) {
+                Ok(text) => NamedSeed::read(&text, wanted.lens, SeedUnit::Px, wanted.things),
+                Err(why) => (None, Some(why)),
+            },
         };
         if let Some(why) = note {
             let without = if seed.is_some() {
@@ -1022,6 +1031,7 @@ impl Seeds {
             };
             self.note(format!("{}: {why}, so {without}.", path.display()));
         }
+        self.known.push((asked, seed.clone()));
         seed
     }
 

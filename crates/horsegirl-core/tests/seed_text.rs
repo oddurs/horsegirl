@@ -307,3 +307,20 @@ fn a_name_that_holds_a_control_character_reads_back() {
     assert_eq!(found, ["a\u{1}b", "c\u{2}, d", "e\\f"]);
     stays("control", source);
 }
+
+/// The cap on a seed file is some millions of bytes, so a name must be read in
+/// one pass: a search to the end from each backslash takes minutes.
+#[test]
+fn a_long_run_of_backslashes_in_a_name_reads_in_one_pass() {
+    let plain = first(CHECKOUT);
+    let line = node_line(&plain);
+    for run in ["\\", "\\z"] {
+        let name = run.repeat(2_000_000);
+        let svg = damaged(&plain, line, &format!("node 0 0 {name}"));
+        let started = std::time::Instant::now();
+        let (seed, _) = NamedSeed::read(&svg, "flow", SeedUnit::Px, 10);
+        assert!(started.elapsed().as_secs() < 30, "{:?}", started.elapsed());
+        let read = name.replace("\\\\", "\\");
+        assert!(seed.expect("a seed").nodes.contains_key(&read));
+    }
+}
