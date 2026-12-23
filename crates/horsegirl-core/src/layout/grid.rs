@@ -1,36 +1,38 @@
 //! The grid solver: a row and a column for each thing, and a mark in the cell
-//! of each link.
+//! of each link and of each rule.
 //!
 //! Nothing is searched. Row `i` and column `i` both hold thing `i` of the
 //! model, so the rows run down and the columns run across in model order. A
 //! link from `a` to `b` marks the cell in the row of `a` and the column of
-//! `b`. A thing that holds other things is a row and a column like any other
+//! `b`, and a rule `a -x b` marks the same cell. A thing that holds other things is a row and a column like any other
 //! thing: the grid draws no group.
 //!
 //! Each column is as wide as the widest name and `NAME_PAD` on each side, so
 //! the name above a column fits in it. The names of the rows stand in a band
 //! left of the grid, right-aligned, and the names of the columns in a band
 //! above it, so no name meets a mark or another name. `model::lower` makes
-//! one link of each pair of ends, so no two marks share a cell.
+//! one link and one rule of each pair of ends, so two marks share a cell only
+//! when a link breaks a rule. That file has the error `E0500`; a caller that
+//! places it all the same gets the mark of the link, and none of the rule.
 //!
 //! The no-overlap argument depends on `BOX_HEIGHT` being at least the line
 //! height at the fixed style size of 14: 36 px against about 15.6 px. A row
 //! lower than one line would let the names of two rows meet.
 
 use crate::lens::{BOX_HEIGHT, NAME_PAD};
-use crate::model::Model;
+use crate::model::{Model, Rule, ThingId};
 use crate::scene::{Placement, Point, Rect};
 use crate::text::{self, Style};
 
 /// The room between the band of names and the grid, on each of the two
 /// sides with names.
 const GAP: f64 = 12.0;
-/// The side of the square mark of a link.
+/// The side of the square mark of a link or a rule.
 const MARK: f64 = 12.0;
 
 /// Places `model` as a grid: the name of each thing at the head of its row
-/// and of its column, and a mark in the cell of each link. A model with no
-/// thing places nothing.
+/// and of its column, and a mark in the cell of each link and each rule. A
+/// model with no thing places nothing.
 #[must_use]
 pub fn place(model: &Model, style: Style) -> Placement {
     let widths: Vec<f64> = (model.things.iter())
@@ -57,15 +59,23 @@ pub fn place(model: &Model, style: Style) -> Placement {
         x: widest - width / 2.0,
         y,
     });
+    let cell = |from: ThingId, to: ThingId| Rect {
+        x: across[to] - MARK / 2.0,
+        y: down[from] - MARK / 2.0,
+        width: MARK,
+        height: MARK,
+    };
+    let linked = |rule: &Rule| {
+        let ends = (rule.from, rule.to);
+        model.links.iter().any(|link| (link.from, link.to) == ends)
+    };
     Placement {
         headers: columns.enumerate().chain(rows.enumerate()).collect(),
         marks: (model.links.iter())
-            .map(|link| Rect {
-                x: across[link.to] - MARK / 2.0,
-                y: down[link.from] - MARK / 2.0,
-                width: MARK,
-                height: MARK,
-            })
+            .map(|link| cell(link.from, link.to))
+            .collect(),
+        rules: (model.rules.iter())
+            .map(|rule| (!linked(rule)).then(|| cell(rule.from, rule.to)))
             .collect(),
         ..Placement::default()
     }

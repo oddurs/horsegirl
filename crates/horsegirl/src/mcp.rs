@@ -312,12 +312,16 @@ struct MatrixRead {
     order: Vec<String>,
     /// Each marked cell: row (`from`) to column (`to`).
     marks: Vec<MatrixMark>,
+    /// Each cell that a `-x` rule keeps empty, in the same form.
+    rules: Vec<MatrixMark>,
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 struct MatrixMark {
     from: String,
     to: String,
+    /// The file states the link or the rule as a guess, with a final `?`.
+    guess: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]

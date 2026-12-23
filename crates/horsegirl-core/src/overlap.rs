@@ -122,17 +122,15 @@ pub fn overlaps(scene: &Scene) -> Vec<Overlap> {
         let shapes = scene.shapes.iter().enumerate();
         shapes.filter(move |(_, shape)| shape.role == role)
     };
+    let cells = || of_role(Role::Mark).chain(of_role(Role::Rule));
     let boxes: Vec<(usize, &Shape)> = of_role(Role::Group)
         .chain(of_role(Role::Thing))
         .chain(of_role(Role::Lane))
-        .chain(of_role(Role::Mark))
+        .chain(cells())
         .collect();
-    let things: Vec<(usize, &Shape)> = of_role(Role::Thing).chain(of_role(Role::Mark)).collect();
+    let things: Vec<(usize, &Shape)> = of_role(Role::Thing).chain(cells()).collect();
     let links: Vec<(usize, &Shape)> = of_role(Role::Link).collect();
-    let strokes: Vec<(usize, &Shape)> = scene
-        .shapes
-        .iter()
-        .enumerate()
+    let strokes: Vec<(usize, &Shape)> = (scene.shapes.iter().enumerate())
         .filter(|(_, shape)| matches!(shape.role, Role::Link | Role::Lifeline))
         .collect();
     let labels: Vec<(usize, &Shape)> = of_role(Role::Label).collect();

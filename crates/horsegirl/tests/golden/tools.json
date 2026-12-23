@@ -738,13 +738,18 @@
             "from": {
               "type": "string"
             },
+            "guess": {
+              "description": "The file states the link or the rule as a guess, with a final `?`.",
+              "type": "boolean"
+            },
             "to": {
               "type": "string"
             }
           },
           "required": [
             "from",
-            "to"
+            "to",
+            "guess"
           ],
           "type": "object"
         },
@@ -763,11 +768,19 @@
                 "type": "string"
               },
               "type": "array"
+            },
+            "rules": {
+              "description": "Each cell that a `-x` rule keeps empty, in the same form.",
+              "items": {
+                "$ref": "#/$defs/MatrixMark"
+              },
+              "type": "array"
             }
           },
           "required": [
             "order",
-            "marks"
+            "marks",
+            "rules"
           ],
           "type": "object"
         },

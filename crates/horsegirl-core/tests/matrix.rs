@@ -54,6 +54,81 @@ fn the_example_draws_with_no_overlap_and_matches_the_grid_golden() {
     assert_eq!(marks.len(), 9);
 }
 
+/// The centre of the first shape of `role` with these names.
+fn centre(scene: &Scene, role: Role, of: &[&str]) -> (f64, f64) {
+    let shape = scene.shapes.iter().find(|s| s.role == role && s.of == of);
+    let r = shape
+        .unwrap_or_else(|| panic!("no {role:?} of {of:?}"))
+        .rect;
+    (r.x + r.width / 2.0, r.y + r.height / 2.0)
+}
+
+// Criterion 1 of 0263. The first label of a name is that of its column, and
+// the mark of a link shows the height of its row.
+#[test]
+fn each_rule_has_a_cross_in_the_cell_of_its_pair() {
+    let scene = drawn(&example());
+    let rules: Vec<&[String]> = (scene.shapes.iter())
+        .filter(|s| s.role == Role::Rule)
+        .map(|s| s.of.as_slice())
+        .collect();
+    assert_eq!(rules, [["Web app", "Postgres"], ["Mobile app", "Postgres"]]);
+    assert_eq!(overlaps(&scene), []);
+    let (column, _) = centre(&scene, Role::Label, &["Postgres"]);
+    for from in ["Web app", "Mobile app"] {
+        let (_, row) = centre(&scene, Role::Mark, &[from, "API gateway"]);
+        let (x, y) = centre(&scene, Role::Rule, &[from, "Postgres"]);
+        assert!(
+            (x - column).abs() < 0.01 && (y - row).abs() < 0.01,
+            "{from}"
+        );
+    }
+}
+
+// Criterion 2 of 0263: the class and its rule in the style both differ.
+#[test]
+fn a_guess_looks_different_from_a_firm_mark() {
+    let theme = Theme::plain();
+    let svg = |source: &str| pictures(source, "m", &theme).unwrap().remove(0).svg;
+    let both = svg("A -> B\nB -> C ?\nA -x C\nC -x A ?\nshow matrix\n");
+    let count = |text: &str| both.matches(text).count();
+    assert_eq!(count("<rect class=\"mark\""), 1);
+    assert_eq!(count("<rect class=\"mark guess\""), 1);
+    assert_eq!(count("<path class=\"rule\""), 1);
+    assert_eq!(count("<path class=\"rule guess\""), 1);
+    assert_eq!(count(".horsegirl .mark.guess{fill:none;stroke:"), 1);
+    assert_eq!(count(".horsegirl .rule.guess{stroke-dasharray:6 5}"), 1);
+    let firm = svg("A -> B\nA -x C\nB -> C\nshow matrix\n");
+    assert!(!firm.contains("guess"), "{firm}");
+}
+
+// `check` gives E0500 for this file, and a caller can place it all the same.
+#[test]
+fn a_link_that_breaks_a_rule_has_the_cell_alone() {
+    let model = lower(&parse("A -> B\nA -x B\nB -x A\n").tree);
+    let style = horsegirl_core::text::Style { size: 14.0 };
+    let placement = horsegirl_core::layout::grid::place(&model, style);
+    let scene = horsegirl_core::scene::build(&model, &placement, style);
+    assert_eq!(overlaps(&scene), []);
+    let rules = scene.shapes.iter().filter(|s| s.role == Role::Rule);
+    assert_eq!(rules.map(|s| s.of.join(" ")).collect::<Vec<_>>(), ["B A"]);
+}
+
+#[test]
+fn a_where_clause_leaves_out_a_rule_to_a_thing_it_does_not_select() {
+    let facts = "A { owner: X }\nB { owner: X }\nC { owner: Y }\n";
+    let source = format!("A -> B\nB -x A\nA -x C\n{facts}show matrix where owner is X\n");
+    let read = describe(&drawn(&source))
+        .matrix
+        .expect("a matrix read-back");
+    let rules: Vec<_> = read
+        .rules
+        .iter()
+        .map(|r| (&r.from[..], &r.to[..]))
+        .collect();
+    assert_eq!(rules, [("B", "A")]);
+}
+
 #[test]
 fn a_where_clause_filters_the_rows_columns_and_marks() {
     let source = "A -> B\nB -> C\nA { owner: X }\nB { owner: X }\nC { owner: Y }\nshow matrix where owner is X\n";
@@ -111,9 +186,10 @@ fn describe_reads_the_matrix_back_as_text_and_json() {
 
     let text = read.text();
     let expected = "\
-Matrix: 10 things and 9 marks.
+Matrix: 10 things, 9 marks and 2 rules.
 Order: Web app, Mobile app, API gateway, Payments, Postgres, Services, Orders, Notify, Events, Email provider.
 Marks: Web app -> API gateway, Mobile app -> API gateway, API gateway -> Payments, API gateway -> Orders, Orders -> Payments, Orders -> Postgres, Payments -> Notify, Notify -> Events, Events -> Email provider.
+Rules: Web app -x Postgres, Mobile app -x Postgres.
 Drawn size: 1262.23 by 377.46 pixels.
 0 overlaps and 0 crossings.";
     assert_eq!(text, expected);
@@ -121,10 +197,36 @@ Drawn size: 1262.23 by 377.46 pixels.
     let json = read.to_json();
     assert!(
         json.contains(
-            r#""matrix":{"order":["Web app","Mobile app","API gateway","Payments","Postgres","Services","Orders","Notify","Events","Email provider"],"marks":[{"from":"Web app","to":"API gateway"}"#
+            r#""matrix":{"order":["Web app","Mobile app","API gateway","Payments","Postgres","Services","Orders","Notify","Events","Email provider"],"marks":[{"from":"Web app","to":"API gateway","guess":false}"#
         ),
         "{json}"
     );
+    assert!(
+        json.contains(
+            r#""rules":[{"from":"Web app","to":"Postgres","guess":false},{"from":"Mobile app","to":"Postgres","guess":false}]"#
+        ),
+        "{json}"
+    );
+}
+
+#[test]
+fn describe_ends_a_guess_in_a_question_mark() {
+    let read = describe(&drawn("A -> B\nB -> C ?\nC -x A ?\nshow matrix\n"));
+    let text = read.text();
+    assert!(
+        text.starts_with("Matrix: 3 things, 2 marks and 1 rule.\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("Marks: A -> B, B -> C ?.\nRules: C -x A ?.\n"),
+        "{text}"
+    );
+    assert!(
+        read.to_json()
+            .contains(r#"{"from":"B","to":"C","guess":true}"#)
+    );
+    // A rule is no link.
+    assert_eq!(read.links, 2);
 }
 
 #[test]

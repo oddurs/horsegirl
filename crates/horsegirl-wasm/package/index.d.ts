@@ -131,6 +131,8 @@ export interface SeamsRead {
 export interface MatrixMark {
   from: string;
   to: string;
+  /** The file states the link or the rule as a guess, with a final `?`. */
+  guess: boolean;
 }
 
 /** The rows, columns and marks of a matrix picture. */
@@ -139,6 +141,8 @@ export interface MatrixRead {
   order: string[];
   /** Each marked cell, in the order of the scene. */
   marks: MatrixMark[];
+  /** Each cell that a `-x` rule keeps empty, in the same form. */
+  rules: MatrixMark[];
 }
 
 /** What `horsegirl describe --json` prints for one picture, without its label. */

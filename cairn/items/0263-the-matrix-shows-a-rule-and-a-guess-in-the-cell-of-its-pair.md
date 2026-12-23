@@ -3,10 +3,12 @@ id: 263
 uid: 5de2096a-30d5-49a9-8cb2-7fe88f2d3476
 title: The matrix shows a rule and a guess in the cell of its pair
 type: feature
-status: backlog
+status: doing
 milestone: v0.3
+assignee: Oddur Sigurdsson
+claimed: 2026-12-23
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-23
 priority: p2
 risk: low
 surface: svg
@@ -27,5 +29,9 @@ Decide how a cell shows a rule (for example, a cross) and a guess (for example, 
 
 ## Acceptance criteria
 
-- [ ] `examples/checkout.horse` drawn as a matrix shows the cell of each `-x` rule, and the overlap detector reports no collision.
-- [ ] A guess and a firm link look different in the SVG, and a test holds the difference.
+- [x] `examples/checkout.horse` drawn as a matrix shows the cell of each `-x` rule, and the overlap detector reports no collision.
+- [x] A guess and a firm link look different in the SVG, and a test holds the difference.
+
+## 2026-12-23
+
+A rule is a new scene role, `rule`: a cross in the muted colour. A new role, not a fact on the mark, because describe counts each mark as a link. A guess is open: a square with no fill, or a cross with no centre. A dashed cross was tried and read as noise at 12 px. A link that breaks a rule keeps the cell alone, but such a file has the error E0500 and is not drawn. The picture shows no link label; neither does the read-back of a flow, and the file holds it.

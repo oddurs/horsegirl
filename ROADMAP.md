@@ -90,13 +90,13 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`BUG-248`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-248-down-on-cells-a-label-has-a-part-of-its-own-line-that-no-other-link-shares.md) Down on cells, a label has a part of its own line that no other link shares <sup>bug · p2 · layout</sup>
 - [ ] [`0261`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0261-the-svg-picture-carries-its-seed-and-draw-reads-it-back.md) The SVG picture carries its seed, and draw reads it back <sup>feature · p2 · render</sup>
 - [ ] [`0262`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0262-the-playground-keeps-the-shape-of-the-picture-while-one-types.md) The playground keeps the shape of the picture while one types <sup>feature · p2 · site</sup>
-- [ ] [`0263`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0263-the-matrix-shows-a-rule-and-a-guess-in-the-cell-of-its-pair.md) The matrix shows a rule and a guess in the cell of its pair <sup>feature · p2 · layout</sup>
 - [ ] [`0264`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0264-the-matrix-draws-a-guide-along-each-row-and-each-column.md) The matrix draws a guide along each row and each column <sup>feature · p2 · layout</sup>
 - [ ] [`0266`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0266-a-storyline-keeps-the-order-of-its-lines-when-a-step-is-added.md) A storyline keeps the order of its lines when a step is added <sup>feature · p2 · layout</sup>
 - [ ] [`0269`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0269-after-an-edit-the-seeded-layout-keeps-the-rest-of-the-picture-in-place.md) After an edit, the seeded layout keeps the rest of the picture in place <sup>feature · p2 · layout</sup>
 - [ ] [`0270`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0270-after-an-edit-choose-the-kept-swept-or-fresh-picture-with-an-area-guard.md) After an edit, choose the kept, swept or fresh picture, with an area guard <sup>feature · p2 · layout</sup>
 - [ ] [`0273`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0273-the-kept-layout-beats-a-fresh-one-on-0137-and-0235.md) The kept layout beats a fresh one on 0137 and 0235 <sup>feature · p2 · layout</sup>
 - [ ] [`ADR-288`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-288-whether-a-group-gives-its-owner-to-its-parts-in-every-lens.md) Whether a group gives its owner to its parts, in every lens <sup>decision · p2 · lens</sup>
+- [ ] [`0263`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0263-the-matrix-shows-a-rule-and-a-guess-in-the-cell-of-its-pair.md) The matrix shows a rule and a guess in the cell of its pair <sup>feature · p2 · layout</sup>
 
 ## v1.0 — Gallop
 
