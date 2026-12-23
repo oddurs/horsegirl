@@ -68,3 +68,11 @@ Second version, after an independent review. (1) A rank could be past the number
 ## 2026-12-23
 
 Measured on the second version, 72,000 random edits in px, on cells and down in px: no panic, no lost rank, no thing outside its group. In 6 of them the picture seeded with itself was not equal: a path or a group differed, and no box. One new loose thing on each corpus file moves 718 of 10,472 shared things in px, against 2387 for the fresh layout. A new thing in a group that links out of it moves 845 of 3607, against 1435. The kept picture still moves more than the fresh one in 34 of those 262 group edits: 0270 chooses between them.
+
+## 2026-12-23
+
+Third version, after a second review of commit 4ae1da25. (1) A thing that moved into a group took the group past things that the edit did not touch: only the things that were inside the edges of the group now say where it stands. (2) After a large delete, centres further down than the smaller graph can be were dropped, so things changed order. Centres and ranks that are too far apart now close up in their order, and nothing finite is dropped. (3) Many empty ranks were slow, so the bound is now the number of nodes and 64 more. (4) The removal of a link could move a rank through a group on both sides of the other end: a link that has a path in the kept ranks now forces nothing more, and the ranks alone say which links turn. So a kept picture meets its own rules, and no rank moves when it is seeded with itself.
+
+## 2026-12-23
+
+Measured on the third version with the programs of the review. In 122,000 random edits no kept picture seeded with itself moved a rank or a box, and in 8 a path or a group differed. A thing that moves to another group changes the order of an untouched pair in 5 of 37,000 edits (82 before), a new group in 25 (108 before), and a removed link moves no rank (159 of 38,000 before). A group that moves into another group with its things still changes about 650 pairs in 37,000 edits: the things in it count as untouched there.

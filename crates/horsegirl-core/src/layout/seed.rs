@@ -15,15 +15,17 @@ use crate::sort;
 /// of that graph. "Along" is the axis along a rank: y for
 /// [`Direction::Across`], x for [`Direction::Down`].
 ///
-/// A seed can come from a file that anyone wrote, so the layout checks each
-/// entry. An entry is absent when a number of it is not finite, when its
-/// rank is more than edits can leave (four for each node of the graph, and
-/// 64) or past the last rank of a pinned graph, or when a centre or an edge
-/// is further from 0 than twice the longest picture that the graph can have:
-/// every item, group and label in one column, with the largest gap between
-/// each. A room is absent when it
-/// is negative or more than the layout ever gives the label. A list shorter than its list of the graph leaves the
+/// A seed can come from a file that anyone wrote, or from a picture that was
+/// much larger than the graph is now. An entry is absent when a number of it
+/// is not finite. A room is absent when it is negative or more than the layout
+/// ever gives the label. A list shorter than its list of the graph leaves the
 /// entries past its end absent.
+///
+/// Ranks and centres that are too far apart close up and keep their order:
+/// the ranks when one is past the number of nodes and 64 more, and the
+/// centres and edges when one is further from 0 than twice the longest
+/// picture that the graph can have, which is every item, group and label in
+/// one column with the largest gap between each.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Seed {
     /// The rank and the centre along the rank of each node.
@@ -46,45 +48,53 @@ pub struct Seed {
     pub complete: bool,
 }
 
-/// What a seed entry must keep within.
-struct Bounds {
-    /// The number of ranks of the graph.
-    ranks: usize,
-    /// The furthest from 0 that a centre or an edge can be.
-    reach: f64,
-}
-
-impl Bounds {
-    fn holds(&self, at: f64) -> bool {
-        at.is_finite() && at.abs() <= self.reach
-    }
-}
-
 impl Seed {
-    fn node(&self, node: usize, bounds: &Bounds) -> Option<(usize, f64)> {
-        let (rank, at) = self.nodes.get(node).copied().flatten()?;
-        (rank < bounds.ranks && bounds.holds(at)).then_some((rank, at))
+    /// The seed with no rank that is too high for `graph`: see
+    /// [`most_ranks`]. When one is, the ranks close up, so that each rank of a
+    /// node of the graph follows the one before it.
+    pub(super) fn close_ranks(&self, graph: &Graph) -> Self {
+        let mut seed = self.clone();
+        seed.nodes.truncate(graph.nodes.len());
+        let mut used: Vec<usize> = seed.nodes.iter().flatten().map(|node| node.0).collect();
+        used.sort_unstable();
+        used.dedup();
+        let pinned = graph.pin.iter().flat_map(|pin| &pin.ranks).max();
+        let most = most_ranks(graph.nodes.len()).max(pinned.map_or(0, |rank| rank + 1));
+        if used.last().is_some_and(|&rank| rank >= most) {
+            let place = |rank: usize| used.partition_point(|&other| other < rank);
+            for (rank, _) in seed.nodes.iter_mut().flatten() {
+                *rank = place(*rank);
+            }
+            for (rank, _) in seed.bends.iter_mut().flatten().flatten() {
+                *rank = place(*rank);
+            }
+        }
+        seed
+    }
+
+    fn node(&self, node: usize) -> Option<(usize, f64)> {
+        let entry = self.nodes.get(node).copied().flatten();
+        entry.filter(|(_, at)| at.is_finite())
     }
 
     /// The centre of the bend of `link` in `rank`.
-    fn bend(&self, link: usize, rank: usize, bounds: &Bounds) -> Option<f64> {
+    fn bend(&self, link: usize, rank: usize) -> Option<f64> {
         let bends = self.bends.get(link)?.as_ref()?;
         let found = bends
             .iter()
-            .find(|&&(at_rank, at)| at_rank == rank && bounds.holds(at));
+            .find(|&&(at_rank, at)| at_rank == rank && at.is_finite());
         found.map(|&(_, at)| at)
     }
 
     /// The centre of the port at `end` of `link`: 0 for its start, 1 for its
     /// end.
-    fn port(&self, link: usize, end: usize, bounds: &Bounds) -> Option<f64> {
-        let at = self.ports.get(link)?[end]?;
-        bounds.holds(at).then_some(at)
+    fn port(&self, link: usize, end: usize) -> Option<f64> {
+        self.ports.get(link)?[end].filter(|at| at.is_finite())
     }
 
-    fn group(&self, group: usize, bounds: &Bounds) -> Option<(f64, f64)> {
-        let (top, bottom) = self.groups.get(group).copied().flatten()?;
-        (bounds.holds(top) && bounds.holds(bottom)).then_some((top, bottom))
+    fn group(&self, group: usize) -> Option<(f64, f64)> {
+        let edges = self.groups.get(group).copied().flatten();
+        edges.filter(|(top, bottom)| top.is_finite() && bottom.is_finite())
     }
 
     /// The ranks of the `count` nodes of a graph with no pin, when every node
@@ -99,15 +109,10 @@ impl Seed {
             .then_some(ranks)
     }
 
-    /// The earlier rank of each of the `count` nodes of a graph with no pin.
-    /// [`super::rank::kept`] can leave ranks empty, so a rank can be more than
-    /// the number of nodes.
+    /// The earlier rank of each of the `count` nodes.
     pub(super) fn known_ranks(&self, count: usize) -> Vec<Option<usize>> {
         (0..count)
-            .map(|node| {
-                let (rank, at) = self.nodes.get(node).copied().flatten()?;
-                (at.is_finite() && rank < most_ranks(count)).then_some(rank)
-            })
+            .map(|node| self.node(node).map(|(rank, _)| rank))
             .collect()
     }
 
@@ -184,13 +189,9 @@ impl Earlier {
         (forward, reversed): (&[(usize, usize)], &[bool]),
         ranks: &[usize],
     ) -> Option<Self> {
-        let bounds = Bounds {
-            ranks: net.layers.len(),
-            reach: reach(net, graph),
-        };
         let mut items = vec![None; net.items.len()];
         for (node, slot) in items.iter_mut().enumerate().take(graph.nodes.len()) {
-            *slot = seed.node(node, &bounds).map(|(_, at)| at);
+            *slot = seed.node(node).map(|(_, at)| at);
         }
         for (link, path) in net.paths.iter().enumerate() {
             let (Some(&first), Some(&last)) = (path.first(), path.last()) else {
@@ -200,36 +201,54 @@ impl Earlier {
             // node, or with its last when the first is new.
             let (a, b) = forward[link];
             let moved = [a, b].into_iter().find_map(|node| {
-                let (rank, _) = seed.node(node, &bounds)?;
+                let (rank, _) = seed.node(node)?;
                 Some(ranks[node].cast_signed() - rank.cast_signed())
             });
             for &i in &path[1..path.len() - 1] {
                 items[i] = moved
                     .and_then(|by| net.items[i].rank.checked_add_signed(-by))
-                    .and_then(|rank| seed.bend(link, rank, &bounds));
+                    .and_then(|rank| seed.bend(link, rank));
             }
             // A path runs from the lower rank, so a link that turned round
             // starts at the end that the graph names second.
             let (start, end) = if reversed[link] { (1, 0) } else { (0, 1) };
             if net.items[first].kind == Kind::Bend {
-                items[first] = seed.port(link, start, &bounds);
+                items[first] = seed.port(link, start);
             }
             if net.items[last].kind == Kind::Bend {
-                items[last] = seed.port(link, end, &bounds);
+                items[last] = seed.port(link, end);
             }
         }
         if items.iter().all(Option::is_none) {
             return None;
         }
-        let groups: Vec<Option<(f64, f64)>> = (0..net.spans.len())
-            .map(|g| seed.group(g, &bounds))
-            .collect();
+        let mut groups: Vec<Option<(f64, f64)>> =
+            (0..net.spans.len()).map(|g| seed.group(g)).collect();
+        close_up(&mut items, &mut groups, reach(net, graph));
         let values = values(net, &items, &groups);
         Some(Self {
             items,
             groups,
             values,
         })
+    }
+}
+
+/// Closes up the earlier picture when a place in it is further from 0 than
+/// `reach`. The places keep their order, and no two that follow each other
+/// stay further apart than their share of `reach`.
+fn close_up(items: &mut [Option<f64>], groups: &mut [Option<(f64, f64)>], reach: f64) {
+    let edges = (groups.iter_mut().flatten()).flat_map(|(top, bottom)| [top, bottom]);
+    let mut places: Vec<&mut f64> = items.iter_mut().flatten().chain(edges).collect();
+    if places.iter().all(|at| at.abs() <= reach) {
+        return;
+    }
+    places.sort_by(|a, b| a.total_cmp(b));
+    let share = reach / real(places.len());
+    let (mut was, mut now) = (*places[0], 0.0);
+    for place in places {
+        now += (*place - was).min(share);
+        was = std::mem::replace(place, now);
     }
 }
 

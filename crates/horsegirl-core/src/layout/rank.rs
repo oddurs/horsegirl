@@ -49,30 +49,31 @@ pub(super) fn rank(count: usize, links: &[(usize, usize)]) -> Vec<usize> {
     ranks
 }
 
-/// Which way each link points in an earlier picture: `Some(true)` for a link
-/// whose second end is before its first. `None` when an end has a node with
-/// no earlier rank, or when the ranks of the two ends overlap.
+/// Which way each link points in a picture with these ranks: `Some(true)` for
+/// a link that turns round. A link with a group on both sides of its other
+/// end can point either way, so it points as in `fresh`, the links that turn
+/// in the fresh picture. `None` when an end has a node with no earlier rank,
+/// or when no node of one end is before a node of the other.
 ///
-/// The links that have a way follow one order of ranks, so they close no
-/// loop.
+/// The answer comes from the ranks and the graph alone, so a picture seeded
+/// with itself turns the same links.
 pub(super) fn ways(
     links: &[(Vec<usize>, Vec<usize>)],
     earlier: &[Option<usize>],
+    fresh: &[bool],
 ) -> Vec<Option<bool>> {
     let span = |end: &[usize]| -> Option<(usize, usize)> {
         let ranks: Vec<usize> = end.iter().map(|&v| earlier[v]).collect::<Option<_>>()?;
         Some((*ranks.iter().min()?, *ranks.iter().max()?))
     };
-    links
-        .iter()
-        .map(|(from, to)| {
+    (links.iter().zip(fresh))
+        .map(|((from, to), &back)| {
             let (from, to) = (span(from)?, span(to)?);
-            if from.1 < to.0 {
-                Some(false)
-            } else if to.1 < from.0 {
-                Some(true)
-            } else {
-                None
+            match (from.0 < to.1, to.0 < from.1) {
+                (true, true) => Some(back),
+                (true, false) => Some(false),
+                (false, true) => Some(true),
+                (false, false) => None,
             }
         })
         .collect()
@@ -157,8 +158,8 @@ pub(super) fn kept(earlier: &[Option<usize>], links: &[(usize, usize)]) -> Vec<u
         }
     }
     let mut settled: Vec<usize> = settled.into_iter().flatten().collect();
-    // The ranks must stay below the bound of a seed, or the next layout would
-    // drop them. Past it, the empty ranks close up.
+    // The next layout closes up the ranks of a seed past this bound. They close
+    // up here first, so that this picture holds still.
     if settled.iter().any(|&rank| rank >= most_ranks(count)) {
         let used: BTreeSet<usize> = settled.iter().copied().collect();
         let place: BTreeMap<usize, usize> = used.into_iter().zip(0..).collect();
@@ -170,10 +171,10 @@ pub(super) fn kept(earlier: &[Option<usize>], links: &[(usize, usize)]) -> Vec<u
 }
 
 /// How many ranks a graph of `count` nodes can have after edits, empty ones
-/// included. A seed can come from a file that anyone wrote, so an earlier
-/// rank past this counts as absent.
+/// included. Each empty rank makes the picture wider, and a link passes each
+/// one with a bend, so many of them are slow to lay out.
 pub(super) fn most_ranks(count: usize) -> usize {
-    4 * count + 64
+    count + 64
 }
 
 fn slack(ranks: &[usize], (a, b): (usize, usize)) -> usize {
@@ -426,11 +427,11 @@ mod tests {
     fn empty_ranks_close_up_only_past_the_bound() {
         assert_eq!(kept(&[Some(0), Some(50)], &[(0, 1)]), [0, 50]);
         assert_eq!(
-            kept(&[Some(0), Some(71), None], &[(0, 1), (1, 2)]),
-            [0, 71, 72]
+            kept(&[Some(0), Some(65), None], &[(0, 1), (1, 2)]),
+            [0, 65, 66]
         );
         assert_eq!(
-            kept(&[Some(0), Some(75), None], &[(0, 1), (1, 2)]),
+            kept(&[Some(0), Some(66), None], &[(0, 1), (1, 2)]),
             [0, 1, 2]
         );
     }
@@ -446,7 +447,7 @@ mod tests {
             ends(&[0], &[3]),
         ];
         assert_eq!(
-            ways(&links, &earlier),
+            ways(&links, &earlier, &vec![false; links.len()]),
             [Some(false), Some(true), None, None]
         );
     }

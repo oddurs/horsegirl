@@ -382,6 +382,8 @@ pub fn layout(graph: &Graph, options: &Options, seed: Option<&Seed>) -> Layout {
     let whole = options.spacing.whole;
     // A seed that knows no node keeps nothing.
     let seed = seed.filter(|seed| seed.nodes.iter().any(Option::is_some));
+    let seed = seed.map(|seed| seed.close_ranks(graph));
+    let seed = seed.as_ref();
     let mut picture = match options.direction {
         Direction::Across => lay_out(graph, options, &[], seed).0,
         // The phases rank across. Down is the same layout turned over its
@@ -587,17 +589,22 @@ fn lay_out(graph: &Graph, options: &Options, more: &[f64], seed: Option<&Seed>) 
         (vec![false; sets.len()], pinned(graph, pin))
     } else {
         let count = graph.nodes.len();
-        let (reversed, apart) = orient(&vec![None; sets.len()], count, &sets);
+        let (reversed, apart) = orient(&vec![None; sets.len()], &vec![None; count], &sets);
         match seed {
             None => (reversed, rank::rank(count, &apart)),
             Some(seed) => {
-                if let Some(ranks) = seed.ranks(count, &apart) {
-                    (reversed, ranks)
-                } else {
+                let ranks = seed.ranks(count, &apart).unwrap_or_else(|| {
                     let earlier = seed.known_ranks(count);
-                    let (reversed, apart) = orient(&rank::ways(&sets, &earlier), count, &sets);
-                    (reversed, rank::kept(&earlier, &apart))
-                }
+                    let ways = rank::ways(&sets, &earlier, &reversed);
+                    let (_, apart) = orient(&ways, &earlier, &sets);
+                    rank::kept(&earlier, &apart)
+                });
+                let settled: Vec<Option<usize>> = ranks.iter().copied().map(Some).collect();
+                let ways = rank::ways(&sets, &settled, &reversed);
+                let reversed = (ways.into_iter().zip(reversed))
+                    .map(|(way, fresh)| way.unwrap_or(fresh))
+                    .collect();
+                (reversed, ranks)
             }
         }
     };
@@ -1181,12 +1188,16 @@ fn real(count: usize) -> f64 {
 /// group is before the other end and a node is after it. Each pair of nodes
 /// that would close a loop is left out, so the group then ranks on both
 /// sides of the other end.
+///
+/// A link that has a path in the `earlier` ranks needs no more order than
+/// they have: each pair of its nodes that they do not put in order is left
+/// out too.
 fn orient(
     ways: &[Option<bool>],
-    count: usize,
+    earlier: &[Option<usize>],
     links: &[(Vec<usize>, Vec<usize>)],
 ) -> (Vec<bool>, Vec<(usize, usize)>) {
-    let mut out: Vec<Vec<usize>> = vec![Vec::new(); count];
+    let mut out: Vec<Vec<usize>> = vec![Vec::new(); earlier.len()];
     let mut pairs = Vec::new();
     let mut reversed = vec![false; links.len()];
     let (known, free): (Vec<usize>, Vec<usize>) =
@@ -1202,9 +1213,14 @@ fn orient(
         });
         reversed[link] = back;
         let (from, to) = if back { (to, from) } else { (from, to) };
+        let lowest = from.iter().filter_map(|&a| earlier[a]).min();
+        let highest = to.iter().filter_map(|&b| earlier[b]).max();
+        let has_path = lowest.zip(highest).is_some_and(|(a, b)| a < b);
+        let against = |a: usize, b: usize| earlier[a].zip(earlier[b]).is_some_and(|(a, b)| a >= b);
         for &a in from {
             for &b in to {
-                if !reaches(&out, b, a) {
+                let loose = has_path && against(a, b);
+                if !loose && !reaches(&out, b, a) {
                     out[a].push(b);
                     pairs.push((a, b));
                 }
@@ -1869,7 +1885,7 @@ mod tests {
     fn turned(count: usize, links: &[(usize, usize)]) -> Vec<bool> {
         let sets: Vec<(Vec<usize>, Vec<usize>)> =
             links.iter().map(|&(a, b)| (vec![a], vec![b])).collect();
-        orient(&vec![None; sets.len()], count, &sets).0
+        orient(&vec![None; sets.len()], &vec![None; count], &sets).0
     }
 
     #[test]
@@ -1893,7 +1909,7 @@ mod tests {
             (vec![0], vec![2]),
             (vec![0], vec![1, 2]),
         ];
-        let (reversed, pairs) = orient(&vec![None; sets.len()], 3, &sets);
+        let (reversed, pairs) = orient(&vec![None; sets.len()], &[None; 3], &sets);
         assert_eq!(reversed, [false, false, true]);
         assert_eq!(pairs, [(1, 0), (0, 2), (1, 0)]);
     }

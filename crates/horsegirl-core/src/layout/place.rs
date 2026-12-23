@@ -393,16 +393,11 @@ fn start(net: &Net, earlier: &Earlier, free: f64) -> Vec<f64> {
             (Some(_), &Some((top, _))) if free < 0.0 => [top, free],
             (Some(_), &Some((top, bottom))) => [top, bottom],
         });
-    // The order phase can put a new item far from its value: its group stays
-    // beside things of the earlier picture. It then starts between the two
-    // earlier items around it, so that it pushes them no further than its room.
+    // The order phase can put a new item far above its value, because its
+    // group stays above things of the earlier picture. It then starts at the
+    // next earlier item, so that it pushes that item no further than its room.
     let mut items = earlier.values.clone();
     for layer in &net.layers {
-        let mut above = f64::NEG_INFINITY;
-        for &i in layer {
-            above = earlier.items[i].unwrap_or(above);
-            items[i] = items[i].max(above);
-        }
         let mut below = f64::INFINITY;
         for &i in layer.iter().rev() {
             below = earlier.items[i].unwrap_or(below);

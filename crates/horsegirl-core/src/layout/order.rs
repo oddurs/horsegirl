@@ -127,10 +127,16 @@ pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &Earlier) {
     for layer in &mut net.layers {
         let value: Vec<f64> = layer.iter().map(|&i| earlier.values[i]).collect();
         let mut known = vec![(0.0, 0.0); groups.len()];
-        for &i in layer.iter().filter(|&&i| earlier.items[i].is_some()) {
+        // An item that was outside the edges of the group has moved into it,
+        // and says nothing about where the group stood.
+        for &i in layer.iter() {
+            let Some(at) = earlier.items[i] else { continue };
             for &g in &net.items[i].chain {
-                known[g].0 += earlier.values[i];
-                known[g].1 += 1.0;
+                let inside = |(top, bottom)| top <= at && at <= bottom;
+                if earlier.groups[g].is_some_and(inside) {
+                    known[g].0 += at;
+                    known[g].1 += 1.0;
+                }
             }
         }
         let stands: Vec<Option<f64>> = (known.iter().zip(&earlier.groups))

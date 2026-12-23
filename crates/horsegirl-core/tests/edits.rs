@@ -619,3 +619,121 @@ fn a_new_step_goes_to_the_mean_of_its_neighbours_in_its_lane() {
     let picture = layout(&graph, &Options::PIXELS, Some(&seed));
     assert!(centre(&picture, 4) < centre(&picture, 2), "{picture:?}");
 }
+
+fn along_after(edit: &Edit, name: &str) -> f64 {
+    let at = edit.after.nodes.iter().position(|other| other == name);
+    edit.along(&edit.now.nodes[at.unwrap()])
+}
+
+// `n` was below the group and moves into it. The group stays where `a` is.
+#[test]
+fn a_thing_that_moves_into_a_group_does_not_take_it_along() {
+    let links = "s -> a\ns -> x1\ns -> x2\ns -> x3\ns -> x4\ns -> n\n";
+    for unit in UNITS {
+        let (before, after) = (
+            format!("{links}G {{ a }}\n"),
+            format!("{links}G {{ a, n }}\n"),
+        );
+        let edit = edited(&before, &after, unit);
+        let at = ["a", "n", "x1", "x2", "x3", "x4"].map(|name| along_after(&edit, name));
+        assert!(at.is_sorted(), "{}: {at:?}", unit.0);
+    }
+}
+
+// Most of a tall picture goes. The centres of what is left are further down
+// than a picture of three things can be, so they close up in their order.
+#[test]
+fn a_large_delete_keeps_the_order_of_what_is_left() {
+    let link = |n: usize| format!("s -> x{n}\n");
+    let before: String = (0..16).map(link).collect();
+    let after: String = [0, 14, 15].map(link).concat();
+    for unit in UNITS {
+        let edit = edited(&before, &after, unit);
+        assert_eq!(edit.reordered(), [""; 0], "{}", unit.0);
+        let furthest = |picture: &Layout| {
+            let at = picture.nodes.iter().map(|r| edit.along(r));
+            at.fold(0.0, f64::max)
+        };
+        let (was, now) = (furthest(&edit.was), furthest(&edit.now));
+        assert!(now <= was, "{}: {was} to {now}", unit.0);
+    }
+}
+
+// `G` stands on both sides of `c`, which links to it. No link is new when one
+// of the others goes, so no rank changes.
+#[test]
+fn a_link_that_goes_moves_no_rank() {
+    for unit in UNITS {
+        let edit = edited(
+            "a -> c\nc -> b\nc -> G\nG { a, b }\n",
+            "a -> c\nc -> G\nG { a, b }\n",
+            unit,
+        );
+        let ranks = ["a", "c", "b"].map(|name| rank_after(&edit, name));
+        assert_eq!(ranks, [0, 1, 2], "{}", unit.0);
+    }
+}
+
+// Ranks and centres that no picture of three things has. They keep their
+// order, and the picture stays small.
+#[test]
+fn ranks_and_centres_far_apart_close_up_in_their_order() {
+    let far = [
+        Some((9, -1e300)),
+        Some((usize::MAX, 5.0)),
+        Some((usize::MAX, 1e300)),
+        Some((usize::MAX - 1, 7.0)),
+    ];
+    let (graph, seed) = seeded(&far, &[(0, 1), (0, 2), (0, 3)]);
+    let picture = layout(&graph, &Options::PIXELS, Some(&seed));
+    assert_eq!(picture.ranks, [0, 2, 2, 1]);
+    assert!(centre(&picture, 1) < centre(&picture, 2), "{picture:?}");
+    assert!(height(&picture) < 2000.0, "{picture:?}");
+}
+
+// `b` was at the top of the wide group, and the rank holds nothing else of it.
+// `x` was below `b` and above the middle of the group.
+#[test]
+fn a_group_stands_where_its_things_of_the_rank_were() {
+    let nodes = [Some((0, 40.0)), Some((0, 120.0)), Some((1, 400.0))];
+    let (mut graph, mut seed) = seeded(&nodes, &[(0, 2)]);
+    graph.groups = vec![Group {
+        parent: None,
+        width: 30.0,
+    }];
+    graph.nodes[0].group = Some(0);
+    graph.nodes[2].group = Some(0);
+    seed.groups = vec![Some((0.0, 440.0))];
+    let picture = layout(&graph, &Options::PIXELS, Some(&seed));
+    assert!(centre(&picture, 0) < centre(&picture, 1), "{picture:?}");
+}
+
+// A room in the seed for a link that the seed does not have is no room.
+#[test]
+fn a_new_link_starts_with_no_room_for_its_label() {
+    let before = version("a -> b\n", Unit::Cell);
+    let after = version("a -> b\na -> c: a label of some length\n", Unit::Cell);
+    let was = layout(&before.graph, &Options::CELLS, None);
+    let seed = mapped(&was.seed, &before, &after);
+    let mut roomy = seed.clone();
+    roomy.rooms = vec![0.0, 20.0];
+    let lay = |seed: &Seed| layout(&after.graph, &Options::CELLS, Some(seed));
+    assert_eq!(lay(&roomy), lay(&seed));
+}
+
+// The mirror of the test above on groups and far links: the group is at the
+// bottom, and the new thing links far up.
+#[test]
+fn a_new_thing_that_links_far_up_does_not_take_its_group_along() {
+    let links = "s -> x1\ns -> x2\ns -> x3\ns -> x4\ns -> a\nx1 -> z\n";
+    for unit in UNITS {
+        let edit = edited(
+            &format!("{links}G {{ a }}\n"),
+            &format!("{links}n -> z\nG {{ a, n }}\n"),
+            unit,
+        );
+        let at = ["x1", "x2", "x3", "x4", "a"].map(|name| along_after(&edit, name));
+        assert!(at.is_sorted(), "{}: {at:?}", unit.0);
+        assert!(edit.moved_along().len() <= 2, "{:?}", edit.moved_along());
+    }
+}
