@@ -1989,6 +1989,8 @@ fn a_seed_entry_that_is_not_finite_or_past_the_graph_counts_as_absent() {
         let picture = layout(&flow.graph, None);
         let own = &picture.seed;
         let count = flow.graph.nodes.len();
+        // An edit can leave empty ranks, so a rank can be more than `count`.
+        let past = 4 * count + 64;
         let link = own
             .bends
             .iter()
@@ -2001,7 +2003,7 @@ fn a_seed_entry_that_is_not_finite_or_past_the_graph_counts_as_absent() {
         let mut cases: Vec<(Seed, Seed)> = Vec::new();
         let (rank, at) = own.nodes[0].unwrap();
         let bad = [f64::NAN, f64::INFINITY, 1e9, -1e9].map(|at| Some((rank, at)));
-        for bad in bad.into_iter().chain([Some((count, at))]) {
+        for bad in bad.into_iter().chain([Some((past, at))]) {
             let (mut absent, mut broken) = (own.clone(), own.clone());
             absent.nodes[0] = None;
             broken.nodes[0] = bad;

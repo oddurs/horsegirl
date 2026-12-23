@@ -380,7 +380,7 @@ enum Wish {
     At(f64),
 }
 
-/// The start of the rounds from a seed: each item at its value, and each
+/// The start of the rounds from a seed: each item near its value, and each
 /// group with a node at its earlier edges. `free` stands for an edge that the
 /// constraints alone set: above everything for a start pushed down, below
 /// everything for one pushed up. A start pushed down leaves each bottom edge
@@ -393,7 +393,23 @@ fn start(net: &Net, earlier: &Earlier, free: f64) -> Vec<f64> {
             (Some(_), &Some((top, _))) if free < 0.0 => [top, free],
             (Some(_), &Some((top, bottom))) => [top, bottom],
         });
-    earlier.values.iter().copied().chain(edges).collect()
+    // The order phase can put a new item far from its value: its group stays
+    // beside things of the earlier picture. It then starts between the two
+    // earlier items around it, so that it pushes them no further than its room.
+    let mut items = earlier.values.clone();
+    for layer in &net.layers {
+        let mut above = f64::NEG_INFINITY;
+        for &i in layer {
+            above = earlier.items[i].unwrap_or(above);
+            items[i] = items[i].max(above);
+        }
+        let mut below = f64::INFINITY;
+        for &i in layer.iter().rev() {
+            below = earlier.items[i].unwrap_or(below);
+            items[i] = items[i].min(below);
+        }
+    }
+    items.into_iter().chain(edges).collect()
 }
 
 /// How many items are more than half a unit off their earlier centre. The

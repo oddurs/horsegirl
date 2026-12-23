@@ -102,9 +102,12 @@ pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>)
 }
 
 /// Sorts each rank by the place where each item starts ([`Earlier::values`]),
-/// and runs no sweep, exchange or pass search. A group stands at its earlier
-/// top edge, and a new group at the mean of its items. Lanes keep the order
-/// of the graph.
+/// and runs no sweep, exchange or pass search. The groups under one parent
+/// stand in the order of their earlier top edges, a new group at the mean of
+/// its items. Against what is beside it in a rank, an earlier group stands
+/// where its earlier items do: a new item far away does not take the group
+/// past things that the edit does not touch. Lanes keep the order of the
+/// graph.
 pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &Earlier) {
     let mut sum = vec![(0.0, 0.0); groups.len()];
     for (item, value) in net.items.iter().zip(&earlier.values) {
@@ -123,7 +126,24 @@ pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &Earlier) {
         .collect();
     for layer in &mut net.layers {
         let value: Vec<f64> = layer.iter().map(|&i| earlier.values[i]).collect();
-        arrange(layer, &value, &net.items, groups, &keys);
+        let mut known = vec![(0.0, 0.0); groups.len()];
+        for &i in layer.iter().filter(|&&i| earlier.items[i].is_some()) {
+            for &g in &net.items[i].chain {
+                known[g].0 += earlier.values[i];
+                known[g].1 += 1.0;
+            }
+        }
+        let stands: Vec<Option<f64>> = (known.iter().zip(&earlier.groups))
+            .map(|(&(sum, items), edges)| {
+                let (top, bottom) = (*edges)?;
+                Some(if items > 0.0 {
+                    sum / items
+                } else {
+                    f64::midpoint(top, bottom)
+                })
+            })
+            .collect();
+        arrange_at(layer, (&value, &stands), &net.items, groups, &keys);
     }
 }
 
@@ -224,6 +244,24 @@ pub(super) fn arrange(
     groups: &[Group],
     keys: &[f64],
 ) {
+    arrange_at(
+        layer,
+        (value, &vec![None; groups.len()]),
+        items,
+        groups,
+        keys,
+    );
+}
+
+/// [`arrange`], with a value for some of the groups. A group with `None` has
+/// the mean of its items.
+fn arrange_at(
+    layer: &mut [usize],
+    (value, stands): (&[f64], &[Option<f64>]),
+    items: &[Item],
+    groups: &[Group],
+    keys: &[f64],
+) {
     // An entry is a group, by its index, or an item, by its index after the
     // groups. The second number of an entry settles equal values.
     let first_item = groups.len();
@@ -238,7 +276,8 @@ pub(super) fn arrange(
     }
     let mut siblings: BTreeMap<Option<usize>, Vec<usize>> = BTreeMap::new();
     for (&g, &items) in &members {
-        entries.entry(g).or_default().0 /= items;
+        let entry = entries.entry(g).or_default();
+        entry.0 = stands[g].unwrap_or(entry.0 / items);
         siblings.entry(groups[g].parent).or_default().push(g);
     }
     for family in siblings.values_mut() {

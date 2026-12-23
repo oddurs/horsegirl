@@ -3,7 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use horsegirl_core::layout::{Direction, End, Graph, Layout, Node, Options, Seed, layout};
+use horsegirl_core::layout::{
+    Direction, End, Graph, Group, Layout, Node, Options, Pin, Seed, layout,
+};
 use horsegirl_core::lens;
 use horsegirl_core::model::lower;
 use horsegirl_core::overlap::overlaps;
@@ -474,4 +476,146 @@ fn a_new_label_down_on_cells_gets_the_room_it_needs() {
         }
     }
     assert!(grown > 0, "{:?}", now.seed.rooms);
+}
+
+/// The fresh picture of `before`, then the picture of `after` seeded with it,
+/// in one unit.
+fn edited(before: &str, after: &str, (name, unit, options): (&str, Unit, Options)) -> Edit {
+    let source: &'static str = String::from(after).leak();
+    let (before, after) = (version(before, unit), version(after, unit));
+    let was = layout(&before.graph, &options, None);
+    let now = layout(
+        &after.graph,
+        &options,
+        Some(&mapped(&was.seed, &before, &after)),
+    );
+    let again = layout(&after.graph, &options, Some(&now.seed));
+    assert!(again == now, "{name}: the kept picture moves");
+    Edit {
+        name: name.to_string(),
+        options,
+        before,
+        after,
+        was,
+        now,
+        source,
+        unit,
+    }
+}
+
+fn rank_after(edit: &Edit, name: &str) -> usize {
+    let at = edit.after.nodes.iter().position(|other| other == name);
+    edit.now.ranks[at.unwrap()]
+}
+
+// An edit can leave a rank empty, and then a rank is more than the number of
+// things that are left. The next picture keeps it.
+#[test]
+fn a_rank_past_the_number_of_things_is_kept() {
+    for unit in UNITS {
+        let edit = edited("b -> m\nm -> a", "b -> a\nn -> b", unit);
+        assert_eq!(["n", "b", "a"].map(|n| rank_after(&edit, n)), [0, 1, 3]);
+        let chain = "a -> b\nb -> c\nc -> d\nd -> e\ne -> f";
+        let edit = edited(chain, "b -> c\nf -> g", unit);
+        assert_eq!(
+            ["b", "c", "f", "g"].map(|n| rank_after(&edit, n)),
+            [1, 2, 5, 6]
+        );
+    }
+}
+
+// The new thing `n` is in the group of `a` and links far down the picture.
+// The group keeps its side of `x1` to `x4`.
+#[test]
+fn a_new_thing_does_not_take_its_group_past_other_things() {
+    let before = "s -> a\ns -> x1\ns -> x2\ns -> x3\ns -> x4\nx4 -> z\na -> k\nG { a }";
+    let after = before.replace("G { a }", "n -> z\nG { a, n }");
+    for unit in UNITS {
+        let edit = edited(before, &after, unit);
+        assert_eq!(edit.reordered(), [""; 0], "{}", unit.0);
+        // The boxes below the group make room for one box and no more.
+        if unit.0 == "px" {
+            let grown = height(&edit.now) - height(&edit.was);
+            assert!(grown <= 120.0, "{grown}");
+        }
+    }
+}
+
+// The group is new, and a rank between its two things holds none of them. The
+// group stands there between its things, and passes nothing.
+#[test]
+fn a_new_group_stands_where_its_things_were() {
+    let before = "s -> a\ns -> b\na -> c\nb -> d\nc -> e\nd -> f";
+    for unit in UNITS {
+        let edit = edited(before, &format!("{before}\nG {{ a, e }}"), unit);
+        assert_eq!(edit.reordered(), [""; 0], "{}", unit.0);
+        let (a, b) =
+            (edit.after.nodes.iter())
+                .zip(&edit.now.nodes)
+                .fold((0.0, 0.0), |(a, b), (name, r)| match name.as_str() {
+                    "a" => (edit.along(r), b),
+                    "b" => (a, edit.along(r)),
+                    _ => (a, b),
+                });
+        assert!(a < b, "{}: {a} {b}", unit.0);
+        // The box and its title take two slots at most.
+        if unit.0 == "px" {
+            let grown = height(&edit.now) - height(&edit.was);
+            assert!(grown <= 120.0, "{grown}");
+        }
+    }
+}
+
+// A new thing with no link goes to the end of its group, and the thing below
+// the group moves by no more than the new thing takes.
+#[test]
+fn a_new_thing_with_no_link_stays_inside_its_group() {
+    let before = "G { a, b }\na -> c\nb -> c\nx -> c\ny -> c\nz -> c";
+    let after = before.replace("a, b }", "a, b, n }");
+    let edit = edited(before, &after, UNITS[0]);
+    assert_eq!(edit.reordered(), [""; 0]);
+    let grown = height(&edit.now) - height(&edit.was);
+    assert!(grown <= 60.0, "{grown}");
+}
+
+// A seed whose centres are not finite holds no earlier picture, whatever its
+// ranks are.
+#[test]
+fn a_seed_with_no_finite_centre_gives_the_fresh_picture() {
+    let version = version("a -> b\nb -> c\na -> c", UNITS[0].1);
+    let fresh = layout(&version.graph, &Options::PIXELS, None);
+    let seed = Seed {
+        nodes: (0..3).map(|n| Some((2 * n, f64::NAN))).collect(),
+        ..Seed::default()
+    };
+    assert_eq!(layout(&version.graph, &Options::PIXELS, Some(&seed)), fresh);
+}
+
+// Lanes: `a`, `p` and `q` are in the first, `z` in the second. The new `n` of
+// the first lane links from `a` and to `z`. It goes beside `a`, above `q`: how
+// far down the other lane is says nothing about its place in this one.
+#[test]
+fn a_new_step_goes_to_the_mean_of_its_neighbours_in_its_lane() {
+    let nodes = [
+        Some((0, 40.0)),
+        Some((1, 40.0)),
+        Some((1, 100.0)),
+        Some((2, 600.0)),
+        None,
+    ];
+    let (mut graph, mut seed) = seeded(&nodes, &[(0, 1), (0, 2), (2, 3), (0, 4), (4, 3)]);
+    let lane = Group {
+        parent: None,
+        width: 30.0,
+    };
+    graph.groups = vec![lane; 2];
+    for (node, group) in graph.nodes.iter_mut().zip([0, 0, 0, 1, 0]) {
+        node.group = Some(group);
+    }
+    graph.pin = Some(Pin {
+        ranks: vec![0, 1, 1, 2, 1],
+    });
+    seed.groups = vec![Some((0.0, 560.0)), Some((570.0, 640.0))];
+    let picture = layout(&graph, &Options::PIXELS, Some(&seed));
+    assert!(centre(&picture, 4) < centre(&picture, 2), "{picture:?}");
 }

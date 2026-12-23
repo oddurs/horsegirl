@@ -10,7 +10,7 @@ claimed: 2026-12-22
 depends_on:
 - 267
 created: 2026-12-01
-updated: 2026-12-22
+updated: 2026-12-23
 priority: p2
 risk: low
 surface: none
@@ -60,3 +60,11 @@ Built in rank::ways and rank::kept (ranks), seed::values and order::kept (order)
 ## 2026-12-22
 
 Evidence: crates/horsegirl-core/tests/edits.rs, 10 tests. Criteria 1 to 3 also pass on the solver before this change; criterion 4 does not. So each part of the change has its own test, and each of those tests fails with that part turned off.
+
+## 2026-12-23
+
+Second version, after an independent review. (1) A rank could be past the number of nodes and was then dropped, so a kept picture moved when seeded with itself: the bound is now 4 ranks a node and 64, and empty ranks close up only past it. (2) A new source with an earlier and a new target moved its whole part by a rank: ranks now go forward and back until every new node has one. (3) A group went past things that the edit did not touch, because its place in a rank was the mean of all its items: an earlier group now stands where its earlier items do, the marker of a new group stands at the mean of its things, and a new item starts between the two earlier items around it.
+
+## 2026-12-23
+
+Measured on the second version, 72,000 random edits in px, on cells and down in px: no panic, no lost rank, no thing outside its group. In 6 of them the picture seeded with itself was not equal: a path or a group differed, and no box. One new loose thing on each corpus file moves 718 of 10,472 shared things in px, against 2387 for the fresh layout. A new thing in a group that links out of it moves 845 of 3607, against 1435. The kept picture still moves more than the fresh one in 34 of those 262 group edits: 0270 chooses between them.

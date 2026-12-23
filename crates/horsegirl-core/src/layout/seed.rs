@@ -6,6 +6,7 @@
 //! rounds to whole cells. A seed of the centres of the boxes alone moved 33
 //! of 189 things in the spike.
 
+use super::rank::most_ranks;
 use super::{Direction, Graph, Kind, Layout, Net, ROOM_ROUNDS, label, real};
 use crate::scene::Rect;
 use crate::sort;
@@ -16,11 +17,12 @@ use crate::sort;
 ///
 /// A seed can come from a file that anyone wrote, so the layout checks each
 /// entry. An entry is absent when a number of it is not finite, when its
-/// rank is past the last rank of the graph, or when a centre or an edge is
-/// further from 0 than twice the longest picture that the graph can have:
+/// rank is more than edits can leave (four for each node of the graph, and
+/// 64) or past the last rank of a pinned graph, or when a centre or an edge
+/// is further from 0 than twice the longest picture that the graph can have:
 /// every item, group and label in one column, with the largest gap between
-/// each. A room is absent when it is negative or more than the layout ever
-/// gives the label. A list shorter than its list of the graph leaves the
+/// each. A room is absent when it
+/// is negative or more than the layout ever gives the label. A list shorter than its list of the graph leaves the
 /// entries past its end absent.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Seed {
@@ -88,7 +90,7 @@ impl Seed {
     /// The ranks of the `count` nodes of a graph with no pin, when every node
     /// has an earlier rank and those ranks keep each pair of `apart` in order.
     /// Otherwise [`super::rank::kept`] must run: a link against the earlier
-    /// ranks has no path. Such a graph has at most `count` ranks.
+    /// ranks has no path.
     pub(super) fn ranks(&self, count: usize, apart: &[(usize, usize)]) -> Option<Vec<usize>> {
         let ranks: Vec<usize> = self.known_ranks(count).into_iter().collect::<Option<_>>()?;
         apart
@@ -98,11 +100,13 @@ impl Seed {
     }
 
     /// The earlier rank of each of the `count` nodes of a graph with no pin.
+    /// [`super::rank::kept`] can leave ranks empty, so a rank can be more than
+    /// the number of nodes.
     pub(super) fn known_ranks(&self, count: usize) -> Vec<Option<usize>> {
         (0..count)
             .map(|node| {
-                let (rank, _) = self.nodes.get(node).copied().flatten()?;
-                (rank < count).then_some(rank)
+                let (rank, at) = self.nodes.get(node).copied().flatten()?;
+                (at.is_finite() && rank < most_ranks(count)).then_some(rank)
             })
             .collect()
     }
@@ -114,14 +118,15 @@ impl Seed {
 
     /// The extra room of the label of each link of `graph`. `down_on_cells`
     /// gives a label at most half its length, rounded up, in each of its
-    /// rounds, so a room outside that counts as none.
+    /// rounds, so a room outside that counts as none, and so does the room of
+    /// a link that the earlier picture does not have.
     pub(super) fn rooms(&self, graph: &Graph) -> Vec<f64> {
         (0..graph.links.len())
             .map(|link| {
                 let room = self.rooms.get(link).copied().unwrap_or(0.0);
                 let half = label(graph, link).map_or(0.0, |size| (size.width / 2.0).ceil());
                 let most = real(ROOM_ROUNDS) * half;
-                if (0.0..=most).contains(&room) {
+                if self.has_link(link) && (0.0..=most).contains(&room) {
                     room
                 } else {
                     0.0
@@ -229,7 +234,8 @@ impl Earlier {
 }
 
 /// Where each item starts. An item of the earlier picture has its centre
-/// there, and a marker has the middle of the earlier edges of its group. A
+/// there, and a marker has the middle of the earlier edges of its group, or
+/// the mean of the things of a new group. A
 /// new item has the mean of its neighbours in the steps, repeated until no
 /// item gets one. An item that still has none goes after everything of the
 /// earlier picture that is in its rank: to the bottom edge of the innermost
@@ -266,6 +272,17 @@ fn values(net: &Net, items: &[Option<f64>], groups: &[Option<(f64, f64)>]) -> Ve
         });
         if missing.len() == waiting {
             break;
+        }
+    }
+    // The marker of a new group stands at the mean of what the group holds.
+    for i in missing {
+        if let (Kind::Marker, Some(g)) = (net.items[i].kind, net.items[i].chain.last()) {
+            let inside = (value.iter().zip(&net.items))
+                .filter(|(_, item)| item.kind == Kind::Node && item.chain.contains(g));
+            let known: Vec<f64> = inside.filter_map(|(at, _)| *at).collect();
+            if !known.is_empty() {
+                value[i] = Some(known.iter().sum::<f64>() / real(known.len()));
+            }
         }
     }
     let known = value.iter().flatten().copied();

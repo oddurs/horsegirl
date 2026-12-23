@@ -7,6 +7,8 @@
 //! the number of nodes times the number of links for each pivot, which is
 //! small for a diagram that a person reads.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 /// Gives each node a rank so that every link goes to a higher rank.
 ///
 /// `links` has no loop and no link from a node to itself. The lowest rank of
@@ -105,19 +107,37 @@ pub(super) fn kept(earlier: &[Option<usize>], links: &[(usize, usize)]) -> Vec<u
         }
     }
 
+    // Each pass forward ranks a new node after what links to it, and each
+    // pass back ranks one before what it links to. A node ranked in one pass
+    // can give the next pass a place for its neighbours.
     let mut ranks: Vec<Option<isize>> = vec![None; count];
     for &v in &sorted {
         let least = before[v].iter().filter_map(|&w| ranks[w]).max();
         let own = earlier[v].map(usize::cast_signed);
         ranks[v] = own.max(least.map(|rank| rank + 1));
     }
-    for &v in sorted.iter().rev() {
-        if ranks[v].is_none() {
-            let most = after[v].iter().filter_map(|&w| ranks[w]).min();
-            ranks[v] = Some(most.map_or(0, |rank| rank - 1));
+    while let Some(&first) = sorted.iter().find(|&&v| ranks[v].is_none()) {
+        let mut found = false;
+        for &v in sorted.iter().rev().filter(|&&v| earlier[v].is_none()) {
+            if ranks[v].is_none() {
+                let most = after[v].iter().filter_map(|&w| ranks[w]).min();
+                ranks[v] = most.map(|rank| rank - 1);
+                found |= most.is_some();
+            }
+        }
+        for &v in sorted.iter().filter(|&&v| earlier[v].is_none()) {
+            if ranks[v].is_none() {
+                let least = before[v].iter().filter_map(|&w| ranks[w]).max();
+                ranks[v] = least.map(|rank| rank + 1);
+                found |= least.is_some();
+            }
+        }
+        // What is left is in parts of new nodes alone.
+        if !found {
+            ranks[first] = Some(0);
         }
     }
-    let ranks: Vec<isize> = ranks.into_iter().map(|rank| rank.unwrap_or(0)).collect();
+    let ranks: Vec<isize> = ranks.into_iter().flatten().collect();
 
     let near: Vec<Vec<usize>> = (before.into_iter().zip(after))
         .map(|(before, after)| [before, after].concat())
@@ -136,7 +156,24 @@ pub(super) fn kept(earlier: &[Option<usize>], links: &[(usize, usize)]) -> Vec<u
             settled[v] = Some((ranks[v] - first).cast_unsigned());
         }
     }
-    settled.into_iter().flatten().collect()
+    let mut settled: Vec<usize> = settled.into_iter().flatten().collect();
+    // The ranks must stay below the bound of a seed, or the next layout would
+    // drop them. Past it, the empty ranks close up.
+    if settled.iter().any(|&rank| rank >= most_ranks(count)) {
+        let used: BTreeSet<usize> = settled.iter().copied().collect();
+        let place: BTreeMap<usize, usize> = used.into_iter().zip(0..).collect();
+        for rank in &mut settled {
+            *rank = place[rank];
+        }
+    }
+    settled
+}
+
+/// How many ranks a graph of `count` nodes can have after edits, empty ones
+/// included. A seed can come from a file that anyone wrote, so an earlier
+/// rank past this counts as absent.
+pub(super) fn most_ranks(count: usize) -> usize {
+    4 * count + 64
 }
 
 fn slack(ranks: &[usize], (a, b): (usize, usize)) -> usize {
@@ -371,6 +408,30 @@ mod tests {
         assert_eq!(
             kept(&earlier, &[(0, 1), (1, 2), (4, 5)]),
             [0, 1, 2, 2, 0, 1]
+        );
+    }
+
+    // The chain 0 to 3 is of the earlier picture. Node 4 is new before 3, so
+    // it goes just before it, and node 5 goes after 4.
+    #[test]
+    fn a_new_node_goes_just_before_the_lowest_earlier_node_it_links_to() {
+        let earlier = [Some(0), Some(1), Some(2), Some(3), None, None];
+        for new in [[(4, 3), (4, 5)], [(4, 5), (4, 3)]] {
+            let links = [&[(0, 1), (1, 2), (2, 3)][..], &new].concat();
+            assert_eq!(kept(&earlier, &links), [0, 1, 2, 3, 2, 3]);
+        }
+    }
+
+    #[test]
+    fn empty_ranks_close_up_only_past_the_bound() {
+        assert_eq!(kept(&[Some(0), Some(50)], &[(0, 1)]), [0, 50]);
+        assert_eq!(
+            kept(&[Some(0), Some(71), None], &[(0, 1), (1, 2)]),
+            [0, 71, 72]
+        );
+        assert_eq!(
+            kept(&[Some(0), Some(75), None], &[(0, 1), (1, 2)]),
+            [0, 1, 2]
         );
     }
 
