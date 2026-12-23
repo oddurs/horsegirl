@@ -146,14 +146,7 @@ pub fn union(before: &Model, after: &Model) -> Union {
         }
     }
     let things: Vec<Thing> = things.into_iter().flatten().collect();
-    // The rules of `after` alone: a matrix shows them, and they hold now.
-    let rules: Vec<Rule> = (after.rules.iter())
-        .map(|rule| Rule {
-            from: now[rule.from],
-            to: now[rule.to],
-            ..rule.clone()
-        })
-        .collect();
+    let rules = rules_of(after, &now);
 
     restated.things = restated_things(before, after);
     let (stories, steps, differ) = stories(before, after, &link_of);
@@ -194,6 +187,18 @@ pub fn union(before: &Model, after: &Model) -> Union {
         steps,
         changes,
     }
+}
+
+/// The rules of `after` alone, with the ids of the union: a matrix shows
+/// them, and they hold now.
+fn rules_of(after: &Model, ids: &[ThingId]) -> Vec<Rule> {
+    (after.rules.iter())
+        .map(|rule| Rule {
+            from: ids[rule.from],
+            to: ids[rule.to],
+            ..rule.clone()
+        })
+        .collect()
 }
 
 /// The things of both versions with other facts or in another group.
