@@ -3,15 +3,15 @@ id: 261
 uid: 330f99f4-1fab-4e23-a7c4-611a0dc8b90a
 title: The SVG picture carries its seed, and draw reads it back
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 depends_on:
 - 76
 - 268
 created: 2026-12-01
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: svg
