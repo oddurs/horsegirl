@@ -3,10 +3,12 @@ id: 293
 uid: cf3ebc2c-1b9d-4727-abde-cb0626d3ab66
 title: A kept picture sends no link through a group that a fresh one avoids
 type: bug
-status: backlog
+status: done
 milestone: v0.3
+assignee: Oddur Sigurdsson
 created: 2026-12-23
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
@@ -48,6 +50,10 @@ The link from `x & <y>` to `c` goes through the group `H`.
 
 ## Acceptance criteria
 
-- [ ] The count of extra overlaps on the 20 recorded edits is in this item.
-- [ ] The case above has no link through a group when it keeps the earlier places, or this item says why it must.
-- [ ] The kept things of 0269 and 0270 move no more than before, on their own tests.
+- [x] The count of extra overlaps on the 20 recorded edits is in this item.
+- [x] The case above has no link through a group when it keeps the earlier places, or this item says why it must.
+- [x] The kept things of 0269 and 0270 move no more than before, on their own tests.
+
+## 2026-12-23
+
+2026-12-23. Cause: a kept order runs no pass search, and a new bend takes the mean place of its neighbours, so it can stand across a group from the start of its link. Fix: layout::order::kept puts such a bend on the side of the ends of the link. Only bends move. Criterion 1: on the 20 recorded edits, kept pictures have 1 overlap more than fresh pictures of the same union (drizzle v2: one link through two groups), before and after the fix. Criterion 2: the case is a test in tests/diff.rs. Criterion 3: stability.rs passes and 35 of 36 measures are equal; the mean area of long chains on cells goes from 1.056 to 1.057. On 17795 random pairs: overlaps 2087 to 1715, 312 pictures better, none worse. Links through a group remain in other pictures; the fix does not cover them.

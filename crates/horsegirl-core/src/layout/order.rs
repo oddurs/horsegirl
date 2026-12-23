@@ -176,7 +176,75 @@ pub(super) fn kept(net: &mut Net, groups: &[Group], earlier: &Earlier) -> Vec<f6
             .collect();
         arrange_at(layer, (&value, &stands), &net.items, groups, &keys);
     }
+    pass_beside(net, groups);
     keys
+}
+
+/// Puts each bend of a link that passes a group on one side of it. A kept
+/// order runs no pass search, and a new bend takes the mean place of its
+/// neighbours, which can be across a group from the end of its link. The link
+/// then goes through the group (BUG-293).
+///
+/// The side is that of the ends of the link in the ranks of the group, or of
+/// its first bend there. Only bends move, so no thing does. When the two ends
+/// are on two sides, the link has to pass, and nothing moves.
+fn pass_beside(net: &mut Net, groups: &[Group]) {
+    // A handoff passes through the lanes between its two owners.
+    if net.lanes {
+        return;
+    }
+    for path in &net.paths {
+        let [first, inner @ .., last] = &path[..] else {
+            continue;
+        };
+        for (group, span) in net.spans.iter().enumerate() {
+            let Some((low, high)) = *span else { continue };
+            let holds = |i: usize| net.items[i].chain.contains(&group);
+            let beside = |i: &usize| (low..=high).contains(&net.items[*i].rank);
+            if holds(*first) || holds(*last) {
+                continue;
+            }
+            // Whether the item comes after the group in its rank.
+            let after = |layers: &[Vec<usize>], i: usize| {
+                let layer = &layers[net.items[i].rank];
+                let start = layer.iter().position(|&j| holds(j))?;
+                Some(layer.iter().position(|&j| j == i)? > start)
+            };
+            // A bend inside a deeper group than this one moves with the pair
+            // of that group and its sibling.
+            let sibling = |i: &usize| net.items[*i].chain.last() == groups[group].parent.as_ref();
+            let bends: Vec<usize> = (inner.iter().copied())
+                .filter(|i| beside(i) && sibling(i))
+                .collect();
+            let mut ends = [first, last]
+                .into_iter()
+                .filter(|i| beside(i))
+                .filter_map(|&i| after(&net.layers, i));
+            let side = match (ends.next(), ends.next()) {
+                (Some(one), Some(other)) if one != other => continue,
+                (Some(one), _) => Some(one),
+                (None, _) => bends.iter().find_map(|&i| after(&net.layers, i)),
+            };
+            let Some(side) = side else { continue };
+            for i in bends {
+                if after(&net.layers, i) != Some(!side) {
+                    continue;
+                }
+                let layer = &mut net.layers[net.items[i].rank];
+                layer.retain(|&j| j != i);
+                let inside = |j: &usize| net.items[*j].chain.contains(&group);
+                let to = if side {
+                    layer
+                        .iter()
+                        .rposition(inside)
+                        .map_or(layer.len(), |at| at + 1)
+                } else {
+                    layer.iter().position(inside).unwrap_or(0)
+                };
+                layer.insert(to, i);
+            }
+        }
+    }
 }
 
 /// Exchanges two neighbouring entries of a rank where that leaves fewer

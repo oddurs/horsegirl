@@ -233,6 +233,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A picture that keeps earlier places, such as a picture of `diff`, no longer
+  sends a link through a group because a new bend of the link took a place
+  across the group from its start.
 - `A -. yes .-> B`, Mermaid's dotted arrow with a label, gave no diagnostic.
   The lexer reads `.->` as the end of a name and the arrow `->`, so the line
   states a link from a thing named `A -. yes .`. The line now gets `W0112`,
