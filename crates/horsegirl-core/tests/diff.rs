@@ -477,3 +477,14 @@ fn a_group_that_is_a_thing_now_shows_its_later_number() {
         assert_eq!(weights(&before, &after), pairs(&[("G", "3")]), "{part}");
     }
 }
+
+/// BUG-293: `H` becomes a group, and the new bend of the link that passes it
+/// took the mean place of its neighbours, on the far side of the group from
+/// the start of the link.
+#[test]
+fn a_link_of_a_kept_picture_passes_no_new_group() {
+    let before =
+        "H -> a\nK { c, c }\nH { owner: Two }\nc -> K: l0\nc { tier: t1 }\n\"x & <y>\" -> c\n";
+    let after = "H { e, a }\na -> K\nshow flow at depth 2\n";
+    assert_eq!(overlaps(&scene(before, after)), []);
+}
