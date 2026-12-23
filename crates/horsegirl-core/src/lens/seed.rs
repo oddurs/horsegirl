@@ -94,8 +94,9 @@ pub struct NamedSeed {
     /// See [`layout::Seed::no_ports`].
     pub no_ports: bool,
     /// The order of the lines of a storyline in the slot of each step, from
-    /// top to bottom, as names.
-    pub slots: BTreeMap<StepKey, Vec<String>>,
+    /// top to bottom, as names. In step order, and not a map, which adds
+    /// kilobytes to the WebAssembly package for a key of this type.
+    pub slots: Vec<(StepKey, Vec<String>)>,
 }
 
 impl NamedSeed {
@@ -145,7 +146,7 @@ impl NamedSeed {
             links,
             keep: false,
             no_ports: seed.no_ports,
-            slots: BTreeMap::new(),
+            slots: Vec::new(),
         }
     }
 
@@ -199,7 +200,7 @@ impl NamedSeed {
         let earlier = keys
             .iter()
             .map(|key| {
-                let names = self.slots.get(key)?;
+                let (_, names) = self.slots.iter().find(|(kept, _)| kept == key)?;
                 Some(names.iter().filter_map(line).collect())
             })
             .collect();
@@ -302,24 +303,18 @@ pub(crate) fn link_keys(model: &Model, bound: &Bound) -> Vec<LinkKey> {
 /// Take them before the lens numbers the labels: a number changes when a step
 /// is added before it.
 pub(super) fn step_keys(model: &Model) -> Vec<StepKey> {
-    let mut seen: BTreeMap<(&str, &str, Option<&str>), usize> = BTreeMap::new();
-    let steps = model.stories.first().map(|story| story.steps.iter());
-    steps
-        .into_iter()
-        .flatten()
-        .map(|step| {
-            let link = &model.links[step.link];
-            let from = model.things[link.from].name.as_str();
-            let to = model.things[link.to].name.as_str();
-            let label = step.label.as_deref();
-            let place = seen.entry((from, to, label)).or_insert(0);
-            *place += 1;
-            StepKey {
-                from: from.to_owned(),
-                to: to.to_owned(),
-                label: label.map(str::to_owned),
-                place: *place,
-            }
-        })
-        .collect()
+    let mut keys: Vec<StepKey> = Vec::new();
+    for step in model.stories.first().iter().flat_map(|story| &story.steps) {
+        let link = &model.links[step.link];
+        let mut key = StepKey {
+            from: model.things[link.from].name.clone(),
+            to: model.things[link.to].name.clone(),
+            label: step.label.clone(),
+            place: 1,
+        };
+        let same = |k: &&StepKey| (&k.from, &k.to, &k.label) == (&key.from, &key.to, &key.label);
+        key.place += keys.iter().filter(same).count();
+        keys.push(key);
+    }
+    keys
 }

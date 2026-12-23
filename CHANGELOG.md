@@ -31,7 +31,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and its label. Of steps that are the same in all three, one added or removed
   before the others can move their lines. In the library, `lens::draw_in` returns and takes a seed for a
   storyline, `NamedSeed::slots` and `lens::StepKey` are new, and `layout::storyline::order_from`
-  and `place_orders` are new. No command passes a seed yet.
+  and `place_orders` are new. `horsegirl diff` passes the seed, so a
+  storyline diff keeps the order of the earlier picture. `draw` and the
+  playground pass none.
 - `show storyline of S` draws a track for each thing that a step of the story
   names, and an arrow with a numbered label for each step, with the storyline
   solver. `describe` reads it back as its steps, its tracks from top to bottom

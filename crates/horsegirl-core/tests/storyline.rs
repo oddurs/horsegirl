@@ -16,6 +16,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use horsegirl_core::data;
 use horsegirl_core::layout::storyline::{
     BUDGET, Lines, Order, crossings, greedy, heights, lines, order, order_from, packed, place,
 };
@@ -23,10 +24,12 @@ use horsegirl_core::lens::{self, NamedSeed, STORYLINE, SeedUnit};
 use horsegirl_core::mermaid::convert;
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::overlap::overlaps;
+use horsegirl_core::picture::{Version, diffs};
 use horsegirl_core::scene::Unit;
-use horsegirl_core::scene::{Role, build};
+use horsegirl_core::scene::{Role, Scene, build};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::text::Style;
+use horsegirl_core::theme::Theme;
 
 const STYLE: Style = Style { size: 14.0 };
 
@@ -571,7 +574,8 @@ fn a_step_added_at_the_end_moves_no_line_of_checkout_or_sign_in() {
                 let after = drawn(&edited, Some(&before));
                 assert_eq!(after.slots.len(), before.slots.len() + 1, "{from} -> {to}");
                 let mut kept = after.clone();
-                kept.slots.retain(|key, _| before.slots.contains_key(key));
+                kept.slots
+                    .retain(|(key, _)| before.slots.iter().any(|(k, _)| k == key));
                 assert_eq!(
                     slots(&kept, "Audit log"),
                     slots(&before, "Audit log"),
@@ -621,6 +625,10 @@ fn shown_orders(source: &str, seed: Option<&NamedSeed>) -> BTreeMap<String, Vec<
     let model = model(source);
     let unit = Unit::Px(STYLE);
     let (scene, _) = lens::draw_in(&model, &STORYLINE, None, None, unit, seed);
+    orders_of(&scene)
+}
+
+fn orders_of(scene: &Scene) -> BTreeMap<String, Vec<String>> {
     let tracks: Vec<_> = (scene.shapes.iter())
         .filter(|s| s.role == Role::Track)
         .collect();
@@ -717,7 +725,7 @@ fn a_new_line_goes_to_the_bottom_of_the_kept_orders() {
 fn a_seed_of_another_lens_or_unit_keeps_no_order_of_a_storyline() {
     let fresh = drawn(CHECKOUT, None);
     let mut turned = fresh.clone();
-    for names in turned.slots.values_mut() {
+    for (_, names) in &mut turned.slots {
         names.reverse();
     }
     assert_eq!(drawn(CHECKOUT, Some(&turned)), turned);
@@ -727,4 +735,26 @@ fn a_seed_of_another_lens_or_unit_keeps_no_order_of_a_storyline() {
     let mut cells = turned;
     cells.unit = SeedUnit::Cells;
     assert_eq!(drawn(CHECKOUT, Some(&cells)), fresh);
+}
+
+#[test]
+fn a_diff_of_a_storyline_keeps_the_order_of_the_earlier_steps() {
+    let before = CHECKOUT.replace("show flow", "show storyline of checkout");
+    let old = shown_orders(&before, None);
+    let theme = Theme::plain();
+    for from in ["Web app", "Orders", "Email provider"] {
+        for to in ["Web app", "Postgres", "Events"] {
+            let last = "  Events -> Email provider: send\n";
+            let after = before.replace(last, &format!("{last}  {from} -> {to}: added\n"));
+            let [was, now] = [&before, &after].map(|source| Version {
+                source,
+                files: data::NONE,
+            });
+            let found = diffs(was, now, "checkout", &theme).expect("the diff draws");
+            let new = orders_of(&found[0].scene);
+            for (step, order) in &old {
+                assert_eq!(new.get(step), Some(order), "{from} -> {to}: {step}");
+            }
+        }
+    }
 }
