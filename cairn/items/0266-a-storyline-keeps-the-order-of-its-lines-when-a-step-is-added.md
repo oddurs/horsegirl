@@ -3,15 +3,15 @@ id: 266
 uid: 6aea22c6-9f7a-49ac-8b3c-f1d7bb3a373d
 title: A storyline keeps the order of its lines when a step is added
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 depends_on:
 - 75
 - 265
 created: 2026-12-01
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
