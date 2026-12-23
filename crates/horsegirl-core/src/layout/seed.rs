@@ -7,7 +7,7 @@
 //! of 189 things in the spike.
 
 use super::rank::most_ranks;
-use super::{Direction, Graph, Kind, Layout, Net, ROOM_ROUNDS, label, real};
+use super::{Direction, Graph, Kind, Layout, Net, Options, ROOM_ROUNDS, label, real};
 use crate::scene::Rect;
 use crate::sort;
 
@@ -46,6 +46,10 @@ pub struct Seed {
     /// The earlier picture had exactly the entries of this graph, no more and
     /// no fewer. The seed of a picture of the graph itself sets it.
     pub complete: bool,
+    /// The layout returns the kept picture, whatever it crosses and however
+    /// large it is. A picture of a change sets it: there, a thing that moved
+    /// must be a thing that the change moved.
+    pub keep: bool,
 }
 
 impl Seed {
@@ -114,6 +118,32 @@ impl Seed {
         (0..count)
             .map(|node| self.node(node).map(|(rank, _)| rank))
             .collect()
+    }
+
+    /// How many of the `known` nodes moved in `picture`, as [`moved`] judges
+    /// it.
+    pub(super) fn moved(&self, picture: &Layout, known: &[bool], options: &Options) -> usize {
+        let entries = known.iter().zip(&self.nodes).enumerate();
+        let pairs: Vec<Pair> = entries
+            .filter_map(|(node, (&known, &entry))| {
+                let (rank, mut at) = entry.filter(|_| known)?;
+                let r = &picture.nodes[node];
+                if options.spacing.whole {
+                    // The picture has whole positions, and a seed has the
+                    // centres before the layout rounds them.
+                    let half = match options.direction {
+                        Direction::Across => r.height / 2.0,
+                        Direction::Down => r.width / 2.0,
+                    };
+                    at = (at - half).floor() + half;
+                }
+                Some(Pair {
+                    was: (rank, at),
+                    now: (picture.ranks[node], along(r, options.direction)),
+                })
+            })
+            .collect();
+        count_moved(&pairs)
     }
 
     /// The earlier picture has this link.
@@ -231,6 +261,18 @@ impl Earlier {
             groups,
             values,
         })
+    }
+
+    /// Every node, bend, port and group has a place in the earlier picture.
+    pub(super) fn covers(&self, net: &Net) -> bool {
+        let items = self.items.iter().zip(&net.items);
+        let groups = self.groups.iter().zip(&net.spans);
+        items
+            .into_iter()
+            .all(|(at, item)| at.is_some() || item.kind == Kind::Marker)
+            && groups
+                .into_iter()
+                .all(|(edges, span)| edges.is_some() || span.is_none())
     }
 }
 
@@ -350,6 +392,7 @@ pub(super) fn capture(
             .collect(),
         rooms: Vec::new(),
         complete: true,
+        keep: false,
     }
 }
 
@@ -378,32 +421,47 @@ pub fn moved(
     pairs: &[(usize, usize)],
     direction: Direction,
 ) -> usize {
-    let along = |r: &Rect| match direction {
+    let pairs: Vec<Pair> = (pairs.iter())
+        .map(|&(i, j)| Pair {
+            was: (before.ranks[i], along(&before.nodes[i], direction)),
+            now: (after.ranks[j], along(&after.nodes[j], direction)),
+        })
+        .collect();
+    count_moved(&pairs)
+}
+
+/// The centre of a box along the rank.
+fn along(r: &Rect, direction: Direction) -> f64 {
+    match direction {
         Direction::Across => r.y + r.height / 2.0,
         Direction::Down => r.x + r.width / 2.0,
-    };
-    let rank_shifts: Vec<f64> = pairs
-        .iter()
-        .map(|&(i, j)| real(after.ranks[j]) - real(before.ranks[i]))
+    }
+}
+
+/// The rank and the centre along the rank of a thing in two pictures.
+struct Pair {
+    was: (usize, f64),
+    now: (usize, f64),
+}
+
+/// The count of [`moved`].
+fn count_moved(pairs: &[Pair]) -> usize {
+    let rank_shifts: Vec<f64> = (pairs.iter())
+        .map(|pair| real(pair.now.0) - real(pair.was.0))
         .collect();
-    let shifts: Vec<f64> = pairs
-        .iter()
-        .map(|&(i, j)| ((along(&after.nodes[j]) - along(&before.nodes[i])) * 2.0).round() / 2.0)
+    let shifts: Vec<f64> = (pairs.iter())
+        .map(|pair| ((pair.now.1 - pair.was.1) * 2.0).round() / 2.0)
         .collect();
     let (rank_shift, shift) = (most_common(&rank_shifts), most_common(&shifts));
-    let swapped = |&(i, j): &(usize, usize)| {
-        pairs.iter().any(|&(k, l)| {
-            let beside =
-                k != i && before.ranks[k] == before.ranks[i] && after.ranks[l] == after.ranks[j];
-            let was = along(&before.nodes[k]) < along(&before.nodes[i]);
-            let now = along(&after.nodes[l]) < along(&after.nodes[j]);
-            beside && was != now
+    let swapped = |n: usize| {
+        let one = &pairs[n];
+        pairs.iter().enumerate().any(|(k, other)| {
+            let beside = k != n && other.was.0 == one.was.0 && other.now.0 == one.now.0;
+            beside && (other.was.1 < one.was.1) != (other.now.1 < one.now.1)
         })
     };
-    (pairs.iter().enumerate())
-        .filter(|&(n, pair)| {
-            rank_shifts[n] - rank_shift != 0.0 || shifts[n] - shift != 0.0 || swapped(pair)
-        })
+    (0..pairs.len())
+        .filter(|&n| rank_shifts[n] - rank_shift != 0.0 || shifts[n] - shift != 0.0 || swapped(n))
         .count()
 }
 

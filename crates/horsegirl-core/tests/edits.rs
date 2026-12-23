@@ -95,7 +95,8 @@ fn carried<K: Ord, V: Clone>(before: &[K], after: &[K], values: &[V]) -> Vec<Opt
         .collect()
 }
 
-/// `seed` of the version `before`, in the indices of the version `after`.
+/// `seed` of the version `before`, in the indices of the version `after`. It
+/// asks for the kept picture alone.
 fn mapped(seed: &Seed, before: &Version, after: &Version) -> Seed {
     let rooms = carried(&before.links, &after.links, &seed.rooms);
     Seed {
@@ -113,7 +114,17 @@ fn mapped(seed: &Seed, before: &Version, after: &Version) -> Seed {
             .collect(),
         rooms: rooms.into_iter().map(Option::unwrap_or_default).collect(),
         complete: false,
+        keep: true,
     }
+}
+
+/// The kept picture of `picture`, seeded with itself.
+fn again(graph: &Graph, options: &Options, picture: &Layout) -> Layout {
+    let seed = Seed {
+        keep: true,
+        ..picture.seed.clone()
+    };
+    layout(graph, options, Some(&seed))
 }
 
 /// One recorded edit: the kept picture of the version before it, and the
@@ -235,7 +246,7 @@ fn height(picture: &Layout) -> f64 {
 #[test]
 fn the_picture_after_each_edit_seeded_with_itself_moves_nothing() {
     for edit in edits() {
-        let again = layout(&edit.after.graph, &edit.options, Some(&edit.now.seed));
+        let again = again(&edit.after.graph, &edit.options, &edit.now);
         assert!(again == edit.now, "{} moves", edit.name);
     }
 }
@@ -364,7 +375,7 @@ fn a_chain_of_generated_edits_keeps_each_group_whole_and_holds_still() {
                     });
                     assert!(whole, "a thing is outside its group, {at}");
                 }
-                let again = layout(&after.graph, &options, Some(&now.seed));
+                let again = again(&after.graph, &options, &now);
                 assert!(again == now, "the kept picture moves, {at}");
                 (before, was) = (after, now);
             }
@@ -373,7 +384,8 @@ fn a_chain_of_generated_edits_keeps_each_group_whole_and_holds_still() {
 }
 
 /// A graph of boxes 50 by 36 with these links, and a seed with these ranks and
-/// centres along the rank. A node with `None` is new.
+/// centres along the rank, which asks for the kept picture alone. A node with
+/// `None` is new.
 fn seeded(nodes: &[Option<(usize, f64)>], links: &[(usize, usize)]) -> (Graph, Seed) {
     let node = Node {
         width: 50.0,
@@ -391,6 +403,7 @@ fn seeded(nodes: &[Option<(usize, f64)>], links: &[(usize, usize)]) -> (Graph, S
     };
     let seed = Seed {
         nodes: nodes.to_vec(),
+        keep: true,
         ..Seed::default()
     };
     (graph, seed)
@@ -489,7 +502,7 @@ fn edited(before: &str, after: &str, (name, unit, options): (&str, Unit, Options
         &options,
         Some(&mapped(&was.seed, &before, &after)),
     );
-    let again = layout(&after.graph, &options, Some(&now.seed));
+    let again = again(&after.graph, &options, &now);
     assert!(again == now, "{name}: the kept picture moves");
     Edit {
         name: name.to_string(),
@@ -736,4 +749,150 @@ fn a_new_thing_that_links_far_up_does_not_take_its_group_along() {
         assert!(at.is_sorted(), "{}: {at:?}", unit.0);
         assert!(edit.moved_along().len() <= 2, "{:?}", edit.moved_along());
     }
+}
+
+/// The files of the long chains of SPIKE-75, with the seed of each chain.
+const LONG: [(&str, u64); 6] = [
+    (include_str!("../../../corpus/horse/0003.horse"), 51),
+    (include_str!("../../../corpus/horse/0128.horse"), 52),
+    (include_str!("../../../corpus/horse/0155.horse"), 53),
+    (include_str!("../../../corpus/horse/0183.horse"), 54),
+    (include_str!("../../../corpus/horse/0204.horse"), 55),
+    (include_str!("../../../corpus/horse/0232.horse"), 56),
+];
+
+/// The versions of a file over `edits` random edits, as the harness of
+/// SPIKE-75 wrote them: a new thing with a link, a link between two things, a
+/// line of a link that goes, or a new thing between two things.
+fn random_edits(source: &str, seed: u64, edits: usize) -> Vec<String> {
+    let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    let mut next = |bound: usize| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        usize::try_from(state >> 33).unwrap() % bound
+    };
+    let quoted = |name: &String| {
+        let plain = |c: char| c.is_alphanumeric() || " .-_".contains(c);
+        if name.chars().all(plain) {
+            name.clone()
+        } else {
+            format!("\"{name}\"")
+        }
+    };
+    let mut versions = vec![source.to_owned()];
+    let mut added = 0;
+    while versions.len() <= edits {
+        let source = versions.last().unwrap();
+        let names: Vec<String> = version(source, Unit::Cell)
+            .nodes
+            .iter()
+            .map(quoted)
+            .collect();
+        let after = match next(4) {
+            0 => {
+                let thing = &names[next(names.len())];
+                added += 1;
+                if next(2) == 0 {
+                    format!("{source}\n{thing} -> Added {added}\n")
+                } else {
+                    format!("{source}\nAdded {added} -> {thing}\n")
+                }
+            }
+            2 => {
+                let text: Vec<&str> = source.lines().collect();
+                let found: Vec<usize> = (0..text.len())
+                    .filter(|&n| text[n].contains(" -> ") && !text[n].starts_with(' '))
+                    .filter(|&n| !text[n].contains([',', '{', '}']))
+                    .collect();
+                if found.is_empty() {
+                    continue;
+                }
+                let gone = found[next(found.len())];
+                (text.iter().enumerate())
+                    .filter(|&(n, _)| n != gone)
+                    .flat_map(|(_, line)| [*line, "\n"])
+                    .collect()
+            }
+            kind => {
+                let (from, to) = (next(names.len()), next(names.len()));
+                added += usize::from(kind == 3);
+                if from == to {
+                    continue;
+                }
+                let (from, to) = (&names[from], &names[to]);
+                if kind == 1 {
+                    format!("{source}\n{from} -> {to}\n")
+                } else {
+                    format!("{source}\n{from} -> Added {added}\nAdded {added} -> {to}\n")
+                }
+            }
+        };
+        if !version(&after, Unit::Cell).graph.nodes.is_empty() {
+            versions.push(after);
+        }
+    }
+    versions
+}
+
+/// The area from the origin to the far edges of the things.
+fn area(picture: &Layout) -> f64 {
+    let far = |edge: fn(&Rect) -> f64| picture.nodes.iter().map(edge).fold(0.0, f64::max);
+    far(|r| r.x + r.width) * far(|r| r.y + r.height)
+}
+
+/// Draws each version of a chain from the picture before it, with the choice
+/// between the kept, the swept and the fresh picture. Each picture holds
+/// still, and none is more than 1.3 times as large as a fresh one.
+fn a_chain_holds_still_and_stays_small(at: usize) {
+    let (source, seed) = LONG[at];
+    let sources = random_edits(source, seed, 30);
+    for (name, unit, options) in UNITS {
+        let mut before = version(&sources[0], unit);
+        let mut was = layout(&before.graph, &options, None);
+        for (step, source) in sources.iter().enumerate().skip(1) {
+            let after = version(source, unit);
+            let seed = Seed {
+                keep: false,
+                ..mapped(&was.seed, &before, &after)
+            };
+            let now = layout(&after.graph, &options, Some(&seed));
+            let fresh = layout(&after.graph, &options, None);
+            let ratio = area(&now) / area(&fresh);
+            assert!(ratio <= 1.3, "{name}, step {step}: {ratio} times the area");
+            let again = layout(&after.graph, &options, Some(&now.seed));
+            assert!(again == now, "{name}, step {step}: the picture moves");
+            (before, was) = (after, now);
+        }
+    }
+}
+
+#[test]
+fn long_chain_0003_holds_still_and_stays_small() {
+    a_chain_holds_still_and_stays_small(0);
+}
+
+#[test]
+fn long_chain_0128_holds_still_and_stays_small() {
+    a_chain_holds_still_and_stays_small(1);
+}
+
+#[test]
+fn long_chain_0155_holds_still_and_stays_small() {
+    a_chain_holds_still_and_stays_small(2);
+}
+
+#[test]
+fn long_chain_0183_holds_still_and_stays_small() {
+    a_chain_holds_still_and_stays_small(3);
+}
+
+#[test]
+fn long_chain_0204_holds_still_and_stays_small() {
+    a_chain_holds_still_and_stays_small(4);
+}
+
+#[test]
+fn long_chain_0232_holds_still_and_stays_small() {
+    a_chain_holds_still_and_stays_small(5);
 }

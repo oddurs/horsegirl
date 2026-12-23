@@ -21,16 +21,23 @@ use super::{Earlier, Group, Item, Net, real};
 
 const ROUNDS: usize = 24;
 
-/// The result is the work of the pass search, and the best order of the
-/// sweeps, before the exchange of neighbours and the pass search.
-pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>) {
-    let count = net.items.len();
-    let mut before = vec![Vec::new(); count];
-    let mut after = vec![Vec::new(); count];
+/// The items beside each item in the steps: those of the rank before it, and
+/// those of the rank after it.
+fn beside(net: &Net) -> (Vec<Vec<usize>>, Vec<Vec<usize>>) {
+    let mut before = vec![Vec::new(); net.items.len()];
+    let mut after = vec![Vec::new(); net.items.len()];
     for &(a, b) in &net.steps {
         after[a].push(b);
         before[b].push(a);
     }
+    (before, after)
+}
+
+/// The result is the work of the pass search, and the best order of the
+/// sweeps, before the exchange of neighbours and the pass search.
+pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>) {
+    let count = net.items.len();
+    let (_, after) = beside(net);
 
     // The first order: a walk along the links, so that a chain starts out
     // straight.
@@ -47,11 +54,21 @@ pub(super) fn order(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>)
         }
     }
 
-    let mut keys = group_keys(net, groups.len());
+    let keys = group_keys(net, groups.len());
     for layer in &mut net.layers {
         let value: Vec<f64> = (0..layer.len()).map(real).collect();
         arrange(layer, &value, &net.items, groups, &keys);
     }
+    improve(net, groups)
+}
+
+/// Runs the sweeps, the exchange of neighbours and the pass search from the
+/// order that the net holds. An order stays only when it has fewer crossings
+/// than the best before it. The result is that of [`order`].
+pub(super) fn improve(net: &mut Net, groups: &[Group]) -> (usize, Vec<Vec<usize>>) {
+    let count = net.items.len();
+    let (before, after) = beside(net);
+    let mut keys = group_keys(net, groups.len());
     let mut best = net.layers.clone();
     let mut best_keys = keys.clone();
     let mut fewest = crossings(&net.layers, &net.steps, count);

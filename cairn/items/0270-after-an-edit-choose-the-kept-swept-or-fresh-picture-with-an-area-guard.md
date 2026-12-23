@@ -3,12 +3,14 @@ id: 270
 uid: 8bd7ca48-7053-4e7e-98ff-bb785a2f098f
 title: After an edit, choose the kept, swept or fresh picture, with an area guard
 type: feature
-status: backlog
+status: doing
 milestone: v0.3
+assignee: Oddur Sigurdsson
+claimed: 2026-12-23
 depends_on:
 - 269
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-23
 priority: p2
 risk: low
 surface: none
@@ -40,12 +42,12 @@ A candidate whose box area is more than 1.3 times the area of the unseeded pictu
 
 ## Acceptance criteria
 
-- [ ] A complete seed that covers the graph draws two candidates, the kept and the unseeded picture, and no sweep. A test counts the calls.
-- [ ] A label-only edit whose kept picture is more than 1.3 times the unseeded area gives the unseeded picture.
-- [ ] An edit that only removes a link draws all three candidates, and a kept picture more than 1.3 times the unseeded area is not chosen.
-- [ ] Over the long chains of SPIKE-75 (generator `chain` in `spikes/stable-layout/prototype.patch`, `LEN=31`, specs `0003@51 0128@52 0155@53 0183@54 0204@55 0232@56`), no picture's area is more than 1.3 times the unseeded picture's, in px and in cells.
-- [ ] With `keep` set, the output equals the kept picture.
-- [ ] On every edit of the SPIKE-75 sets where the sweep candidate is chosen, that picture, seeded with its own seed, gives an equal `Layout`. The claim that a picture this method drew never trips the area guard rests on this. SPIKE-75 saw the sweep fail self-seeding on one diagram of 11 things.
+- [x] A complete seed that covers the graph draws two candidates, the kept and the unseeded picture, and no sweep. A test counts the calls.
+- [x] A label-only edit whose kept picture is more than 1.3 times the unseeded area gives the unseeded picture.
+- [x] An edit that only removes a link draws all three candidates, and a kept picture more than 1.3 times the unseeded area is not chosen.
+- [x] Over the long chains of SPIKE-75 (generator `chain` in `spikes/stable-layout/prototype.patch`, `LEN=31`, specs `0003@51 0128@52 0155@53 0183@54 0204@55 0232@56`), no picture's area is more than 1.3 times the unseeded picture's, in px and in cells.
+- [x] With `keep` set, the output equals the kept picture.
+- [x] On every edit of the SPIKE-75 sets where the sweep candidate is chosen, that picture, seeded with its own seed, gives an equal `Layout`. The claim that a picture this method drew never trips the area guard rests on this. SPIKE-75 saw the sweep fail self-seeding on one diagram of 11 things.
 
 ## Proposed priority: p2 -> p0 (Oddur Sigurdsson, 2026-12-01)
 
@@ -58,3 +60,11 @@ SPIKE-75: the weight and the area guard set the trade between moves and crossing
 ## 2026-12-01
 
 SPIKE-75, 2026-12-01: the area guard now also applies to a complete seed, since a label-only edit is complete and a wider label can grow the picture. Reran sets B and LT and the 20 recorded edits with it: no number changed.
+
+## 2026-12-23
+
+Built as proposed. candidates() draws the kept picture, the swept one unless the seed is complete and covers the graph, and the fresh one; choose() applies the guard and the cost. An entry of a seed that the kept picture could not read, such as a centre too far away, counts as absent in the choice too. The count of moved things reads the seed, because the layout has no earlier picture: on cells it rounds the centres of the seed as the picture rounds them.
+
+## 2026-12-23
+
+Measured on the sets A, B, LT, LX, G and GL of SPIKE-75, 720 edits in px and 720 on cells, each picture seeded with the one before it. No picture moves when seeded with its own seed, 207 swept ones included. The worst area is 1.30 times the fresh one. Moved things in px, against the fresh layout: A 211 to 567, B 133 to 257, LT 811 to 1918, LX 497 to 1462, G 128 to 270, GL 679 to 1597.
