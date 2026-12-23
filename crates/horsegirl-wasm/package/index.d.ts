@@ -127,6 +127,25 @@ export interface SeamsRead {
   seams: Seam[];
 }
 
+/** One box of a weight picture. */
+export interface WeightBox {
+  name: string;
+  /** The number of the thing, or the sum of the parts of a group. */
+  value: number;
+  /** The group that holds the box, or null at the top level. */
+  inside: string | null;
+}
+
+/** The boxes of a weight picture. */
+export interface WeightRead {
+  /** The key of the fact whose number sets each area. */
+  by: string;
+  /** The sum of the numbers of the boxes that no group holds. */
+  total: number;
+  /** Each box, the largest first. */
+  boxes: WeightBox[];
+}
+
 /** One marked cell of a matrix picture: row (`from`) to column (`to`). */
 export interface MatrixMark {
   from: string;
@@ -164,6 +183,8 @@ export interface Description {
   rings?: RingsRead;
   /** Absent for every lens but seams. */
   seams?: SeamsRead;
+  /** Absent for every lens but weight. */
+  weight?: WeightRead;
   /** Absent for every lens but matrix. */
   matrix?: MatrixRead;
 }

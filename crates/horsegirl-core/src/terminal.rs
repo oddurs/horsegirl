@@ -482,6 +482,7 @@ mod tests {
             focus: None,
             by: None,
             changes: None,
+            area: None,
             shapes: vec![
                 shape(
                     Role::Link,

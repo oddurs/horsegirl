@@ -57,7 +57,8 @@ Run check after every edit. Apply the fix it returns.
 ```
 
 This version draws all six lenses on the card: `flow`, `sequence`, `lanes`,
-`matrix`, `rings` and `seams`.
+`matrix`, `rings` and `seams`. It draws `weight` too, which sizes each thing by
+a number. [Lenses](lenses.md#weight) states how.
 
 ## Write a file
 

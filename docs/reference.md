@@ -236,7 +236,11 @@ WebAssembly package read no file, so there each `load` line gives `E0800`.
 ### The `show` line
 
 `show` and a lens name pick the lens. This version draws all six lenses on
-the card: `flow`, `sequence`, `lanes`, `matrix`, `rings` and `seams`.
+the card: `flow`, `sequence`, `lanes`, `matrix`, `rings` and `seams`. It also
+draws `weight`, which the card does not name.
+`show weight { area: K }` draws each thing as large as its number for the fact
+`K`, and `size` when the line has no braces. [Lenses](lenses.md#weight) states
+what `check` reports.
 `show flow` and `show matrix` need at least one link, and `show sequence`
 and `show lanes` need a story with a step, or `check` gives `E0301`.
 `show sequence of S` draws the story `S`, and a `where` clause that keeps no
@@ -736,6 +740,13 @@ $ git show main:checkout.horse | horsegirl diff - checkout.horse -o changes.svg
   this picture can have more boxes than the budget. `at depth` folds as in
   [draw](#draw), and can hide a change.
 - The seams picture counts the things and the links of both versions.
+- A weight picture draws a removed box with its earlier number, so the areas
+  are parts of both versions together, and the read-back says so. A number
+  that changed shows its later value, and the `Changed:` line names the thing.
+  A group that `at depth` folds sums what it holds now, and a removed group
+  sums what it held. A group that holds nothing now and states a number is one
+  box of that number. The picture leaves out what that group held, and the
+  `Removed:` line names it.
 - A matrix has the crosses of the rules of AFTER.
 - When nothing changed, the picture is the one that `draw` gives. The order of
   facts, of labels and of lines outside a story is not a change.
@@ -825,6 +836,7 @@ lanes: needs a story. Add one with `story <name> { ... }`. Where the handoffs be
 matrix: drawn. Every link, with no line to cross.
 rings: drawn. How far a failure spreads from one thing.
 seams: needs two values of `owner`. Add each in braces, as in `Orders { owner: Commerce }` and `Postgres { owner: Platform }`. Where owners depend on each other.
+weight: needs a number on a thing. Add it in braces, as in `Orders { size: 120 }`, or name another fact: `show weight { area: lines }`. What is big.
 ```
 
 `--json` prints one JSON object on one line for each lens. `state` is `drawn`,
@@ -901,14 +913,14 @@ from it.
 | `E0012` | Move the story to the top level of the file, or write its links without the `story` line. |
 | `E0013` | Rename one of the stories, or write the links of both in one story. |
 | `E0300` | Write a lens that exists. The fix replaces a name that is one edit away. |
-| `E0301` | Add the facts that the lens needs: a link for `flow` and `matrix`, a story for `sequence` and `lanes`. Or remove the `show` line. |
+| `E0301` | Add the facts that the lens needs: a link for `flow` and `matrix`, a story for `sequence` and `lanes`, a number for `weight`. Or remove the `show` line. |
 | `E0302` | Change that `show` line to a lens that this version draws. The message names them. |
 | `E0303` | Write `of` and the name of a story that the file has. The message lists them. |
 | `E0304` | Write a field and a value that a thing in the file states. The message lists them. |
 | `E0305` | Write `at depth 1` or more. The suggested fix writes 1. |
 | `E0306` | Give `draw --to text` a larger `--width`, draw the picture as SVG, or draw a part of it with `at depth` or `where`. |
 | `E0307` | Write the thing at the centre after `from`, as in `show rings from Payments`. The suggested fix writes the closest thing. |
-| `E0308` | Bind `thickness` on a `show flow` line, once, or remove the braces. |
+| `E0308` | Bind `thickness` on a `show flow` line or `area` on a `show weight` line, once, or remove the braces. |
 | `E0309` | Add the fact in braces to the things that state none, with a second value, as in `Orders { owner: Commerce }`, or write a key of the file after `by`. A suggested fix writes the closest key, `by` and the key of a value, or `rings from` a thing. |
 | `E0412` | Write the name that you meant. When only one name is near, the suggested fix writes it; apply it only when the two names mean one thing. `fix` does not apply it. |
 | `E0420` | Keep the thing in one group, and write a part in the braces after one name. The suggested fix removes the later name; apply it only when the two mentions mean one thing. |
@@ -926,6 +938,7 @@ from it.
 | `N0200` | Confirm the guess against the system, then remove the final `?`. |
 | `N0300` | Nothing, or draw less: move a folded group and its links into a file of its own, or write `at depth`. |
 | `N0301` | Split the story at the step that the note names, and give the new story a `show lanes of` line of its own. |
+| `N0302` | Nothing, or draw the small things larger: state a fact on them and add a `show weight where` line that selects it. |
 | `W0010` | Nothing. No version since v0.2 gives it. |
 | `W0012` | Move the line outside the story. A fact belongs in the braces of a thing. |
 | `W0107` | Link the thing, or remove it. |
@@ -935,6 +948,8 @@ from it.
 | `W0111` | Write a space before the `?` to mark a guess, or write the name in double quotes to keep the `?` in it. The suggested fix adds the space. `fix` does not apply it. |
 | `W0112` | Write `->` for a link. For `<->` write one link for each direction; the suggested fix does it. For `-.->` and `==>` the suggested fix writes `->`. For the dotted label `A -. yes .-> B`, horsegirl reads a thing named `A -. yes .`; the suggested fix writes `A -> B: yes`, and a line that also has a label after a colon has no fix. A line with no arrowhead (`---`, `--o`, `~~~`) and a `--x` line have no fix: write `->` if the direction is true, or remove the line. Do not write `-x` for a cross. |
 | `W0221` | Add an `owner` in braces to each thing that the warning names, as in `Payments { owner: Commerce }`. |
+| `W0310` | State a number above 0 for each thing that the warning names, or change the value that it states. |
+| `W0311` | State a fact such as `scale: large` or `scale: small` on each thing, and write a `show weight where scale is ...` line for each. |
 | `W0600` | Write the facts of the quoted Mermaid line in horsegirl by hand. |
 | `W0601` | Read the link that `convert` wrote. Turn it around when its direction is wrong. For `~~~`, write `->` when the two names are linked. |
 | `W0602` | Nothing in the file: it keeps the rule, the fact, the citation or the clause. Say it in words beside the Mermaid picture when its reader needs it. |

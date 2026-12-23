@@ -355,6 +355,70 @@ impl Union {
         folded
     }
 
+    /// The union as a weight picture by `key` sizes it. A group of the
+    /// earlier version that holds nothing now, and states a number, is one
+    /// box of that number: what it held goes to the top with no number, so the
+    /// picture leaves it out and only the list of what was removed names it.
+    pub(crate) fn weighed(&self, key: &str) -> Model {
+        let mut model = self.model.clone();
+        let above = |at: ThingId| {
+            std::iter::successors(self.model.things[at].parent, |&p| {
+                self.model.things[p].parent
+            })
+        };
+        let removed =
+            |at: ThingId| self.thing(&self.model.things[at].name) == Some(Change::Removed);
+        // Whether each thing holds a thing that is there now.
+        let mut holds_now = vec![false; model.things.len()];
+        for id in (0..model.things.len()).filter(|&id| !removed(id)) {
+            for at in above(id) {
+                holds_now[at] = true;
+            }
+        }
+        let now: Vec<bool> = (0..model.things.len())
+            .map(|id| {
+                let number = lens::weight::stated(&self.model, id, key);
+                !removed(id)
+                    && !holds_now[id]
+                    && number
+                        .and_then(lens::weight::amount)
+                        .is_some_and(|n| n > 0.0)
+            })
+            .collect();
+        for (id, thing) in model.things.iter_mut().enumerate() {
+            if above(id).any(|at| now[at]) {
+                thing.parent = None;
+                thing.facts.retain(|fact| fact.key != key);
+            }
+        }
+        model
+    }
+
+    /// `shown` with no number `key` on a removed thing that `folded` hides in
+    /// a group that is there now: the box of such a group states what it holds
+    /// now. A removed group keeps the sum of what it held.
+    pub(crate) fn sized(&self, mut shown: Model, folded: &[ThingId], key: &str) -> Model {
+        let removed = |model: &Model, at: ThingId| {
+            self.thing(&model.things[at].name) == Some(Change::Removed)
+        };
+        let hidden: Vec<bool> = (0..shown.things.len())
+            .map(|id| {
+                let above = |&at: &ThingId| shown.things[at].parent;
+                // The outermost folded group is the box that is drawn.
+                let drawn = std::iter::successors(above(&id), above)
+                    .filter(|at| folded.contains(at))
+                    .last();
+                removed(&shown, id) && drawn.is_some_and(|at| !removed(&shown, at))
+            })
+            .collect();
+        for (thing, hidden) in shown.things.iter_mut().zip(hidden) {
+            if hidden {
+                thing.facts.retain(|fact| fact.key != key);
+            }
+        }
+        shown
+    }
+
     fn thing(&self, name: &str) -> Option<Change> {
         self.things.get(name).copied()
     }

@@ -16,6 +16,7 @@ This page lists each lens that this version draws. A test makes the table from
 | `matrix` | Every link, with no line to cross. | `x: to`, `y: from`, `mark: link` | links | grid |
 | `rings` | How far a failure spreads from one thing. | `radius: hops from focus`, `colour: owner` | focus | radial |
 | `seams` | Where owners depend on each other. | `thing: owner`, `size: things owned`, `thickness: crossing links` | owner | radial |
+| `weight` | What is big. | `inside: group`, `area: size` | size | nested |
 <!-- lenses: end -->
 
 ## Which lens
@@ -31,6 +32,7 @@ lens needs.
 | Which thing links to which, with no line to cross? | `matrix` | At least one link, as `A -> B`. |
 | How far does a failure spread from one thing? | `rings` | Links, and `show rings from <thing>`. |
 | Where do owners depend on each other? | `seams` | Links, and an `owner` fact on at least two things. |
+| What is big? | `weight` | A number on each thing, as `A { size: 10 }`. |
 
 Each example below is drawn by the program when the site builds. A block that
 does not draw fails `scripts/task build`.
@@ -50,6 +52,7 @@ A channel is a property of the picture. A field is what the facts say.
 | `size` | The size of a box. |
 | `thickness` | The width of a line. |
 | `mark` | What sits in a cell of a grid. |
+| `area` | The area of a box. |
 
 | Field | What it reads |
 | --- | --- |
@@ -64,6 +67,7 @@ A channel is a property of the picture. A field is what the facts say.
 | `to` | The target of a link, along the columns of a grid. |
 | `from` | The source of a link, down the rows of a grid. |
 | `link` | A link between the thing of its row and the thing of its column. |
+| `size` | The number of the `size` fact, or of the fact that `area` names. |
 
 ## flow
 
@@ -418,3 +422,58 @@ fix:
 A `where` clause that leaves fewer than two values, where the file has two,
 gets the error on the clause. The lens draws in pixels only, so
 `draw --to text` gives `E0302` for it, and `draw --to mermaid` gives `E0601`.
+
+## weight
+
+Dials: `inside: group`, `area: size`. Needs: a number on a thing.
+
+The weight lens answers the question "what is big". Each thing that holds
+nothing is a box, and its area is in proportion to its number. A group is a box
+around the things that it holds, and its number is their sum. A number that a
+group states itself is not read. The picture draws no link.
+
+The number is the fact `size`. `show weight { area: K }` reads the fact `K`
+instead. A table that `load` names can give it: [Data](reference.md#data)
+states how. A number is digits with at most one point, such as `4100` or `2.5`,
+and 1000000000000000 at the most.
+
+```horsegirl draw
+Web app { lines: 5200 }
+Services {
+  Orders { lines: 4100 }
+  Payments { lines: 2600 }
+  Notify { lines: 900 }
+}
+Platform {
+  Postgres { lines: 1500 }
+  Events { lines: 700 }
+}
+show weight { area: lines }
+```
+
+Each box keeps its exact area, however thin. A name that does not fit its box
+is left out of the picture, and `check` gives the note `N0302` with the name.
+The number stands under the name where both fit. `describe` lists every box.
+
+A thing with no number, with a text, with 0 or with a larger number is not drawn, and `check` gives
+the warning `W0310` with its name. When no thing has a number above 0, `check`
+gives the error `E0301`. When the numbers lie so far apart that an area is
+wrong by more than 2 percent, `check` gives the warning `W0311`.
+
+`at depth N` draws a group at level `N` as one box with its sum. A `where`
+clause selects the things first. A group that keeps none of its parts is not
+drawn.
+
+`describe` reads a weight picture back as the boxes that no group holds, then
+the parts of each group, the largest first, each with its part of the total:
+
+```text
+Weight by lines: 6 things in 2 groups, total 15000.
+Largest first: Services 7600 (51%), Web app 5200 (35%), Platform 2200 (15%).
+In Services: Orders 4100 (27%), Payments 2600 (17%), Notify 900 (6%).
+In Platform: Postgres 1500 (10%), Events 700 (5%).
+```
+
+The read-back ends with the drawn size and the count of overlaps. The lens
+draws in pixels only, so `draw --to text` gives `E0302` for it.
+

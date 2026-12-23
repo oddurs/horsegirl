@@ -8,16 +8,20 @@
 //! two stories with one name and a line in a story that is not a link.
 
 use crate::sort;
+use std::fmt::Write as _;
 use std::ops::Range;
 
 use crate::data::{self, Files};
 use crate::diagnostic::{Confidence, Diagnostic, Edit, Fix, Fixed, LineIndex, apply_safe};
-use crate::lens::{Channel, Field, Need};
+use crate::lens::{Channel, Field, Need, weight};
 use crate::model::{Model, Show, Thing, ThingId, Why, lower};
+use crate::scene::Role;
 use crate::syntax::{Element, Node, NodeKind, TokenKind, parse};
 
 /// Every lens that a `show` line can pick, as the language card lists them.
-pub const LENSES: &[&str] = &["flow", "sequence", "lanes", "matrix", "rings", "seams"];
+pub const LENSES: &[&str] = &[
+    "flow", "sequence", "lanes", "matrix", "rings", "seams", "weight",
+];
 
 /// Every diagnostic for a file: the parser's and the checks', sorted by the
 /// start of the span and then by code.
@@ -58,6 +62,7 @@ pub fn of_model(source: &str, model: &Model) -> Vec<Diagnostic> {
     diagnostics.extend(story_names(source, model));
     diagnostics.extend(lenses(model));
     diagnostics.extend(dials(model));
+    diagnostics.extend(weights(model));
     diagnostics.extend(load_names(source, model));
     diagnostics.extend(needs(model));
     diagnostics.extend(stories(model));
@@ -291,8 +296,11 @@ fn orphans(model: &Model, typos: &[(ThingId, Diagnostic)]) -> Vec<Diagnostic> {
     } else {
         "it stands alone in every picture"
     };
+    // A weight picture sizes a thing by its number and draws no link, so a
+    // file that draws nothing else has no thing that stands alone.
+    let weighed = !model.shows.is_empty() && model.shows.iter().all(|show| show.lens == "weight");
     (0..model.things.len())
-        .filter(|&id| !named(id))
+        .filter(|&id| !weighed && !named(id))
         .filter(|&id| model.parts(id).is_empty())
         .filter(|&id| !typos.iter().any(|(typo, _)| *typo == id))
         .map(|id| {
@@ -1014,9 +1022,19 @@ fn load_names(source: &str, model: &Model) -> Vec<Diagnostic> {
     found
 }
 
+/// The channel that the braces of a `show weight` line bind.
+pub const AREA: &str = "area";
+
+/// The key that `{ area: ... }` names on a `show` line.
+pub(crate) fn area(show: &Show) -> Option<&str> {
+    let dial = show.dials.iter().find(|dial| dial.channel == AREA);
+    dial.map(|dial| dial.field.as_str())
+}
+
 /// E0308: a binding in the braces of a `show` line that this version cannot
-/// draw: a channel other than `thickness`, `thickness` on a lens other than
-/// `flow`, or a channel bound twice. A line with an unknown lens has E0300,
+/// draw: a channel other than `thickness` and `area`, `thickness` on a lens
+/// other than `flow`, `area` on a lens other than `weight`, or a channel bound
+/// twice. A line with an unknown lens has E0300,
 /// and its braces are not judged.
 fn dials(model: &Model) -> Vec<Diagnostic> {
     let mut found = Vec::new();
@@ -1033,9 +1051,16 @@ fn dials(model: &Model) -> Vec<Diagnostic> {
                     "This `show` line binds `{}` twice, to `{}` and to `{}`. Keep one of them.",
                     dial.channel, earlier.field, dial.field
                 )
+            } else if dial.channel == AREA && show.lens == "weight" {
+                continue;
+            } else if dial.channel == AREA {
+                format!(
+                    "`show {}` cannot bind `{AREA}`: only `show weight` sizes each box by a number. Remove the braces, or bind `{AREA}` on a `show weight` line.",
+                    show.lens
+                )
             } else if dial.channel != THICKNESS {
                 format!(
-                    "`{}` is no channel that a `show` line binds. This version binds `{THICKNESS}` only, as in `show flow {{ {THICKNESS}: calls }}`. Remove `{}: {}`.",
+                    "`{}` is no channel that a `show` line binds. This version binds `{THICKNESS}` on `show flow` and `{AREA}` on `show weight`, as in `show weight {{ {AREA}: lines }}`. Remove `{}: {}`.",
                     dial.channel, dial.channel, dial.field
                 )
             } else if show.lens != "flow" {
@@ -1057,6 +1082,208 @@ fn dials(model: &Model) -> Vec<Diagnostic> {
     found
 }
 
+/// The things, or the names, that one weight diagnostic lists.
+const UNSIZED_NAMED: usize = 10;
+
+fn listed(items: &[String]) -> String {
+    let mut named = items[..items.len().min(UNSIZED_NAMED)].join(", ");
+    if items.len() > UNSIZED_NAMED {
+        let _ = write!(named, " and {} more", items.len() - UNSIZED_NAMED);
+    }
+    named
+}
+
+/// What a `show weight` line cannot draw as the file means it. E0301: no
+/// thing states a number for the area. W0310: some things state none, so the
+/// picture leaves them out. N0302: a box is too small for its name. W0311:
+/// the numbers lie too far apart for areas in proportion.
+fn weights(model: &Model) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    for show in &model.shows {
+        if show.lens != "weight" {
+            continue;
+        }
+        let shown = crate::lens::shown(model, Some(show));
+        // A clause that selects no thing gets E0304 from `selects`, and a
+        // file with no thing has nothing to name.
+        if shown.things.is_empty() {
+            let selected = show.select.as_ref();
+            if selected.is_some_and(|s| !crate::lens::select(model, &s.fact).things.is_empty()) {
+                found.push(on_show(
+                    show,
+                    "E0301",
+                    "The `where` clause of this `show weight` line selects groups and none of their parts, and a group states no number of its own. Select the things inside them.".to_owned(),
+                ));
+            }
+            continue;
+        }
+        let key = area(show).unwrap_or(weight::SIZE);
+        let mut lacking = Vec::new();
+        let mut sized = false;
+        let holding = weight::holding(&shown);
+        for (id, thing) in shown.things.iter().enumerate() {
+            if holding[id] {
+                continue;
+            }
+            let name = &thing.name;
+            match weight::stated(&shown, id, key) {
+                None => lacking.push(format!("`{name}`")),
+                Some(value) => match weight::amount(value) {
+                    None if weight::digits(value).is_some() => lacking.push(format!(
+                        "`{name}` (more than {})",
+                        weight::written(weight::LARGEST)
+                    )),
+                    None => lacking.push(format!("`{name}` (`{value}` is no number)")),
+                    Some(number) if number > 0.0 => sized = true,
+                    Some(_) => lacking.push(format!("`{name}` (0 has no area)")),
+                },
+            }
+        }
+        if !sized {
+            found.push(unsized_weight(&shown, show, key, &lacking));
+            continue;
+        }
+        if !lacking.is_empty() {
+            found.push(on_show(
+                show,
+                "W0310",
+                format!(
+                    "The weight picture leaves out each thing with no number above 0 for `{key}`: {}. State a number in braces for a thing with none, as in `{{ {}: 10 }}`. {CHANGE_VALUE}",
+                    listed(&lacking),
+                    crate::describe::written(key)
+                ),
+            ));
+        }
+        found.extend(drawn_weight(&shown, show, key));
+    }
+    found
+}
+
+fn on_show(show: &Show, code: &'static str, message: String) -> Diagnostic {
+    Diagnostic {
+        code,
+        span: show.span.clone(),
+        message,
+        fix: None,
+    }
+}
+
+/// What to do with a value that sizes no box.
+const CHANGE_VALUE: &str = "Where a thing states 0, a text or a number that is too large, change that value: a second fact does not replace it.";
+
+/// The key as `{ area: ... }` takes it: the braces of a `show` line read one
+/// word, so a key with a space needs quotes there too.
+fn dial_field(key: &str) -> String {
+    if key.contains(' ') {
+        format!("\"{key}\"")
+    } else {
+        crate::describe::written(key)
+    }
+}
+
+/// E0301: a `show weight` line with no number for any area. It names the keys
+/// of the file that do hold numbers.
+fn unsized_weight(shown: &Model, show: &Show, key: &str, lacking: &[String]) -> Diagnostic {
+    let holding = weight::holding(shown);
+    let leaves = || (0..shown.things.len()).filter(|&id| !holding[id]);
+    // Only a key that sizes a box is worth writing.
+    let sizes = |other: &str| {
+        leaves().any(|id| {
+            let number = weight::stated(shown, id, other).and_then(weight::amount);
+            number.is_some_and(|number| number > 0.0)
+        })
+    };
+    let numbers: Vec<String> = shown
+        .keys()
+        .into_iter()
+        .filter(|&other| other != key && sizes(other))
+        .map(|other| {
+            let other = dial_field(other);
+            format!("`show weight {{ {AREA}: {other} }}`")
+        })
+        .collect();
+    let instead = if numbers.is_empty() {
+        let mut advice = Vec::new();
+        // Only a thing with no value takes a new fact.
+        if let Some(id) = leaves().find(|&id| weight::stated(shown, id, key).is_none()) {
+            advice.push(format!(
+                "State it in braces, as in `{} {{ {}: 10 }}`.",
+                crate::describe::written(&shown.things[id].name),
+                crate::describe::written(key)
+            ));
+        }
+        if leaves().any(|id| weight::stated(shown, id, key).is_some()) {
+            advice.push(CHANGE_VALUE.to_owned());
+        }
+        advice.join(" ")
+    } else {
+        format!(
+            "The file states other numbers: write {}.",
+            numbers.join(" or ")
+        )
+    };
+    on_show(
+        show,
+        "E0301",
+        format!(
+            "`show weight` sizes each box by the number `{key}`, and nothing states one above 0: {}. {instead}",
+            listed(lacking)
+        ),
+    )
+}
+
+/// What only the drawn picture tells: the boxes with no room for a name
+/// (N0302), and areas out of proportion (W0311).
+fn drawn_weight(shown: &Model, show: &Show, key: &str) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    // `where` selects by the value of a fact and never by size, so the advice
+    // says which fact to state.
+    let line = area(show).map_or_else(
+        || "show weight".to_owned(),
+        |key| format!("show weight {{ {AREA}: {} }}", dial_field(key)),
+    );
+    let line = match show.depth {
+        Some(depth) => format!("{line} at depth {depth}"),
+        None => line,
+    };
+    let folded = crate::lens::folds(shown, &crate::lens::WEIGHT, show.depth).all();
+    let (scene, error) = weight::picture(shown, key, &folded, crate::picture::STYLE);
+    let named = |of: &[String]| {
+        let mut labels = scene.shapes.iter().filter(|s| s.role == Role::Label);
+        labels.any(|label| label.of == of)
+    };
+    let unnamed: Vec<String> = scene
+        .shapes
+        .iter()
+        .filter(|s| matches!(s.role, Role::Thing | Role::Group) && !named(&s.of))
+        .map(|s| format!("`{}`", s.of.join(", ")))
+        .collect();
+    if !unnamed.is_empty() {
+        found.push(on_show(
+            show,
+            "N0302",
+            format!(
+                "The weight picture keeps each area in proportion, so these boxes are too small to hold their names: {}. `horsegirl describe` lists each with its number. To draw them larger, state a fact on each of them and on each thing inside them that this line draws, as in `{{ scale: small }}`, and add the line `{line} where scale is small`.",
+                listed(&unnamed)
+            ),
+        ));
+    }
+    if error > ERROR_BOUND {
+        found.push(on_show(
+            show,
+            "W0311",
+            format!(
+                "The numbers for `{key}` lie too far apart to draw in proportion: an area of this picture is wrong by more than 2 percent. State a fact on each thing that this line draws and on each group that holds it, `scale: large` or `scale: small`, and write two lines in place of this one: `{line} where scale is large` and `{line} where scale is small`."
+            ),
+        ));
+    }
+    found
+}
+
+/// The worst relative error of an area that the weight picture draws with no
+/// warning.
+const ERROR_BOUND: f64 = 0.02;
+
 /// E0301: a `show` line whose lens needs facts that the file does not state.
 /// The message names each missing fact, so the picture is never drawn empty
 /// without a reason.
@@ -1075,7 +1302,8 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
             }
             // `focuses` reads the name after `from`, and `owned` the key
             // after `by`, and each says what to write.
-            if matches!(need, Need::Focus | Need::Owner) {
+            // `weights` reads the key after `area`.
+            if matches!(need, Need::Focus | Need::Owner | Need::Size) {
                 continue;
             }
             let message = match need {
@@ -1093,7 +1321,9 @@ fn needs(model: &Model) -> Vec<Diagnostic> {
                     "`show {}` draws a story, and this file has none. Add one with `story <name> {{ ... }}`.",
                     lens.name
                 ),
-                Need::Focus | Need::Owner => unreachable!("`focuses` and `owned` report these"),
+                Need::Focus | Need::Owner | Need::Size => {
+                    unreachable!("`focuses`, `owned` and `weights` report these")
+                }
             };
             found.push(Diagnostic {
                 code: "E0301",

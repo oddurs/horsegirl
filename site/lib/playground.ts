@@ -13,6 +13,7 @@ export const lenses = [
   { value: "matrix", label: "Matrix" },
   { value: "rings", label: "Rings" },
   { value: "seams", label: "Seams" },
+  { value: "weight", label: "Weight" },
 ] as const;
 
 export const themes = [
@@ -93,7 +94,15 @@ const keyLenses: readonly string[] = ["seams"];
 
 // Every lens the parser of the core knows (`LENSES` in check.rs). A show
 // line that starts `show <lens> of|from|by` is a show line whatever follows.
-const knownLenses: readonly string[] = ["flow", "sequence", "lanes", "matrix", "rings", "seams"];
+const knownLenses: readonly string[] = [
+  "flow",
+  "sequence",
+  "lanes",
+  "matrix",
+  "rings",
+  "seams",
+  "weight",
+];
 
 type Token = {
   kind: "space" | "word" | "quoted" | "unclosed" | "mark" | "arrow" | "cross" | "comment";

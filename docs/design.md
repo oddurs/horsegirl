@@ -49,7 +49,7 @@ A lens binds a field to a channel. That is the whole mechanism.
 | matrix | `x: to`, `y: from` | grid |
 | rings | `radius: hops from focus` | radial |
 | seams | `thing: owner`, `size: things owned`, `thickness: crossing links` | radial |
-| weight | `inside: parent`, `area: size` | nested |
+| weight | `inside: group`, `area: size` | nested |
 | storyline | `x: step`, `y: closeness` | storyline |
 
 Six solvers serve every lens: layered, sequence, grid, nested, radial,

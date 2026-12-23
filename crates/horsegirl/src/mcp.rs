@@ -110,6 +110,12 @@ fn count(_: &mut SchemaGenerator) -> Schema {
     json_schema!({ "type": "integer", "minimum": 0 })
 }
 
+// schemars gives an `f64` the format `double`, which JSON Schema does not
+// define.
+fn amount(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({ "type": "number", "minimum": 0 })
+}
+
 // schemars writes `"type": ["string", "null"]`. A client that maps a schema
 // onto one `type` per value rejects that, so each branch names one type.
 fn text_or_null(_: &mut SchemaGenerator) -> Schema {
@@ -304,6 +310,31 @@ struct Description {
     /// The rows, columns and marks of a matrix picture. Absent for every other lens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     matrix: Option<MatrixRead>,
+    /// The boxes of a weight picture. Absent for every other lens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    weight: Option<WeightRead>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+struct WeightRead {
+    /// The key of the fact whose number sets each area.
+    by: String,
+    /// The sum of the numbers of the boxes that no group holds.
+    #[schemars(schema_with = "amount")]
+    total: f64,
+    /// Each box, the largest first.
+    boxes: Vec<WeightBox>,
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+struct WeightBox {
+    name: String,
+    /// The number of the thing, or the sum of the parts of a group.
+    #[schemars(schema_with = "amount")]
+    value: f64,
+    /// The group that holds the box, or null at the top level.
+    #[schemars(schema_with = "text_or_null")]
+    inside: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
@@ -436,6 +467,8 @@ enum Need {
     Focus,
     /// An `owner` on at least two things, as in `Orders { owner: Commerce }`.
     Owner,
+    /// A number on a thing, as in `Orders { size: 120 }`.
+    Size,
 }
 
 /// The `structuredContent` of a `query` result.
@@ -897,6 +930,7 @@ impl Horsegirl {
                             lens::Need::Story => Need::Story,
                             lens::Need::Focus => Need::Focus,
                             lens::Need::Owner => Need::Owner,
+                            lens::Need::Size => Need::Size,
                         })
                         .collect(),
                 }

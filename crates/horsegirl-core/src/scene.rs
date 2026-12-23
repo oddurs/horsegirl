@@ -254,6 +254,18 @@ pub struct Shape {
     pub change: Option<Change>,
 }
 
+/// The fact and the groups of a weight picture.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Area {
+    /// The key of the fact whose number sets the area of each box, such as
+    /// `size`.
+    pub by: String,
+    /// The name of each thing that a group holds, with the name of that group.
+    /// The boxes alone do not tell: a tiny box can lie on the border of a
+    /// group that does not hold it.
+    pub inside: Vec<(String, String)>,
+}
+
 /// The whole picture.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scene {
@@ -281,6 +293,8 @@ pub struct Scene {
     /// What changed between the two versions that the picture draws. `None`
     /// for a picture of one file.
     pub changes: Option<Changes>,
+    /// What a weight picture sizes its boxes by. `None` for every other lens.
+    pub area: Option<Area>,
     /// Every shape in the order to draw it: a later shape covers an earlier
     /// one. Lanes come first, then groups, outer before inner, then
     /// lifelines, activations, tracks, links, marks, rules, things, and then
@@ -515,6 +529,7 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
         focus: None,
         by: None,
         changes: None,
+        area: None,
         shapes,
     })
 }
@@ -911,6 +926,9 @@ impl Scene {
         }
         if let Some(key) = &self.by {
             writeln!(out, "  \"by\": {},", string(key)).expect("a String takes any write");
+        }
+        if let Some(area) = &self.area {
+            writeln!(out, "  \"area\": {},", string(&area.by)).expect("a String takes any write");
         }
         if self.shapes.is_empty() {
             out.push_str("  \"shapes\": []\n}\n");

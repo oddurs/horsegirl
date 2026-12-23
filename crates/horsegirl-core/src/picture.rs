@@ -65,7 +65,7 @@ pub fn pictures_with(
             &lens::shown(&model, show),
             lens,
             depth,
-            arg(show),
+            arg(show, lens),
             unit,
             None,
         );
@@ -127,12 +127,20 @@ pub fn diffs(
     let unit = Unit::Px(STYLE);
     let pictures = shows(&union.model)?.into_iter().map(|(label, show, lens)| {
         let depth = show.and_then(|show| show.depth);
-        let (was, both) = (lens::shown(&was, show), lens::shown(&union.model, show));
-        let (_, seed) = lens::draw_in(&was, lens, depth, arg(show), unit, None);
+        let key =
+            (lens.solver == Solver::Nested).then(|| arg(show, lens).unwrap_or(lens::weight::SIZE));
+        let weighed = key.map(|key| union.weighed(key));
+        let model = weighed.as_ref().unwrap_or(&union.model);
+        let (was, both) = (lens::shown(&was, show), lens::shown(model, show));
+        let (_, seed) = lens::draw_in(&was, lens, depth, arg(show, lens), unit, None);
         let seed = seed.map(|seed| NamedSeed { keep: true, ..seed });
         let folded = union.folds(&both, &was, lens, depth);
+        let both = match key {
+            Some(key) => union.sized(both, &folded, key),
+            None => both,
+        };
         let (mut scene, _) =
-            lens::draw_folded(&both, lens, &folded, arg(show), unit, seed.as_ref());
+            lens::draw_folded(&both, lens, &folded, arg(show, lens), unit, seed.as_ref());
         if let Some(field) = thickness(show, lens) {
             scene.thickness = Some(field);
         }
@@ -203,7 +211,7 @@ pub fn texts_with(
             &lens::shown(&model, show),
             lens,
             depth,
-            arg(show),
+            arg(show, lens),
             Unit::Cell,
             None,
         );
@@ -240,8 +248,12 @@ pub fn texts_with(
 }
 
 /// The name after `of`, `from` or `by` on a `show` line: the focus of a
-/// rings picture, or the key of a seams picture.
-fn arg(show: Option<&Show>) -> Option<&str> {
+/// rings picture, or the key of a seams picture. A weight picture takes the
+/// key that `{ area: ... }` names instead.
+fn arg<'a>(show: Option<&'a Show>, lens: &Lens) -> Option<&'a str> {
+    if lens.solver == Solver::Nested {
+        return crate::check::area(show?);
+    }
     show.and_then(|show| show.arg.as_ref())
         .map(|(_, name)| name.as_str())
 }
