@@ -64,9 +64,9 @@ Checked on this file, with the program of commit bfbc4d72 and with a prototype o
 | Read | Today | With the rule |
 | --- | --- | --- |
 | flow | Nurse station has no colour; 0 handoffs | Nurse station has the colour of Nursing |
-| sequence | draws no owner | no visible change; the SVG head box gets the class `owner-nursing` |
+| sequence | draws no owner | no visible change; the name label and head box get the class `owner-nursing`; `describe --json` reports the handoffs |
 | lanes | lanes IT and `no owner`, with W0221 | lanes IT and Nursing |
-| matrix | draws no owner | no visible change; `describe` reads the handoffs from the same facts |
+| matrix | draws no owner | no visible change; the name labels get the class `owner-nursing`; `describe --json` reports the handoffs |
 | rings | Nurse station has no colour | Nurse station has the colour of Nursing |
 | seams | E0309: one value only | boxes IT (2 things) and Nursing (1 thing) |
 | `where owner is Nursing` | the ward only, with no part | the ward with the nurse station in it |
