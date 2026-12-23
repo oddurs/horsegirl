@@ -76,7 +76,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 20 done · due 2027-06-15
+`··········` 0% · 0 of 19 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -98,7 +98,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0269`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0269-after-an-edit-the-seeded-layout-keeps-the-rest-of-the-picture-in-place.md) After an edit, the seeded layout keeps the rest of the picture in place <sup>feature · p2 · layout</sup>
 - [ ] [`0270`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0270-after-an-edit-choose-the-kept-swept-or-fresh-picture-with-an-area-guard.md) After an edit, choose the kept, swept or fresh picture, with an area guard <sup>feature · p2 · layout</sup>
 - [ ] [`0273`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0273-the-kept-layout-beats-a-fresh-one-on-0137-and-0235.md) The kept layout beats a fresh one on 0137 and 0235 <sup>feature · p2 · layout</sup>
-- [ ] [`0287`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0287-the-webassembly-package-drops-the-code-that-the-playground-never-runs.md) The WebAssembly package drops the code that the playground never runs <sup>chore · p2 · wasm</sup>
 - [ ] [`ADR-288`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-288-whether-a-group-gives-its-owner-to-its-parts-in-every-lens.md) Whether a group gives its owner to its parts, in every lens <sup>decision · p2 · lens</sup>
 
 ## v1.0 — Gallop

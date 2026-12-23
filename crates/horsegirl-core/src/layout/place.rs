@@ -8,6 +8,7 @@
 //! than their gap.
 
 use super::{Earlier, Group, Kind, Net, Size, laned, real, shared};
+use crate::sort;
 
 const ROUNDS: usize = 80;
 
@@ -94,7 +95,7 @@ pub(super) fn place(
     let mut outer_first: Vec<usize> = (0..groups.len())
         .filter(|&g| net.spans[g].is_some())
         .collect();
-    outer_first.sort_by_key(|&g| chains[g].len());
+    sort::by_key(&mut outer_first, |&g| chains[g].len());
 
     for round in 0..ROUNDS {
         // Open each group as far as what is around it allows, so that its
@@ -125,7 +126,7 @@ pub(super) fn place(
                 Wish::Stay => at[i].round(),
                 Wish::Middle(of) => {
                     let mut ys: Vec<f64> = of.iter().map(|&j| at[j]).collect();
-                    ys.sort_by(f64::total_cmp);
+                    sort::by(&mut ys, f64::total_cmp);
                     f64::midpoint(ys[(ys.len() - 1) / 2], ys[ys.len() / 2]).round()
                 }
                 Wish::Mean(of) => (of.iter().map(|&j| at[j]).sum::<f64>() / real(of.len())).round(),

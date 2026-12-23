@@ -8,6 +8,7 @@
 
 use super::{Direction, Graph, Kind, Layout, Net, ROOM_ROUNDS, label, real};
 use crate::scene::Rect;
+use crate::sort;
 
 /// What an earlier picture says about each entry of a graph, in the indices
 /// of that graph. "Along" is the axis along a rank: y for
@@ -312,7 +313,7 @@ pub fn moved(
 /// the smaller size wins, then the larger value. 0 when `values` is empty.
 fn most_common(values: &[f64]) -> f64 {
     let mut sorted = values.to_vec();
-    sorted.sort_by(f64::total_cmp);
+    sort::by(&mut sorted, f64::total_cmp);
     let mut best: Option<(usize, f64)> = None;
     for run in sorted.chunk_by(|a, b| a - b == 0.0) {
         let (count, value) = (run.len(), run[0]);

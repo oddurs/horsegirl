@@ -13,6 +13,7 @@
 //! A second part then keeps each link out of the groups that hold neither of
 //! its ends: see [`super::through`].
 
+use crate::sort;
 use std::collections::BTreeMap;
 
 use super::through::{keep_out, transpose};
@@ -235,9 +236,9 @@ pub(super) fn arrange(
         siblings.entry(groups[g].parent).or_default().push(g);
     }
     for family in siblings.values_mut() {
-        family.sort_by(|&a, &b| keys[a].total_cmp(&keys[b]).then(a.cmp(&b)));
+        sort::by(family, |&a, &b| keys[a].total_cmp(&keys[b]).then(a.cmp(&b)));
         let mut values: Vec<f64> = family.iter().map(|g| entries[g].0).collect();
-        values.sort_by(f64::total_cmp);
+        sort::by(&mut values, f64::total_cmp);
         for (index, (&g, value)) in family.iter().zip(values).enumerate() {
             entries.insert(g, (value, index));
         }
@@ -249,7 +250,7 @@ pub(super) fn arrange(
         outside_in.map(|entry| entries[&entry]).collect()
     };
     let mut keyed: Vec<(Vec<(f64, usize)>, usize)> = layer.iter().map(|&i| (path(i), i)).collect();
-    keyed.sort_by(|(a, _), (b, _)| {
+    sort::by(&mut keyed, |(a, _), (b, _)| {
         let step = |(x, y): (&(f64, usize), &(f64, usize))| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1));
         a.iter()
             .zip(b)
@@ -283,7 +284,9 @@ fn crossings(layers: &[Vec<usize>], steps: &[(usize, usize)], count: usize) -> u
 /// item do not cross.
 pub(super) fn crossed(gap: &[(f64, f64)]) -> usize {
     let mut steps = gap.to_vec();
-    steps.sort_by(|p, q| p.0.total_cmp(&q.0).then(p.1.total_cmp(&q.1)));
+    sort::by(&mut steps, |p, q| {
+        p.0.total_cmp(&q.0).then(p.1.total_cmp(&q.1))
+    });
     let mut ends: Vec<f64> = steps.iter().map(|step| step.1).collect();
     let mut merged = vec![0.0; ends.len()];
     inversions(&mut ends, &mut merged)
