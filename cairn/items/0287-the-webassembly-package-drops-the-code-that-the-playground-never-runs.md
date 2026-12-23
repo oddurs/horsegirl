@@ -3,14 +3,14 @@ id: 287
 uid: 89d386f1-bdb0-4a97-9829-70659ff382e1
 title: The WebAssembly package drops the code that the playground never runs
 type: chore
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 depends_on:
 - 286
 created: 2026-12-05
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
