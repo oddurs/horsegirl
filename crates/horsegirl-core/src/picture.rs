@@ -111,7 +111,9 @@ pub fn pictures_seeded(
             scene.thickness = Some(field);
         }
         let mut svg = svg::draw_with(&scene, title, theme, theme::MARGIN);
-        if let Some(next) = next {
+        // A storyline has a seed too, which only `diff` passes on: the text
+        // form holds none of it.
+        if let Some(next) = next.filter(|_| lens.takes_seed()) {
             svg.insert_str(svg.len() - "</svg>\n".len(), &next.metadata());
         }
         Picture { label, scene, svg }

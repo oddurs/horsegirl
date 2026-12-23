@@ -464,6 +464,8 @@ earlier picture.
   note `N0900`, which names the reason.
 - A lens that keeps no places, such as `show matrix`, takes no seed. With
   `--seed`, it gives the note `N0900`.
+- `show storyline` keeps its order in `diff` only. Its picture file holds no
+  seed.
 - A text picture and a Mermaid block hold no places, and take neither option.
 
 `--theme` picks the colours and the font: `plain` (the default), `rosette`,

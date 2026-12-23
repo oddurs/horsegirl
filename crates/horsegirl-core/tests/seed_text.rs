@@ -324,3 +324,11 @@ fn a_long_run_of_backslashes_in_a_name_reads_in_one_pass() {
         assert!(seed.expect("a seed").nodes.contains_key(&read));
     }
 }
+
+/// The text form has no entry for the order of a storyline, so a block in its
+/// picture would hold nothing.
+#[test]
+fn a_storyline_picture_holds_no_seed() {
+    let svg = first("story s {\n  A -> B\n  B -> C\n}\nshow storyline\n");
+    assert!(!svg.contains("horsegirl-seed"), "{svg}");
+}

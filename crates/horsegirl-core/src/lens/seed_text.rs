@@ -120,6 +120,8 @@ impl NamedSeed {
             ));
         }
         let mut seed = Self {
+            // A picture file keeps no order of a storyline.
+            slots: Vec::new(),
             lens: lens.to_owned(),
             unit,
             nodes: std::collections::BTreeMap::new(),

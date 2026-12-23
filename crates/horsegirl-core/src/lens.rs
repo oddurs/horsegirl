@@ -399,8 +399,8 @@ impl Lens {
         self.solver == Solver::Layered && self.field(Channel::X) == Some(Field::Step)
     }
 
-    /// Whether a picture of this lens has a [`NamedSeed`]: the layered solver
-    /// draws it, without pinned steps.
+    /// Whether the picture file of this lens keeps a [`NamedSeed`]: the layered
+    /// solver draws it, without pinned steps.
     #[must_use]
     pub fn takes_seed(&self) -> bool {
         self.solver == Solver::Layered && !self.pins_steps()
