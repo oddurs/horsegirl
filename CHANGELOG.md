@@ -248,6 +248,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The GitHub Action draws a directory whose name starts with `-`. A file name
+  that an upload refuses, such as `a:b.horse`, is now an error that names the
+  file.
 - A picture that keeps earlier places, such as a picture of `diff`, no longer
   sends a link through a group because a new bend of the link took a place
   across the group from its start.
