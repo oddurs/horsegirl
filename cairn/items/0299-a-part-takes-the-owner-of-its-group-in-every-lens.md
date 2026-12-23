@@ -3,14 +3,14 @@ id: 299
 uid: 0c190492-1030-46d6-b8bb-fdff9e5a5a85
 title: A part takes the owner of its group in every lens
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 depends_on:
 - 288
 created: 2026-12-23
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: language
