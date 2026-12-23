@@ -16,11 +16,13 @@
 use std::fmt::Write as _;
 
 use horsegirl_core::layout::storyline::{
-    BUDGET, Lines, Order, crossings, greedy, heights, lines, order, packed, place,
+    BUDGET, Lines, Order, crossings, greedy, heights, lines, order, order_from, packed, place,
 };
+use horsegirl_core::lens::{self, NamedSeed, STORYLINE};
 use horsegirl_core::mermaid::convert;
 use horsegirl_core::model::{Model, lower};
 use horsegirl_core::overlap::overlaps;
+use horsegirl_core::scene::Unit;
 use horsegirl_core::scene::{Role, build};
 use horsegirl_core::syntax::parse;
 use horsegirl_core::text::Style;
@@ -522,5 +524,91 @@ fn a_self_step_label_off_its_track_is_off_its_link() {
             .iter()
             .any(|o| o.kind == horsegirl_core::overlap::Kind::LabelOffLink),
         "{found:?}"
+    );
+}
+
+/// The order of the things of `seed` in each step, without the names of
+/// `without`.
+fn slots(seed: &NamedSeed, without: &str) -> Vec<Vec<String>> {
+    let mut all: Vec<_> = seed.slots.iter().collect();
+    all.sort_by_key(|(key, _)| (&key.from, &key.to, key.place));
+    all.into_iter()
+        .map(|(_, names)| names.iter().filter(|n| *n != without).cloned().collect())
+        .collect()
+}
+
+fn drawn(source: &str, seed: Option<&NamedSeed>) -> NamedSeed {
+    let model = model(source);
+    let unit = Unit::Px(STYLE);
+    let (scene, next) = lens::draw_in(&model, &STORYLINE, None, None, unit, seed);
+    assert_eq!(overlaps(&scene), [], "{source}");
+    next.expect("a storyline gives a seed")
+}
+
+#[test]
+fn a_step_added_at_the_end_moves_no_line_of_checkout_or_sign_in() {
+    for (source, name) in [(CHECKOUT, "checkout"), (SIGN_IN, "sign in")] {
+        let before = drawn(source, None);
+        let parsed = model(source);
+        let Lines { things, .. } = lines(&parsed, 0);
+        let mut names: Vec<&str> = things
+            .iter()
+            .map(|&thing| parsed.things[thing].name.as_str())
+            .collect();
+        names.push("Audit log");
+        // Each step that a writer can add between two things of the story, or
+        // between one of them and a new thing.
+        for from in &names {
+            for to in names.iter().filter(|to| *to != from) {
+                let head = format!("story {name} {{\n");
+                let end = source[source.find(&head).expect("the story")..]
+                    .find("\n}")
+                    .expect("the story closes");
+                let end = source.find(&head).expect("the story") + end;
+                let mut edited = source.to_owned();
+                edited.insert_str(end, &format!("\n  {from} -> {to}: added"));
+                let after = drawn(&edited, Some(&before));
+                assert_eq!(after.slots.len(), before.slots.len() + 1, "{from} -> {to}");
+                let mut kept = after.clone();
+                kept.slots.retain(|key, _| before.slots.contains_key(key));
+                assert_eq!(
+                    slots(&kept, "Audit log"),
+                    slots(&before, "Audit log"),
+                    "{from} -> {to}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_real_stories_keep_their_orders_and_their_59_crossings_from_their_own_orders() {
+    let mut total = 0;
+    for story in real() {
+        let fresh = order(story.lines, &story.pairs).orders;
+        let earlier: Vec<Option<Order>> = fresh.iter().cloned().map(Some).collect();
+        let kept = order_from(story.lines, &story.pairs, &earlier).orders;
+        assert_eq!(kept, fresh, "{}", story.name);
+        total += crossings(&kept);
+    }
+    assert_eq!(total, 59);
+}
+
+#[test]
+fn a_new_step_between_two_kept_ones_takes_the_move_that_crosses_least() {
+    // From the order before, two moves of (0, 2) cross once: [0, 2, 1] and
+    // [1, 0, 2]. Only the second is the next kept order.
+    let earlier = [Some(vec![0, 1, 2]), None, Some(vec![1, 0, 2])];
+    let found = order_from(3, &[(0, 1), (0, 2), (1, 0)], &earlier).orders;
+    assert_eq!(found, [vec![0, 1, 2], vec![1, 0, 2], vec![1, 0, 2]]);
+}
+
+#[test]
+fn a_story_with_no_earlier_order_gets_the_fresh_orders() {
+    let story = story("checkout", CHECKOUT);
+    let none = vec![None; story.pairs.len()];
+    assert_eq!(
+        order_from(story.lines, &story.pairs, &none),
+        order(story.lines, &story.pairs)
     );
 }

@@ -956,7 +956,8 @@ pub fn draw(model: &Model, lens: &Lens, depth: Option<usize>, style: Style) -> S
 }
 
 /// The picture of [`draw`] in `unit`, and its [`NamedSeed`] when the lens
-/// draws with the layered solver (without pinned steps). In px it reads
+/// draws with the layered solver (without pinned steps) or the storyline
+/// solver. In px it reads
 /// across, for the SVG backend. In cells it reads down with whole positions,
 /// for the text backend, because a terminal is wide enough for the widest
 /// rank of a flow and not for the sum of its ranks (SPIKE-187).
@@ -1035,7 +1036,11 @@ pub(crate) fn draw_folded(
             let key = arg.unwrap_or(weight::SIZE);
             (weight::picture(model, key, folded, px(unit)).0, None)
         }
-        (Solver::Storyline, _) => (storyline(model, px(unit)), None),
+        (Solver::Storyline, _) => {
+            px(unit);
+            let (scene, next) = storyline(model, lens, unit, seed);
+            (scene, Some(next))
+        }
     };
     scene.colour = match colour {
         Some(Field::Fact(key)) => Some(key.to_owned()),
@@ -1097,19 +1102,40 @@ fn sequence(model: &Model, style: Style) -> Scene {
 /// The picture of the storyline solver: a track for each thing that a step of
 /// the first story of `model` names, and a link for each step. The lens binds
 /// no `inside`, so a group that a step names has a track like any other thing.
-fn storyline(model: &Model, style: Style) -> Scene {
+///
+/// A step that `seed` holds keeps its order (SPIKE-75 keeps an earlier
+/// picture the same way).
+fn storyline(
+    model: &Model,
+    lens: &Lens,
+    unit: Unit,
+    seed: Option<&NamedSeed>,
+) -> (Scene, NamedSeed) {
+    let Unit::Px(style) = unit else {
+        unreachable!("a storyline places in px only")
+    };
     let mut flat = model.clone();
     for thing in &mut flat.things {
         thing.parent = None;
     }
-    let placement = match flat.stories.first_mut() {
-        Some(story) => {
-            number_labels(story);
-            layout::storyline::place(&flat, 0, style)
-        }
-        None => Placement::default(),
-    };
-    scene::build(&flat, &placement, style)
+    let mut things = Vec::new();
+    let mut orders = Vec::new();
+    let mut placement = Placement::default();
+    if let Some(story) = flat.stories.first_mut() {
+        number_labels(story);
+        let lines = layout::storyline::lines(&flat, 0);
+        things = lines.things;
+        let earlier = seed.and_then(|seed| seed.orders(&flat, lens, unit, &things));
+        orders = match earlier {
+            Some(earlier) => {
+                layout::storyline::order_from(things.len(), &lines.pairs, &earlier).orders
+            }
+            None => layout::storyline::order(things.len(), &lines.pairs).orders,
+        };
+        placement = layout::storyline::place_orders(&flat, 0, style, &orders);
+    }
+    let next = NamedSeed::from_orders(&flat, lens, unit, &things, &orders);
+    (scene::build(&flat, &placement, style), next)
 }
 
 /// Starts the label of each step with its number, because a reader follows

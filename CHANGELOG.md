@@ -25,6 +25,11 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `lens::weight`, `Channel::Area`, `Solver::Nested`, `Need::Size`,
   `scene::Scene::area`, `scene::Area`, `describe::WeightRead` and `describe::WeightBox` are
   new.
+- A storyline that keeps an earlier picture keeps the order of the lines in
+  each step that the picture had, so a step added to a story moves no earlier
+  line. In the library, `lens::draw_in` returns and takes a seed for a
+  storyline, `NamedSeed::slots` is new, and `layout::storyline::order_from`
+  and `place_orders` are new. No command passes a seed yet.
 - `show storyline of S` draws a track for each thing that a step of the story
   names, and an arrow with a numbered label for each step, with the storyline
   solver. `describe` reads it back as its steps, its tracks from top to bottom

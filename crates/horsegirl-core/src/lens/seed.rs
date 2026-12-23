@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 
 use crate::layout;
-use crate::model::Model;
+use crate::layout::storyline::Order;
+use crate::model::{Model, ThingId};
 use crate::scene::Unit;
 
 use super::{Bound, Lens};
@@ -80,6 +81,10 @@ pub struct NamedSeed {
     pub keep: bool,
     /// See [`layout::Seed::no_ports`].
     pub no_ports: bool,
+    /// The order of the lines of a storyline in the slot of each step, from
+    /// top to bottom, as names. A step is keyed as a link is, by its place
+    /// among the steps with the same two names.
+    pub slots: BTreeMap<LinkKey, Vec<String>>,
 }
 
 impl NamedSeed {
@@ -129,7 +134,63 @@ impl NamedSeed {
             links,
             keep: false,
             no_ports: seed.no_ports,
+            slots: BTreeMap::new(),
         }
+    }
+
+    /// The seed of a storyline of the first story of `model`, whose lines are
+    /// `things` and whose slots have the orders `orders`.
+    pub(super) fn from_orders(
+        model: &Model,
+        lens: &Lens,
+        unit: Unit,
+        things: &[ThingId],
+        orders: &[Order],
+    ) -> Self {
+        let name = |&line: &usize| model.things[things[line]].name.clone();
+        let slots = step_keys(model)
+            .into_iter()
+            .zip(orders)
+            .map(|(key, order)| (key, order.iter().map(name).collect()))
+            .collect();
+        Self {
+            lens: lens.name.to_owned(),
+            unit: SeedUnit::from(unit),
+            nodes: BTreeMap::new(),
+            groups: BTreeMap::new(),
+            links: BTreeMap::new(),
+            slots,
+            keep: false,
+        }
+    }
+
+    /// The earlier order of each step of the first story of `model`, in the
+    /// line numbers of `things`, as [`layout::storyline::order_from`] takes
+    /// it. A name that is no line any more is left out. Returns `None` when
+    /// this seed is for another lens or another unit.
+    pub(super) fn orders(
+        &self,
+        model: &Model,
+        lens: &Lens,
+        unit: Unit,
+        things: &[ThingId],
+    ) -> Option<Vec<Option<Order>>> {
+        if self.lens != lens.name || self.unit != SeedUnit::from(unit) {
+            return None;
+        }
+        let line = |name: &String| {
+            things
+                .iter()
+                .position(|&thing| &model.things[thing].name == name)
+        };
+        let earlier = step_keys(model)
+            .iter()
+            .map(|key| {
+                let names = self.slots.get(key)?;
+                Some(names.iter().filter_map(line).collect())
+            })
+            .collect();
+        Some(earlier)
     }
 
     /// Maps this seed onto `bound`, in the indices of its graph. Returns
@@ -205,11 +266,19 @@ impl NamedSeed {
 
 /// The [`LinkKey`] of each link in `bound`, in the order of `bound.links`.
 pub(crate) fn link_keys(model: &Model, bound: &Bound) -> Vec<LinkKey> {
+    keys(model, bound.links.iter().copied())
+}
+
+/// The [`LinkKey`] of each step of the first story of `model`, in step order.
+fn step_keys(model: &Model) -> Vec<LinkKey> {
+    let steps = model.stories.first().map(|story| story.steps.iter());
+    keys(model, steps.into_iter().flatten().map(|step| step.link))
+}
+
+fn keys(model: &Model, links: impl Iterator<Item = usize>) -> Vec<LinkKey> {
     let mut seen: BTreeMap<(&str, &str), usize> = BTreeMap::new();
-    bound
-        .links
-        .iter()
-        .map(|&id| {
+    links
+        .map(|id| {
             let link = &model.links[id];
             let from = model.things[link.from].name.as_str();
             let to = model.things[link.to].name.as_str();
