@@ -76,7 +76,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 18 done · due 2027-06-15
+`··········` 0% · 0 of 17 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -84,7 +84,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0078`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0078-diff-one-picture-of-what-changed.md) diff: one picture of what changed <sup>feature · p0 · render</sup>
 - [ ] [`0079`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0079-comment-the-picture-diff-on-a-pull-request.md) Comment the picture diff on a pull request <sup>feature · p1 · workflow</sup>
 - [ ] [`LENS-85`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-85-storyline.md) storyline <sup>lens · p2 · lens</sup>
-- [ ] [`0087`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0087-the-nested-solver.md) The nested solver <sup>feature · p2 · layout</sup>
 - [ ] [`LENS-88`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-88-weight.md) weight <sup>lens · p2 · lens</sup>
 - [ ] [`0092`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0092-guide-keep-diagrams-true-in-a-repository.md) Guide: keep diagrams true in a repository <sup>docs · p2 · site</sup>
 - [ ] [`SPIKE-234`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/SPIKE-234-down-on-cells-decide-whether-an-arrow-head-may-lie-on-the-line-of-another-link.md) Down on cells, decide whether an arrow head may lie on the line of another link <sup>spike · p2 · layout</sup>
