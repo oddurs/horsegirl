@@ -117,6 +117,7 @@ fn mapped(seed: &Seed, before: &Version, after: &Version) -> Seed {
             .map(Option::flatten)
             .collect(),
         rooms: rooms.into_iter().map(Option::unwrap_or_default).collect(),
+        no_ports: seed.no_ports,
         complete: false,
         keep: true,
     }
@@ -467,12 +468,12 @@ fn a_bend_stays_in_place_when_its_link_moves_across_the_ranks() {
     assert_eq!(bend - centre(&picture, 0), 200.0, "{picture:?}");
 }
 
-// On cells, the label of the first link of this file finds no spot off the
-// lines of the other links. When the link is new, its label gets more room,
-// and the label of no earlier link does.
+// On cells, the label of the link `N0 -> N1` in this file finds no spot off
+// the lines of the other links. When the link is new, its label gets more
+// room, and the label of no earlier link does.
 #[test]
 fn a_new_label_down_on_cells_gets_the_room_it_needs() {
-    let source = include_str!("../../../corpus/horse/0060.horse");
+    let source = "Group { N0, N1 }\nN0 -> N1: retry\nN0 -> N2\nN3 -> N1: go\nN1 -> N4";
     let fewer: Vec<&str> = (source.lines().enumerate())
         .filter(|&(n, _)| n != 1)
         .map(|(_, line)| line)
