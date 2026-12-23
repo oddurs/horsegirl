@@ -3,10 +3,12 @@ id: 295
 uid: e511f5ba-56c5-4705-9c41-e94c27fda0d3
 title: Down on cells, a link does not arrive at the port that another link leaves
 type: bug
-status: backlog
+status: done
 milestone: v0.3
+assignee: Oddur Sigurdsson
 created: 2026-12-23
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
@@ -29,6 +31,10 @@ The place or route phase gives the arriving links of such a box a column of thei
 
 ## Acceptance criteria
 
-- [ ] In each place in the list above, the arriving links and the leaving links have different columns at the box.
-- [ ] A test in `crates/horsegirl-core/tests/cells.rs` finds no head on a cell where a link from that box starts, in the diagrams of the spike.
-- [ ] `crates/horsegirl-core/tests/layout.positions` does not change.
+- [x] In each place in the list above, the arriving links and the leaving links have different columns at the box.
+- [x] A test in `crates/horsegirl-core/tests/cells.rs` finds no head on a cell where a link from that box starts, in the diagrams of the spike.
+- [x] `crates/horsegirl-core/tests/layout.positions` does not change.
+
+## 2026-12-23
+
+The change for BUG-294 fixes this item too: it moves the heads off the column where another link leaves the box. This branch adds the test of this item. Watched: the test failed with 31 faults with the source of abbefb13 and passes now; the four listed places show two columns in `draw --to text`; layout.positions is unchanged.
