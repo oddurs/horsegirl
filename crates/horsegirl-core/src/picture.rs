@@ -60,7 +60,14 @@ pub fn pictures_with(
     let pictures = shows(&model)?.into_iter().map(|(label, show, lens)| {
         let depth = show.and_then(|show| show.depth);
         let unit = Unit::Px(STYLE);
-        let mut scene = lens::draw_in(&lens::shown(&model, show), lens, depth, arg(show), unit);
+        let (mut scene, _) = lens::draw_in(
+            &lens::shown(&model, show),
+            lens,
+            depth,
+            arg(show),
+            unit,
+            None,
+        );
         // The seams lens binds thickness itself, and its line has no braces.
         if let Some(field) = thickness(show, lens) {
             scene.thickness = Some(field);
@@ -124,12 +131,13 @@ pub fn texts_with(
             });
         }
         let depth = show.and_then(|show| show.depth);
-        let scene = lens::draw_in(
+        let (scene, _) = lens::draw_in(
             &lens::shown(&model, show),
             lens,
             depth,
             arg(show),
             Unit::Cell,
+            None,
         );
         match terminal::draw(&scene, options) {
             Ok(text) => texts.push((label, text)),
