@@ -243,7 +243,7 @@ fn close_up(items: &mut [Option<f64>], groups: &mut [Option<(f64, f64)>], reach:
     if places.iter().all(|at| at.abs() <= reach) {
         return;
     }
-    places.sort_by(|a, b| a.total_cmp(b));
+    crate::sort::by(&mut places, |a, b| a.total_cmp(b));
     let share = reach / real(places.len());
     let (mut was, mut now) = (*places[0], 0.0);
     for place in places {
