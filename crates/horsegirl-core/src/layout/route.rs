@@ -126,7 +126,7 @@ pub(super) fn route(
     } else {
         lanes(net, centres, labels, loops)
     };
-    if net.down && spacing.whole {
+    if net.moves.heads {
         heads_apart(net, centres, reversed, (&mut leave, &mut arrive));
     }
     for (into, by) in routes.into.iter_mut().zip(&arrive) {
@@ -306,7 +306,7 @@ fn own_way(
         let (_, still, after) = lay(routes, free, alone);
         (still, after)
     });
-    if trunks || !net.ports {
+    if trunks || !net.moves.ports {
         return trunks;
     }
     for &step in shared {

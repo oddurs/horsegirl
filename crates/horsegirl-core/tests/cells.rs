@@ -458,6 +458,28 @@ fn a_picture_with_no_ports_for_its_width_holds_still_down() {
     assert_eq!(again.labels, first.layout.labels);
 }
 
+// A column of their own for its arrow heads once took this flow from 75
+// columns to 101, and the text backend refused a file that it drew before.
+#[test]
+fn a_column_for_a_head_keeps_a_flow_inside_a_terminal_down() {
+    let source = "N4 -> N2\nN2 -> N0: validate the request\nN1 -> N2: a long retry label\n\
+                  N0 -> N4: an extremely long label that goes on and on\nN0 -> N4: retry\n";
+    let first = picture(source);
+    let width = faults(&first).0.width();
+    assert!(width <= 100, "{width} columns");
+    assert!(
+        first.layout.seed.no_heads_apart,
+        "the flow no longer gives up the column of its heads"
+    );
+    let again = layout(
+        &first.bound.graph,
+        &Options::CELLS,
+        Some(&first.layout.seed),
+    );
+    assert_eq!(again.paths, first.layout.paths);
+    assert_eq!(again.labels, first.layout.labels);
+}
+
 #[test]
 fn the_ranks_run_down_on_cells() {
     let at = picture(DIAGRAMS[0].1).layout;

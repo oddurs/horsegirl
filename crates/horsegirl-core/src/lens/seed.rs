@@ -97,6 +97,8 @@ pub struct NamedSeed {
     /// top to bottom, as names. In step order, and not a map, which adds
     /// kilobytes to the WebAssembly package for a key of this type.
     pub slots: Vec<(StepKey, Vec<String>)>,
+    /// See [`layout::Seed::no_heads_apart`].
+    pub no_heads_apart: bool,
 }
 
 impl NamedSeed {
@@ -147,6 +149,7 @@ impl NamedSeed {
             keep: false,
             no_ports: seed.no_ports,
             slots: Vec::new(),
+            no_heads_apart: seed.no_heads_apart,
         }
     }
 
@@ -273,6 +276,7 @@ impl NamedSeed {
             groups,
             rooms,
             no_ports: self.no_ports,
+            no_heads_apart: self.no_heads_apart,
             complete,
             keep: self.keep,
         })

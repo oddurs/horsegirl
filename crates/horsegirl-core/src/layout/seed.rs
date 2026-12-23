@@ -27,6 +27,10 @@ use crate::sort;
 /// picture that the graph can have, which is every item, group and label in
 /// one column with the largest gap between each.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a fact of its own about the earlier picture"
+)]
 pub struct Seed {
     /// The rank and the centre along the rank of each node.
     pub nodes: Vec<Option<(usize, f64)>>,
@@ -46,6 +50,9 @@ pub struct Seed {
     /// On cells, the earlier picture gave no label a port of its own, so the
     /// next one gives none either and holds still.
     pub no_ports: bool,
+    /// On cells, the earlier picture left each arrow head in the column of
+    /// the other links of its box, so the next one does too and holds still.
+    pub no_heads_apart: bool,
     /// The earlier picture had exactly the entries of this graph, no more and
     /// no fewer. The seed of a picture of the graph itself sets it.
     pub complete: bool,
@@ -406,6 +413,7 @@ pub(super) fn capture(
             .collect(),
         rooms: Vec::new(),
         no_ports: false,
+        no_heads_apart: false,
         complete: true,
         keep: false,
     }

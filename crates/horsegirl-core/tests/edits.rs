@@ -118,6 +118,7 @@ fn mapped(seed: &Seed, before: &Version, after: &Version) -> Seed {
             .collect(),
         rooms: rooms.into_iter().map(Option::unwrap_or_default).collect(),
         no_ports: seed.no_ports,
+        no_heads_apart: seed.no_heads_apart,
         complete: false,
         keep: true,
     }
