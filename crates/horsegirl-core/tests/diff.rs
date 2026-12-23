@@ -404,3 +404,35 @@ fn the_union_with_nothing_is_the_other_version() {
     assert_eq!(removed.changes.removed.things, names(&model));
     assert!(union(&model, &model).changes.is_empty());
 }
+
+#[test]
+fn a_weight_picture_marks_the_boxes_that_one_version_states() {
+    let before = "a { size: 2 }\nb { size: 1 }\nc { size: 1 }\nshow weight\n";
+    let after = "a { size: 4 }\nb { size: 1 }\nd { size: 1 }\nshow weight\n";
+    let pictures = drawn(before, after);
+    let scene = &pictures[0].scene;
+    assert_eq!(with(scene, Change::Added), ["thing d"]);
+    assert_eq!(with(scene, Change::Removed), ["thing c"]);
+    assert_eq!(overlaps(scene), []);
+    assert!(
+        pictures[0].svg.contains("thing removed size-1"),
+        "{}",
+        pictures[0].svg
+    );
+    let text = describe(scene).text();
+    assert!(text.contains("total 7 with what was removed."), "{text}");
+    assert!(text.contains("c 1 (14%, removed)"), "{text}");
+    assert!(
+        text.contains("Added: d.\nRemoved: c.\nChanged: a."),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_folded_group_of_a_weight_diff_sums_what_it_holds_now() {
+    let before = "G {\n  a { size: 2 }\n  b { size: 5 }\n}\nshow weight at depth 1\n";
+    let after = "G {\n  a { size: 2 }\n}\nz { size: 1 }\nshow weight at depth 1\n";
+    let scene = scene(before, after);
+    let text = describe(&scene).text();
+    assert!(text.contains("G 2 ("), "{text}");
+}

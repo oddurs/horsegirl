@@ -858,6 +858,13 @@ impl Description {
     /// A weight picture: the boxes that no group holds, then the parts of
     /// each group, the largest first, each with its part of the total.
     fn weight_text(&self, weight: &WeightRead) -> String {
+        // A picture of two versions draws what was removed too, so its boxes
+        // and its total hold it.
+        let removed = |name: &str| {
+            let changes = self.changes.as_ref();
+            changes.is_some_and(|c| c.removed.things.iter().any(|thing| thing == name))
+        };
+        let gone = weight.boxes.iter().any(|read| removed(&read.name));
         let total = weight::digits(&weight.total).unwrap_or(0.0);
         let each = |group: Option<&str>| {
             let parts: Vec<String> = (weight.boxes.iter())
@@ -870,17 +877,19 @@ impl Description {
                     } else {
                         "under 1%".to_owned()
                     };
-                    format!("{} {} ({percent})", written(&read.name), read.value)
+                    let mark = if removed(&read.name) { ", removed" } else { "" };
+                    format!("{} {} ({percent}{mark})", written(&read.name), read.value)
                 })
                 .collect();
             parts.join(", ")
         };
         let mut out = format!(
-            "Weight by {}: {} in {}, total {}.\n",
+            "Weight by {}: {} in {}, total {}{}.\n",
             written(&weight.by),
             noun(self.things, "thing", "things"),
             noun(self.groups, "group", "groups"),
             weight.total,
+            if gone { " with what was removed" } else { "" },
         );
         if !weight.boxes.is_empty() {
             writeln!(out, "Largest first: {}.", each(None)).expect("a String takes any write");

@@ -1246,7 +1246,8 @@ fn drawn_weight(shown: &Model, show: &Show, key: &str) -> Vec<Diagnostic> {
         Some(depth) => format!("{line} at depth {depth}"),
         None => line,
     };
-    let (scene, error) = weight::picture(shown, key, show.depth, crate::picture::STYLE);
+    let folded = crate::lens::folds(shown, &crate::lens::WEIGHT, show.depth).all();
+    let (scene, error) = weight::picture(shown, key, &folded, crate::picture::STYLE);
     let named = |of: &[String]| {
         let mut labels = scene.shapes.iter().filter(|s| s.role == Role::Label);
         labels.any(|label| label.of == of)

@@ -1001,7 +1001,7 @@ pub(crate) fn draw_folded(
         (Solver::Grid, _) => (matrix(model, px(unit)), None),
         (Solver::Nested, _) => {
             let key = arg.unwrap_or(weight::SIZE);
-            (weight::picture(model, key, depth, px(unit)).0, None)
+            (weight::picture(model, key, folded, px(unit)).0, None)
         }
     };
     scene.colour = match colour {

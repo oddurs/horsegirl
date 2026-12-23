@@ -128,11 +128,17 @@ pub fn diffs(
     let pictures = shows(&union.model)?.into_iter().map(|(label, show, lens)| {
         let depth = show.and_then(|show| show.depth);
         let (was, both) = (lens::shown(&was, show), lens::shown(&union.model, show));
-        let (_, seed) = lens::draw_in(&was, lens, depth, arg(show), unit, None);
+        let (_, seed) = lens::draw_in(&was, lens, depth, arg(show, lens), unit, None);
         let seed = seed.map(|seed| NamedSeed { keep: true, ..seed });
         let folded = union.folds(&both, &was, lens, depth);
+        let both = if lens.solver == Solver::Nested {
+            let key = arg(show, lens).unwrap_or(lens::weight::SIZE);
+            union.sized(both, &folded, key)
+        } else {
+            both
+        };
         let (mut scene, _) =
-            lens::draw_folded(&both, lens, &folded, arg(show), unit, seed.as_ref());
+            lens::draw_folded(&both, lens, &folded, arg(show, lens), unit, seed.as_ref());
         if let Some(field) = thickness(show, lens) {
             scene.thickness = Some(field);
         }

@@ -355,6 +355,23 @@ impl Union {
         folded
     }
 
+    /// `shown` with no number `key` on a removed thing that `folded` hides:
+    /// the box of a folded group states what the group holds now.
+    pub(crate) fn sized(&self, mut shown: Model, folded: &[ThingId], key: &str) -> Model {
+        let hidden: Vec<bool> = (0..shown.things.len())
+            .map(|id| {
+                let above = |&at: &ThingId| shown.things[at].parent;
+                std::iter::successors(above(&id), above).any(|at| folded.contains(&at))
+            })
+            .collect();
+        for (thing, hidden) in shown.things.iter_mut().zip(hidden) {
+            if hidden && self.thing(&thing.name) == Some(Change::Removed) {
+                thing.facts.retain(|fact| fact.key != key);
+            }
+        }
+        shown
+    }
+
     fn thing(&self, name: &str) -> Option<Change> {
         self.things.get(name).copied()
     }

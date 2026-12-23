@@ -3,7 +3,7 @@
 //! A thing that holds nothing states its number in a fact. A group is the sum
 //! of its parts. A link says nothing about size, so the picture draws none.
 
-use super::{Folds, WEIGHT, fold, folds};
+use super::fold;
 use crate::layout::nested;
 use crate::model::{Fact, Model, ThingId};
 use crate::scene::{self, Area, Placement, Rect, Role, Scene, Shape, Unit};
@@ -152,18 +152,8 @@ fn sums(model: &Model, areas: &[Option<f64>]) -> Vec<Option<f64>> {
 ///
 /// A box keeps its exact area, however thin. A name or a number that does not
 /// fit its box is left out of the picture, and the check says which.
-pub(crate) fn picture(
-    model: &Model,
-    key: &str,
-    depth: Option<usize>,
-    style: Style,
-) -> (Scene, f64) {
+pub(crate) fn picture(model: &Model, key: &str, folded: &[ThingId], style: Style) -> (Scene, f64) {
     let areas = areas(model, key);
-    let Folds { depth, budget, .. } = folds(model, &WEIGHT, depth);
-    let folded: Vec<ThingId> = depth
-        .into_iter()
-        .chain(budget.into_iter().map(|(group, _)| group))
-        .collect();
     let hidden = |thing: ThingId| {
         std::iter::successors(model.things[thing].parent, |&p| model.things[p].parent)
             .any(|at| folded.contains(&at))
@@ -175,7 +165,7 @@ pub(crate) fn picture(
     };
     let sums = kept(sums(model, &areas));
     let areas = kept(areas);
-    let mut model = fold(model, &folded);
+    let mut model = fold(model, folded);
     let items: Vec<nested::Item> = model
         .things
         .iter()
