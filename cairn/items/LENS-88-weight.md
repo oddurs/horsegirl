@@ -3,15 +3,15 @@ id: 88
 uid: c6021c26-dd3c-4ad7-a420-b8094ba33c69
 title: weight
 type: lens
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 depends_on:
 - 59
 - 87
 created: 2026-11-25
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: language

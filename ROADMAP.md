@@ -79,7 +79,7 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 16 done · due 2027-06-15
+`··········` 0% · 0 of 15 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
@@ -98,7 +98,6 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`BUG-294`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-294-down-on-cells-no-line-draws-over-an-arrow-head.md) Down on cells, no line draws over an arrow head <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-295`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-295-down-on-cells-a-link-does-not-arrive-at-the-port-that-another-link-leaves.md) Down on cells, a link does not arrive at the port that another link leaves <sup>bug · p2 · layout</sup>
 - [ ] [`BUG-297`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-297-check-and-draw-of-a-weight-picture-grow-with-the-square-of-its-things.md) check and draw of a weight picture grow with the square of its things <sup>bug · p2 · lens</sup>
-- [ ] [`LENS-88`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-88-weight.md) weight <sup>lens · p2 · lens</sup>
 
 ## v1.0 — Gallop
 
