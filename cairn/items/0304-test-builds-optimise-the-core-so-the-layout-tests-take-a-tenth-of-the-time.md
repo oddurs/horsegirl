@@ -3,12 +3,12 @@ id: 304
 uid: bd311c3f-de4a-4cf4-b969-16a973f348fa
 title: Test builds optimise the core, so the layout tests take a tenth of the time
 type: chore
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 created: 2026-12-23
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
