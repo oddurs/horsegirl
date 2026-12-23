@@ -3,10 +3,9 @@ id: 85
 uid: 5bebdf87-46b9-41ea-ab28-343a4aaeb3dd
 title: storyline
 type: lens
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-21
 depends_on:
 - 59
 - 84
@@ -14,6 +13,7 @@ depends_on:
 - 272
 created: 2026-11-25
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: high
 surface: language
