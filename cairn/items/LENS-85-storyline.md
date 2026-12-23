@@ -83,3 +83,7 @@ Built. Decisions: overlap::crossings now counts track-track crossings (never lin
 Evidence: tests/lens.rs (8 tracks, 7 links, 7 labels, 1 crossing, no overlap; sign-in 4 tracks, 10 links, 11 labels, self step; labels above upper track; E0301, E0302, E0303 fix, E0304), tests/describe.rs (text and JSON), webshot of checkout and sign-in looked right. cargo test -p horsegirl-core -p horsegirl and clippy pass; site tests 57/57 and tsc pass.
 Bench: horsegirl-bench gate on bench/runs/story is 98/98/93/82, equal to the last row (LENS-83) before the change; the card did not change. show-clauses 96/96/95/83, also equal. Criterion 9 stays unticked until the pull request states these.
 WebAssembly package: 304520 B of 327680.
+
+## 2026-12-23
+
+After review: a guessed step from a thing to itself now draws a dashed loop under its track, so the guess shows. An unguessed one still draws no link (criterion 2). A reply draws as any other step, as lanes does; docs/lenses.md says so. New tests cover the loop and the step count of describe with a self step.

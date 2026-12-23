@@ -488,7 +488,9 @@ draws one story. Each thing that a step names has a track: a line from left to
 right, with the name of the thing at its left end. Each step is an arrow from
 the track of its source to the track of its target, and the two tracks are
 neighbours at that step. The label starts with the number of the step. A step
-from a thing to itself draws its label over the track and no arrow.
+from a thing to itself draws its label over the track and no arrow. A guess
+draws dashed. A guessed step from a thing to itself draws a small dashed loop
+under its track. A reply draws as any other step, as in `lanes`.
 
 ```horsegirl draw
 Browser, Auth, Users db

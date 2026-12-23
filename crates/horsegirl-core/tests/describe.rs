@@ -344,3 +344,19 @@ fn a_storyline_reads_back_its_steps_its_tracks_and_its_crossings() {
         "{json}"
     );
 }
+
+#[test]
+fn a_storyline_counts_a_step_to_itself_that_draws_no_link() {
+    let source = format!(
+        "{}show storyline of sign in\n",
+        include_str!("stories/sign-in.horse")
+    );
+    let theme = horsegirl_core::theme::Theme::plain();
+    let found =
+        horsegirl_core::picture::pictures(&source, "sign-in", &theme).expect("storyline is drawn");
+    let text = describe(&found[0].scene).text();
+    assert!(
+        text.starts_with("Storyline of sign in: 11 steps between 4 things.\n"),
+        "{text}"
+    );
+}

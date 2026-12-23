@@ -1681,3 +1681,21 @@ fn a_storyline_line_with_no_story_name_or_no_step_left_is_an_error() {
     let codes: Vec<&str> = check(&nobody).iter().map(|d| d.code).collect();
     assert_eq!(codes, ["E0304"]);
 }
+
+#[test]
+fn a_guessed_storyline_step_to_itself_draws_as_a_guess() {
+    let source = format!("{SIGN_IN}show storyline of sign in\n")
+        .replace("check password", "check password ?");
+    let theme = horsegirl_core::theme::Theme::plain();
+    // A guess gives a note, so `storyline` would refuse the file.
+    let mut found = pictures(&source, "storyline", &theme).expect("storyline is drawn");
+    let scene = found.remove(0).scene;
+    let guesses: Vec<&Shape> = of_role(&scene, Role::Link)
+        .into_iter()
+        .filter(|link| link.guess)
+        .collect();
+    assert_eq!(guesses.len(), 1, "{guesses:?}");
+    assert_eq!(guesses[0].of, ["Auth", "Auth"]);
+    assert_eq!(collisions(&scene), [""; 0]);
+    assert_eq!(crossings(&scene), 1);
+}

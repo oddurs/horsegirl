@@ -70,6 +70,10 @@ const SLOPE: f64 = 36.0;
 /// The room beside the label of a run, and the least width of a run.
 const RUN_PAD: f64 = 8.0;
 const RUN_LEAST: f64 = 24.0;
+/// Half the width and the depth of the loop of a guessed step from a thing to
+/// itself. The next line is at least 30 px below.
+const LOOP_HALF: f64 = 12.0;
+const LOOP_DEPTH: f64 = 18.0;
 /// The room between the name of a line and the start of the line.
 const NAME_GAP: f64 = 6.0;
 
@@ -127,7 +131,8 @@ pub fn lines(model: &Model, story: usize) -> Lines {
 ///
 /// A step label sits `LABEL_CUT` above the upper track of its pair, centred
 /// on its run. A step from a thing to itself has no points, and its label
-/// sits over its track. The solver measures each label as the model states
+/// sits over its track. A guessed one has a small loop under its track,
+/// because a guess is a property of a line and draws dashed. The solver measures each label as the model states
 /// it, so a lens that numbers the steps writes the numbers into the model
 /// first, as lanes does.
 ///
@@ -184,10 +189,19 @@ pub fn place(model: &Model, story: usize, style: Style) -> Placement {
     for (k, (step, &(a, b))) in steps.iter().zip(&pairs).enumerate() {
         let middle = f64::midpoint(runs[k].0, runs[k].1);
         let (from, to) = (y(k + 1, a), y(k + 1, b));
-        let points = if a == b {
-            Vec::new()
-        } else {
+        let points = if a != b {
             vec![Point { x: middle, y: from }, Point { x: middle, y: to }]
+        } else if model.links[step.link].guess {
+            let (left, right) = (middle - LOOP_HALF, middle + LOOP_HALF);
+            let below = from + LOOP_DEPTH;
+            vec![
+                Point { x: left, y: from },
+                Point { x: left, y: below },
+                Point { x: right, y: below },
+                Point { x: right, y: from },
+            ]
+        } else {
+            Vec::new()
         };
         let label = step.label.as_deref().map(|label| Point {
             x: middle,
