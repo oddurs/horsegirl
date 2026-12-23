@@ -68,6 +68,35 @@ grep -q "^::error file=$tmp/twin/a.mmd::$tmp/twin/a.mmd gives the picture $tmp/t
 }
 grep -q '>A<' "$tmp/twin-out/a.svg" || fail "the picture of a.mmd replaced the picture of a.horse"
 
+# A source and an output directory whose names start with - are directories,
+# not options, and so is such a directory or file inside them.
+mkdir -p "$tmp/dash/-in/-nested"
+printf 'A -> B\n' >"$tmp/dash/-in/-nested/-a.horse"
+root=$PWD
+(cd "$tmp/dash" && "$root/scripts/action-draw" "$horsegirl" -in -out) >"$tmp/log" 2>&1 || {
+  cat "$tmp/log" >&2
+  fail "a directory whose name starts with - did not draw"
+}
+[ -f "$tmp/dash/-out/-nested/-a.svg" ] || fail "the picture of -in/-nested/-a.horse is missing"
+
+# A name that an upload refuses gives an error that names the file, and the
+# other files still draw.
+mkdir -p "$tmp/names/what?"
+printf 'A -> B\n' >"$tmp/names/a:b.horse"
+printf 'A -> B\n' >"$tmp/names/what?/c.horse"
+printf 'A -> B\n' >"$tmp/names/fine.horse"
+if scripts/action-draw "$horsegirl" "$tmp/names" "$tmp/names-out" >"$tmp/log" 2>&1; then
+  cat "$tmp/log" >&2
+  fail "a name that cannot be uploaded passed"
+fi
+for name in 'a:b.horse' 'what?/c.horse'; do
+  grep -qF "$tmp/names/$name has one of" "$tmp/log" || {
+    cat "$tmp/log" >&2
+    fail "$name gave no error"
+  }
+done
+[ "$(cd "$tmp/names-out" && find . -type f)" = ./fine.svg ] || fail "only fine.horse should give a picture"
+
 # A binary with no convert, as 0.1.0, names the version that a .mmd file needs.
 cat >"$tmp/old" <<'EOF'
 #!/bin/sh

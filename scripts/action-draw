@@ -18,6 +18,9 @@ set -eu
 horsegirl=$1
 source=${2%/}
 out=${3%/}
+# find and the other tools read a name that starts with - as an option.
+case $source in -*) source=./$source ;; esac
+case $out in -*) out=./$out ;; esac
 
 command -v jq >/dev/null 2>&1 || {
   echo "::error::The horsegirl action needs jq to read the diagnostics. Install jq before this step."
@@ -70,6 +73,10 @@ annotate() {
 }
 
 # A path in a workflow command escapes the characters that end a property.
+# A message escapes only the percent sign: a name here holds no line break.
+data() {
+  printf '%s' "$1" | sed 's/%/%25/g'
+}
 property() {
   printf '%s' "$1" | sed 's/%/%25/g; s/:/%3A/g; s/,/%2C/g'
 }
@@ -81,8 +88,17 @@ failed=0
 work=$tmp/work
 while IFS= read -r file; do
   rel=${file#"$source"/}
+  # A picture takes the names of its file, and actions/upload-artifact refuses
+  # these characters, so the upload of every picture would fail.
+  case $rel in
+  *[\":\<\>\|\*\?]*)
+    echo "::error file=$(property "$file")::$(data "$file") has one of \" : < > | * ? in its name, and a picture cannot be uploaded with that name. Rename it."
+    failed=1
+    continue
+    ;;
+  esac
   stem=${rel%.*}
-  dir=$(dirname "$rel")
+  dir=$(dirname -- "$rel")
   dest=$out
   [ "$dir" = . ] || dest=$out/$dir
   mkdir -p "$dest" "$work"
@@ -90,7 +106,7 @@ while IFS= read -r file; do
   # `show` lines, <stem>-<lens>.svg. The input goes into an empty directory
   # for the draw, so each picture it gives can be checked before it moves to
   # the relative path of its file in OUT.
-  copy="$work/$(basename "$stem").horse"
+  copy="$work/$(basename -- "$stem").horse"
   status=0
   clash=0
   case $file in
