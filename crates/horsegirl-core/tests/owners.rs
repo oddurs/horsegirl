@@ -2,9 +2,12 @@
 //! around it that states one, in every lens and every read of a file
 //! (ADR-288).
 
+#[cfg(feature = "tables")]
 use horsegirl_core::data::{Files, Found};
 use horsegirl_core::model::Model;
-use horsegirl_core::picture::{pictures, pictures_with};
+use horsegirl_core::picture::pictures;
+#[cfg(feature = "tables")]
+use horsegirl_core::picture::pictures_with;
 use horsegirl_core::scene::Scene;
 use horsegirl_core::theme::Theme;
 use horsegirl_core::{model, query, syntax};
@@ -56,6 +59,7 @@ fn every_lens_gives_a_part_the_owner_of_the_nearest_group() {
         "show flow",
         "show sequence of alarm",
         "show lanes of alarm",
+        "show storyline of alarm",
         "show matrix",
         "show rings from Monitor",
         "show weight",
