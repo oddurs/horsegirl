@@ -11,9 +11,10 @@
 //! the name above a column fits in it. The names of the rows stand in a band
 //! left of the grid, right-aligned, and the names of the columns in a band
 //! above it, so no name meets a mark or another name. `model::lower` makes
-//! one link and one rule of each pair of ends, so two marks share a cell only
-//! when a link breaks a rule. That file has the error `E0500`; a caller that
-//! places it all the same gets the mark of the link, and none of the rule.
+//! one link of each pair of ends, so no two links share a cell. Two rules with
+//! different reasons can have the same ends: the first has the cell. A link
+//! that breaks a rule has the cell alone. That file has the error `E0500`, so
+//! only a caller that places it all the same sees this.
 //!
 //! The no-overlap argument depends on `BOX_HEIGHT` being at least the line
 //! height at the fixed style size of 14: 36 px against about 15.6 px. A row
@@ -65,17 +66,18 @@ pub fn place(model: &Model, style: Style) -> Placement {
         width: MARK,
         height: MARK,
     };
-    let linked = |rule: &Rule| {
+    let taken = |index: usize, rule: &Rule| {
         let ends = (rule.from, rule.to);
         model.links.iter().any(|link| (link.from, link.to) == ends)
+            || model.rules[..index].iter().any(|r| (r.from, r.to) == ends)
     };
     Placement {
         headers: columns.enumerate().chain(rows.enumerate()).collect(),
         marks: (model.links.iter())
             .map(|link| cell(link.from, link.to))
             .collect(),
-        rules: (model.rules.iter())
-            .map(|rule| (!linked(rule)).then(|| cell(rule.from, rule.to)))
+        rules: (model.rules.iter().enumerate())
+            .map(|(index, rule)| (!taken(index, rule)).then(|| cell(rule.from, rule.to)))
             .collect(),
         ..Placement::default()
     }

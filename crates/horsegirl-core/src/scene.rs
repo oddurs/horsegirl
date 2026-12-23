@@ -353,7 +353,7 @@ pub struct Placement {
     /// The mark of each link in a grid, at the index of the link in the model.
     pub marks: Vec<Rect>,
     /// The mark of each rule in a grid, at the index of the rule in the
-    /// model. `None` when a link has the cell.
+    /// model. `None` when a link or an earlier rule has the cell.
     pub rules: Vec<Option<Rect>>,
     /// The track of each thing of a storyline, from top to bottom at its
     /// start.
@@ -562,7 +562,8 @@ fn mark(model: &Model, index: usize, rect: Rect) -> Shape {
     }
 }
 
-/// The mark of `rule` in a cell of a grid.
+/// The mark of `rule` in a cell of a grid. It stands for each rule with the
+/// same ends, and one firm rule makes it firm.
 fn cross(model: &Model, rule: &Rule, rect: Rect) -> Shape {
     let name = |id: ThingId| model.things[id].name.clone();
     Shape {
@@ -573,7 +574,9 @@ fn cross(model: &Model, rule: &Rule, rect: Rect) -> Shape {
         text: String::new(),
         facts: Vec::new(),
         step: None,
-        guess: rule.guess,
+        guess: (model.rules.iter())
+            .filter(|other| (other.from, other.to) == (rule.from, rule.to))
+            .all(|other| other.guess),
     }
 }
 

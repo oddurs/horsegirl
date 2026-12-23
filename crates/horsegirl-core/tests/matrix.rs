@@ -114,6 +114,28 @@ fn a_link_that_breaks_a_rule_has_the_cell_alone() {
     assert_eq!(rules.map(|s| s.of.join(" ")).collect::<Vec<_>>(), ["B A"]);
 }
 
+// The model keeps a rule for each reason. The pair has one cell all the same.
+#[test]
+fn two_rules_of_one_pair_have_one_cross_that_one_firm_rule_makes_firm() {
+    for (first, second, guess) in [
+        ("", "", false),
+        (" ?", "", false),
+        ("", " ?", false),
+        (" ?", " ?", true),
+    ] {
+        let scene = drawn(&format!(
+            "A -> B\nA -x C: no{first}\nA -x C: later{second}\nshow matrix\n"
+        ));
+        assert_eq!(overlaps(&scene), []);
+        let rules = describe(&scene).matrix.expect("a matrix read-back").rules;
+        let cells: Vec<_> = rules
+            .iter()
+            .map(|r| (&r.from[..], &r.to[..], r.guess))
+            .collect();
+        assert_eq!(cells, [("A", "C", guess)], "{first:?} {second:?}");
+    }
+}
+
 #[test]
 fn a_where_clause_leaves_out_a_rule_to_a_thing_it_does_not_select() {
     let facts = "A { owner: X }\nB { owner: X }\nC { owner: Y }\n";

@@ -35,3 +35,7 @@ Decide how a cell shows a rule (for example, a cross) and a guess (for example, 
 ## 2026-12-23
 
 A rule is a new scene role, `rule`: a cross in the muted colour. A new role, not a fact on the mark, because describe counts each mark as a link. A guess is open: a square with no fill, or a cross with no centre. A dashed cross was tried and read as noise at 12 px. A link that breaks a rule keeps the cell alone, but such a file has the error E0500 and is not drawn. The picture shows no link label; neither does the read-back of a flow, and the file holds it.
+
+## 2026-12-23
+
+A review found that two rules of one pair with different reasons drew two crosses in one cell, which is an overlap. The pair now has one cross, and it is a guess only when each of the rules is.
