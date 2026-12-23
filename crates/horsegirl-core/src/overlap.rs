@@ -295,7 +295,9 @@ fn across_lifeline(label: &Rect, points: &[Point]) -> bool {
     beside && level
 }
 
-/// How many points two links of `scene` cross at.
+/// How many points two links of `scene` cross at, or two tracks of a
+/// storyline. A link and a track are not counted: a step joins two tracks
+/// that are neighbours.
 ///
 /// Two straight parts cross when each has its ends on the two sides of the
 /// line of the other, with neither end on that line. So two links that meet
@@ -303,15 +305,15 @@ fn across_lifeline(label: &Rect, points: &[Point]) -> bool {
 /// link does not cross another part of the same link.
 #[must_use]
 pub fn crossings(scene: &Scene) -> usize {
-    let links: Vec<Vec<(Point, Point)>> = scene
+    let lines: Vec<(Role, Vec<(Point, Point)>)> = scene
         .shapes
         .iter()
-        .filter(|shape| shape.role == Role::Link)
-        .map(|link| parts(&link.points).collect())
+        .filter(|shape| matches!(shape.role, Role::Link | Role::Track))
+        .map(|line| (line.role, parts(&line.points).collect()))
         .collect();
     let mut count = 0;
-    for (index, a) in links.iter().enumerate() {
-        for b in &links[index + 1..] {
+    for (index, (role, a)) in lines.iter().enumerate() {
+        for (_, b) in lines[index + 1..].iter().filter(|(other, _)| other == role) {
             for &p in a {
                 count += b.iter().filter(|&&q| cross(p, q)).count();
             }

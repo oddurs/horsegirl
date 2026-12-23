@@ -930,14 +930,14 @@
         "StoryRead": {
           "properties": {
             "columns": {
-              "description": "The names of the things, from the left column to the right. Empty for lanes.",
+              "description": "The names of the things, from the left column to the right. Empty for\nlanes and for a storyline.",
               "items": {
                 "type": "string"
               },
               "type": "array"
             },
             "lanes": {
-              "description": "The owner of each lane, from top to bottom. Absent for a sequence.",
+              "description": "The owner of each lane, from top to bottom. Absent for a sequence and\nfor a storyline.",
               "items": {
                 "type": "string"
               },
@@ -955,6 +955,13 @@
               "description": "The steps that the picture draws, replies included.",
               "minimum": 0,
               "type": "integer"
+            },
+            "tracks": {
+              "description": "The names of the tracks of a storyline, from top to bottom at the left.\nAbsent for a sequence and for lanes.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [

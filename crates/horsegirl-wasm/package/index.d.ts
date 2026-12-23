@@ -82,17 +82,19 @@ export interface Handoff {
   step?: number;
 }
 
-/** The story that a sequence or lanes picture draws. */
+/** The story that a sequence, lanes or storyline picture draws. */
 export interface StoryRead {
   name: string;
   /** The steps that the picture draws, replies included. */
   steps: number;
   /** The steps that answer an open call. */
   replies: number;
-  /** The names of the head boxes, from left to right. Empty for lanes. */
+  /** The names of the head boxes, from left to right. Empty for lanes and a storyline. */
   columns: string[];
-  /** The owner of each lane, from top to bottom. Absent for a sequence. */
+  /** The owner of each lane, from top to bottom. Absent for a sequence and a storyline. */
   lanes?: string[];
+  /** The names of the tracks of a storyline, from top to bottom at the left. */
+  tracks?: string[];
 }
 
 /** The rings around the focus of a rings picture. */

@@ -14,6 +14,7 @@ export const lenses = [
   { value: "rings", label: "Rings" },
   { value: "seams", label: "Seams" },
   { value: "weight", label: "Weight" },
+  { value: "storyline", label: "Storyline" },
 ] as const;
 
 export const themes = [
@@ -84,7 +85,7 @@ export function applyEdits(text: string, edits: readonly Edit[]): string {
 }
 
 // The lenses that draw one story and so take `of <story>`.
-const storyLenses: readonly string[] = ["sequence", "lanes"];
+const storyLenses: readonly string[] = ["sequence", "lanes", "storyline"];
 
 // The lenses that draw around one thing and so take `from <thing>`.
 const focusLenses: readonly string[] = ["rings"];
@@ -102,6 +103,7 @@ const knownLenses: readonly string[] = [
   "rings",
   "seams",
   "weight",
+  "storyline",
 ];
 
 type Token = {

@@ -9,9 +9,11 @@ use std::fmt::Write as _;
 
 use horsegirl_core::check::check;
 use horsegirl_core::layout::{Graph, grid, sequence};
-use horsegirl_core::lens::{self, Channel, Dial, FLOW, Field, LANES, Lens, Need, SEQUENCE, Solver};
+use horsegirl_core::lens::{
+    self, Channel, Dial, FLOW, Field, LANES, Lens, Need, SEQUENCE, STORYLINE, Solver,
+};
 use horsegirl_core::model::{Model, lower};
-use horsegirl_core::overlap::overlaps;
+use horsegirl_core::overlap::{crossings, overlaps};
 use horsegirl_core::picture::{self, pictures};
 use horsegirl_core::scene::{self, LABEL_CUT, Placement, Point, Role, Scene, Shape, Unit};
 use horsegirl_core::svg;
@@ -1519,4 +1521,191 @@ fn the_grid_solver_gives_the_same_positions_on_each_run() {
         "checkout.grid.json moved; read the diff, then run HORSEGIRL_BLESS=1 cargo test -p horsegirl-core --test lens"
     );
     assert_eq!(matrix(CHECKOUT).1, matrix(CHECKOUT).1);
+}
+
+/// The picture of `source`, a file with one `show storyline` line.
+fn storyline(source: &str) -> Scene {
+    let codes: Vec<&str> = check(source).iter().map(|d| d.code).collect();
+    assert_eq!(codes, [""; 0]);
+    let theme = horsegirl_core::theme::Theme::plain();
+    let mut found = pictures(source, "storyline", &theme).expect("storyline is drawn");
+    assert_eq!(found.len(), 1);
+    found.remove(0).scene
+}
+
+fn checkout_storyline() -> Scene {
+    storyline(&CHECKOUT.replace("show flow", "show storyline of checkout"))
+}
+
+fn sign_in_storyline() -> Scene {
+    storyline(&format!("{SIGN_IN}show storyline of sign in\n"))
+}
+
+/// The labels of the steps, in step order. The other labels name the tracks.
+fn step_labels(scene: &Scene) -> Vec<&Shape> {
+    let mut found = of_role(scene, Role::Label);
+    found.retain(|label| label.step.is_some());
+    found
+}
+
+#[test]
+fn the_storyline_lens_is_declared_as_dials() {
+    assert_eq!(STORYLINE.solver, Solver::Storyline);
+    let dials: Vec<String> = STORYLINE.dials.iter().map(ToString::to_string).collect();
+    assert_eq!(dials, ["x: step", "y: closeness"]);
+    assert_eq!(STORYLINE.needs, [Need::Story]);
+    assert_eq!(lens::find("storyline"), Some(&STORYLINE));
+    assert!(!STORYLINE.draws_cells());
+    assert!(!STORYLINE.pins_steps());
+    assert!(REFERENCE.contains(
+        "| `storyline` | Who works with whom, and when. | `x: step`, `y: closeness` | story | storyline |"
+    ));
+}
+
+#[test]
+fn a_storyline_of_checkout_draws_8_tracks_and_7_steps_with_1_crossing() {
+    let scene = checkout_storyline();
+    assert_eq!(of_role(&scene, Role::Track).len(), 8);
+    assert_eq!(of_role(&scene, Role::Link).len(), 7);
+    assert_eq!(step_labels(&scene).len(), 7);
+    assert_eq!(crossings(&scene), 1);
+    assert_eq!(collisions(&scene), [""; 0]);
+}
+
+#[test]
+fn a_storyline_of_sign_in_draws_the_step_to_itself_as_a_label_alone() {
+    let scene = sign_in_storyline();
+    assert_eq!(of_role(&scene, Role::Track).len(), 4);
+    assert_eq!(of_role(&scene, Role::Link).len(), 10);
+    let labels = step_labels(&scene);
+    assert_eq!(labels.len(), 11);
+    assert_eq!(crossings(&scene), 1);
+    assert_eq!(collisions(&scene), [""; 0]);
+    // Step 4, `Auth -> Auth`.
+    let own = labels[3];
+    assert_eq!(own.of, ["Auth", "Auth"]);
+    assert_eq!(own.text, "4. check password");
+    let linked = |number| {
+        of_role(&scene, Role::Link)
+            .iter()
+            .any(|link| link.step.is_some_and(|step| step.number == number))
+    };
+    assert!(!linked(4));
+    assert!(linked(3) && linked(5));
+    assert!(sits_above(own, &scene, "Auth"));
+}
+
+/// The height of the track of `thing` at `x`, on a flat run.
+fn track_at(scene: &Scene, thing: &str, x: f64) -> f64 {
+    let track = of_role(scene, Role::Track)
+        .into_iter()
+        .find(|track| track.of == [thing])
+        .expect("the thing has a track");
+    let run = (track.points.windows(2))
+        .find(|w| w[0].x <= x && x <= w[1].x)
+        .expect("the track passes x");
+    assert!(
+        (run[0].y - run[1].y).abs() < 0.01,
+        "a label sits over a run"
+    );
+    run[0].y
+}
+
+/// Whether `label` sits `LABEL_CUT` above the upper track of its pair.
+fn sits_above(label: &Shape, scene: &Scene, upper: &str) -> bool {
+    let middle = label.rect.x + label.rect.width / 2.0;
+    let gap = track_at(scene, upper, middle) - (label.rect.y + label.rect.height);
+    (gap - LABEL_CUT).abs() < 0.01
+}
+
+#[test]
+fn each_step_label_starts_with_its_number_and_sits_above_its_upper_track() {
+    for scene in [checkout_storyline(), sign_in_storyline()] {
+        for (index, label) in step_labels(&scene).into_iter().enumerate() {
+            assert!(
+                label.text.starts_with(&format!("{}. ", index + 1)),
+                "{}",
+                label.text
+            );
+            let middle = label.rect.x + label.rect.width / 2.0;
+            let [from, to] = [0, 1].map(|end| track_at(&scene, &label.of[end], middle));
+            let upper = usize::from(to < from);
+            assert!(
+                sits_above(label, &scene, &label.of[upper]),
+                "{}",
+                label.text
+            );
+        }
+    }
+    let scene = checkout_storyline();
+    assert_eq!(step_labels(&scene)[0].text, "1. POST /checkout");
+}
+
+#[test]
+fn a_storyline_with_no_story_or_as_text_says_what_to_write() {
+    let found = check("A -> B\nshow storyline\n");
+    let codes: Vec<&str> = found.iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["E0301"], "{found:?}");
+    assert!(
+        found[0].message.contains("`story <name> { ... }`"),
+        "{}",
+        found[0].message
+    );
+    let source = CHECKOUT.replace("show flow", "show storyline of checkout");
+    let options = horsegirl_core::terminal::Options::default();
+    let error = picture::texts(&source, options).expect_err("a storyline draws no text");
+    assert_eq!(error.code, "E0302");
+    assert!(
+        error.message.contains("`show storyline`"),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn a_storyline_line_with_no_story_name_or_no_step_left_is_an_error() {
+    let two = format!(
+        "{}story refund {{\n  Payments -> Notify: refunded\n}}\nshow storyline\n",
+        CHECKOUT.replace("show flow\n", "")
+    );
+    let found = check(&two);
+    let codes: Vec<&str> = found.iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["E0303"], "{found:?}");
+    let fix = found[0].fix.as_ref().expect("E0303 carries a fix");
+    assert_eq!(fix.edits[0].text, " of checkout");
+
+    let nobody = CHECKOUT.replace(
+        "show flow",
+        "show storyline of checkout where owner is Nobody",
+    );
+    let codes: Vec<&str> = check(&nobody).iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["E0304"]);
+}
+
+#[test]
+fn a_guessed_storyline_step_to_itself_draws_as_a_guess() {
+    let source = format!("{SIGN_IN}show storyline of sign in\n")
+        .replace("check password", "check password ?");
+    let theme = horsegirl_core::theme::Theme::plain();
+    // A guess gives a note, so `storyline` would refuse the file.
+    let mut found = pictures(&source, "storyline", &theme).expect("storyline is drawn");
+    let scene = found.remove(0).scene;
+    let guesses: Vec<&Shape> = of_role(&scene, Role::Link)
+        .into_iter()
+        .filter(|link| link.guess)
+        .collect();
+    assert_eq!(guesses.len(), 1, "{guesses:?}");
+    assert_eq!(guesses[0].of, ["Auth", "Auth"]);
+    assert_eq!(collisions(&scene), [""; 0]);
+    assert_eq!(crossings(&scene), 1);
+}
+
+#[test]
+fn a_guessed_step_to_itself_with_no_label_draws_with_no_overlap() {
+    let source = "story s {\n  A -> A ?\n}\nshow storyline of s\n";
+    let theme = horsegirl_core::theme::Theme::plain();
+    let mut found = pictures(source, "storyline", &theme).expect("storyline is drawn");
+    let scene = found.remove(0).scene;
+    assert_eq!(of_role(&scene, Role::Link).len(), 1);
+    assert_eq!(collisions(&scene), [""; 0]);
 }

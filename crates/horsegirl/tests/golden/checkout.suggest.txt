@@ -5,3 +5,4 @@ matrix: drawn. Every link, with no line to cross.
 rings: drawn. How far a failure spreads from one thing.
 seams: drawn. Where owners depend on each other.
 weight: needs a number on a thing. Add it in braces, as in `Orders { size: 120 }`, or name another fact: `show weight { area: lines }`. What is big.
+storyline: drawn. Who works with whom, and when.

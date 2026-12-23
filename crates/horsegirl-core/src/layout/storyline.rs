@@ -34,8 +34,6 @@
 //! [`Orders::moves`] counts the moves that the beams evaluate.
 
 use crate::sort;
-use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet};
 
 use crate::model::{Model, ThingId};
 use crate::scene::{LABEL_CUT, Placement, Point, Routed, Track};
@@ -70,6 +68,11 @@ const SLOPE: f64 = 36.0;
 /// The room beside the label of a run, and the least width of a run.
 const RUN_PAD: f64 = 8.0;
 const RUN_LEAST: f64 = 24.0;
+/// Half the width and the depth of the loop of a guessed step from a thing to
+/// itself. The next line is at least 30 px below. A wider loop misses the
+/// narrowest label, `1.`, with both legs.
+const LOOP_HALF: f64 = 8.0;
+const LOOP_DEPTH: f64 = 18.0;
 /// The room between the name of a line and the start of the line.
 const NAME_GAP: f64 = 6.0;
 
@@ -127,7 +130,8 @@ pub fn lines(model: &Model, story: usize) -> Lines {
 ///
 /// A step label sits `LABEL_CUT` above the upper track of its pair, centred
 /// on its run. A step from a thing to itself has no points, and its label
-/// sits over its track. The solver measures each label as the model states
+/// sits over its track. A guessed one has a small loop under its track,
+/// because a guess is a property of a line and draws dashed. The solver measures each label as the model states
 /// it, so a lens that numbers the steps writes the numbers into the model
 /// first, as lanes does.
 ///
@@ -184,10 +188,19 @@ pub fn place(model: &Model, story: usize, style: Style) -> Placement {
     for (k, (step, &(a, b))) in steps.iter().zip(&pairs).enumerate() {
         let middle = f64::midpoint(runs[k].0, runs[k].1);
         let (from, to) = (y(k + 1, a), y(k + 1, b));
-        let points = if a == b {
-            Vec::new()
-        } else {
+        let points = if a != b {
             vec![Point { x: middle, y: from }, Point { x: middle, y: to }]
+        } else if model.links[step.link].guess {
+            let (left, right) = (middle - LOOP_HALF, middle + LOOP_HALF);
+            let below = from + LOOP_DEPTH;
+            vec![
+                Point { x: left, y: from },
+                Point { x: left, y: below },
+                Point { x: right, y: below },
+                Point { x: right, y: from },
+            ]
+        } else {
+            Vec::new()
         };
         let label = step.label.as_deref().map(|label| Point {
             x: middle,
@@ -388,10 +401,14 @@ struct State {
 /// from the orders sorted as lists keeps the first `WIDTH`. The result is the
 /// first order of the last layer with the lowest cost, and its parents.
 fn beam(start: &Order, pairs: &[(usize, usize)], count: &mut usize) -> (usize, Vec<Order>) {
-    let first: BTreeSet<Order> = moves(start, pairs[0], count)
+    // Sorted vectors and not the maps of the standard library, which add
+    // several kilobytes to the WebAssembly package for keys of this type.
+    let mut first: Vec<Order> = moves(start, pairs[0], count)
         .into_iter()
         .map(|(order, _)| order)
         .collect();
+    sort::by(&mut first, Ord::cmp);
+    first.dedup();
     let mut layers: Vec<Vec<State>> = vec![
         first
             .into_iter()
@@ -403,29 +420,23 @@ fn beam(start: &Order, pairs: &[(usize, usize)], count: &mut usize) -> (usize, V
             .collect(),
     ];
     for &pair in &pairs[1..] {
-        let mut next: BTreeMap<Order, (usize, usize)> = BTreeMap::new();
+        let mut layer: Vec<State> = Vec::new();
         for (parent, state) in last_layer(&layers).iter().enumerate() {
             for (order, cost) in moves(&state.order, pair, count) {
                 let cost = state.cost + cost;
-                match next.entry(order) {
-                    Entry::Vacant(entry) => {
-                        entry.insert((cost, parent));
-                    }
-                    Entry::Occupied(mut entry) if cost < entry.get().0 => {
-                        entry.insert((cost, parent));
-                    }
-                    Entry::Occupied(_) => {}
-                }
+                layer.push(State {
+                    order,
+                    cost,
+                    parent,
+                });
             }
         }
-        let mut layer: Vec<State> = next
-            .into_iter()
-            .map(|(order, (cost, parent))| State {
-                order,
-                cost,
-                parent,
-            })
-            .collect();
+        // The sort is stable, so of one order at one cost the parent met
+        // first stays in front.
+        sort::by(&mut layer, |a, b| {
+            a.order.cmp(&b.order).then(a.cost.cmp(&b.cost))
+        });
+        layer.dedup_by(|later, kept| later.order == kept.order);
         sort::by_key(&mut layer, |state| state.cost);
         layer.truncate(WIDTH);
         layers.push(layer);
@@ -533,7 +544,7 @@ fn column(order: &Order, pair: Option<(usize, usize)>, home: &[i32], target: &[i
             .iter()
             .map(|&line| target[line] - home[line])
             .collect();
-        values.sort_unstable();
+        sort::by_key(&mut values, |&value| value);
         j += size;
         blocks.push(Block { values, end: j });
         while let [.., upper, lower] = blocks.as_slice()
@@ -542,7 +553,7 @@ fn column(order: &Order, pair: Option<(usize, usize)>, home: &[i32], target: &[i
             let lower = blocks.pop().expect("two blocks are there");
             let upper = blocks.last_mut().expect("two blocks are there");
             upper.values.extend(lower.values);
-            upper.values.sort_unstable();
+            sort::by_key(&mut upper.values, |&value| value);
             upper.end = lower.end;
         }
     }

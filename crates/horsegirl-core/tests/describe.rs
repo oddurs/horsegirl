@@ -318,3 +318,45 @@ fn a_selection_keeps_the_number_of_each_step_in_its_story() {
         "{json}"
     );
 }
+
+#[test]
+fn a_storyline_reads_back_its_steps_its_tracks_and_its_crossings() {
+    let source = include_str!("../../../examples/checkout.horse")
+        .replace("show flow", "show storyline of checkout");
+    let theme = horsegirl_core::theme::Theme::plain();
+    let found =
+        horsegirl_core::picture::pictures(&source, "checkout", &theme).expect("storyline is drawn");
+    let read = describe(&found[0].scene);
+    assert_eq!(
+        read.text(),
+        "Storyline of checkout: 7 steps between 8 things.\n\
+         Tracks: Web app, API gateway, Orders, Payments, Postgres, Notify, Events, Email provider.\n\
+         Drawn size: 834.59 by 236.46 pixels.\n\
+         0 overlaps and 1 crossing."
+    );
+    let json = read.to_json();
+    assert!(
+        json.starts_with(r#"{"things":8,"groups":0,"links":7,"#),
+        "{json}"
+    );
+    assert!(
+        json.ends_with(r#""story":{"name":"checkout","steps":7,"replies":0,"columns":[],"tracks":["Web app","API gateway","Orders","Payments","Postgres","Notify","Events","Email provider"]}}"#),
+        "{json}"
+    );
+}
+
+#[test]
+fn a_storyline_counts_a_step_to_itself_that_draws_no_link() {
+    let source = format!(
+        "{}show storyline of sign in\n",
+        include_str!("stories/sign-in.horse")
+    );
+    let theme = horsegirl_core::theme::Theme::plain();
+    let found =
+        horsegirl_core::picture::pictures(&source, "sign-in", &theme).expect("storyline is drawn");
+    let text = describe(&found[0].scene).text();
+    assert!(
+        text.starts_with("Storyline of sign in: 11 steps between 4 things.\n"),
+        "{text}"
+    );
+}

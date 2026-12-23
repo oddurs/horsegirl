@@ -56,6 +56,8 @@ pub enum Field {
     Thing,
     /// The place of a step in its story.
     Step,
+    /// The two things of each step are neighbours in the slot of the step.
+    Closeness,
     /// How many links lie between a thing and the focus that `from` names,
     /// in either direction.
     Hops,
@@ -96,6 +98,9 @@ pub enum Solver {
     /// A rectangle for each group, divided among its parts in proportion to
     /// their numbers, as `layout::nested` places them.
     Nested,
+    /// A line for each thing of a story, from left to right, as
+    /// `layout::storyline` places them.
+    Storyline,
 }
 
 /// A fact that a lens cannot draw without.
@@ -287,8 +292,29 @@ pub const WEIGHT: Lens = Lens {
     budget: BUDGET,
 };
 
+/// The storyline lens: who works with whom, and when.
+pub const STORYLINE: Lens = Lens {
+    name: "storyline",
+    question: "Who works with whom, and when.",
+    dials: &[
+        Dial {
+            channel: Channel::X,
+            field: Field::Step,
+        },
+        Dial {
+            channel: Channel::Y,
+            field: Field::Closeness,
+        },
+    ],
+    needs: &[Need::Story],
+    solver: Solver::Storyline,
+    budget: BUDGET,
+};
+
 /// Every lens that this version draws.
-pub const DRAWN: &[Lens] = &[FLOW, SEQUENCE, LANES, MATRIX, RINGS, SEAMS, WEIGHT];
+pub const DRAWN: &[Lens] = &[
+    FLOW, SEQUENCE, LANES, MATRIX, RINGS, SEAMS, WEIGHT, STORYLINE,
+];
 
 /// The lens that `show <name>` picks, when this version draws it.
 #[must_use]
@@ -325,7 +351,8 @@ impl Lens {
         // The sequence solver puts the things of a story along x and its
         // steps down y, and draws no group and no colour. The radial solver
         // puts each thing on a ring by its hops from the focus, or each owner
-        // in a box on one ring.
+        // in a box on one ring. The storyline solver puts the steps along x
+        // and brings the two things of each step together along y.
         let pins = self.pins_steps();
         let shown = |dial: &&Dial| match self.solver {
             Solver::Layered => match (dial.channel, dial.field) {
@@ -354,16 +381,21 @@ impl Lens {
                 (dial.channel, dial.field),
                 (Channel::Inside, Field::Group) | (Channel::Area, Field::Fact(_))
             ),
+            Solver::Storyline => matches!(
+                (dial.channel, dial.field),
+                (Channel::X, Field::Step) | (Channel::Y, Field::Closeness)
+            ),
         };
         self.dials.iter().find(|dial| !shown(dial)).copied()
     }
 
     /// Whether the lens binds x to the steps of a story, so that the layered
     /// solver takes pinned ranks: a box for each step, in the rank of the
-    /// step, and a lane for each value of the fact on y.
+    /// step, and a lane for each value of the fact on y. A storyline binds
+    /// x to the steps too, but its own solver places them.
     #[must_use]
     pub fn pins_steps(&self) -> bool {
-        self.field(Channel::X) == Some(Field::Step)
+        self.solver == Solver::Layered && self.field(Channel::X) == Some(Field::Step)
     }
 
     /// Whether the solver of this lens places in character cells, so the text
@@ -1003,6 +1035,7 @@ pub(crate) fn draw_folded(
             let key = arg.unwrap_or(weight::SIZE);
             (weight::picture(model, key, folded, px(unit)).0, None)
         }
+        (Solver::Storyline, _) => (storyline(model, px(unit)), None),
     };
     scene.colour = match colour {
         Some(Field::Fact(key)) => Some(key.to_owned()),
@@ -1059,6 +1092,36 @@ fn sequence(model: &Model, style: Style) -> Scene {
         layout::sequence::place(&flat, 0, style)
     };
     scene::build(&flat, &placement, style)
+}
+
+/// The picture of the storyline solver: a track for each thing that a step of
+/// the first story of `model` names, and a link for each step. The lens binds
+/// no `inside`, so a group that a step names has a track like any other thing.
+fn storyline(model: &Model, style: Style) -> Scene {
+    let mut flat = model.clone();
+    for thing in &mut flat.things {
+        thing.parent = None;
+    }
+    let placement = match flat.stories.first_mut() {
+        Some(story) => {
+            number_labels(story);
+            layout::storyline::place(&flat, 0, style)
+        }
+        None => Placement::default(),
+    };
+    scene::build(&flat, &placement, style)
+}
+
+/// Starts the label of each step with its number, because a reader follows
+/// the numbers across the lanes of a lanes picture and along the tracks of a
+/// storyline.
+fn number_labels(story: &mut Story) {
+    for step in &mut story.steps {
+        step.label = Some(match &step.label {
+            Some(label) => format!("{}. {label}", step.number),
+            None => format!("{}.", step.number),
+        });
+    }
 }
 
 /// The picture of the radial solver: the focus at the centre, and each thing
@@ -1328,19 +1391,13 @@ fn lane_of<'a>(
 /// the latest box of its source to a new box of its target in rank `k`; a
 /// source with no box yet gets one in rank `k - 1`. So every step runs to
 /// the right, and a thing that the story reaches three times has three
-/// boxes. Each label starts with the number of its step, because a reader
-/// follows the numbers across the lanes.
+/// boxes. Each label starts with the number of its step.
 fn lanes(model: &Model, key: &str, style: Style) -> Scene {
     let mut model = model.clone();
     let Some(story) = model.stories.first_mut() else {
         return scene::build(&model, &Placement::default(), style);
     };
-    for step in &mut story.steps {
-        step.label = Some(match &step.label {
-            Some(label) => format!("{}. {label}", step.number),
-            None => format!("{}.", step.number),
-        });
-    }
+    number_labels(story);
     let model = &model;
     let steps = &model.stories[0].steps;
     // Each box: its thing, and the index of the step that reaches it, or
@@ -1452,6 +1509,7 @@ impl fmt::Display for Field {
             Self::Fact(key) => key,
             Self::Thing => "thing",
             Self::Step => "step",
+            Self::Closeness => "closeness",
             Self::Hops => "hops from focus",
             Self::Owned => "things owned",
             Self::Crossing => "crossing links",
@@ -1476,6 +1534,7 @@ impl fmt::Display for Solver {
             Self::Radial => "radial",
             Self::Grid => "grid",
             Self::Nested => "nested",
+            Self::Storyline => "storyline",
         })
     }
 }
