@@ -3,12 +3,12 @@ id: 248
 uid: 20d4f465-1d49-4d5d-a33a-a4e409d35b3a
 title: Down on cells, a label has a part of its own line that no other link shares
 type: bug
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 created: 2026-11-30
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
