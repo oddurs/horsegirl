@@ -1699,3 +1699,13 @@ fn a_guessed_storyline_step_to_itself_draws_as_a_guess() {
     assert_eq!(collisions(&scene), [""; 0]);
     assert_eq!(crossings(&scene), 1);
 }
+
+#[test]
+fn a_guessed_step_to_itself_with_no_label_draws_with_no_overlap() {
+    let source = "story s {\n  A -> A ?\n}\nshow storyline of s\n";
+    let theme = horsegirl_core::theme::Theme::plain();
+    let mut found = pictures(source, "storyline", &theme).expect("storyline is drawn");
+    let scene = found.remove(0).scene;
+    assert_eq!(of_role(&scene, Role::Link).len(), 1);
+    assert_eq!(collisions(&scene), [""; 0]);
+}

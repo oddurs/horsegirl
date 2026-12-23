@@ -71,8 +71,9 @@ const SLOPE: f64 = 36.0;
 const RUN_PAD: f64 = 8.0;
 const RUN_LEAST: f64 = 24.0;
 /// Half the width and the depth of the loop of a guessed step from a thing to
-/// itself. The next line is at least 30 px below.
-const LOOP_HALF: f64 = 12.0;
+/// itself. The next line is at least 30 px below. A wider loop misses the
+/// narrowest label, `1.`, with both legs.
+const LOOP_HALF: f64 = 8.0;
 const LOOP_DEPTH: f64 = 18.0;
 /// The room between the name of a line and the start of the line.
 const NAME_GAP: f64 = 6.0;
