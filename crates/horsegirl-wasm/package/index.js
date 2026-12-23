@@ -99,3 +99,17 @@ export function draw(source, options = {}) {
 export function describe(source, options) {
   return pictures("describe", source, options);
 }
+
+/**
+ * The pictures of `draw` in SVG, each laid out from the places of the last
+ * picture of `redraw` with its label. A thing moves only where a change needs
+ * the room. The module keeps the places until `forget()`.
+ */
+export function redraw(source, options) {
+  return pictures("redraw", source, options);
+}
+
+/** Drops the places that `redraw` keeps, so that the next one starts anew. */
+export function forget() {
+  exports?.forget();
+}

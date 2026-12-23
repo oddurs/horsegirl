@@ -177,6 +177,17 @@ test("a source larger than the first memory grows the memory and still draws", (
   assert.equal(pictures[0].svg, memory);
 });
 
+test("redraw keeps the places of its last picture until forget", () => {
+  const before = read(checkout);
+  const after = `${before}Events -> Web app\nPayments -> Mobile app\n`;
+  const svg = (answer) => answer.pictures[0].svg;
+  hg.forget();
+  assert.equal(svg(hg.redraw(before)), svg(hg.draw(before)));
+  assert.notEqual(svg(hg.redraw(after)), svg(hg.draw(after)));
+  hg.forget();
+  assert.equal(svg(hg.redraw(after)), svg(hg.draw(after)));
+});
+
 test("a call that traps throws, and the next call works", () => {
   // V8 caps the memory of the module at 16 MiB, so a source of 600 kB runs
   // out of memory in a few milliseconds instead of at 2 GiB.

@@ -1,6 +1,6 @@
 "use client";
 
-import { check, type Diagnostic, describe, draw, init, type Picture } from "horsegirl";
+import { check, type Diagnostic, forget, init, type Picture, redraw } from "horsegirl";
 import {
   type ChangeEvent,
   type KeyboardEvent,
@@ -23,6 +23,7 @@ import {
   lineSeverities,
   markDiagnostics,
   offsetOf,
+  readBackOf,
   summary,
   type ThemeName,
   themes,
@@ -96,6 +97,8 @@ const Gutter = memo(function Gutter({ count, worst }: { count: number; worst: st
 export function Playground({ initial }: { initial: string }) {
   const [source, setSource] = useState(initial);
   const [theme, setTheme] = useState<ThemeName>("plain");
+  // Counts the presses of the re-layout button, so that each one draws again.
+  const [layout, setLayout] = useState(0);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   // A sentence under the editor: an address it cannot read, or a call that failed.
@@ -116,6 +119,9 @@ export function Playground({ initial }: { initial: string }) {
   const indents = useRef(false);
 
   useEffect(() => {
+    // The module outlives the page, so a visit that comes back would draw from
+    // the places of the visit before.
+    forget();
     const load = () => {
       const decoded = decodeHash(window.location.hash);
       if (decoded === null) return;
@@ -124,6 +130,8 @@ export function Playground({ initial }: { initial: string }) {
         return;
       }
       setNotice(null);
+      // Another file starts from no places.
+      forget();
       setSource(decoded.source);
     };
     load();
@@ -136,17 +144,18 @@ export function Playground({ initial }: { initial: string }) {
     return () => window.removeEventListener("hashchange", load);
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a press of Re-layout forgets the places and counts `layout` up, so that the same source draws again.
   const drawing = useMemo<Drawing | null>(() => {
     if (!ready) return null;
     const start = performance.now();
     try {
-      const drawn = draw(source, { title: "playground", theme });
+      const drawn = redraw(source, { title: "playground", theme });
       return { ...drawn, failure: null, core: { start, end: performance.now() } };
     } catch (error) {
       const core = { start, end: performance.now() };
       return { pictures: [], diagnostics: [], failure: message(error), core };
     }
-  }, [ready, source, theme]);
+  }, [ready, source, theme, layout]);
 
   useLayoutEffect(() => {
     const start = inputAt.current;
@@ -170,22 +179,19 @@ export function Playground({ initial }: { initial: string }) {
   // The read-back and the address wait for a pause in typing, so a key press
   // pays only for the drawing.
   useEffect(() => {
-    if (!ready) return;
+    if (drawing === null) return;
     const timer = setTimeout(() => {
-      try {
-        const { pictures } = describe(source, { title: "playground", theme });
-        setReadBack(
-          pictures.length === 0
+      const { failure, pictures } = drawing;
+      setReadBack(
+        failure ??
+          (pictures.length === 0
             ? "No picture. Fix the errors in the check panel."
-            : pictures.map((p) => p.text).join("\n"),
-        );
-      } catch (error) {
-        setReadBack(message(error));
-      }
+            : pictures.map((p) => readBackOf(p.svg)).join("\n")),
+      );
       if (edited.current) window.history.replaceState(null, "", encodeSource(source));
     }, 150);
     return () => clearTimeout(timer);
-  }, [ready, source, theme]);
+  }, [drawing, source]);
 
   const diagnostics = drawing?.diagnostics ?? none;
   const lines = useMemo(() => source.split("\n"), [source]);
@@ -299,6 +305,14 @@ export function Playground({ initial }: { initial: string }) {
           options={themes}
           onChange={(value) => setTheme(value as ThemeName)}
         />
+        <Button
+          onClick={() => {
+            forget();
+            setLayout((n) => n + 1);
+          }}
+        >
+          Re-layout
+        </Button>
       </div>
 
       <div className={styles.split}>

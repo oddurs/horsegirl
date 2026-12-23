@@ -20,6 +20,10 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The playground keeps the shape of the picture while one types, and a
+  Re-layout button draws it anew. In the npm package, `redraw` draws from the
+  places of its last pictures and `forget` drops them. In the library,
+  `picture::Picture` has a `seed`.
 - An SVG picture of a flow holds the places of its things, in a `<metadata>`
   element with the id `horsegirl-seed`. `draw` reads the seed of the file that
   it replaces, so a small edit moves few things. `--seed SVG` on `draw`,
