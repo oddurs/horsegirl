@@ -409,11 +409,12 @@ pub fn missing_of(needs: &[Need], model: &Model, arg: Option<&str>) -> Vec<Need>
         Need::Size => {
             let key = arg.unwrap_or(weight::SIZE);
             // A number on a group is not read: a group is the sum of its parts.
+            let holding = weight::holding(model);
             (0..model.things.len()).any(|thing| {
-                weight::stated(model, thing, key)
-                    .and_then(weight::amount)
-                    .is_some_and(|number| number > 0.0)
-                    && model.parts(thing).is_empty()
+                !holding[thing]
+                    && weight::stated(model, thing, key)
+                        .and_then(weight::amount)
+                        .is_some_and(|number| number > 0.0)
             })
         }
     };
@@ -895,6 +896,9 @@ pub fn shown(model: &Model, show: Option<&Show>) -> Model {
         Some(select) => self::select(model, &select.fact),
         None => model.clone(),
     };
+    if show.is_some_and(|show| show.lens == WEIGHT.name && show.select.is_some()) {
+        weight::prune(&mut shown, model);
+    }
     if let Some((_, name)) = show.and_then(|show| show.arg.as_ref()) {
         shown.stories.retain(|story| &story.name == name);
     }

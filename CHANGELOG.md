@@ -20,9 +20,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the picture leaves out, `N0302` for each box too small for its name and
   `W0311` for numbers too far apart to draw in proportion. `describe` reads
   the picture back, and `--json` and the MCP `describe` tool add `weight`. The
-  language card stays unchanged (ADR-272). In the library, `lens::WEIGHT`,
+  language card stays unchanged (ADR-296). In the library, `lens::WEIGHT`,
   `lens::weight`, `Channel::Area`, `Solver::Nested`, `Need::Size`,
-  `scene::Scene::area`, `describe::WeightRead` and `describe::WeightBox` are
+  `scene::Scene::area`, `scene::Area`, `describe::WeightRead` and `describe::WeightBox` are
   new.
 - `show matrix` draws a cross in the cell of each `-x` rule. A guess is an open
   square or a cross with an open centre, so it reads apart from a firm link. The read-back of a

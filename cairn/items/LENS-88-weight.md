@@ -61,3 +61,7 @@ Choices. A box keeps its exact area, however thin. A name or a number that does 
 ## 2026-12-23
 
 Evidence. tests/weight.rs: 12 tests pass. 1: the_example_draws_each_area_in_proportion_with_no_overlap, and a webshot of the SVG. 2: describe_reads_the_boxes_back_largest_first. 3: a_file_with_no_number_names_the_things_and_the_key and each_thing_that_the_picture_leaves_out_is_named. 4: docs/lenses.md section weight and its table, held by the_reference_lists_each_lens_with_its_dials. cargo test --workspace exit 0 on main at 092b07cb. WebAssembly package 307951 B of 327680 B; its SVG of a decimal example equals the native SVG.
+
+## 2026-12-23
+
+Review fixes. describe takes the group of each box from the model (scene::Area::inside). One number is 1e15 at the most, so a total stays finite. E0301 suggests only keys that size a box, quoted when they hold a space. A where clause that keeps no part of a group drops the group. N0302 and W0311 name a fact to state and a second show line. The quadratic time of check and draw is a separate bug item.

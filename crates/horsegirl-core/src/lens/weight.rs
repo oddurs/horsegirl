@@ -6,7 +6,7 @@
 use super::{Folds, WEIGHT, fold, folds};
 use crate::layout::nested;
 use crate::model::{Fact, Model, ThingId};
-use crate::scene::{self, Placement, Rect, Role, Scene, Shape, Unit};
+use crate::scene::{self, Area, Placement, Rect, Role, Scene, Shape, Unit};
 use crate::text::Style;
 
 /// The key of the fact that sizes a box when the `show` line names no other.
@@ -17,11 +17,21 @@ const SIDE: f64 = 4.0;
 /// The least room between a text and the top or bottom of its box.
 const EDGE: f64 = 2.0;
 
-/// The number that a fact value states: digits, with at most one point. This
-/// is not `parse::<f64>`, so that the WebAssembly package, which holds no
-/// float parser, draws what the command line draws.
+/// The largest number that sizes a box. A sum of whole numbers this size
+/// stays finite and close to exact.
+pub const LARGEST: f64 = 1e15;
+
+/// The number that a fact value states, when it can size a box: digits, with
+/// at most one point, and [`LARGEST`] at the most.
 #[must_use]
 pub fn amount(value: &str) -> Option<f64> {
+    digits(value).filter(|&number| number <= LARGEST)
+}
+
+/// The value of digits with at most one point. This is not `parse::<f64>`, so
+/// that the WebAssembly package, which holds no float parser, draws what the
+/// command line draws.
+pub(crate) fn digits(value: &str) -> Option<f64> {
     let mut number = 0.0;
     let mut scale = 1.0;
     let (mut digits, mut point) = (0, false);
@@ -38,7 +48,7 @@ pub fn amount(value: &str) -> Option<f64> {
         }
     }
     let number = number / scale;
-    (digits > 0 && number.is_finite()).then_some(number)
+    (digits > 0 && !number.is_nan()).then_some(number)
 }
 
 /// A number as the picture writes it: two decimals at most, and every digit
@@ -60,15 +70,58 @@ pub(crate) fn stated<'a>(model: &'a Model, thing: ThingId, key: &str) -> Option<
     Some(&fact.value)
 }
 
+/// Whether each thing holds a part. One pass, where [`Model::parts`] for each
+/// thing reads every thing again.
+pub(crate) fn holding(model: &Model) -> Vec<bool> {
+    let mut holding = vec![false; model.things.len()];
+    for thing in &model.things {
+        if let Some(parent) = thing.parent {
+            holding[parent] = true;
+        }
+    }
+    holding
+}
+
+/// Takes out of `selection` each group of `model` that keeps no thing with a
+/// number: a `where` clause that drops its parts leaves no sum, and the number
+/// that the group states itself is never read. A weight picture draws no link,
+/// so the links, the rules and the stories go too.
+pub(super) fn prune(selection: &mut Model, model: &Model) {
+    let holding = holding(model);
+    let group = |name: &str| model.find(name).is_some_and(|id| holding[id]);
+    let mut keep: Vec<bool> = selection.things.iter().map(|t| !group(&t.name)).collect();
+    for leaf in 0..keep.len() {
+        if !keep[leaf] || group(&selection.things[leaf].name) {
+            continue;
+        }
+        let mut at = selection.things[leaf].parent;
+        while let Some(holder) = at {
+            keep[holder] = true;
+            at = selection.things[holder].parent;
+        }
+    }
+    let mut index = Vec::with_capacity(keep.len());
+    let mut kept = 0;
+    for &stays in &keep {
+        index.push(kept);
+        kept += usize::from(stays);
+    }
+    let mut stays = keep.iter();
+    selection
+        .things
+        .retain(|_| stays.next().copied().unwrap_or(false));
+    for thing in &mut selection.things {
+        thing.parent = thing.parent.map(|parent| index[parent]);
+    }
+    selection.links.clear();
+    selection.rules.clear();
+    selection.stories.clear();
+}
+
 /// The number of each thing: the one it states when it holds nothing, and the
 /// sum of its parts when it is a group. `None` when there is no number.
 fn areas(model: &Model, key: &str) -> Vec<Option<f64>> {
-    let mut group = vec![false; model.things.len()];
-    for thing in &model.things {
-        if let Some(parent) = thing.parent {
-            group[parent] = true;
-        }
-    }
+    let group = holding(model);
     let mut areas: Vec<Option<f64>> = vec![None; model.things.len()];
     for leaf in (0..model.things.len()).filter(|&thing| !group[thing]) {
         let Some(number) = stated(model, leaf, key).and_then(amount) else {
@@ -133,6 +186,14 @@ pub(crate) fn picture(
         })
         .collect();
     let layout = nested::layout(&items, &nested::Options::PIXELS);
+    let inside = model
+        .things
+        .iter()
+        .filter_map(|thing| {
+            let holder = &model.things[thing.parent?].name;
+            Some((thing.name.clone(), holder.clone()))
+        })
+        .collect();
     for (thing, sum) in model.things.iter_mut().zip(sums) {
         if let Some(sum) = sum {
             thing.facts.retain(|fact| fact.key != key);
@@ -148,7 +209,10 @@ pub(crate) fn picture(
     };
     let mut scene = scene::build(&model, &placement, style);
     fit(&mut scene, key, Unit::Px(style));
-    scene.area = Some(key.to_owned());
+    scene.area = Some(Area {
+        by: key.to_owned(),
+        inside,
+    });
     (scene, layout.error)
 }
 

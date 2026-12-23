@@ -434,7 +434,8 @@ group states itself is not read. The picture draws no link.
 
 The number is the fact `size`. `show weight { area: K }` reads the fact `K`
 instead. A table that `load` names can give it: [Data](reference.md#data)
-states how. A number is digits with at most one point, such as `4100` or `2.5`.
+states how. A number is digits with at most one point, such as `4100` or `2.5`,
+and 1000000000000000 at the most.
 
 ```horsegirl draw
 Web app { lines: 5200 }
@@ -454,13 +455,14 @@ Each box keeps its exact area, however thin. A name that does not fit its box
 is left out of the picture, and `check` gives the note `N0302` with the name.
 The number stands under the name where both fit. `describe` lists every box.
 
-A thing with no number, with a text or with 0 is not drawn, and `check` gives
+A thing with no number, with a text, with 0 or with a larger number is not drawn, and `check` gives
 the warning `W0310` with its name. When no thing has a number above 0, `check`
 gives the error `E0301`. When the numbers lie so far apart that an area is
 wrong by more than 2 percent, `check` gives the warning `W0311`.
 
 `at depth N` draws a group at level `N` as one box with its sum. A `where`
-clause selects the things first.
+clause selects the things first. A group that keeps none of its parts is not
+drawn.
 
 `describe` reads a weight picture back as the boxes that no group holds, then
 the parts of each group, the largest first, each with its part of the total:

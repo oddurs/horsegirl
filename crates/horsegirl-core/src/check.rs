@@ -1107,19 +1107,32 @@ fn weights(model: &Model) -> Vec<Diagnostic> {
         // A clause that selects no thing gets E0304 from `selects`, and a
         // file with no thing has nothing to name.
         if shown.things.is_empty() {
+            let selected = show.select.as_ref();
+            if selected.is_some_and(|s| !crate::lens::select(model, &s.fact).things.is_empty()) {
+                found.push(on_show(
+                    show,
+                    "E0301",
+                    "The `where` clause of this `show weight` line selects groups and none of their parts, and a group states no number of its own. Select the things inside them.".to_owned(),
+                ));
+            }
             continue;
         }
         let key = area(show).unwrap_or(weight::SIZE);
         let mut lacking = Vec::new();
         let mut sized = false;
+        let holding = weight::holding(&shown);
         for (id, thing) in shown.things.iter().enumerate() {
-            if !shown.parts(id).is_empty() {
+            if holding[id] {
                 continue;
             }
             let name = &thing.name;
             match weight::stated(&shown, id, key) {
                 None => lacking.push(format!("`{name}`")),
                 Some(value) => match weight::amount(value) {
+                    None if weight::digits(value).is_some() => lacking.push(format!(
+                        "`{name}` (more than {})",
+                        weight::written(weight::LARGEST)
+                    )),
                     None => lacking.push(format!("`{name}` (`{value}` is no number)")),
                     Some(number) if number > 0.0 => sized = true,
                     Some(_) => lacking.push(format!("`{name}` (0 has no area)")),
@@ -1135,8 +1148,9 @@ fn weights(model: &Model) -> Vec<Diagnostic> {
                 show,
                 "W0310",
                 format!(
-                    "The weight picture leaves out what has no number for `{key}`: {}. State the number in braces, as in `{{ {key}: 10 }}`.",
-                    listed(&lacking)
+                    "The weight picture leaves out each thing with no number above 0 for `{key}`: {}. State a number in braces for a thing with none, as in `{{ {}: 10 }}`. Where a thing states 0, a text or a number that is too large, change that value: a second fact does not replace it.",
+                    listed(&lacking),
+                    crate::describe::written(key)
                 ),
             ));
         }
@@ -1154,22 +1168,43 @@ fn on_show(show: &Show, code: &'static str, message: String) -> Diagnostic {
     }
 }
 
+/// The key as `{ area: ... }` takes it: the braces of a `show` line read one
+/// word, so a key with a space needs quotes there too.
+fn dial_field(key: &str) -> String {
+    if key.contains(' ') {
+        format!("\"{key}\"")
+    } else {
+        crate::describe::written(key)
+    }
+}
+
 /// E0301: a `show weight` line with no number for any area. It names the keys
 /// of the file that do hold numbers.
 fn unsized_weight(shown: &Model, show: &Show, key: &str, lacking: &[String]) -> Diagnostic {
+    let holding = weight::holding(shown);
+    let leaves = || (0..shown.things.len()).filter(|&id| !holding[id]);
+    // Only a key that sizes a box is worth writing.
+    let sizes = |other: &str| {
+        leaves().any(|id| {
+            let number = weight::stated(shown, id, other).and_then(weight::amount);
+            number.is_some_and(|number| number > 0.0)
+        })
+    };
     let numbers: Vec<String> = shown
         .keys()
         .into_iter()
-        .filter(|&other| {
-            let values = shown.values(other);
-            other != key && values.iter().any(|v| weight::amount(v).is_some())
+        .filter(|&other| other != key && sizes(other))
+        .map(|other| {
+            let other = dial_field(other);
+            format!("`show weight {{ {AREA}: {other} }}`")
         })
-        .map(|other| format!("`show weight {{ {AREA}: {other} }}`"))
         .collect();
+    let example = leaves().next().unwrap_or(0);
     let instead = if numbers.is_empty() {
         format!(
-            "State it in braces, as in `{} {{ {key}: 10 }}`, or name the fact that holds the number: `show weight {{ {AREA}: lines }}`.",
-            crate::describe::written(&shown.things[0].name)
+            "State it in braces, as in `{} {{ {}: 10 }}`, or name the fact that holds the number: `show weight {{ {AREA}: lines }}`.",
+            crate::describe::written(&shown.things[example].name),
+            crate::describe::written(key)
         )
     } else {
         format!(
@@ -1191,6 +1226,12 @@ fn unsized_weight(shown: &Model, show: &Show, key: &str, lacking: &[String]) -> 
 /// (N0302), and areas out of proportion (W0311).
 fn drawn_weight(shown: &Model, show: &Show, key: &str) -> Vec<Diagnostic> {
     let mut found = Vec::new();
+    // `where` selects by the value of a fact and never by size, so the advice
+    // says which fact to state.
+    let line = area(show).map_or_else(
+        || "show weight".to_owned(),
+        |key| format!("show weight {{ {AREA}: {} }}", dial_field(key)),
+    );
     let (scene, error) = weight::picture(shown, key, show.depth, crate::picture::STYLE);
     let named = |of: &[String]| {
         let mut labels = scene.shapes.iter().filter(|s| s.role == Role::Label);
@@ -1207,7 +1248,7 @@ fn drawn_weight(shown: &Model, show: &Show, key: &str) -> Vec<Diagnostic> {
             show,
             "N0302",
             format!(
-                "The weight picture keeps each area in proportion, so these boxes are too small to hold their names: {}. `horsegirl describe` lists each with its number. To name them, draw a part of the file: add `where` to this `show` line.",
+                "The weight picture keeps each area in proportion, so these boxes are too small to hold their names: {}. `horsegirl describe` lists each with its number. To draw them larger, state a fact on each, as in `{{ scale: small }}`, and add the line `{line} where scale is small`.",
                 listed(&unnamed)
             ),
         ));
@@ -1217,7 +1258,7 @@ fn drawn_weight(shown: &Model, show: &Show, key: &str) -> Vec<Diagnostic> {
             show,
             "W0311",
             format!(
-                "The numbers for `{key}` lie too far apart to draw in proportion: an area of this picture is wrong by more than 2 percent. Draw the large and the small things on two `show` lines, each with a `where` clause."
+                "The numbers for `{key}` lie too far apart to draw in proportion: an area of this picture is wrong by more than 2 percent. State a fact on each thing, `scale: large` or `scale: small`, and write two lines in place of this one: `{line} where scale is large` and `{line} where scale is small`."
             ),
         ));
     }

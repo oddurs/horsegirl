@@ -931,7 +931,7 @@ from it.
 | `N0200` | Confirm the guess against the system, then remove the final `?`. |
 | `N0300` | Nothing, or draw less: move a folded group and its links into a file of its own, or write `at depth`. |
 | `N0301` | Split the story at the step that the note names, and give the new story a `show lanes of` line of its own. |
-| `N0302` | Nothing, or name the small boxes: draw a part of the file with a `where` clause. |
+| `N0302` | Nothing, or draw the small things larger: state a fact on them and add a `show weight where` line that selects it. |
 | `W0010` | Nothing. No version since v0.2 gives it. |
 | `W0012` | Move the line outside the story. A fact belongs in the braces of a thing. |
 | `W0107` | Link the thing, or remove it. |
@@ -941,8 +941,8 @@ from it.
 | `W0111` | Write a space before the `?` to mark a guess, or write the name in double quotes to keep the `?` in it. The suggested fix adds the space. `fix` does not apply it. |
 | `W0112` | Write `->` for a link. For `<->` write one link for each direction; the suggested fix does it. For `-.->` and `==>` the suggested fix writes `->`. For the dotted label `A -. yes .-> B`, horsegirl reads a thing named `A -. yes .`; the suggested fix writes `A -> B: yes`, and a line that also has a label after a colon has no fix. A line with no arrowhead (`---`, `--o`, `~~~`) and a `--x` line have no fix: write `->` if the direction is true, or remove the line. Do not write `-x` for a cross. |
 | `W0221` | Add an `owner` in braces to each thing that the warning names, as in `Payments { owner: Commerce }`. |
-| `W0310` | State a number above 0 for each thing that the warning names, or accept that the picture leaves it out. |
-| `W0311` | Draw the large and the small things on two `show weight` lines, each with a `where` clause. |
+| `W0310` | State a number above 0 for each thing that the warning names, or change the value that it states. |
+| `W0311` | State a fact such as `scale: large` or `scale: small` on each thing, and write a `show weight where scale is ...` line for each. |
 | `W0600` | Write the facts of the quoted Mermaid line in horsegirl by hand. |
 | `W0601` | Read the link that `convert` wrote. Turn it around when its direction is wrong. For `~~~`, write `->` when the two names are linked. |
 | `W0602` | Nothing in the file: it keeps the rule, the fact, the citation or the clause. Say it in words beside the Mermaid picture when its reader needs it. |

@@ -13,7 +13,7 @@ use crate::diff::{Changes, Named};
 use crate::format;
 use crate::lens::weight;
 use crate::overlap;
-use crate::scene::{Rect, Role, Scene, Shape, number};
+use crate::scene::{Area, Rect, Role, Scene, Shape, number};
 
 /// A picture, counted and read back.
 #[derive(Clone, Debug, PartialEq)]
@@ -257,38 +257,32 @@ pub fn describe(scene: &Scene) -> Description {
         seams: scene.by.as_ref().map(|key| seams(scene, key)),
         matrix,
         changes: scene.changes.clone(),
-        weight: scene.area.as_ref().map(|key| weight(scene, key)),
+        weight: scene.area.as_ref().map(|area| weight(scene, area)),
     }
 }
 
-/// The boxes of a weight picture. A group draws round the boxes it holds, so
-/// the smallest group around a box is the one that holds it.
-fn weight(scene: &Scene, key: &str) -> WeightRead {
+/// The boxes of a weight picture.
+fn weight(scene: &Scene, area: &Area) -> WeightRead {
+    let key = &area.by;
     let boxes = || (scene.shapes.iter()).filter(|s| matches!(s.role, Role::Thing | Role::Group));
     let number = |shape: &Shape| {
-        let fact = shape.facts.iter().find(|fact| fact.key == key);
-        fact.and_then(|fact| weight::amount(&fact.value))
+        let fact = shape.facts.iter().find(|fact| fact.key == *key);
+        // The sum of a group can pass the largest number of one thing.
+        fact.and_then(|fact| weight::digits(&fact.value))
             .unwrap_or(0.0)
     };
-    let inside = |shape: &Shape| {
-        let area = |s: &Shape| s.rect.width * s.rect.height;
-        boxes()
-            .filter(|group| {
-                group.role == Role::Group
-                    && group.of != shape.of
-                    && area(group) > area(shape)
-                    && overlap::holds(&group.rect, &shape.rect)
-            })
-            .min_by(|a, b| area(a).total_cmp(&area(b)))
-            .and_then(|group| group.of.first().cloned())
-    };
+    let holders: BTreeMap<&str, &str> = (area.inside.iter())
+        .map(|(part, group)| (part.as_str(), group.as_str()))
+        .collect();
     let mut found: Vec<(f64, WeightBox)> = boxes()
         .map(|shape| {
             let value = number(shape);
             let read = WeightBox {
                 name: shape.of.join(", "),
                 value: weight::written(value),
-                inside: inside(shape),
+                inside: (shape.of.first())
+                    .and_then(|name| holders.get(name.as_str()))
+                    .map(|&group| group.to_owned()),
             };
             (value, read)
         })
@@ -296,7 +290,7 @@ fn weight(scene: &Scene, key: &str) -> WeightRead {
     sort::by(&mut found, |a, b| b.0.total_cmp(&a.0));
     let top = found.iter().filter(|(_, read)| read.inside.is_none());
     WeightRead {
-        by: key.to_owned(),
+        by: key.clone(),
         total: weight::written(top.map(|(value, _)| value).sum()),
         boxes: found.into_iter().map(|(_, read)| read).collect(),
     }
@@ -864,12 +858,12 @@ impl Description {
     /// A weight picture: the boxes that no group holds, then the parts of
     /// each group, the largest first, each with its part of the total.
     fn weight_text(&self, weight: &WeightRead) -> String {
-        let total = weight::amount(&weight.total).unwrap_or(0.0);
+        let total = weight::digits(&weight.total).unwrap_or(0.0);
         let each = |group: Option<&str>| {
             let parts: Vec<String> = (weight.boxes.iter())
                 .filter(|read| read.inside.as_deref() == group)
                 .map(|read| {
-                    let value = weight::amount(&read.value).unwrap_or(0.0);
+                    let value = weight::digits(&read.value).unwrap_or(0.0);
                     let percent = (value / total * 100.0).round();
                     let percent = if percent >= 1.0 {
                         format!("{}%", number(percent))
