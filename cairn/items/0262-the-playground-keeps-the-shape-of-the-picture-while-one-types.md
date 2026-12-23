@@ -3,15 +3,15 @@ id: 262
 uid: aaf7a9bd-8447-46d2-afba-ad7dac9a8689
 title: The playground keeps the shape of the picture while one types
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 depends_on:
 - 76
 - 268
 created: 2026-12-01
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
