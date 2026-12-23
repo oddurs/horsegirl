@@ -102,7 +102,7 @@ fn a_line_with_no_braces_reads_the_fact_size() {
 fn a_file_with_no_number_names_the_things_and_the_key() {
     let found = check("G { A, B }\nshow weight\n");
     assert_eq!(codes(&found), ["E0301"]);
-    for part in ["`size`", "`A`, `B`", "`show weight { area: lines }`"] {
+    for part in ["`size`", "`A`, `B`", "`A { size: 10 }`"] {
         assert!(found[0].message.contains(part), "{}", found[0].message);
     }
     let other = check("A { lines: 4 }\nshow weight\n");
@@ -305,4 +305,50 @@ fn the_lens_is_declared_as_dials_and_draws_no_text() {
 fn area_binds_on_weight_only() {
     let found = check("A -> B\nshow flow { area: size }\n");
     assert_eq!(codes(&found), ["E0308"]);
+}
+
+#[test]
+fn e0301_says_to_change_a_value_that_a_second_fact_cannot_replace() {
+    let huge = format!("A {{ size: 1{} }}\n", "0".repeat(20));
+    for source in ["A { size: 0 }\n", huge.as_str()] {
+        let found = check(&format!("{source}show weight\n"));
+        let message = &found[0].message;
+        assert!(message.contains("change that value"), "{message}");
+        assert!(!message.contains("10 }"), "{message}");
+        assert!(!message.contains("area: lines"), "{message}");
+    }
+    let none = check("A\nshow weight\n");
+    assert!(
+        !none[0].message.contains("area: lines"),
+        "{}",
+        none[0].message
+    );
+}
+
+#[test]
+fn the_advice_keeps_the_depth_and_works_for_a_folded_group() {
+    let source = "\
+A { size: 500000 }
+G {
+  B { size: 60 }
+}
+show weight at depth 1
+";
+    let found = check(source);
+    assert_eq!(codes(&found), ["N0302"]);
+    let message = &found[0].message;
+    assert!(message.contains("each thing inside"), "{message}");
+    assert!(
+        message.contains("`show weight at depth 1 where scale is small`"),
+        "{message}"
+    );
+    let followed = "\
+A { size: 500000 }
+G { scale: small
+  B { size: 60, scale: small }
+}
+show weight at depth 1 where scale is small
+";
+    assert_eq!(check(followed), []);
+    assert_eq!(texts_of(&drawn(followed), "G"), ["G", "60"]);
 }

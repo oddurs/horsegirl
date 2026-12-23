@@ -1148,7 +1148,7 @@ fn weights(model: &Model) -> Vec<Diagnostic> {
                 show,
                 "W0310",
                 format!(
-                    "The weight picture leaves out each thing with no number above 0 for `{key}`: {}. State a number in braces for a thing with none, as in `{{ {}: 10 }}`. Where a thing states 0, a text or a number that is too large, change that value: a second fact does not replace it.",
+                    "The weight picture leaves out each thing with no number above 0 for `{key}`: {}. State a number in braces for a thing with none, as in `{{ {}: 10 }}`. {CHANGE_VALUE}",
                     listed(&lacking),
                     crate::describe::written(key)
                 ),
@@ -1167,6 +1167,9 @@ fn on_show(show: &Show, code: &'static str, message: String) -> Diagnostic {
         fix: None,
     }
 }
+
+/// What to do with a value that sizes no box.
+const CHANGE_VALUE: &str = "Where a thing states 0, a text or a number that is too large, change that value: a second fact does not replace it.";
 
 /// The key as `{ area: ... }` takes it: the braces of a `show` line read one
 /// word, so a key with a space needs quotes there too.
@@ -1199,13 +1202,20 @@ fn unsized_weight(shown: &Model, show: &Show, key: &str, lacking: &[String]) -> 
             format!("`show weight {{ {AREA}: {other} }}`")
         })
         .collect();
-    let example = leaves().next().unwrap_or(0);
     let instead = if numbers.is_empty() {
-        format!(
-            "State it in braces, as in `{} {{ {}: 10 }}`, or name the fact that holds the number: `show weight {{ {AREA}: lines }}`.",
-            crate::describe::written(&shown.things[example].name),
-            crate::describe::written(key)
-        )
+        let mut advice = Vec::new();
+        // Only a thing with no value takes a new fact.
+        if let Some(id) = leaves().find(|&id| weight::stated(shown, id, key).is_none()) {
+            advice.push(format!(
+                "State it in braces, as in `{} {{ {}: 10 }}`.",
+                crate::describe::written(&shown.things[id].name),
+                crate::describe::written(key)
+            ));
+        }
+        if leaves().any(|id| weight::stated(shown, id, key).is_some()) {
+            advice.push(CHANGE_VALUE.to_owned());
+        }
+        advice.join(" ")
     } else {
         format!(
             "The file states other numbers: write {}.",
@@ -1232,6 +1242,10 @@ fn drawn_weight(shown: &Model, show: &Show, key: &str) -> Vec<Diagnostic> {
         || "show weight".to_owned(),
         |key| format!("show weight {{ {AREA}: {} }}", dial_field(key)),
     );
+    let line = match show.depth {
+        Some(depth) => format!("{line} at depth {depth}"),
+        None => line,
+    };
     let (scene, error) = weight::picture(shown, key, show.depth, crate::picture::STYLE);
     let named = |of: &[String]| {
         let mut labels = scene.shapes.iter().filter(|s| s.role == Role::Label);
@@ -1248,7 +1262,7 @@ fn drawn_weight(shown: &Model, show: &Show, key: &str) -> Vec<Diagnostic> {
             show,
             "N0302",
             format!(
-                "The weight picture keeps each area in proportion, so these boxes are too small to hold their names: {}. `horsegirl describe` lists each with its number. To draw them larger, state a fact on each, as in `{{ scale: small }}`, and add the line `{line} where scale is small`.",
+                "The weight picture keeps each area in proportion, so these boxes are too small to hold their names: {}. `horsegirl describe` lists each with its number. To draw them larger, state a fact on each of them and on each thing inside them that this line draws, as in `{{ scale: small }}`, and add the line `{line} where scale is small`.",
                 listed(&unnamed)
             ),
         ));
@@ -1258,7 +1272,7 @@ fn drawn_weight(shown: &Model, show: &Show, key: &str) -> Vec<Diagnostic> {
             show,
             "W0311",
             format!(
-                "The numbers for `{key}` lie too far apart to draw in proportion: an area of this picture is wrong by more than 2 percent. State a fact on each thing, `scale: large` or `scale: small`, and write two lines in place of this one: `{line} where scale is large` and `{line} where scale is small`."
+                "The numbers for `{key}` lie too far apart to draw in proportion: an area of this picture is wrong by more than 2 percent. State a fact on each thing that this line draws and on each group that holds it, `scale: large` or `scale: small`, and write two lines in place of this one: `{line} where scale is large` and `{line} where scale is small`."
             ),
         ));
     }

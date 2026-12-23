@@ -19,6 +19,8 @@ related:
 
 The review of LENS-88 measured 42 s for `check` on a `show weight` file with 20000 things. `Model::parts` reads every thing, so `Model::groups`, the scene builder and several checks take the square of the count. The weight picture also searches all boxes for each label.
 
+`weight::prune`, which runs for a `where` clause, also calls `Model::find` for each selected thing.
+
 ## Acceptance criteria
 
 - [ ] `check` of a `show weight` file with 20000 things finishes in under 2 s in a release build.

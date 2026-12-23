@@ -214,7 +214,7 @@ pub const CATALOGUE: &[Code] = &[
     },
     Code {
         code: "W0310",
-        summary: "A thing of a `show weight` picture states no number for the area, or a text, or 0, so the picture leaves it out. The warning names each such thing.",
+        summary: "A thing of a `show weight` picture states no number for the area, or a text, or 0, or more than 1000000000000000, so the picture leaves it out. The warning names each such thing.",
     },
     Code {
         code: "W0311",
