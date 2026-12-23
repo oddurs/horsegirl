@@ -545,9 +545,12 @@ fn down_on_cells(graph: &Graph, options: &Options, start: Start) -> Solved {
     };
     // The columns of the heads come first: a picture that is too wide with
     // and without them keeps them, for a caller that allows more width.
+    // The picture of the file itself that kept them so holds still: its own
+    // seed could give up the columns and fit.
+    let held = seed.is_some_and(|seed| seed.complete && seed.no_ports && !seed.no_heads_apart);
     let mut widest = None;
     for (ports, heads) in [(true, true), (false, true), (true, false), (false, false)] {
-        if (ports && no_ports) || (heads && no_heads) {
+        if (ports && no_ports) || (heads && no_heads) || (!heads && held) {
             continue;
         }
         let solved = lay(Moves { ports, heads });
@@ -561,15 +564,23 @@ fn down_on_cells(graph: &Graph, options: &Options, start: Start) -> Solved {
     widest.expect("one set of moves has no port")
 }
 
-/// The columns that the text backend draws of a picture in whole cells: its
-/// boxes, its lines and its labels.
+/// The columns that the text backend draws of a picture in whole cells: from
+/// the first column that a box, a line or a label takes to the last one. The
+/// scene moves a picture to its first column.
 fn drawn_width(graph: &Graph, picture: &Layout) -> f64 {
-    let lines = picture.paths.iter().flatten().map(|p| p.x + 1.0);
+    let boxes = picture.nodes.iter().chain(picture.groups.iter().flatten());
+    let boxes = boxes.map(|r| (r.x, r.x + r.width));
+    let lines = picture.paths.iter().flatten().map(|p| (p.x, p.x + 1.0));
     let labels = picture.labels.iter().enumerate().filter_map(|(link, at)| {
         let (at, size) = (at.as_ref()?, label(graph, link)?);
-        Some((at.x - size.width / 2.0 + 0.5).floor() + size.width)
+        let left = (at.x - size.width / 2.0 + 0.5).floor();
+        Some((left, left + size.width))
     });
-    lines.chain(labels).fold(width(picture), f64::max)
+    let spans = boxes.chain(lines).chain(labels);
+    let (left, right) = spans.fold((f64::INFINITY, 0.0_f64), |(left, right), span| {
+        (left.min(span.0), right.max(span.1))
+    });
+    right - left.min(right)
 }
 
 /// The picture down on cells, with the moves of `moves`. The place
