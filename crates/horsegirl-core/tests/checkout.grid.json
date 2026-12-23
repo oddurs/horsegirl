@@ -58,6 +58,18 @@
       "facts": []
     },
     {
+      "role": "rule",
+      "of": ["Web app", "Postgres"],
+      "rect": [624.12, 39.64, 12, 12],
+      "facts": []
+    },
+    {
+      "role": "rule",
+      "of": ["Mobile app", "Postgres"],
+      "rect": [624.12, 75.64, 12, 12],
+      "facts": []
+    },
+    {
       "role": "label",
       "of": ["Web app"],
       "rect": [132.32, 0, 55.78, 15.64],

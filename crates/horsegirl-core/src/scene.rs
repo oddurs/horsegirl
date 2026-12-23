@@ -19,12 +19,13 @@
 //! and adds lifelines and activation bars (a sequence), lanes and a box for
 //! each step that reaches a thing (lanes), or a track for each thing
 //! (storyline). A grid places no box and no line: it places the name of each
-//! thing at the head of its row and its column, and a mark for each link.
+//! thing at the head of its row and its column, and a mark for each link and
+//! each rule.
 
 use crate::sort;
 use std::fmt::Write as _;
 
-use crate::model::{Fact, Model, Story, ThingId};
+use crate::model::{Fact, Model, Rule, Story, ThingId};
 use crate::text::{self, Style};
 
 /// The room between the border of a group and the top-left corner of its
@@ -53,6 +54,9 @@ pub enum Role {
     /// The square in the cell of a grid that a link fills: in the row of its
     /// start and the column of its end.
     Mark,
+    /// The cross in the cell of a grid that a `-x` rule keeps empty, in the
+    /// place where the mark of a link would be.
+    Rule,
     /// The line of a thing across a storyline, from left to right: a path
     /// through its points, with no arrow head. Tracks can cross each other.
     Track,
@@ -71,6 +75,7 @@ impl Role {
             Role::Activation => "activation",
             Role::Lane => "lane",
             Role::Mark => "mark",
+            Role::Rule => "rule",
             Role::Track => "track",
         }
     }
@@ -220,7 +225,8 @@ pub struct StepOf {
 pub struct Shape {
     pub role: Role,
     /// The names of what the shape draws: one name for a thing, a group or
-    /// its label, and the two ends of a link for the link and its label. A
+    /// its label, and the two ends of a link or a rule for its shape and its
+    /// label. A
     /// backend can tie a shape to the file with these names.
     pub of: Vec<String>,
     /// The box that holds the shape. For a link, the box around its points.
@@ -238,9 +244,9 @@ pub struct Shape {
     /// step, on an activation (the step of its call) and on a lanes box (the
     /// step that reaches it). `None` on every shape of a flow.
     pub step: Option<StepOf>,
-    /// The link is a guess: every statement of it ends in `?`. A backend
-    /// draws it dashed, so it reads apart from a link that the file states
-    /// as true. `false` on every other role.
+    /// The link or the rule is a guess: every statement of it ends in `?`. A
+    /// backend draws the line of a link dashed and the mark of a grid open, so
+    /// that each reads apart from what the file states as true. `false` on every other role.
     pub guess: bool,
 }
 
@@ -270,7 +276,8 @@ pub struct Scene {
     pub by: Option<String>,
     /// Every shape in the order to draw it: a later shape covers an earlier
     /// one. Lanes come first, then groups, outer before inner, then
-    /// lifelines, activations, tracks, links, marks, things, and then labels.
+    /// lifelines, activations, tracks, links, marks, rules, things, and then
+    /// labels.
     pub shapes: Vec<Shape>,
 }
 
@@ -345,6 +352,9 @@ pub struct Placement {
     pub headers: Vec<(ThingId, Point)>,
     /// The mark of each link in a grid, at the index of the link in the model.
     pub marks: Vec<Rect>,
+    /// The mark of each rule in a grid, at the index of the rule in the
+    /// model. `None` when a link or an earlier rule has the cell.
+    pub rules: Vec<Option<Rect>>,
     /// The track of each thing of a storyline, from top to bottom at its
     /// start.
     pub tracks: Vec<Track>,
@@ -462,6 +472,9 @@ pub fn build_in(model: &Model, placement: &Placement, unit: Unit) -> Scene {
             .enumerate()
             .map(|(index, &rect)| mark(model, index, rect)),
     );
+    for (rule, rect) in model.rules.iter().zip(&placement.rules) {
+        shapes.extend(rect.map(|rect| cross(model, rule, rect)));
+    }
     for &(id, rect, step) in &leaves {
         shapes.push(thing(model, id, Role::Thing, rect, step));
     }
@@ -545,8 +558,25 @@ fn mark(model: &Model, index: usize, rect: Rect) -> Shape {
         text: String::new(),
         facts: Vec::new(),
         step: None,
-        // A guessed mark draws as a firm one until 0263 gives it a look.
-        guess: false,
+        guess: model.links[index].guess,
+    }
+}
+
+/// The mark of `rule` in a cell of a grid. It stands for each rule with the
+/// same ends, and one firm rule makes it firm.
+fn cross(model: &Model, rule: &Rule, rect: Rect) -> Shape {
+    let name = |id: ThingId| model.things[id].name.clone();
+    Shape {
+        role: Role::Rule,
+        of: vec![name(rule.from), name(rule.to)],
+        rect,
+        points: Vec::new(),
+        text: String::new(),
+        facts: Vec::new(),
+        step: None,
+        guess: (model.rules.iter())
+            .filter(|other| (other.from, other.to) == (rule.from, rule.to))
+            .all(|other| other.guess),
     }
 }
 

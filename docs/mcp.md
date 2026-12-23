@@ -230,8 +230,8 @@ handoffs of a flow. A rings picture has `rings`: its `focus`, and `hops`,
 the names on each ring from the centre out. A seams picture has `seams`: its
 key `by`, `owners`, each box with its `name` and its `things`, and `seams`,
 each line with `from`, `to` and `links`. A matrix picture has `matrix`:
-`order`, the names of the rows and columns, and `marks`, each marked cell
-with `from` and `to`. A good picture has 0 `overlaps`. A
+`order`, the names of the rows and columns, `marks`, each marked cell, and
+`rules`, each cell with a `-x` rule. A cell has `from`, `to` and `guess`. A good picture has 0 `overlaps`. A
 file with an error gives no picture: `pictures` is empty, and the diagnostics
 say what to fix.
 

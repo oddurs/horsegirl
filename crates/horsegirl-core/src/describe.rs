@@ -53,6 +53,8 @@ pub struct MatrixRead {
     pub order: Vec<String>,
     /// Each marked cell, in the order of the scene: row (`from`) to column (`to`).
     pub marks: Vec<MatrixMark>,
+    /// Each cell that a `-x` rule keeps empty, in the same form.
+    pub rules: Vec<MatrixMark>,
 }
 
 /// One marked cell of a matrix picture.
@@ -60,6 +62,8 @@ pub struct MatrixRead {
 pub struct MatrixMark {
     pub from: String,
     pub to: String,
+    /// The file states the link or the rule as a guess.
+    pub guess: bool,
 }
 
 /// A seams picture, read back.
@@ -131,7 +135,7 @@ pub struct Handoff {
 #[must_use]
 pub fn describe(scene: &Scene) -> Description {
     let count = |role: Role| scene.shapes.iter().filter(|s| s.role == role).count();
-    let is_matrix = scene.shapes.iter().any(|s| s.role == Role::Mark)
+    let is_matrix = (scene.shapes.iter()).any(|s| matches!(s.role, Role::Mark | Role::Rule))
         || (!scene.shapes.is_empty()
             && scene
                 .shapes
@@ -232,21 +236,32 @@ pub fn describe(scene: &Scene) -> Description {
 fn matrix_read(scene: &Scene) -> MatrixRead {
     let mut order: Vec<String> = Vec::new();
     let mut marks: Vec<MatrixMark> = Vec::new();
+    let mut rules: Vec<MatrixMark> = Vec::new();
     for shape in &scene.shapes {
         match (shape.role, shape.of.as_slice()) {
             (Role::Label, [name]) if !order.contains(name) => {
                 order.push(name.clone());
             }
-            (Role::Mark, [from, to]) => {
-                marks.push(MatrixMark {
+            (role @ (Role::Mark | Role::Rule), [from, to]) => {
+                let cells = if role == Role::Mark {
+                    &mut marks
+                } else {
+                    &mut rules
+                };
+                cells.push(MatrixMark {
                     from: from.clone(),
                     to: to.clone(),
+                    guess: shape.guess,
                 });
             }
             _ => {}
         }
     }
-    MatrixRead { order, marks }
+    MatrixRead {
+        order,
+        marks,
+        rules,
+    }
 }
 
 /// The whole number of the fact `key` of a seams shape. The seams lens
@@ -671,13 +686,26 @@ impl Description {
     }
 
     /// A matrix picture: the things in row and column order, then each marked
-    /// cell.
+    /// cell, then each cell that a rule keeps empty.
     fn matrix_text(&self, matrix: &MatrixRead) -> String {
-        let mut out = format!(
-            "Matrix: {} and {}.\n",
-            noun(matrix.order.len(), "thing", "things"),
-            noun(matrix.marks.len(), "mark", "marks"),
-        );
+        let things = noun(matrix.order.len(), "thing", "things");
+        let marks = noun(matrix.marks.len(), "mark", "marks");
+        let mut out = if matrix.rules.is_empty() {
+            format!("Matrix: {things} and {marks}.\n")
+        } else {
+            let rules = noun(matrix.rules.len(), "rule", "rules");
+            format!("Matrix: {things}, {marks} and {rules}.\n")
+        };
+        let cells = |cells: &[MatrixMark], arrow: &str| {
+            let each: Vec<String> = (cells.iter())
+                .map(|cell| {
+                    let guess = if cell.guess { " ?" } else { "" };
+                    let (from, to) = (written(&cell.from), written(&cell.to));
+                    format!("{from} {arrow} {to}{guess}")
+                })
+                .collect();
+            each.join(", ")
+        };
         if !matrix.order.is_empty() {
             let names: Vec<String> = matrix.order.iter().map(|name| written(name)).collect();
             writeln!(out, "Order: {}.", names.join(", ")).expect("a String takes any write");
@@ -685,12 +713,12 @@ impl Description {
         if matrix.marks.is_empty() {
             writeln!(out, "Marks: none.").expect("a String takes any write");
         } else {
-            let each: Vec<String> = matrix
-                .marks
-                .iter()
-                .map(|mark| format!("{} -> {}", written(&mark.from), written(&mark.to)))
-                .collect();
-            writeln!(out, "Marks: {}.", each.join(", ")).expect("a String takes any write");
+            writeln!(out, "Marks: {}.", cells(&matrix.marks, "->"))
+                .expect("a String takes any write");
+        }
+        if !matrix.rules.is_empty() {
+            writeln!(out, "Rules: {}.", cells(&matrix.rules, "-x"))
+                .expect("a String takes any write");
         }
         self.size_text(&mut out);
         out
@@ -878,21 +906,24 @@ impl Description {
 
 /// The `matrix` field of [`Description::to_json`].
 fn matrix_json(matrix: &MatrixRead, strings: impl Fn(&[String]) -> String) -> String {
-    let each: Vec<String> = matrix
-        .marks
-        .iter()
-        .map(|mark| {
-            format!(
-                "{{\"from\":{},\"to\":{}}}",
-                json_string(&mark.from),
-                json_string(&mark.to),
-            )
-        })
-        .collect();
-    format!(
-        ",\"matrix\":{{\"order\":{},\"marks\":[{}]}}",
-        strings(&matrix.order),
+    let cells = |cells: &[MatrixMark]| {
+        let each: Vec<String> = (cells.iter())
+            .map(|cell| {
+                format!(
+                    "{{\"from\":{},\"to\":{},\"guess\":{}}}",
+                    json_string(&cell.from),
+                    json_string(&cell.to),
+                    cell.guess
+                )
+            })
+            .collect();
         each.join(",")
+    };
+    format!(
+        ",\"matrix\":{{\"order\":{},\"marks\":[{}],\"rules\":[{}]}}",
+        strings(&matrix.order),
+        cells(&matrix.marks),
+        cells(&matrix.rules)
     )
 }
 

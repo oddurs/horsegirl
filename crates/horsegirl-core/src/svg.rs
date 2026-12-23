@@ -101,9 +101,7 @@ fn style(theme: &Theme, scene: &Scene) -> String {
         )
         .expect("a String takes any write");
     }
-    if has(Role::Mark) {
-        writeln!(css, ".horsegirl .mark{{fill:{}}}", v("ink")).expect("a String takes any write");
-    }
+    css.push_str(&cells(scene, v));
     if has(Role::Track) {
         writeln!(
             css,
@@ -116,8 +114,41 @@ fn style(theme: &Theme, scene: &Scene) -> String {
         css.push_str(".horsegirl .link.reply{stroke-dasharray:6 4}\n");
     }
     // A shorter dash than a reply, so a guessed reply reads as a guess.
-    if scene.shapes.iter().any(|shape| shape.guess) {
+    if scene.shapes.iter().any(|s| s.role == Role::Link && s.guess) {
         css.push_str(".horsegirl .link.guess{stroke-dasharray:3 3}\n");
+    }
+    css
+}
+
+/// The rules for the cells of a grid that `scene` draws: a filled square for a
+/// link and a cross for a rule. A guess is open: a square with no fill, or a
+/// cross with no centre. The dash leaves out the middle of each stroke, which
+/// is 17 px long.
+fn cells(scene: &Scene, v: impl Fn(&str) -> String) -> String {
+    let (ink, muted) = (v("ink"), v("muted"));
+    let looks = [
+        (Role::Mark, false, format!(".mark{{fill:{ink}}}")),
+        (
+            Role::Mark,
+            true,
+            format!(".mark.guess{{fill:none;stroke:{ink}}}"),
+        ),
+        (
+            Role::Rule,
+            false,
+            format!(".rule{{fill:none;stroke:{muted};stroke-width:2}}"),
+        ),
+        (
+            Role::Rule,
+            true,
+            ".rule.guess{stroke-dasharray:6 5}".to_owned(),
+        ),
+    ];
+    let mut css = String::new();
+    for (role, guess, look) in looks {
+        if (scene.shapes.iter()).any(|s| s.role == role && (s.guess || !guess)) {
+            writeln!(css, ".horsegirl {look}").expect("a String takes any write");
+        }
     }
     css
 }
@@ -240,6 +271,14 @@ fn element(
         // A lane, a bar and a mark have square corners: a lane meets the next
         // lane, and a bar and a mark are too small for a round corner.
         Role::Lane | Role::Activation | Role::Mark => format!("<rect {attrs} {}/>\n", place(r)),
+        // Two strokes from corner to corner.
+        Role::Rule => {
+            let (left, right) = (number(r.x), number(r.x + r.width));
+            let (top, bottom) = (number(r.y), number(r.y + r.height));
+            format!(
+                "<path {attrs} d=\"M{left},{top} L{right},{bottom} M{left},{bottom} L{right},{top}\"/>\n"
+            )
+        }
         Role::Lifeline | Role::Track => {
             let path: Vec<String> = shape
                 .points

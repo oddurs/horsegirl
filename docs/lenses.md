@@ -255,7 +255,8 @@ Web app, Mobile app -> API gateway
 API gateway -> Payments, Orders
 Orders -> Payments: charge
 Orders -> Postgres: save
-Payments -> Notify: paid
+Payments -> Notify: paid ?
+Web app, Mobile app -x Postgres: never directly
 show matrix
 ```
 
@@ -266,16 +267,20 @@ that draws it. `at depth` has no effect. A `where` clause selects the things
 first and draws a row and a column for each selected thing, with a mark for
 each link between them.
 
-A guess has the same mark as any other link. The matrix shows no rule and no
-label of a link.
+A rule `A -x B` puts a cross in the cell that a link `A -> B` would mark, so a
+reader sees which empty cells must stay empty. A link that breaks the rule is
+the error `E0500`, so no cell holds both. The mark of a guess is an open
+square, and the cross of a guessed rule has an open centre. The matrix shows no label
+of a link.
 
-`describe` reads a matrix picture back as its order of rows and columns and
-each marked cell:
+`describe` reads a matrix picture back as its order of rows and columns, each
+marked cell and each cell with a rule. A guess ends in `?`:
 
 ```text
-Matrix: 7 things and 7 marks.
+Matrix: 7 things, 7 marks and 2 rules.
 Order: Web app, Mobile app, API gateway, Payments, Orders, Postgres, Notify.
-Marks: Web app -> API gateway, Mobile app -> API gateway, API gateway -> Payments, API gateway -> Orders, Orders -> Payments, Orders -> Postgres, Payments -> Notify.
+Marks: Web app -> API gateway, Mobile app -> API gateway, API gateway -> Payments, API gateway -> Orders, Orders -> Payments, Orders -> Postgres, Payments -> Notify ?.
+Rules: Web app -x Postgres, Mobile app -x Postgres.
 ```
 
 A file with no link gives `E0301`. The lens draws in pixels only, so

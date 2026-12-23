@@ -13,6 +13,12 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `show matrix` draws a cross in the cell of each `-x` rule. A guess is an open
+  square or a cross with an open centre, so it reads apart from a firm link. The read-back of a
+  matrix lists the rules and ends a guess in `?`: `describe --json` and the MCP
+  `describe` tool add `rules` to `matrix` and `guess` to each cell. In the
+  library, `Role::Rule`, `Placement::rules`, `MatrixRead::rules` and
+  `MatrixMark::guess` are new.
 - `show matrix` draws a row and a column for each thing in model order and
   a mark in the cell of each link, with the grid solver (`layout::grid`).
   A group is a row and a column like any other thing, so a link between a
