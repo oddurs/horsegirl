@@ -575,6 +575,75 @@ line.
 $ horsegirl convert shop.mmd -o shop.horse
 ```
 
+### import
+
+`horsegirl import cargo [--root DIR] [--into FILE] [--check] [MANIFEST]`
+imports the dependency graph of a Cargo workspace as cited facts inside a
+marked region. `MANIFEST` is `Cargo.toml` when absent, and must be inside the
+root. The root is `--root DIR`, or else the nearest folder above `--into FILE`
+that holds `.git`, or else the nearest such folder above the current folder,
+or else the current folder.
+
+The command runs `cargo metadata --format-version 1 --no-deps --offline` with
+`RUSTUP_AUTO_INSTALL=0`. Under rustup, `cargo` runs the toolchain that the
+checkout selects, so `import` trusts the checkout as `cargo build` does: never
+run `import` on a checkout you would not build. Each member manifest is read
+inside the root with the rules of `verify`; a member whose manifest leads
+outside the root gives a warning that names it and is left out.
+
+Each workspace member becomes a thing named by its package name. A member with
+no link is written on its own line. Each path dependency on another member
+becomes a link, with no label for a normal dependency, `dev` for a dev
+dependency, and `build` for a build dependency. Members are ordered by name in
+byte order, and each member's links by target name, then normal, `dev`,
+`build`. Each link cites the line in the member's `Cargo.toml` that declares
+the dependency, relative to the root with `/`. For a table such as
+`[dependencies.kv]`, that line is the header, or the `package` line below it
+when the header names neither end of the link.
+
+A new import always passes `verify`. A link has no citation, and a warning
+names the member and the dependency, in two cases:
+
+- No line that declares the dependency names an end of the link. An example is
+  `db.workspace = true`, where the workspace manifest renames `store` to `db`.
+- A citation cannot hold the path of the manifest, because the path has a
+  space, an `@` or a double quote, for example.
+
+Every importer follows the same region rules:
+
+- The region of kind `K` is the lines from
+  `# import K begin: written by horsegirl import K. Edit outside this region.`
+  to `# import K end`, both included. For `cargo`, `K` is `cargo`.
+- A file holds at most one region of each kind.
+- Regions of different kinds stand side by side in one file. Each import reads
+  and writes only its own kind, and leaves every byte outside it unchanged.
+- A marker is a whole line, with no white space before or after it.
+- Two regions of one kind, a begin line with no end line, an end line with no
+  begin line, or a marker with white space around it is an error: the command
+  exits 1 and writes nothing.
+- `fmt` keeps a region as it is: comment lines stay, and the facts inside the
+  region are already written in canonical form.
+
+```text
+# import cargo begin: written by horsegirl import cargo. Edit outside this region.
+horsegirl -> horsegirl-core @ crates/horsegirl/Cargo.toml:15
+# import cargo end
+```
+
+Without `--into`, the command prints the region. With `--into FILE`, it
+replaces the `cargo` region of `FILE`, or appends a blank line and the region
+when `FILE` has none, and creates `FILE` when it is missing. Hand-written
+facts and `show` lines outside the region keep every byte. `FILE` must not be
+a manifest of the workspace: the command then exits 2 and writes nothing.
+
+`--check` needs `--into` (without it, the command exits 2). With `--check`,
+the command writes nothing, exits 0 when the region matches what the import
+would write, and exits 1 with the first differing line when it does not. When
+only line ends differ, the message says which line end each side has. Any
+edit that moves the lines of a member manifest, a comment included, changes
+the line numbers of the citations and makes `--check` fail; a new import fixes
+it. `import` is not an MCP tool and is not in the WebAssembly package.
+
 ### describe
 
 `horsegirl describe [--root DIR] [--json] [FILE]` prints what the picture

@@ -85,10 +85,11 @@ WebAssembly, and gives the same bytes in each.
 | `query` | Paths and owners |
 | `draw` | SVG or text |
 | `convert` | A Mermaid flowchart or sequence diagram as a horsegirl file |
+| `import` | Cited facts from another source, such as a Cargo workspace |
 | `verify` | Each citation whose file is gone or whose line no longer names the fact |
 
 `spec`, `check`, `fix`, `fmt`, `add`, `draw`, `describe`, `suggest` and `query`
-are also MCP tools. `convert`, `verify` and `theme` are not.
+are also MCP tools. `convert`, `import`, `verify` and `theme` are not.
 
 ## Decisions
 

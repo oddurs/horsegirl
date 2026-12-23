@@ -1,0 +1,9 @@
+# import cargo begin: written by horsegirl import cargo. Edit outside this region.
+app -> build-gen: build @ crates/app/Cargo.toml:15
+app -> core-lib @ crates/app/Cargo.toml:7
+app -> test-kit: dev @ crates/app/Cargo.toml:12
+app -> util @ crates/app/Cargo.toml:8
+core-lib -> util @ crates/core-lib/Cargo.toml:7
+test-kit -> core-lib @ crates/test-kit/Cargo.toml:7
+standalone
+# import cargo end

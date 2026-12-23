@@ -22,6 +22,7 @@ pub mod data;
 pub mod describe;
 pub mod diagnostic;
 pub mod format;
+pub mod import;
 pub mod layout;
 pub mod lens;
 pub mod mermaid;
