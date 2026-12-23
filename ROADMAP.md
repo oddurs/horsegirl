@@ -79,12 +79,11 @@ Nothing on a date. Good ideas wait here until a release needs them.
 
 ## v0.3 — Canter
 
-`··········` 0% · 0 of 14 done · due 2027-06-15
+`··········` 0% · 0 of 15 done · due 2027-06-15
 
 A layout keeps its shape when the source changes, facts cite their evidence, a pull request shows a picture of what changed, and four more lenses exist.
 
 - [ ] [`0076`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0076-layout-that-keeps-its-shape-across-edits.md) Layout that keeps its shape across edits <sup>feature · p0 · layout</sup>
-- [ ] [`0078`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0078-diff-one-picture-of-what-changed.md) diff: one picture of what changed <sup>feature · p0 · render</sup>
 - [ ] [`0079`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0079-comment-the-picture-diff-on-a-pull-request.md) Comment the picture diff on a pull request <sup>feature · p1 · workflow</sup>
 - [ ] [`LENS-85`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-85-storyline.md) storyline <sup>lens · p2 · lens</sup>
 - [ ] [`LENS-88`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/LENS-88-weight.md) weight <sup>lens · p2 · lens</sup>
@@ -97,6 +96,8 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 - [ ] [`0266`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0266-a-storyline-keeps-the-order-of-its-lines-when-a-step-is-added.md) A storyline keeps the order of its lines when a step is added <sup>feature · p2 · layout</sup>
 - [ ] [`0273`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0273-the-kept-layout-beats-a-fresh-one-on-0137-and-0235.md) The kept layout beats a fresh one on 0137 and 0235 <sup>feature · p2 · layout</sup>
 - [ ] [`ADR-288`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/ADR-288-whether-a-group-gives-its-owner-to-its-parts-in-every-lens.md) Whether a group gives its owner to its parts, in every lens <sup>decision · p2 · lens</sup>
+- [ ] [`BUG-293`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/BUG-293-a-kept-picture-sends-no-link-through-a-group-that-a-fresh-one-avoids.md) A kept picture sends no link through a group that a fresh one avoids <sup>bug · p2 · layout</sup>
+- [ ] [`0078`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0078-diff-one-picture-of-what-changed.md) diff: one picture of what changed <sup>feature · p0 · render</sup>
 
 ## v1.0 — Gallop
 
