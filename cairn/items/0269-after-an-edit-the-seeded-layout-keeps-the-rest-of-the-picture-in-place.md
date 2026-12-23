@@ -3,14 +3,14 @@ id: 269
 uid: a5eb3590-1a79-4592-b6d0-781fc391e76c
 title: After an edit, the seeded layout keeps the rest of the picture in place
 type: feature
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-22
 depends_on:
 - 267
 created: 2026-12-01
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
