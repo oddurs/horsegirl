@@ -3,12 +3,12 @@ id: 294
 uid: df7f061f-9e95-4974-a353-1d5d590a64b0
 title: Down on cells, no line draws over an arrow head
 type: bug
-status: doing
+status: done
 milestone: v0.3
 assignee: Oddur Sigurdsson
-claimed: 2026-12-23
 created: 2026-12-23
 updated: 2026-12-23
+closed_at: 2026-12-23
 priority: p2
 risk: low
 surface: none
