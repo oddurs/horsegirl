@@ -94,6 +94,10 @@
 .pre code {
   font-size: inherit;
 }
+.wrap {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
 .flush {
   border: 0;
   border-radius: 0;

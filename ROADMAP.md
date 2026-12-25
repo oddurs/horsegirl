@@ -92,7 +92,7 @@ A layout keeps its shape when the source changes, facts cite their evidence, a p
 
 ## v1.0 — Gallop
 
-`··········` 0% · 0 of 9 done · due 2027-09-30
+`··········` 0% · 0 of 10 done · due 2027-09-30
 
 The language, the output and the tool contracts are frozen, documented and tested, so that breaking one is a bug.
 
@@ -105,4 +105,5 @@ The language, the output and the tool contracts are frozen, documented and teste
 - [ ] [`0099`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0099-documentation-a-stranger-can-finish.md) Documentation a stranger can finish <sup>docs · p0 · site</sup>
 - [ ] [`0100`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0100-security-review-before-1-0.md) Security review before 1.0 <sup>chore · p1 · release</sup>
 - [ ] [`0101`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0101-accessibility-audit-of-the-output-and-the-site.md) Accessibility audit of the output and the site <sup>chore · p1 · render</sup>
+- [ ] [`0306`](https://github.com/oddurs/horsegirl/blob/main/cairn/items/0306-the-home-page-shows-one-file-through-every-lens.md) The home page shows one file through every lens <sup>feature · p1 · site</sup>
 

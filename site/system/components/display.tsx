@@ -54,11 +54,14 @@ export function CodeBlock({
   label,
   html,
   flush = false,
+  wrap = false,
   children,
 }: {
   label?: string;
   // Inside a Frame the block takes the frame's edge and has none of its own.
   flush?: boolean;
+  // Lines of a program's messages break to fit. Source code does not.
+  wrap?: boolean;
   // Highlighted source that the caller has escaped.
   html?: string;
   children?: ReactNode;
@@ -66,8 +69,11 @@ export function CodeBlock({
   return (
     <div className={styles.code}>
       {label && <span className={styles.codeLabel}>{label}</span>}
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take focus. */}
-      <pre className={`${styles.pre} ${flush ? styles.flush : ""}`} tabIndex={0}>
+      <pre
+        className={`${styles.pre} ${flush ? styles.flush : ""} ${wrap ? styles.wrap : ""}`}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take focus.
+        tabIndex={0}
+      >
         {html !== undefined ? (
           // biome-ignore lint/security/noDangerouslySetInnerHtml: the caller passes source that lib/highlight.ts escaped.
           <code dangerouslySetInnerHTML={{ __html: html }} />
