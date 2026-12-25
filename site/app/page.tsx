@@ -1,45 +1,19 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { PageHeader, Section } from "../components/Shell";
-import { binaryPath, draw, root } from "../lib/gallery.ts";
+import { Lenses } from "../components/Lenses";
+import { Section } from "../components/Shell";
+import { binaryPath } from "../lib/gallery.ts";
 import { highlightHorsegirl } from "../lib/highlight.ts";
+import { broken, checkBroken, drawLenses } from "../lib/lenses.ts";
 import { readCommands, readSpec, readVersion } from "../lib/status.ts";
-import {
-  Badge,
-  Button,
-  Card,
-  CodeBlock,
-  Figure,
-  Frame,
-  Grid,
-  Heading,
-  Inline,
-  Stack,
-  Table,
-  Text,
-} from "../system";
+import { Button, CodeBlock, Frame, Grid, Heading, Inline, Stack, Table, Text } from "../system";
 
 const install =
   "curl -fsSL https://raw.githubusercontent.com/oddurs/horsegirl/main/install.sh | sh";
 
-// The build runs in site/, and the reference file lives at the repository root.
-const checkout = readFileSync(join(root, "examples", "checkout.horse"), "utf8");
-const checkoutSvg = draw(binaryPath(), join(root, "examples", "checkout.horse")).svg;
-
-const statements = [
-  {
-    who: "For the agent",
-    what: "Five rules on one page. The check names the fix for each error, and describe reads each picture back as text.",
-  },
-  {
-    who: "For the reader",
-    what: "Pictures are plain by default and keep their shape when one line of the source changes.",
-  },
-  {
-    who: "For the repository",
-    what: "One file of facts draws many pictures, and the check fails the build when a fact breaks.",
-  },
-];
+const { facts, drawn } = drawLenses(binaryPath());
+// The facts stand in two columns: the parts of the system, then the story.
+const storyAt = facts.indexOf("story ");
+const columns = [facts.slice(0, storyAt).trimEnd(), facts.slice(storyAt)];
+const report = checkBroken(binaryPath());
 
 const rules = [
   {
@@ -75,49 +49,56 @@ export default function Home() {
   const version = readVersion();
   return (
     <>
-      <PageHeader
-        title="Write what is true. Choose how to look."
-        lede="horsegirl is a diagram language for the case where an agent writes the diagram and a person reads it. A file states the facts about a system once. A lens turns the same facts into a flow, a sequence or lanes."
-      >
-        <Badge tone="accent">Version {version} is released</Badge>
-        <Inline gap="3">
-          <Button variant="primary" href="/play/">
-            Open the playground
-          </Button>
-          <Button href="/docs/">Read the docs</Button>
-        </Inline>
-      </PageHeader>
+      <Stack gap="7">
+        <Grid columns="2" gap="6">
+          <Heading level={1}>Write what is true. Choose how to look.</Heading>
+          <Stack gap="4">
+            <Text size="lg" tone="muted">
+              horsegirl is a diagram language that an agent writes and a person reads. A file states
+              the facts about a system once. A lens turns those facts into a picture.
+            </Text>
+            <Inline gap="3">
+              <Button variant="primary" href="/play/">
+                Open the playground
+              </Button>
+              <Button href="#install">Install</Button>
+            </Inline>
+          </Stack>
+        </Grid>
 
-      <Stack gap="3">
-        <Frame
-          bar={
-            <>
-              <span>examples/checkout.horse</span>
-              <span>show flow</span>
-            </>
-          }
-        >
-          <Figure bleed dots svg={checkoutSvg} />
-          <CodeBlock flush html={highlightHorsegirl(checkout.trimEnd())} />
-        </Frame>
-        <Text size="sm" tone="muted">
-          The file is the reference file of the repository. The build of this site drew the picture
-          with <code>horsegirl draw</code>, so the picture is what the program does today.
-        </Text>
+        <Stack gap="3">
+          <Frame bar={<span>examples/checkout.horse</span>}>
+            <Lenses views={drawn} />
+            <Grid columns="2" gap="0">
+              {columns.map((column) => (
+                <CodeBlock key={column} flush html={highlightHorsegirl(column)} />
+              ))}
+            </Grid>
+          </Frame>
+          <Text size="sm" tone="muted">
+            Press a word after <code>show</code>. The facts stay the same. The build of this site
+            drew each picture with <code>horsegirl draw</code>.
+          </Text>
+        </Stack>
       </Stack>
 
-      <Grid as="ul" columns="3" gap="4">
-        {statements.map(({ who, what }) => (
-          <Card as="li" key={who}>
-            <Heading level={2} size="md">
-              {who}
-            </Heading>
-            <Text size="sm" tone="muted">
-              {what}
-            </Text>
-          </Card>
-        ))}
-      </Grid>
+      <Section
+        id="check"
+        title="A mistake names its own fix."
+        lede={
+          <>
+            <code>horsegirl check</code> says what is wrong, on which line, and what to do. A{" "}
+            <code>-x</code> line is a rule, so a link that breaks it fails the build.
+          </>
+        }
+      >
+        <Grid columns="split" gap="4">
+          <CodeBlock label="shop.horse" html={highlightHorsegirl(broken.trimEnd())} />
+          <CodeBlock label="$ horsegirl check shop.horse" wrap>
+            {report}
+          </CodeBlock>
+        </Grid>
+      </Section>
 
       <Section
         id="language"
@@ -149,7 +130,7 @@ export default function Home() {
       <Section
         id="install"
         title="Install"
-        lede="On Linux or macOS, on x86_64 or aarch64. The script checks the archive against the checksums of the release before it installs."
+        lede={`Version ${version}, for Linux and macOS on x86_64 and aarch64. The script checks the archive against the checksums of the release before it installs.`}
       >
         <CodeBlock label="Shell">{install}</CodeBlock>
         <Table caption="What the binary does">

@@ -1,0 +1,75 @@
+/* The `show` line of the file, with each lens as a word to press. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  min-inline-size: 0;
+  font-family: var(--font-code);
+  font-size: var(--size-md);
+  background: var(--color-surface-muted);
+}
+.keyword {
+  color: var(--color-code-keyword);
+  font-weight: var(--weight-semibold);
+  margin-inline-end: var(--space-2);
+}
+.lens {
+  font: inherit;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  cursor: pointer;
+}
+.lens:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+.lens[aria-pressed="true"] {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+}
+
+.paper {
+  display: grid;
+  align-items: center;
+  min-height: 18rem;
+  padding: var(--space-5);
+  overflow: auto;
+  background-color: var(--color-paper);
+  background-image: radial-gradient(var(--color-paper-dot) 1px, transparent 1.3px);
+  background-size: var(--space-4) var(--space-4);
+}
+.paper:focus-visible {
+  outline-offset: -2px;
+}
+.picture svg {
+  display: block;
+  max-width: 100%;
+  max-height: 46rem;
+  height: auto;
+  margin: 0 auto;
+}
+/* On a narrow screen a picture keeps its own size and scrolls in its box:
+   scaled to fit, its labels could not be read. */
+@media (max-width: 40rem) {
+  .picture svg {
+    max-width: none;
+    max-height: none;
+    zoom: 0.8;
+  }
+}
+
+.question {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--size-sm);
+  color: var(--color-text);
+}
+.next {
+  color: var(--color-text-muted);
+}

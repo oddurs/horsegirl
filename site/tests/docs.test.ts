@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { loadPages, renderPages } from "../lib/docs.ts";
+import { groupPages, loadPages, renderPages } from "../lib/docs.ts";
 import { binaryPath, root } from "../lib/gallery.ts";
 import { highlightHorsegirl } from "../lib/highlight.ts";
 
@@ -132,4 +132,16 @@ test("docs/lenses.md draws an example for each lens with the real binary", () =>
     assert.match(section, /<figure class="picture hg-brand"><svg /, `${lens} has no drawn example`);
   }
   assert.match(page?.html ?? "", /<h2 id="which-lens">/);
+});
+
+test("the index groups every page of docs/, each with a line about it", () => {
+  const pages = loadPages(join(root, "docs"));
+  const groups = groupPages(pages);
+  assert.equal(groups.flatMap((g) => g.pages).length, pages.length);
+  for (const page of groups.flatMap((g) => g.pages)) assert.ok(page.about, page.slug);
+});
+
+test("a page that no group names still shows on the index", () => {
+  const page = { slug: "new", file: "new.md", title: "New", source: "" };
+  assert.deepEqual(groupPages([page]), [{ title: "More", pages: [{ ...page, about: "" }] }]);
 });
