@@ -1,19 +1,13 @@
-import { Lenses } from "../components/Lenses";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Playground } from "../components/Playground";
 import { Section } from "../components/Shell";
-import { binaryPath } from "../lib/gallery.ts";
 import { highlightHorsegirl } from "../lib/highlight.ts";
-import { broken, checkBroken, drawLenses } from "../lib/lenses.ts";
 import { readCommands, readSpec, readVersion } from "../lib/status.ts";
-import { Button, CodeBlock, Frame, Grid, Heading, Inline, Stack, Table, Text } from "../system";
+import { CodeBlock, Grid, Heading, Stack, Table, Text } from "../system";
 
 const install =
   "curl -fsSL https://raw.githubusercontent.com/oddurs/horsegirl/main/install.sh | sh";
-
-const { facts, drawn } = drawLenses(binaryPath());
-// The facts stand in two columns: the parts of the system, then the story.
-const storyAt = facts.indexOf("story ");
-const columns = [facts.slice(0, storyAt).trimEnd(), facts.slice(storyAt)];
-const report = checkBroken(binaryPath());
 
 const rules = [
   {
@@ -45,60 +39,15 @@ const rules = [
   },
 ];
 
+// The build runs in site/, and the reference file lives at the repository root.
+const shop = readFileSync(join(process.cwd(), "..", "examples", "checkout.horse"), "utf8");
+
 export default function Home() {
   const version = readVersion();
   return (
     <>
-      <Stack gap="7">
-        <Grid columns="2" gap="6">
-          <Heading level={1}>Write what is true. Choose how to look.</Heading>
-          <Stack gap="4">
-            <Text size="lg" tone="muted">
-              horsegirl is a diagram language that an agent writes and a person reads. A file states
-              the facts about a system once. A lens turns those facts into a picture.
-            </Text>
-            <Inline gap="3">
-              <Button variant="primary" href="/play/">
-                Open the playground
-              </Button>
-              <Button href="#install">Install</Button>
-            </Inline>
-          </Stack>
-        </Grid>
-
-        <Stack gap="3">
-          <Frame bar={<span>examples/checkout.horse</span>}>
-            <Lenses views={drawn} />
-            <Grid columns="2" gap="0">
-              {columns.map((column) => (
-                <CodeBlock key={column} flush html={highlightHorsegirl(column)} />
-              ))}
-            </Grid>
-          </Frame>
-          <Text size="sm" tone="muted">
-            Press a word after <code>show</code>. The facts stay the same. The build of this site
-            drew each picture with <code>horsegirl draw</code>.
-          </Text>
-        </Stack>
-      </Stack>
-
-      <Section
-        id="check"
-        title="A mistake names its own fix."
-        lede={
-          <>
-            <code>horsegirl check</code> says what is wrong, on which line, and what to do. A{" "}
-            <code>-x</code> line is a rule, so a link that breaks it fails the build.
-          </>
-        }
-      >
-        <Grid columns="split" gap="4">
-          <CodeBlock label="shop.horse" html={highlightHorsegirl(broken.trimEnd())} />
-          <CodeBlock label="$ horsegirl check shop.horse" wrap>
-            {report}
-          </CodeBlock>
-        </Grid>
-      </Section>
+      <h1 className="hidden-title">horsegirl: type a line, get a picture</h1>
+      <Playground shop={shop} />
 
       <Section
         id="language"

@@ -14,7 +14,9 @@
 // - a visit to the docs and back draws the example as a new page does;
 // - Escape and then Tab leave the editor;
 // - the skip link changes the hash and leaves the source as it is;
-// - each lens button draws its lens.
+// - each lens button draws its lens;
+// - an example, a line to try, a link between two boxes and Undo each work;
+// - the home page is no wider than a phone.
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -91,9 +93,12 @@ async function until(cdp, expression, what, ms = 20000) {
 const drawn = `document.querySelector('[aria-label="Picture"] svg') !== null`;
 const field = `document.querySelector('textarea')`;
 
+const shop = readFileSync(join(root, "examples", "checkout.horse"), "utf8");
+
 // A blank page first, so that a change of the hash alone loads the page anew.
-async function open(cdp, origin, hash = "") {
-  for (const url of ["about:blank", `${origin}${base}/play/${hash}`]) {
+// Most checks are written against examples/checkout.horse, so it is the default.
+async function open(cdp, origin, hash = encodeSource(shop), path = "/") {
+  for (const url of ["about:blank", `${origin}${base}${path}${hash}`]) {
     const loaded = cdp.once("Page.loadEventFired", 30000);
     await cdp.send("Page.navigate", { url });
     await loaded;
@@ -231,7 +236,9 @@ async function checkKeyboard(cdp, origin) {
     "select Plain",
     "textarea horsegirl source",
     "section Diagnostics",
-    "section Read-back",
+    "summary Read-back",
+    "rect Web app",
+    "button Riding school",
   ];
   for (const stop of wanted) {
     if (!stops.some((s) => s.startsWith(stop)))
@@ -296,7 +303,7 @@ async function checkLens(cdp, origin) {
     await until(
       cdp,
       `${field}.value.includes(${JSON.stringify(`\n${line}\n`)}) &&
-       document.querySelector('[aria-pressed="true"]')?.textContent === "${lens}"`,
+       document.querySelector('[aria-label="Lens"] [aria-pressed="true"]')?.textContent === "${lens}"`,
       `the ${name} picture`,
     );
   }
@@ -360,7 +367,7 @@ async function checkKeptShape(cdp, origin) {
 // places that it keeps. The playground that a visitor comes back to draws its
 // example as a new page does.
 async function checkReturn(cdp, origin) {
-  await open(cdp, origin);
+  await open(cdp, origin, "", "/play/");
   await until(cdp, drawn, "the first picture");
   const picture = `document.querySelector('[aria-label="Picture"] svg')?.outerHTML`;
   const fresh = await evaluate(cdp, picture);
@@ -418,10 +425,44 @@ async function checkNoPicture(cdp, origin) {
   await until(cdp, `${field}.value.includes("show lanes")`, "the lanes show line");
   const pressed = await evaluate(
     cdp,
-    `[...document.querySelectorAll('[aria-pressed="true"]')].map((b) => b.textContent)`,
+    `[...document.querySelectorAll('[aria-label="Lens"] [aria-pressed="true"]')].map((b) => b.textContent)`,
   );
   if (pressed.length > 0) fail(`with no picture, ${pressed.join(", ")} is pressed`);
   else console.log("check-playground: with no picture, no lens button is pressed");
+}
+
+// An example, a line to try, a link between two boxes, and Undo.
+async function checkPlay(cdp, origin) {
+  await open(cdp, origin, "");
+  await until(cdp, drawn, "the first picture");
+  const value = () => evaluate(cdp, `${field}.value`);
+  const click = (expression) => evaluate(cdp, `${expression}.click(); true`);
+  const button = (text) =>
+    `[...document.querySelectorAll("button")].find((b) => b.textContent === ${JSON.stringify(text)})`;
+  const box = (name) => `document.querySelector('rect[data-name="${name}"]')`;
+  await click(button("Morning chores"));
+  await until(cdp, `${box("muck out")} !== null`, "the boxes of the chores");
+  const chores = await value();
+  await click(button("+ breakfast -> ride"));
+  await until(cdp, `${box("ride")} !== null`, "the box of the line to try");
+  await click(button("Undo"));
+  await until(cdp, `${box("ride")} === null`, "the picture before the line");
+  if ((await value()) !== chores) fail("Undo did not give back the source");
+  // A rect has no click(), so the events go in as a reader's would.
+  const tap = (name) =>
+    evaluate(cdp, `${box(name)}.dispatchEvent(new MouseEvent("click", { bubbles: true })); true`);
+  await tap("breakfast");
+  await until(cdp, `${box("breakfast")}.getAttribute("aria-pressed") === "true"`, "the pick");
+  await tap("water");
+  await until(cdp, `${field}.value.endsWith("breakfast -> water\\n")`, "the link with a pointer");
+  await click(button("Undo"));
+  await until(cdp, `${field}.value === ${JSON.stringify(chores)}`, "the undo of the link");
+  for (const name of ["muck out", "breakfast"]) {
+    await evaluate(cdp, `${box(name)}.focus(); true`);
+    await press(cdp, "Enter");
+  }
+  await until(cdp, `${field}.value.endsWith("muck out -> breakfast\\n")`, "the link with keys");
+  console.log("check-playground: an example, a line to try, two links and Undo each worked");
 }
 
 async function checkAxe(cdp, origin) {
@@ -434,7 +475,7 @@ async function checkAxe(cdp, origin) {
         features: [{ name: "prefers-color-scheme", value: scheme }],
       });
       await cdp.send("Emulation.setDeviceMetricsOverride", { ...size, deviceScaleFactor: 1 });
-      await open(cdp, origin);
+      await open(cdp, origin, "");
       await until(cdp, drawn, "the first picture");
       await evaluate(cdp, axeSource);
       const violations = await evaluate(
@@ -446,6 +487,8 @@ async function checkAxe(cdp, origin) {
       console.log(
         `check-playground: axe, ${scheme} ${size.width}px: ${violations.length} violation(s)`,
       );
+      const wide = await evaluate(cdp, "document.documentElement.scrollWidth");
+      if (wide > size.width) fail(`the page is ${wide}px wide in a ${size.width}px window`);
     }
   }
   await cdp.send("Emulation.clearDeviceMetricsOverride");
@@ -478,6 +521,7 @@ try {
   await checkReturn(cdp, server.origin);
   await checkLens(cdp, server.origin);
   await checkNoPicture(cdp, server.origin);
+  await checkPlay(cdp, server.origin);
   await checkAxe(cdp, server.origin);
   cdp.close();
 } finally {

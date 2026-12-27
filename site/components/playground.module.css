@@ -1,12 +1,11 @@
 /* The playground's own layout: the editor's layers and the panes. Controls,
    buttons and messages are system components. */
 
+/* The playground is the page: it takes the whole width of the window. */
 .play {
+  margin-inline: calc(50% - 50cqw);
+  border-bottom: var(--border-thin) solid var(--color-border);
   background: var(--color-surface);
-  border: var(--border-thin) solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-  overflow: hidden;
   min-width: 0;
 }
 
@@ -16,20 +15,92 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-4);
   border-bottom: var(--border-thin) solid var(--color-border);
-  background: var(--color-surface-muted);
+}
+.tools,
+.starts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+.starts {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.start {
+  min-height: 2.5rem;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-bottom: var(--border-thick) solid transparent;
+  background: none;
+  font-size: var(--size-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.start:hover {
+  color: var(--color-text);
+}
+.start[aria-pressed="true"] {
+  color: var(--color-text);
+  border-bottom-color: var(--color-accent);
 }
 
 .split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-columns: minmax(22rem, 2fr) minmax(0, 4fr);
 }
-.left {
+.left,
+.right {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+.left {
   border-right: var(--border-thin) solid var(--color-border);
+}
+.tries {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--border-thin) solid var(--color-border);
+}
+.try {
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-thin) solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: none;
+  font-family: var(--font-code);
+  font-size: var(--size-xs);
+  text-align: left;
+  cursor: pointer;
+}
+.try:hover {
+  border-color: var(--color-accent);
+}
+.lenses {
+  padding: var(--space-3) var(--space-4) 0;
+}
+.hint {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) 0;
+  font-size: var(--size-sm);
+  color: var(--color-text-muted);
 }
 
 /* The gutter, the layers and the textarea set text the same way, so each
@@ -38,8 +109,8 @@
   --pad: var(--space-4);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  height: 30rem;
-  background: var(--color-code-bg);
+  height: 24rem;
+  background: var(--color-surface);
   color: var(--color-code-text);
   font-family: var(--font-code);
   font-size: var(--size-sm);
@@ -145,13 +216,15 @@
 }
 
 .canvas {
-  background-color: var(--color-paper);
-  background-image: radial-gradient(var(--color-paper-dot) 1px, transparent 1.3px);
-  background-size: var(--space-4) var(--space-4);
-  height: 30rem;
+  flex: 1;
+  height: 0;
+  min-height: 24rem;
   overflow: auto;
-  padding: var(--space-4);
+  padding: var(--space-5) var(--space-4);
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
 }
 .canvas:focus-visible {
   outline-offset: -2px;
@@ -169,19 +242,35 @@
   display: block;
   margin: 0 auto;
 }
-
-.panels {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  border-top: var(--border-thin) solid var(--color-border);
+/* A box of the flow picture is a button. */
+.picture :global(rect[data-name]) {
+  cursor: pointer;
 }
+.picture :global(rect[data-name]:hover),
+.picture :global(rect[data-name]:focus-visible),
+.picture :global(rect[data-name][aria-pressed="true"]) {
+  stroke: var(--color-accent);
+  stroke-width: 2.5px;
+}
+/* A label lies over its box, and must not take the click. */
+.picture :global(text) {
+  pointer-events: none;
+}
+
 .panel {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  border-top: var(--border-thin) solid var(--color-border);
 }
-.panel + .panel {
-  border-left: var(--border-thin) solid var(--color-border);
+.readPanel {
+  border-top: var(--border-thin) solid var(--color-border);
+}
+.readPanel summary {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--size-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
 }
 .panelTitle {
   font-family: var(--font-code);
@@ -192,7 +281,7 @@
 }
 .panelBody {
   margin: 0;
-  height: 14rem;
+  max-height: 12rem;
   overflow: auto;
   padding: var(--space-2) var(--space-4) var(--space-4);
   font-family: var(--font-code);
@@ -247,32 +336,26 @@
 }
 
 @media (max-width: 48rem) {
-  .split,
-  .panels {
+  .split {
     grid-template-columns: minmax(0, 1fr);
   }
   .left {
     border-right: 0;
-    border-bottom: var(--border-thin) solid var(--color-border);
+    border-top: var(--border-thin) solid var(--color-border);
+  }
+  /* A phone shows the picture first, then the lines. */
+  .right {
+    order: -1;
   }
   .editor {
     height: 20rem;
   }
   .canvas {
+    flex: none;
     height: auto;
-    max-height: 24rem;
+    min-height: 14rem;
+    max-height: 32rem;
   }
-  /* A phone shows the whole picture; a desktop shows it at its own size. */
-  .picture svg {
-    max-width: 100%;
-    height: auto;
-  }
-  .panelBody {
-    height: auto;
-    max-height: 14rem;
-  }
-  .panel + .panel {
-    border-left: 0;
-    border-top: var(--border-thin) solid var(--color-border);
-  }
+  /* The picture keeps its size and scrolls sideways: shrunk to fit a
+     phone, its words would be too small to read. */
 }

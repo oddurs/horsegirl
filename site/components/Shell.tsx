@@ -1,9 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { basePath } from "../lib/base";
 import { Container, Heading, Inline, NavLink, Stack, Text } from "../system";
-import { Mark } from "./Mark";
 import styles from "./Shell.module.css";
 
 export type Place = { href: string; label: string };
@@ -32,15 +29,6 @@ export function Shell({ nav, children }: { nav: Place[]; children: ReactNode }) 
         <Container>
           <Inline justify="between" gap="4">
             <Link className={styles.brand} href="/">
-              <Image
-                className={styles.brandIcon}
-                src={`${basePath}/brand/cowgirl.webp`}
-                alt=""
-                width={48}
-                height={44}
-                unoptimized
-                loading="eager"
-              />
               <span className={styles.wordmark}>horsegirl</span>
             </Link>
             <nav aria-label="Site">
@@ -57,12 +45,9 @@ export function Shell({ nav, children }: { nav: Place[]; children: ReactNode }) 
       <footer className={styles.footer}>
         <Container>
           <Inline justify="between" gap="4">
-            <Inline gap="2">
-              <Mark size={20} />
-              <Text as="span" size="sm" tone="muted">
-                horsegirl is free software under MIT or Apache-2.0.
-              </Text>
-            </Inline>
+            <Text as="span" size="sm" tone="muted">
+              horsegirl is free software under MIT or Apache-2.0.
+            </Text>
             <nav aria-label="Footer">
               <Links nav={nav} />
             </nav>

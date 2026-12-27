@@ -12,8 +12,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { examples } from "../lib/examples.ts";
 import { highlightHorsegirl } from "../lib/highlight.ts";
 import {
+  addLine,
   applyEdits,
   decodeHash,
   encodeSource,
@@ -22,6 +24,8 @@ import {
   lensOf,
   lineSeverities,
   markDiagnostics,
+  nameInSource,
+  namesOf,
   offsetOf,
   readBackOf,
   summary,
@@ -94,8 +98,17 @@ const Gutter = memo(function Gutter({ count, worst }: { count: number; worst: st
 // The editor is a textarea over two layers it keeps in step: the highlighted
 // source, and the same text with a wavy line under each diagnostic. The
 // textarea keeps everything a person and a screen reader expect of a text field.
-export function Playground({ initial }: { initial: string }) {
-  const [source, setSource] = useState(initial);
+export function Playground({ shop }: { shop: string }) {
+  const starts = useMemo(() => examples(shop), [shop]);
+  const [source, setSource] = useState((starts[0] as (typeof starts)[number]).source);
+  // The example the source came from, for its lines to try.
+  const [start, setStart] = useState(0);
+  // The sources before the last buttons, for Undo. Typing drops them, because
+  // the field has its own undo.
+  const [history, setHistory] = useState<string[]>([]);
+  // The box of the flow picture that waits for a second one.
+  const [picked, setPicked] = useState<string | null>(null);
+  const canvas = useRef<HTMLElement>(null);
   const [theme, setTheme] = useState<ThemeName>("plain");
   // Counts the presses of the re-layout button, so that each one draws again.
   const [layout, setLayout] = useState(0);
@@ -132,6 +145,10 @@ export function Playground({ initial }: { initial: string }) {
       setNotice(null);
       // Another file starts from no places.
       forget();
+      // A shared source is no example, so none shows as chosen.
+      setStart(-1);
+      setHistory([]);
+      setPicked(null);
       setSource(decoded.source);
     };
     load();
@@ -156,6 +173,38 @@ export function Playground({ initial }: { initial: string }) {
       return { pictures: [], diagnostics: [], failure: message(error), core };
     }
   }, [ready, source, theme, layout]);
+
+  // In a flow picture each box is a button: one and then another adds a link.
+  // The SVG names no box, so a box takes the label that lies inside it.
+  useLayoutEffect(() => {
+    const root = canvas.current;
+    const flow = drawing?.pictures.findIndex((p) => lensOf(p.label) === "flow") ?? -1;
+    if (!root || !drawing || flow < 0) return;
+    const svg = root.querySelectorAll("svg.horsegirl")[flow];
+    if (!svg) return;
+    svg.setAttribute("role", "group");
+    const names = new Map(
+      namesOf(drawing.pictures[flow]?.svg ?? "").map((n) => [n.replace(/\s/g, ""), n]),
+    );
+    const labels = [...svg.querySelectorAll("text.label")].map((t) => ({
+      text: t.textContent ?? "",
+      x: Number(t.getAttribute("x")),
+      y: Number(t.getAttribute("y")),
+    }));
+    for (const rect of svg.querySelectorAll("rect.thing")) {
+      const at = (key: string) => Number(rect.getAttribute(key));
+      const inside = labels
+        .filter((l) => l.x > at("x") && l.x < at("x") + at("width"))
+        .filter((l) => l.y > at("y") && l.y < at("y") + at("height"));
+      const name = names.get(inside.map((l) => l.text.replace(/\s/g, "")).join(""));
+      if (name === undefined) continue;
+      rect.setAttribute("data-name", name);
+      rect.setAttribute("role", "button");
+      rect.setAttribute("tabindex", "0");
+      rect.setAttribute("aria-label", name);
+      rect.setAttribute("aria-pressed", String(name === picked));
+    }
+  }, [drawing, picked]);
 
   useLayoutEffect(() => {
     const start = inputAt.current;
@@ -214,9 +263,52 @@ export function Playground({ initial }: { initial: string }) {
     setSource(text);
   };
 
+  // A change by a button, which Undo takes back.
+  const apply = (text: string) => {
+    setHistory((all) => [...all.slice(-49), source]);
+    setPicked(null);
+    edit(text);
+  };
+
+  const undo = () => {
+    const last = history.at(-1);
+    if (last === undefined) return;
+    setHistory(history.slice(0, -1));
+    setPicked(null);
+    edit(last);
+  };
+
+  const choose = (index: number) => {
+    const next = starts[index];
+    if (!next) return;
+    forget();
+    setStart(index);
+    apply(next.source);
+  };
+
+  const tap = (name: string) => {
+    if (picked === null || picked === name) {
+      setPicked(picked === null ? name : null);
+      return;
+    }
+    const from = nameInSource(picked);
+    const to = nameInSource(name);
+    if (from === null || to === null) {
+      setPicked(null);
+      setNotice("A name with a quote in it cannot be linked here. Type the line in the editor.");
+      return;
+    }
+    apply(addLine(source, `${from} -> ${to}`));
+  };
+
+  const boxName = (target: EventTarget) =>
+    target instanceof Element ? target.getAttribute("data-name") : null;
+
   const onChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
     inputAt.current = event.timeStamp;
     indents.current = true;
+    setHistory([]);
+    setPicked(null);
     edit(event.target.value);
   };
 
@@ -250,7 +342,7 @@ export function Playground({ initial }: { initial: string }) {
     const refuse = `The lens tab cannot change the show line on line ${line} and keep what it says. Change the lens word on that line by hand.`;
     if (text === null || !ready) {
       if (text === null) setNotice(refuse);
-      else edit(text);
+      else apply(text);
       return;
     }
     try {
@@ -269,7 +361,7 @@ export function Playground({ initial }: { initial: string }) {
         setNotice(refuse);
         return;
       }
-      edit(next);
+      apply(next);
       const focus = fix?.focus;
       if (focus) {
         // The writer chooses the centre, so the name is selected to type over.
@@ -295,24 +387,42 @@ export function Playground({ initial }: { initial: string }) {
     field.setSelectionRange(offsetOf(source, d.span.start), offsetOf(source, d.span.end));
   };
 
+  const tries = (starts[start]?.tries ?? []).filter((line) => !lines.includes(line));
+  const flowShown = drawing?.pictures.some((p) => lensOf(p.label) === "flow") ?? false;
+
   return (
-    <div className={styles.play}>
+    <div className={styles.play} data-tool>
       <div className={styles.bar}>
-        <SegmentedControl label="Lens" options={lenses} value={shown} onChange={pickLens} />
-        <Select
-          label="Theme"
-          value={theme}
-          options={themes}
-          onChange={(value) => setTheme(value as ThemeName)}
-        />
-        <Button
-          onClick={() => {
-            forget();
-            setLayout((n) => n + 1);
-          }}
-        >
-          Re-layout
-        </Button>
+        <fieldset className={styles.starts}>
+          <legend className={styles.hidden}>Start from</legend>
+          {starts.map(({ name }, index) => (
+            <button
+              key={name}
+              type="button"
+              className={styles.start}
+              aria-pressed={index === start}
+              onClick={() => choose(index)}
+            >
+              {name}
+            </button>
+          ))}
+        </fieldset>
+        <div className={styles.tools}>
+          <Select
+            label="Theme"
+            value={theme}
+            options={themes}
+            onChange={(value) => setTheme(value as ThemeName)}
+          />
+          <Button
+            onClick={() => {
+              forget();
+              setLayout((n) => n + 1);
+            }}
+          >
+            Re-layout
+          </Button>
+        </div>
       </div>
 
       <div className={styles.split}>
@@ -365,69 +475,117 @@ export function Playground({ initial }: { initial: string }) {
               </Text>
             </div>
           )}
-        </div>
-
-        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a picture wider than its box scrolls, and a scrolling region must take focus. */}
-        <section className={styles.canvas} tabIndex={0} aria-label="Picture">
-          {loadError && <Text tone="danger">The core did not load: {loadError}</Text>}
-          {!ready && !loadError && <Text tone="muted">Loading the core…</Text>}
-          {drawing?.failure && <Text tone="danger">{drawing.failure}</Text>}
-          {drawing && drawing.pictures.length === 0 && !drawing.failure && (
-            <Text tone="muted">No picture. The check panel names what to fix.</Text>
-          )}
-          {drawing?.pictures.map((picture) => (
-            <figure key={picture.label} className={styles.picture}>
-              {drawing.pictures.length > 1 && <figcaption>{picture.label}</figcaption>}
-              {/* biome-ignore lint/security/noDangerouslySetInnerHtml: the SVG is the output of the core of this commit. */}
-              <div dangerouslySetInnerHTML={{ __html: picture.svg }} />
-            </figure>
-          ))}
-        </section>
-      </div>
-
-      <div className={styles.panels}>
-        <div className={styles.panel}>
-          <h2 className={styles.panelTitle}>$ horsegirl check</h2>
-          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the list scrolls, and a scrolling region must take focus. */}
-          <section className={styles.panelBody} tabIndex={0} aria-label="Diagnostics">
-            <p className={styles.summary} aria-live="polite">
-              {ready ? summary(diagnostics) : "Loading the core…"}
-            </p>
-            <ul className={styles.diagnostics}>
-              {diagnostics.map((d, i) => (
-                <li
-                  // biome-ignore lint/suspicious/noArrayIndexKey: two diagnostics can share a code and a span.
-                  key={i}
-                  className={styles[d.severity]}
-                >
-                  <div className={styles.top}>
-                    <span className={styles.diagCode}>
-                      {d.severity}[{d.code}]
-                    </span>
-                    <Button size="sm" variant="ghost" onClick={() => select(d)}>
-                      line {d.span.start.line}
-                    </Button>
-                    {d.fix && (
-                      <Button
-                        size="sm"
-                        onClick={() => d.fix && edit(applyEdits(source, d.fix.edits))}
-                      >
-                        {d.fix.confidence === "safe" ? "Apply fix" : "Apply suggestion"}
+          <div className={styles.tries}>
+            {tries.map((line) => (
+              <button
+                key={line}
+                type="button"
+                className={styles.try}
+                onClick={() => apply(addLine(source, line))}
+              >
+                + {line}
+              </button>
+            ))}
+            {history.length > 0 && (
+              <Button size="sm" onClick={undo}>
+                Undo
+              </Button>
+            )}
+          </div>
+          <div className={styles.panel}>
+            <h2 className={styles.panelTitle}>$ horsegirl check</h2>
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the list scrolls, and a scrolling region must take focus. */}
+            <section className={styles.panelBody} tabIndex={0} aria-label="Diagnostics">
+              <p className={styles.summary} aria-live="polite">
+                {ready ? summary(diagnostics) : "Loading the core…"}
+              </p>
+              <ul className={styles.diagnostics}>
+                {diagnostics.map((d, i) => (
+                  <li
+                    // biome-ignore lint/suspicious/noArrayIndexKey: two diagnostics can share a code and a span.
+                    key={i}
+                    className={styles[d.severity]}
+                  >
+                    <div className={styles.top}>
+                      <span className={styles.diagCode}>
+                        {d.severity}[{d.code}]
+                      </span>
+                      <Button size="sm" variant="ghost" onClick={() => select(d)}>
+                        line {d.span.start.line}
                       </Button>
-                    )}
-                  </div>
-                  <p>{d.message}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
+                      {d.fix && (
+                        <Button
+                          size="sm"
+                          onClick={() => d.fix && apply(applyEdits(source, d.fix.edits))}
+                        >
+                          {d.fix.confidence === "safe" ? "Apply fix" : "Apply suggestion"}
+                        </Button>
+                      )}
+                    </div>
+                    <p>{d.message}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
         </div>
-        <div className={styles.panel}>
-          <h2 className={styles.panelTitle}>$ horsegirl describe</h2>
-          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the text scrolls, and a scrolling region must take focus. */}
-          <section className={styles.panelBody} tabIndex={0} aria-label="Read-back">
-            <pre className={styles.readBack}>{ready ? readBack : "Loading the core…"}</pre>
+
+        <div className={styles.right}>
+          <div className={styles.lenses}>
+            <SegmentedControl label="Lens" options={lenses} value={shown} onChange={pickLens} />
+          </div>
+          {flowShown && (
+            <p className={styles.hint} aria-live="polite">
+              {picked === null
+                ? "Pick two boxes to link them."
+                : `Now pick another box to link ${picked} to it.`}
+            </p>
+          )}
+          <section
+            ref={canvas}
+            className={styles.canvas}
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a picture wider than its box scrolls, and a scrolling region must take focus.
+            tabIndex={0}
+            aria-label="Picture"
+            onClick={(event) => {
+              const name = boxName(event.target);
+              if (name !== null) tap(name);
+            }}
+            onKeyDown={(event) => {
+              const name = boxName(event.target);
+              if (name === null || (event.key !== "Enter" && event.key !== " ")) return;
+              event.preventDefault();
+              tap(name);
+            }}
+          >
+            {loadError && <Text tone="danger">The core did not load: {loadError}</Text>}
+            {!ready && !loadError && <Text tone="muted">Loading the core…</Text>}
+            {drawing?.failure && <Text tone="danger">{drawing.failure}</Text>}
+            {drawing && drawing.pictures.length === 0 && !drawing.failure && (
+              <Text tone="muted">
+                {source.trim() === ""
+                  ? "Nothing to draw yet. Type a line such as you -> a horse."
+                  : "No picture. The check panel names what to fix."}
+              </Text>
+            )}
+            {drawing?.pictures.map((picture) => (
+              <figure
+                key={picture.label}
+                className={theme === "plain" ? `${styles.picture} hg-brand` : styles.picture}
+              >
+                {drawing.pictures.length > 1 && <figcaption>{picture.label}</figcaption>}
+                {/* biome-ignore lint/security/noDangerouslySetInnerHtml: the SVG is the output of the core of this commit. */}
+                <div dangerouslySetInnerHTML={{ __html: picture.svg }} />
+              </figure>
+            ))}
           </section>
+          <details className={styles.readPanel}>
+            <summary>Read-back</summary>
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the text scrolls, and a scrolling region must take focus. */}
+            <section className={styles.panelBody} tabIndex={0} aria-label="Read-back">
+              <pre className={styles.readBack}>{ready ? readBack : "Loading the core…"}</pre>
+            </section>
+          </details>
         </div>
       </div>
     </div>

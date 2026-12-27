@@ -4,36 +4,36 @@
 
    tests/system.test.ts holds the layers apart and checks contrast. */
 :root {
-  /* Pink is the brand. 600 carries text and fills on a light surface, 400 on a
-     dark one; both clear 4.5:1 against the surfaces they sit on. */
-  --pink-50: #fdf2f7;
-  --pink-100: #fbe4ef;
-  --pink-200: #f7c9de;
-  --pink-300: #f19bc1;
-  --pink-400: #ea6fa3;
-  --pink-500: #dc4686;
-  --pink-600: #c92c6d;
-  --pink-700: #a71f58;
-  --pink-800: #861c4a;
-  --pink-900: #6c1a3e;
-  --pink-950: #2e0a1a;
+  /* Rose is the one accent. 600 carries text and fills on a light surface,
+     400 on a dark one; both clear 4.5:1 against the surfaces they sit on. */
+  --rose-50: #fdf2f6;
+  --rose-100: #fbe5ed;
+  --rose-200: #f6cbdc;
+  --rose-300: #ee9dbb;
+  --rose-400: #f27ca6;
+  --rose-500: #cc4877;
+  --rose-600: #b4235a;
+  --rose-700: #9a1c4c;
+  --rose-800: #7c183f;
+  --rose-900: #621533;
+  --rose-950: #331019;
 
-  /* A cool neutral with no tint of its own, so the pink is the only colour
-     on a page that has not been asked for. */
+  /* A neutral with almost no tint, so the accent and the pictures are the
+     only colour on a page. */
   --gray-0: #ffffff;
-  --gray-25: #fbfbfc;
-  --gray-50: #f5f5f7;
-  --gray-100: #ececf0;
-  --gray-200: #e0e0e6;
-  --gray-300: #cbccd3;
-  --gray-400: #a0a2ac;
-  --gray-500: #767985;
-  --gray-600: #5a5d68;
-  --gray-700: #43454e;
-  --gray-800: #2c2e35;
-  --gray-850: #212228;
-  --gray-900: #17181c;
-  --gray-950: #0e0f12;
+  --gray-25: #fcfcfc;
+  --gray-50: #fafafa;
+  --gray-100: #f1f1f3;
+  --gray-200: #e6e6e9;
+  --gray-300: #d4d4d8;
+  --gray-400: #9d9da6;
+  --gray-500: #6f6f78;
+  --gray-600: #5c5c64;
+  --gray-700: #45454c;
+  --gray-800: #2b2b31;
+  --gray-850: #222227;
+  --gray-900: #19191d;
+  --gray-950: #121215;
 
   /* Status and diagram categories. Blue, not green, sits beside pink in a
      diagram: green and pink are close under deuteranopia. */
@@ -66,11 +66,11 @@
   --space-8: 4rem;
   --space-9: 6rem;
 
-  /* Type. Inter for every word, JetBrains Mono for code and names in code.
+  /* Type. Instrument Sans for every word, DM Mono for code and names in code.
      The sizes from md up rise by a ratio of 1.2; xs and sm are the two
      smaller steps a control and a caption need. */
-  --font-sans: "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --size-xs: 0.75rem;
   --size-sm: 0.875rem;
   --size-md: 1rem;
