@@ -1,7 +1,6 @@
 import { join } from "node:path";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Mark } from "../../components/Mark";
 import { PageHeader, Section } from "../../components/Shell";
 import { binaryPath, draw, root } from "../../lib/gallery.ts";
 import { highlightHorsegirl } from "../../lib/highlight.ts";
@@ -50,8 +49,8 @@ const principles = [
     text: "The diagram is the subject. The page around it is quiet: one family, a neutral ground, no ornament.",
   },
   {
-    title: "Pink means horsegirl",
-    text: "The accent marks the brand, the one action on a page and the focus ring. It is never decoration.",
+    title: "One accent",
+    text: "Rose marks the choice a reader made, the one action on a page and the focus ring. It is never decoration.",
   },
   {
     title: "Show real output",
@@ -82,32 +81,14 @@ export default function Design() {
       />
 
       <Section id="brand" title="Brand">
-        <Grid columns="2" gap="5">
-          <Card>
-            <Inline gap="5" align="end">
-              <Mark size={96} />
-              <Mark size={48} />
-              <Mark size={24} />
-              <Mark size={16} />
-            </Inline>
-            <Text size="sm" tone="muted">
-              The mark is a prize rosette with a small flow diagram at its centre: one thing linked
-              to two. It is drawn in the accent, so it follows the reader's colour scheme.
-            </Text>
-          </Card>
-          <Card>
-            <Inline gap="2">
-              <Mark size={40} />
-              <Text as="span" size="3xl" weight="semibold">
-                horsegirl
-              </Text>
-            </Inline>
-            <Text size="sm" tone="muted">
-              The name is always lower case, set in Inter Semibold with tight tracking. The mark
-              sits to its left.
-            </Text>
-          </Card>
-        </Grid>
+        <Card>
+          <Text as="span" size="3xl" weight="semibold">
+            horsegirl
+          </Text>
+          <Text size="sm" tone="muted">
+            The brand is the name, in lower case, set in Instrument Sans Semibold. There is no mark.
+          </Text>
+        </Card>
         <Grid as="ul" columns="3" gap="4">
           {principles.map(({ title, text }) => (
             <Card as="li" key={title}>
@@ -177,7 +158,7 @@ export default function Design() {
       <Section
         id="type"
         title="Type"
-        lede="Inter for every word and JetBrains Mono for code. From md up each size is 1.2 times the one before."
+        lede="Instrument Sans for every word and DM Mono for code. From md up each size is 1.2 times the one before."
       >
         <Stack as="ul" gap="0">
           {sizes.toReversed().map((size) => (

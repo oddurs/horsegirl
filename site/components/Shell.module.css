@@ -17,8 +17,7 @@
   position: sticky;
   top: 0;
   z-index: var(--layer-sticky);
-  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
-  backdrop-filter: blur(12px);
+  background: var(--color-bg);
   border-bottom: var(--border-thin) solid var(--color-border);
   padding-block: var(--space-3);
 }
@@ -34,19 +33,23 @@
 .brand:hover {
   color: var(--color-text);
 }
-.brandIcon {
-  display: block;
-  flex-shrink: 0;
-  width: var(--space-7);
-  height: auto;
-}
 .wordmark {
   font-size: var(--size-xl);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-tighter);
 }
 .main {
+  container-type: inline-size;
   padding-block: var(--space-8) var(--space-9);
+}
+/* A page that starts with the playground has no gap under the header. */
+.main:has([data-tool]) {
+  padding-top: 0;
+}
+/* Its header runs as wide as the playground under it. */
+body:has([data-tool]) .header > div {
+  max-width: none;
+  padding-inline: var(--space-4);
 }
 
 .footer {

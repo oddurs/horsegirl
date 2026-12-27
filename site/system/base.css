@@ -1,19 +1,26 @@
 /* The two families, served from this site so that no page asks another origin
-   for a font and two builds of one commit give the same bytes. Variable files
-   from Fontsource, latin subset; the licences are in public/licenses. */
+   for a font and two builds of one commit give the same bytes. Latin subsets
+   from Fontsource; the licences are in public/licenses. */
 @font-face {
-  font-family: "Inter";
+  font-family: "Instrument Sans";
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  src: url("./fonts/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 700;
+  src: url("./fonts/instrument-sans-latin-wght-normal.woff2") format("woff2");
 }
 @font-face {
-  font-family: "JetBrains Mono";
+  font-family: "DM Mono";
   font-style: normal;
   font-display: swap;
-  font-weight: 100 800;
-  src: url("./fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400;
+  src: url("./fonts/dm-mono-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "DM Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url("./fonts/dm-mono-latin-500-normal.woff2") format("woff2");
 }
 
 /* Element defaults. Text, Heading and Prose set type on purpose; these only
@@ -30,7 +37,6 @@ body {
   font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: var(--leading-body);
-  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -65,6 +71,16 @@ body {
 ::selection {
   background: var(--color-accent-subtle);
   color: var(--color-text);
+}
+
+/* The heading of a page that shows its subject at once: read, not seen. */
+.hidden-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* One focus ring for everything a keyboard reaches, so a new control cannot

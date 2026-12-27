@@ -74,11 +74,9 @@ Each cell holds the light value, then the dark value.
 | `--hg-s2` | `#2553C0` / `#7FA8FF` | `#0F766E` / `#5EEAD4` | `#555555` / `#AAAAAA` |
 | `--hg-s3` | `#8A5300` / `#E8AC5F` | `#D9480F` / `#FFA94D` | `#888888` / `#777777` |
 
-- `rosette` has the colours of the website: a pink accent on a cool grey and
-  white. Each value is the one that `.hg-brand` in
-  `site/system/tokens/semantic.css` gives. The second owner stroke is blue,
-  because green and pink are close under deuteranopia. Its font is the plain
-  font.
+- `rosette` is a pink accent on a cool grey and white. The second owner
+  stroke is blue, because green and pink are close under deuteranopia. Its
+  font is the plain font.
 - `blueprint` is navy ink on a pale blue paper, with an orange accent. Its
   font is the plain font.
 - `ink` is black on white, for print. Every owner keeps the paper fill, and

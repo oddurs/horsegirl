@@ -117,11 +117,9 @@ pub const NAMES: [&str; 4] = ["plain", "rosette", "blueprint", "ink"];
 /// The light and dark value of each token, in the order of [`TOKENS`].
 type Values = [(&'static str, &'static str); 12];
 
-/// Rosette takes the colours of the website: each value is the one that
-/// `.hg-brand` in `site/system/tokens/semantic.css` resolves to, and a test
-/// holds the two together. The second stroke is blue, not green: a green
-/// second stroke beside the pink accent fails [`SLOT_DISTANCE`] under
-/// deuteranopia.
+/// Rosette is a pink accent on a cool grey and white. The second stroke is
+/// blue, not green: a green second stroke beside the pink accent fails
+/// [`SLOT_DISTANCE`] under deuteranopia.
 const ROSETTE: Values = [
     ("#17181C", "#F5F5F7"),
     ("#FFFFFF", "#17181C"),

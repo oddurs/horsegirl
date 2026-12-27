@@ -15,12 +15,12 @@
   --color-border-strong: var(--gray-300);
   /* The edge of a control: 3:1 on the surface, as WCAG 1.4.11 asks. */
   --color-border-control: var(--gray-500);
-  --color-accent: var(--pink-600);
-  --color-accent-hover: var(--pink-700);
-  --color-accent-subtle: var(--pink-50);
-  --color-accent-text: var(--pink-700);
+  --color-accent: var(--rose-600);
+  --color-accent-hover: var(--rose-700);
+  --color-accent-subtle: var(--rose-50);
+  --color-accent-text: var(--rose-700);
   --color-on-accent: var(--gray-0);
-  --color-focus: var(--pink-600);
+  --color-focus: var(--rose-600);
   --color-danger: var(--red-700);
   --color-danger-subtle: var(--red-50);
   --color-warning: var(--amber-700);
@@ -31,7 +31,7 @@
   /* Code and highlighted horsegirl source. */
   --color-code-bg: var(--gray-50);
   --color-code-text: var(--gray-900);
-  --color-code-keyword: var(--pink-700);
+  --color-code-keyword: var(--rose-700);
   --color-code-key: var(--green-700);
   --color-code-arrow: var(--amber-700);
   --color-code-quiet: var(--gray-600);
@@ -66,12 +66,12 @@
     --color-border: var(--gray-800);
     --color-border-strong: var(--gray-700);
     --color-border-control: var(--gray-500);
-    --color-accent: var(--pink-400);
-    --color-accent-hover: var(--pink-300);
-    --color-accent-subtle: var(--pink-950);
-    --color-accent-text: var(--pink-300);
-    --color-on-accent: var(--pink-950);
-    --color-focus: var(--pink-400);
+    --color-accent: var(--rose-400);
+    --color-accent-hover: var(--rose-300);
+    --color-accent-subtle: var(--rose-950);
+    --color-accent-text: var(--rose-300);
+    --color-on-accent: var(--rose-950);
+    --color-focus: var(--rose-400);
     --color-danger: var(--red-400);
     --color-danger-subtle: var(--red-950);
     --color-warning: var(--amber-400);
@@ -81,7 +81,7 @@
 
     --color-code-bg: var(--gray-850);
     --color-code-text: var(--gray-50);
-    --color-code-keyword: var(--pink-300);
+    --color-code-keyword: var(--rose-300);
     --color-code-key: var(--green-400);
     --color-code-arrow: var(--amber-400);
     --color-code-quiet: var(--gray-400);
@@ -112,18 +112,18 @@
   --hg-accent: var(--color-accent);
   --hg-accent-ink: var(--color-on-accent);
   --hg-c0: var(--color-surface-muted);
-  --hg-c1: var(--pink-50);
-  --hg-c2: var(--blue-50);
-  --hg-c3: var(--amber-50);
-  --hg-s2: var(--blue-700);
-  --hg-s3: var(--amber-700);
+  --hg-c1: var(--amber-50);
+  --hg-c2: var(--green-50);
+  --hg-c3: var(--blue-50);
+  --hg-s2: var(--green-700);
+  --hg-s3: var(--blue-700);
 }
 @media (prefers-color-scheme: dark) {
   .hg-brand {
-    --hg-c1: var(--pink-950);
-    --hg-c2: var(--blue-950);
-    --hg-c3: var(--amber-950);
-    --hg-s2: var(--blue-400);
-    --hg-s3: var(--amber-400);
+    --hg-c1: var(--amber-950);
+    --hg-c2: var(--green-950);
+    --hg-c3: var(--blue-950);
+    --hg-s2: var(--green-400);
+    --hg-s3: var(--blue-400);
   }
 }

@@ -170,3 +170,49 @@ export function renderPages(pages: Page[], binary?: string): RenderedPage[] {
   if (errors.length > 0) throw new Error(`Broken links in docs:\n  ${errors.join("\n  ")}`);
   return rendered;
 }
+
+// The index groups the pages by what a reader wants to do. A file that no group
+// names still shows, in the last group, so a new page is never hidden.
+const groups: [string, [string, string][]][] = [
+  [
+    "Write a diagram",
+    [
+      ["quickstart", "Install, write a first file and draw it."],
+      ["reference", "Every part of the language and every command."],
+      ["lenses", "What each lens shows and what it needs."],
+      ["theme", "Change the colours and the type of a picture."],
+      ["diagnostics", "Each error, warning and note, with its fix."],
+    ],
+  ],
+  [
+    "Use it with an agent or in CI",
+    [
+      ["mcp", "Give an agent the tools of horsegirl over MCP."],
+      ["action", "Check and draw every file of a repository on GitHub."],
+    ],
+  ],
+  [
+    "Work on horsegirl",
+    [
+      ["design", "What horsegirl is and the decisions already made."],
+      ["conventions", "How the code and the documents are written."],
+      ["roadmap-intro", "How the roadmap and the backlog work."],
+    ],
+  ],
+];
+
+export type Entry = Page & { about: string };
+
+export function groupPages(pages: Page[]): { title: string; pages: Entry[] }[] {
+  const bySlug = new Map(pages.map((page) => [page.slug, page]));
+  const found = groups.map(([title, members]) => ({
+    title,
+    pages: members.flatMap(([slug, about]) => {
+      const page = bySlug.get(slug);
+      bySlug.delete(slug);
+      return page ? [{ ...page, about }] : [];
+    }),
+  }));
+  found.push({ title: "More", pages: [...bySlug.values()].map((p) => ({ ...p, about: "" })) });
+  return found.filter((group) => group.pages.length > 0);
+}

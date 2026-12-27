@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { check, type Diagnostic, init } from "horsegirl";
+import { examples } from "../lib/examples.ts";
 import {
+  addLine,
   applyEdits,
   decodeHash,
   encodeSource,
@@ -11,6 +13,8 @@ import {
   lensOf,
   lineSeverities,
   markDiagnostics,
+  nameInSource,
+  namesOf,
   offsetOf,
   summary,
   withLens,
@@ -304,4 +308,31 @@ test("the seams tab keeps a typed key and takes no fix", async () => {
   const found = check(text);
   assert.ok(found.some((d) => d.code === "E0309" && d.fix !== null));
   assert.equal(lensFix(text, found, line), null);
+});
+
+test("every example and every line it offers has no error and no warning", async () => {
+  await init();
+  const shop = readFileSync(join(root, "examples", "checkout.horse"), "utf8");
+  for (const { name, source, tries } of examples(shop)) {
+    let text = source;
+    for (const line of tries) {
+      text = addLine(text, line);
+      const found = check(text).filter((d) => d.severity !== "note");
+      assert.deepEqual(found, [], `${name}, after ${line}`);
+    }
+  }
+});
+
+test("a name is quoted only when a bare name would say something else", () => {
+  assert.equal(nameInSource("booking app"), "booking app");
+  for (const name of ["a: b", "a, b", "x -> y", "ride?", "a -x b", "story time"]) {
+    assert.equal(nameInSource(name), `"${name}"`);
+  }
+  assert.equal(nameInSource('5"2, tall'), null);
+});
+
+test("the names of a flow picture come from the places that its SVG holds", () => {
+  const svg =
+    "<metadata>\nnode 0 18 a &amp; b\nnode 1 18 c\nlink 1 0 - - - a &amp; b -&gt; c\n</metadata>";
+  assert.deepEqual(namesOf(svg), ["a & b", "c"]);
 });

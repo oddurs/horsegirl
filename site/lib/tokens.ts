@@ -48,7 +48,7 @@ export function semantic(): { light: Tokens; dark: Tokens } {
   return { light, dark };
 }
 
-// `var(--pink-600)` names `pink-600`; anything else names nothing.
+// `var(--rose-600)` names `rose-600`; anything else names nothing.
 export function reference(value: string): string | null {
   return value.match(/^var\(--([\w-]+)\)$/)?.[1] ?? null;
 }
@@ -70,7 +70,7 @@ export function resolve(value: string, ...layers: Tokens[]): string {
 export function ramps(tokens: Tokens): Map<string, [string, string][]> {
   const out = new Map<string, [string, string][]>();
   for (const [name, value] of tokens) {
-    const hue = name.match(/^(pink|gray|green|amber|red|blue)-\d+$/)?.[1];
+    const hue = name.match(/^(rose|gray|green|amber|red|blue)-\d+$/)?.[1];
     if (!hue) continue;
     out.set(hue, [...(out.get(hue) ?? []), [name, value]]);
   }

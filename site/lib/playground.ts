@@ -424,11 +424,40 @@ export function summary(diagnostics: readonly Diagnostic[]): string {
   ].join(" · ");
 }
 
+const entities: Record<string, string> = {
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&apos;": "'",
+  "&amp;": "&",
+};
+
 // The read-back of a picture: the text of its <desc>, as `horsegirl describe`
 // prints it. describe() would lay the picture out again, without the places
 // that redraw() keeps, and could give another size.
 export function readBackOf(svg: string): string {
   const desc = /<desc>([\s\S]*?)<\/desc>/.exec(svg)?.[1] ?? "";
-  const marks: Record<string, string> = { lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" };
-  return desc.replace(/&(lt|gt|quot|apos|amp);/g, (_, mark: string) => marks[mark] ?? "");
+  return desc.replace(/&(lt|gt|quot|apos|amp);/g, (all) => entities[all] ?? all);
+}
+
+// A name as a line of horsegirl writes it: quoted when a bare name would be
+// read as something else. null when no line can write it.
+export function nameInSource(name: string): string | null {
+  const bare = !/[,:{}@"]|^#|-+>|(^| )-x( |$)|\?$|^(story|show) /.test(name);
+  if (bare) return name;
+  return name.includes('"') ? null : `"${name}"`;
+}
+
+// The source with one more line at its end.
+export function addLine(source: string, line: string): string {
+  const body = source.replace(/\s+$/, "");
+  return body === "" ? `${line}\n` : `${body}\n${line}\n`;
+}
+
+// The names of the things of a flow picture, from the places that its SVG
+// holds: one `node <rank> <centre> <name>` line each.
+export function namesOf(svg: string): string[] {
+  return [...svg.matchAll(/^node \S+ \S+ (.+)$/gm)].map(([, name]) =>
+    (name as string).replace(/&(lt|gt|quot|apos|amp);/g, (all) => entities[all] ?? all),
+  );
 }

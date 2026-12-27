@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
-import { mark } from "../lib/mark.ts";
 import {
   contrast,
   primitives,
@@ -179,12 +178,12 @@ for (const [scheme, tokens] of [
   });
 }
 
-test("the families are Inter and JetBrains Mono, served from the site with their licences", () => {
+test("the families are Instrument Sans and DM Mono, served from the site with their licences", () => {
   const base = readFileSync(join(site, "system", "base.css"), "utf8");
   const stacks = readTokenFile("primitives");
   for (const [family, licence] of [
-    ["Inter", "inter"],
-    ["JetBrains Mono", "jetbrains-mono"],
+    ["Instrument Sans", "instrument-sans"],
+    ["DM Mono", "dm-mono"],
   ] as const) {
     assert.match(stacks, new RegExp(`--font-\\w+: "${family}"`), `no stack starts with ${family}`);
     const face = base.match(
@@ -196,25 +195,15 @@ test("the families are Inter and JetBrains Mono, served from the site with their
   }
   assert.doesNotMatch(base, /url\(\s*["']?(https?:)?\/\//, "a face loads from another origin");
   const all = sheets.map(read).join("\n") + stacks;
-  assert.doesNotMatch(all, /Bricolage|Instrument Sans/, "an old family is still named");
+  assert.doesNotMatch(all, /Bricolage|Inter\b|JetBrains/, "an old family is still named");
 });
 
-test("the favicon draws the same mark as the footer", () => {
+test("the favicon holds the light colours of the text it stands for", () => {
+  // A favicon cannot read the page's variables, so it holds their light values.
   const icon = readFileSync(join(site, "app", "icon.svg"), "utf8");
-  assert.match(icon, new RegExp(`viewBox="${mark.viewBox}"`));
-  for (const points of mark.tails) assert.ok(icon.includes(`points="${points}"`), points);
-  assert.ok(icon.includes(`d="${mark.links}"`), "the links differ");
-  for (const c of [mark.disc, mark.ring, ...mark.nodes]) {
-    assert.ok(icon.includes(`cx="${c.cx}" cy="${c.cy}" r="${c.r}"`), JSON.stringify(c));
-  }
-  // A favicon cannot read the page's variables, so it holds the light values
-  // of the tokens the footer uses.
-  const hex = (name: string) => resolve(`var(--${name})`, light, prim);
   const fills = [...icon.matchAll(/(?:fill|stroke)="(#[0-9a-f]{6})"/gi)].map((m) => m[1]);
-  assert.deepEqual(
-    [...new Set(fills)].sort(),
-    [hex("color-accent-hover"), hex("color-accent"), hex("color-on-accent")].sort(),
-  );
+  const hex = (name: string) => resolve(`var(--${name})`, light, prim);
+  assert.deepEqual([...new Set(fills)].sort(), [hex("color-text"), hex("color-surface")].sort());
 });
 
 test("the stylesheets list covers each module the pages import", () => {
